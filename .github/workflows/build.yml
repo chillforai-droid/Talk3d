@@ -25,6 +25,8 @@ jobs:
 
       - name: Verify lockfile and install dependencies cleanly
         run: |
+          node -v
+          npm -v
           if [ ! -f package-lock.json ]; then
             echo "::error::package-lock.json is missing. Commit package-lock.json so CI installs deterministic dependencies."
             exit 1
