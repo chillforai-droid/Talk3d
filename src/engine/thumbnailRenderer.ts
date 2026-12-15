@@ -96,22 +96,24 @@ export function renderCharacter3DSnapshot(config: CharacterConfig): string | nul
   scene.add(rig.root);
 
   const archetype = config.archetype ?? config.emotion;
+  const poseReaction = config.defaultReaction ?? config.emotion;
+  const isAnimal = config.speciesGroup === 'animal';
   // Pose each character with an expressive signature thumbnail moment
   const poseVisemes = createRestVisemes();
-  if (archetype === 'funny') {
+  if (archetype === 'funny' || poseReaction === 'funny' || poseReaction === 'laughing') {
     poseVisemes.rest = 0.2;
-    poseVisemes.AA = 0.65;
-    poseVisemes.EE = 0.55;
-  } else if (archetype === 'shocked') {
+    poseVisemes.AA = 0.6;
+    poseVisemes.EE = 0.5;
+  } else if (archetype === 'shocked' || poseReaction === 'shocked') {
     poseVisemes.rest = 0.2;
     poseVisemes.OH = 0.8;
-  } else if (archetype === 'angry') {
+  } else if (archetype === 'angry' || poseReaction === 'angry') {
     poseVisemes.rest = 0.4;
     poseVisemes.EE = 0.35;
-  } else if (archetype === 'girl' || archetype === 'grandma') {
+  } else if (archetype === 'girl' || archetype === 'grandma' || isAnimal) {
     poseVisemes.rest = 0.45;
     poseVisemes.EE = 0.42;
-    poseVisemes.IH = 0.2;
+    poseVisemes.IH = 0.24;
   } else if (archetype === 'grandpa') {
     poseVisemes.rest = 0.55;
     poseVisemes.IH = 0.28;
@@ -121,6 +123,7 @@ export function renderCharacter3DSnapshot(config: CharacterConfig): string | nul
     {
       timeSec: 1.15,
       isSpeaking:
+        isAnimal ||
         archetype === 'funny' ||
         archetype === 'shocked' ||
         archetype === 'girl' ||
@@ -130,28 +133,33 @@ export function renderCharacter3DSnapshot(config: CharacterConfig): string | nul
           ? 0.65
           : archetype === 'shocked'
             ? 0.72
-            : archetype === 'girl' || archetype === 'grandma'
-              ? 0.36
-              : 0.25,
+            : isAnimal
+              ? 0.42
+              : archetype === 'girl' || archetype === 'grandma'
+                ? 0.36
+                : 0.25,
       onsetStrength: archetype === 'shocked' ? 0.6 : 0,
       visemes: poseVisemes,
+      reaction: poseReaction,
     },
     0.05
   );
 
-  // Slight three-quarter charm angle so hair bun, dupatta, jhumkas & moustache read clearly
+  // Three-quarter angle so beaks, horns, ears, elephant trunk, lion mane, hair bun & moustache read clearly
   rig.root.rotation.y =
-    archetype === 'love' || archetype === 'girl'
-      ? -0.18
-      : archetype === 'grandma'
-        ? -0.22
-        : archetype === 'angry' || archetype === 'grandpa'
-          ? 0.16
-          : 0.1;
+    archetype === 'rooster' || archetype === 'parrot' || archetype === 'elephant'
+      ? -0.28
+      : archetype === 'love' || archetype === 'girl'
+        ? -0.18
+        : archetype === 'grandma'
+          ? -0.22
+          : archetype === 'angry' || archetype === 'grandpa' || archetype === 'goat' || archetype === 'cow'
+            ? 0.2
+            : 0.14;
 
   const camera = new THREE.PerspectiveCamera(32, 400 / 440, 0.1, 30);
-  camera.position.set(0, 1.48, 3.38);
-  camera.lookAt(0, 1.32, 0);
+  camera.position.set(0, 1.46, isAnimal ? 3.55 : 3.38);
+  camera.lookAt(0, isAnimal ? 1.24 : 1.32, 0);
 
   renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL('image/png');

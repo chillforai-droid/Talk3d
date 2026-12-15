@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Home, Mic, LayoutDashboard, CreditCard, LogIn, User as UserIcon } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { APP_CONFIG, CHARACTERS, getCharacterById, SUBSCRIPTION_PLANS } from './config/appConfig';
-import type { CharacterConfig, ProjectRecord, UserProfileData } from './types/talk3d';
+import type { CharacterConfig, ProjectRecord, ReactionType, UserProfileData } from './types/talk3d';
 import {
   deleteUserProject,
   ensureUserProfile,
@@ -38,7 +38,10 @@ type AppPage = 'home' | 'studio' | 'dashboard' | 'plans';
 
 export default function App() {
   const [page, setPage] = useState<AppPage>('home');
-  const [selectedCharacter, setSelectedCharacter] = useState<CharacterConfig>(CHARACTERS[1]); // Bongo default highlight
+  const [selectedCharacter, setSelectedCharacter] = useState<CharacterConfig>(CHARACTERS[0]); // Raja Rooster default highlight
+  const [selectedReaction, setSelectedReaction] = useState<ReactionType>(
+    CHARACTERS[0].defaultReaction ?? CHARACTERS[0].emotion
+  );
   const [projectToLoad, setProjectToLoad] = useState<ProjectRecord | null>(null);
   const [pendingAudioFile, setPendingAudioFile] = useState<File | null>(null);
 
@@ -134,6 +137,7 @@ export default function App() {
 
   const handleStartRecordingForCharacter = (char: CharacterConfig) => {
     setSelectedCharacter(char);
+    setSelectedReaction(char.defaultReaction ?? char.emotion);
     recordRecentCharacter(char.id);
     setPage('studio');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -141,6 +145,7 @@ export default function App() {
 
   const handleUploadAudioForCharacter = (char: CharacterConfig, file: File) => {
     setSelectedCharacter(char);
+    setSelectedReaction(char.defaultReaction ?? char.emotion);
     recordRecentCharacter(char.id);
     setPendingAudioFile(file);
     setPage('studio');
@@ -197,6 +202,7 @@ export default function App() {
   const handleOpenProjectInStudio = (project: ProjectRecord) => {
     const char = getCharacterById(project.characterId);
     setSelectedCharacter(char);
+    setSelectedReaction(project.emotion);
     setProjectToLoad(project);
     setPage('studio');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -316,12 +322,15 @@ export default function App() {
           {page === 'home' && (
             <HomeView
               selectedCharacter={selectedCharacter}
+              selectedReaction={selectedReaction}
               favoriteIds={favoriteIds}
               recentIds={recentIds}
               onSelectCharacter={(c) => {
                 setSelectedCharacter(c);
+                setSelectedReaction(c.defaultReaction ?? c.emotion);
                 recordRecentCharacter(c.id);
               }}
+              onSelectReaction={setSelectedReaction}
               onStartRecordingForCharacter={handleStartRecordingForCharacter}
               onUploadAudioForCharacter={handleUploadAudioForCharacter}
               onToggleFavorite={handleToggleFavorite}
@@ -331,6 +340,8 @@ export default function App() {
           {page === 'studio' && (
             <StudioView
               character={selectedCharacter}
+              reaction={selectedReaction}
+              onSelectReaction={setSelectedReaction}
               initialProjectToLoad={projectToLoad}
               onClearInitialProject={() => setProjectToLoad(null)}
               initialUploadedAudio={pendingAudioFile}

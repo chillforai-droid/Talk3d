@@ -7,6 +7,7 @@ import type {
   CharacterConfig,
   ExportQuality,
   MusicMood,
+  ReactionType,
   SubtitleSegment,
   SubtitleSettings,
   VisemeFrame,
@@ -20,6 +21,7 @@ import { detectSoftwareWebGL } from './webglDetect';
 
 export interface VideoExportOptions {
   character: CharacterConfig;
+  reaction?: ReactionType;
   customGlbUrl?: string;
   background: BackgroundPreset;
   voiceBuffer: AudioBuffer;
@@ -265,6 +267,7 @@ export async function exportTalkingAvatarVideo(
 ): Promise<VideoExportResult> {
   const {
     character,
+    reaction,
     customGlbUrl,
     background,
     voiceBuffer,
@@ -310,6 +313,7 @@ export async function exportTalkingAvatarVideo(
         energy: frameSample.energy,
         onsetStrength: frameSample.onsetStrength,
         visemes: frameSample.weights,
+        reaction,
       },
       dt
     );

@@ -7,6 +7,7 @@ import type {
   AspectRatio,
   BackgroundPreset,
   CharacterConfig,
+  ReactionType,
   RenderQualityMode,
   SubtitleSegment,
   SubtitleSettings,
@@ -20,6 +21,7 @@ import { detectSoftwareWebGL, isWebGlAvailable, scheduleAfterDraw } from '../eng
 
 export interface TalkingStage3DProps {
   character: CharacterConfig;
+  reaction?: ReactionType;
   customGlbUrl?: string;
   background: BackgroundPreset;
   aspectRatio?: AspectRatio;
@@ -37,6 +39,7 @@ export interface TalkingStage3DProps {
 
 export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   character,
+  reaction,
   customGlbUrl,
   background,
   aspectRatio = '9:16',
@@ -62,6 +65,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
 
   // Mutable refs so the WebGL loop never tears down on prop/state changes
   const stateRef = useRef({
+    reaction,
     isPlaying,
     isRecording,
     liveMicLevel,
@@ -72,6 +76,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     subtitleSettings,
   });
   stateRef.current = {
+    reaction,
     isPlaying,
     isRecording,
     liveMicLevel,
@@ -306,6 +311,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
             energy,
             onsetStrength,
             visemes,
+            reaction: st.reaction,
           },
           dt
         );

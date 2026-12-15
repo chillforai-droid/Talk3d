@@ -1,0 +1,1643 @@
+import * as THREE from 'three';
+import type { AnimalArchetype, CharacterConfig, ReactionType, VisemeWeights } from '../types/talk3d';
+import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
+import { createUniversalReactionVfx } from './reactionVfx';
+
+const ZERO_VISEMES: VisemeWeights = {
+  rest: 1,
+  AA: 0,
+  EE: 0,
+  IH: 0,
+  OH: 0,
+  OU: 0,
+  FV: 0,
+  MBP: 0,
+};
+
+function createAnimalIrisTexture(
+  eyeHex: string,
+  pupilStyle: 'round' | 'cat' | 'goat' | 'bird'
+): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size / 2;
+
+  ctx.clearRect(0, 0, size, size);
+
+  // Outer iris gradient
+  const grad = ctx.createRadialGradient(cx, cy, r * 0.16, cx, cy, r);
+  grad.addColorStop(0, eyeHex);
+  grad.addColorStop(0.76, eyeHex);
+  grad.addColorStop(0.93, '#111827');
+  grad.addColorStop(1, '#090D16');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Radial iris striations
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(255,255,255,0.24)' : 'rgba(15,23,42,0.2)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34);
+    ctx.lineTo(Math.cos(a) * r * 0.88, Math.sin(a) * r * 0.88);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Lower translucent crescent glow
+  const bounce = ctx.createRadialGradient(cx, cy + r * 0.38, 2, cx, cy + r * 0.38, r * 0.5);
+  bounce.addColorStop(0, 'rgba(255,255,255,0.48)');
+  bounce.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = bounce;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.88, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Species-specific pupil silhouette
+  ctx.fillStyle = '#070A12';
+  ctx.beginPath();
+  if (pupilStyle === 'cat') {
+    ctx.ellipse(cx, cy, r * 0.24, r * 0.52, 0, 0, Math.PI * 2);
+  } else if (pupilStyle === 'goat') {
+    ctx.roundRect(cx - r * 0.44, cy - r * 0.19, r * 0.88, r * 0.38, 16);
+  } else if (pupilStyle === 'bird') {
+    ctx.arc(cx, cy, r * 0.36, 0, Math.PI * 2);
+  } else {
+    ctx.arc(cx, cy, r * 0.42, 0, Math.PI * 2);
+  }
+  ctx.fill();
+
+  // Warm ring around pupil for birds & cats
+  if (pupilStyle === 'bird' || pupilStyle === 'cat') {
+    ctx.strokeStyle = 'rgba(255, 236, 179, 0.42)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.52, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createAnimalCoatTexture(
+  archetype: AnimalArchetype,
+  primaryHex: string,
+  secondaryHex: string,
+  accentHex: string
+): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = primaryHex;
+  ctx.fillRect(0, 0, size, size);
+
+  if (archetype === 'cow') {
+    // Organic Holstein cowhide dark patches
+    ctx.fillStyle = '#1E293B';
+    const spots: Array<[number, number, number, number, number]> = [
+      [52, 58, 44, 32, 0.35],
+      [192, 68, 46, 36, -0.4],
+      [124, 152, 54, 38, 0.2],
+      [34, 206, 38, 28, -0.25],
+      [216, 198, 40, 34, 0.5],
+    ];
+    spots.forEach(([x, y, rx, ry, rot]) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  } else if (archetype === 'cat') {
+    // Ginger tabby stripes
+    ctx.fillStyle = accentHex;
+    ctx.globalAlpha = 0.42;
+    for (let y = 16; y < size; y += 26) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(size * 0.33, y + 10, size * 0.66, y - 10, size, y + 4);
+      ctx.lineTo(size, y + 13);
+      ctx.bezierCurveTo(size * 0.66, y, size * 0.33, y + 19, 0, y + 9);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (archetype === 'hen' || archetype === 'rooster' || archetype === 'parrot') {
+    // Layered scalloped feather barb pattern
+    ctx.strokeStyle = archetype === 'parrot' ? 'rgba(255,255,255,0.16)' : 'rgba(120,53,15,0.18)';
+    ctx.lineWidth = 2;
+    for (let y = 12; y < size; y += 22) {
+      const offset = (Math.floor(y / 22) % 2) * 14;
+      for (let x = -14; x < size + 28; x += 28) {
+        ctx.beginPath();
+        ctx.arc(x + offset, y, 13, 0, Math.PI);
+        ctx.stroke();
+      }
+    }
+    if (archetype === 'hen') {
+      ctx.fillStyle = secondaryHex;
+      ctx.globalAlpha = 0.25;
+      for (let i = 0; i < 42; i++) {
+        const x = (i * 59) % size;
+        const y = (i * 97) % size;
+        ctx.beginPath();
+        ctx.ellipse(x, y, 5, 3, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+  } else if (archetype === 'frog') {
+    // Glossy mottled emerald frog spots
+    ctx.fillStyle = '#15803D';
+    ctx.globalAlpha = 0.34;
+    for (let i = 0; i < 36; i++) {
+      const x = (i * 67 + 19) % size;
+      const y = (i * 103 + 11) % size;
+      const r = 4 + (i % 4) * 2.5;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (archetype === 'goat') {
+    // Dappled goat fur patches
+    ctx.fillStyle = secondaryHex;
+    ctx.globalAlpha = 0.26;
+    for (let i = 0; i < 16; i++) {
+      const x = (i * 79) % size;
+      const y = (i * 113) % size;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 24, 15, (i % 5) * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Fine velvety fur/skin micro-strands on all animals so nothing looks plastic
+  for (let i = 0; i < 700; i++) {
+    const x = (i * 71) % size;
+    const y = (i * 131) % size;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)';
+    ctx.fillRect(x, y, 2, 4);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+interface AnimalEyeAssembly {
+  group: THREE.Group;
+  irisPivot: THREE.Group;
+  upperLid: THREE.Mesh;
+  lowerLid: THREE.Mesh;
+}
+
+function createAnimalEye(
+  radius: number,
+  irisMat: THREE.MeshStandardMaterial,
+  lidMat: THREE.MeshStandardMaterial,
+  disposables: Array<{ dispose: () => void }>,
+  hasLashes: boolean
+): AnimalEyeAssembly {
+  const group = new THREE.Group();
+
+  const scleraGeo = new THREE.SphereGeometry(radius, 22, 18);
+  const scleraMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.12,
+    metalness: 0.0,
+    clearcoat: 0.8,
+  });
+  const sclera = new THREE.Mesh(scleraGeo, scleraMat);
+  group.add(sclera);
+
+  const irisPivot = new THREE.Group();
+  const irisGeo = new THREE.SphereGeometry(radius * 0.62, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  irisGeo.rotateX(Math.PI / 2);
+  const iris = new THREE.Mesh(irisGeo, irisMat);
+  iris.position.z = radius * 0.58;
+  irisPivot.add(iris);
+
+  // Twin glossy catchlights for Pixar-style soulfulness
+  const catchGeo1 = new THREE.SphereGeometry(radius * 0.17, 10, 10);
+  const catchGeo2 = new THREE.SphereGeometry(radius * 0.085, 8, 8);
+  const catchMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const c1 = new THREE.Mesh(catchGeo1, catchMat);
+  c1.position.set(radius * 0.22, radius * 0.24, radius * 0.96);
+  const c2 = new THREE.Mesh(catchGeo2, catchMat);
+  c2.position.set(-radius * 0.16, -radius * 0.15, radius * 0.96);
+  irisPivot.add(c1, c2);
+  group.add(irisPivot);
+
+  // Upper & lower curved eyelids
+  const lidGeo = new THREE.SphereGeometry(radius * 1.09, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  const upperLid = new THREE.Mesh(lidGeo, lidMat);
+  upperLid.rotation.x = -0.82;
+  group.add(upperLid);
+
+  const lowerLidGeo = new THREE.SphereGeometry(
+    radius * 1.08,
+    20,
+    12,
+    0,
+    Math.PI * 2,
+    Math.PI * 0.48,
+    Math.PI * 0.52
+  );
+  const lowerLid = new THREE.Mesh(lowerLidGeo, lidMat);
+  lowerLid.rotation.x = 0.65;
+  group.add(lowerLid);
+
+  if (hasLashes) {
+    const lashMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4 });
+    const lashGeo = new THREE.ConeGeometry(radius * 0.09, radius * 0.42, 6);
+    disposables.push(lashMat, lashGeo);
+    for (let i = -1; i <= 1; i++) {
+      const lash = new THREE.Mesh(lashGeo, lashMat);
+      lash.position.set(i * radius * 0.34, radius * 0.1, radius * 1.05);
+      lash.rotation.set(0.65, 0, -i * 0.32);
+      upperLid.add(lash);
+    }
+  }
+
+  disposables.push(scleraGeo, scleraMat, irisGeo, catchGeo1, catchGeo2, catchMat, lidGeo, lowerLidGeo);
+  return { group, irisPivot, upperLid, lowerLid };
+}
+
+/**
+ * Builds any of the 12 richly sculpted 3D animal characters with synchronized lip-sync
+ * and all 10 live-switchable reactions (funny, sad, laughing, crying, angry, love, shocked, scared, party, sleepy).
+ */
+export function buildAnimalCharacter(
+  config: CharacterConfig,
+  isSoftwareGl = false
+): TalkingRigHandle {
+  const archetype = config.archetype as AnimalArchetype;
+  const defaultReaction: ReactionType = config.defaultReaction ?? config.emotion;
+  const disposables: Array<{ dispose: () => void }> = [];
+  const seg = isSoftwareGl ? 18 : 28;
+
+  const isBird = archetype === 'rooster' || archetype === 'hen' || archetype === 'parrot';
+  const isFrog = archetype === 'frog';
+
+  const root = new THREE.Group();
+  root.name = `TALK3D_Animal_${config.id}`;
+
+  // Ground contact shadow disc
+  const shadowGeo = new THREE.CircleGeometry(0.66, 28);
+  shadowGeo.rotateX(-Math.PI / 2);
+  const shadowMat = new THREE.MeshBasicMaterial({
+    color: 0x090d16,
+    transparent: true,
+    opacity: 0.3,
+    depthWrite: false,
+  });
+  const shadowDisc = new THREE.Mesh(shadowGeo, shadowMat);
+  shadowDisc.position.y = 0.01;
+  root.add(shadowDisc);
+  disposables.push(shadowGeo, shadowMat);
+
+  // Core materials with varied PBR roughness & metalness
+  const coatTex = createAnimalCoatTexture(
+    archetype,
+    config.skinColor,
+    config.outfitColor,
+    config.hairColor
+  );
+  const primaryMat = new THREE.MeshStandardMaterial({
+    map: coatTex,
+    roughness: isFrog ? 0.24 : isBird ? 0.72 : 0.84,
+    metalness: isFrog ? 0.05 : 0.02,
+  });
+  const bellyMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(config.outfitColor),
+    roughness: isFrog ? 0.34 : 0.86,
+    metalness: 0.02,
+  });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(config.outfitAccent),
+    roughness: 0.65,
+    metalness: 0.06,
+  });
+  const detailMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(config.hairColor),
+    roughness: 0.55,
+    metalness: 0.04,
+  });
+  const pinkMat = new THREE.MeshStandardMaterial({
+    color: 0xf9a8d4,
+    roughness: 0.62,
+    metalness: 0.02,
+  });
+  const darkCavityMat = new THREE.MeshStandardMaterial({
+    color: 0x2a0912,
+    roughness: 0.9,
+  });
+  const tongueMat = new THREE.MeshStandardMaterial({
+    color: 0xf43f5e,
+    roughness: 0.34,
+  });
+  const teethMat = new THREE.MeshStandardMaterial({
+    color: 0xfffdf9,
+    roughness: 0.22,
+  });
+  const keratinMat = new THREE.MeshStandardMaterial({
+    color: archetype === 'parrot' ? 0xdc2626 : archetype === 'rooster' || archetype === 'hen' ? 0xf59e0b : 0xf5e6c8,
+    roughness: 0.32,
+    metalness: 0.05,
+  });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xfbbf24,
+    roughness: 0.2,
+    metalness: 0.88,
+  });
+  const noseDarkMat = new THREE.MeshPhysicalMaterial({
+    color: 0x18181b,
+    roughness: 0.14,
+    clearcoat: 0.9,
+  });
+  const blushMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(config.cheekColor),
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false,
+  });
+
+  const pupilStyle: 'round' | 'cat' | 'goat' | 'bird' =
+    archetype === 'cat' || archetype === 'lion'
+      ? 'cat'
+      : archetype === 'goat'
+        ? 'goat'
+        : isBird
+          ? 'bird'
+          : 'round';
+  const irisTex = createAnimalIrisTexture(config.eyeColor, pupilStyle);
+  const irisMat = new THREE.MeshStandardMaterial({
+    map: irisTex,
+    roughness: 0.14,
+    metalness: 0.04,
+  });
+
+  disposables.push(
+    coatTex,
+    primaryMat,
+    bellyMat,
+    accentMat,
+    detailMat,
+    pinkMat,
+    darkCavityMat,
+    tongueMat,
+    teethMat,
+    keratinMat,
+    goldMat,
+    noseDarkMat,
+    blushMat,
+    irisTex,
+    irisMat
+  );
+
+  // Main Body Hierarchy (grounded at y = 0, face centered around y = 1.44 to match camera framing)
+  const bodyPivot = new THREE.Group();
+  bodyPivot.position.set(0, 0.02, 0);
+  root.add(bodyPivot);
+
+  // ================= LEGS & FEET =================
+  const legMat = isBird ? keratinMat : archetype === 'cow' || archetype === 'goat' ? primaryMat : primaryMat;
+  const footMat =
+    archetype === 'cow' || archetype === 'goat'
+      ? noseDarkMat
+      : archetype === 'mouse'
+        ? pinkMat
+        : isBird
+          ? keratinMat
+          : primaryMat;
+
+  const legGeo = new THREE.CapsuleGeometry(isBird ? 0.048 : 0.095, isBird ? 0.24 : 0.22, 8, 12);
+  const footGeo = new THREE.SphereGeometry(isBird ? 0.08 : 0.115, 14, 12);
+  disposables.push(legGeo, footGeo);
+
+  [-1, 1].forEach((side) => {
+    const leg = new THREE.Mesh(legGeo, legMat);
+    leg.position.set(side * (isBird ? 0.16 : 0.19), 0.25, 0.02);
+    leg.castShadow = true;
+    bodyPivot.add(leg);
+
+    if (isBird) {
+      // Three-toed bird claws
+      const toeGeo = new THREE.CapsuleGeometry(0.022, 0.12, 4, 8);
+      disposables.push(toeGeo);
+      [-0.36, 0, 0.36].forEach((ang) => {
+        const toe = new THREE.Mesh(toeGeo, footMat);
+        toe.position.set(side * 0.16 + Math.sin(ang) * 0.06, 0.04, 0.08 + Math.cos(ang) * 0.05);
+        toe.rotation.set(Math.PI / 2, 0, -ang);
+        bodyPivot.add(toe);
+      });
+    } else {
+      const foot = new THREE.Mesh(footGeo, footMat);
+      foot.scale.set(1.05, 0.68, 1.38);
+      foot.position.set(side * 0.19, 0.08, 0.08);
+      foot.castShadow = true;
+      bodyPivot.add(foot);
+    }
+  });
+
+  // ================= TORSO / CHEST =================
+  const torsoGeo = new THREE.SphereGeometry(isBird ? 0.44 : archetype === 'elephant' ? 0.5 : 0.42, seg, seg);
+  const torso = new THREE.Mesh(torsoGeo, archetype === 'rooster' ? bellyMat : primaryMat);
+  torso.scale.set(
+    archetype === 'elephant' ? 1.12 : isFrog ? 1.1 : 1.0,
+    isBird ? 1.12 : 1.18,
+    isBird ? 1.15 : 0.96
+  );
+  torso.position.set(0, 0.72, 0);
+  torso.castShadow = true;
+  torso.receiveShadow = true;
+  bodyPivot.add(torso);
+  disposables.push(torsoGeo);
+
+  // Soft chest/belly patch
+  const bellyGeo = new THREE.SphereGeometry(0.32, 20, 16);
+  const belly = new THREE.Mesh(bellyGeo, bellyMat);
+  belly.scale.set(0.95, 1.08, 0.55);
+  belly.position.set(0, 0.69, 0.28);
+  bodyPivot.add(belly);
+  disposables.push(bellyGeo);
+
+  // Neck connector
+  const neckGeo = new THREE.CylinderGeometry(0.18, 0.24, 0.24, 18);
+  const neck = new THREE.Mesh(neckGeo, primaryMat);
+  neck.position.set(0, 1.12, 0.02);
+  bodyPivot.add(neck);
+  disposables.push(neckGeo);
+
+  // ================= SPECIES COLLARS / NECK DETAILS =================
+  let bellPivot: THREE.Group | null = null;
+
+  if (archetype === 'rooster') {
+    // Layered golden-crimson hackle neck feathers around rooster's neck
+    const hackleGeo = new THREE.ConeGeometry(0.09, 0.26, 8);
+    const hackleMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.62 });
+    disposables.push(hackleGeo, hackleMat);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const f = new THREE.Mesh(hackleGeo, hackleMat);
+      f.position.set(Math.sin(a) * 0.24, 1.05, Math.cos(a) * 0.22);
+      f.rotation.set(Math.cos(a) * 0.45 + Math.PI, 0, -Math.sin(a) * 0.45);
+      bodyPivot.add(f);
+    }
+  } else if (archetype === 'parrot') {
+    // Iconic Indian Ringneck rose & black collar (कंठी)
+    const ringGeo = new THREE.TorusGeometry(0.21, 0.036, 10, 24);
+    const ringRedMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.5 });
+    const ringBlkMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 });
+    disposables.push(ringGeo, ringRedMat, ringBlkMat);
+    const r1 = new THREE.Mesh(ringGeo, ringRedMat);
+    r1.rotation.x = Math.PI / 2;
+    r1.position.set(0, 1.08, 0.02);
+    const r2 = new THREE.Mesh(ringGeo, ringBlkMat);
+    r2.rotation.x = Math.PI / 2;
+    r2.scale.setScalar(1.04);
+    r2.position.set(0, 1.03, 0.02);
+    bodyPivot.add(r1, r2);
+  } else if (archetype === 'cat' || archetype === 'cow' || archetype === 'dog') {
+    // Collar strap + dangling metallic bell / tag
+    const strapGeo = new THREE.TorusGeometry(0.24, 0.04, 10, 24);
+    const strapMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+    disposables.push(strapGeo, strapMat);
+    const strap = new THREE.Mesh(strapGeo, strapMat);
+    strap.rotation.x = Math.PI / 2 + 0.14;
+    strap.position.set(0, 1.05, 0.04);
+    bodyPivot.add(strap);
+
+    bellPivot = new THREE.Group();
+    bellPivot.position.set(0, 0.99, 0.28);
+    if (archetype === 'cow') {
+      const bellGeo = new THREE.CylinderGeometry(0.055, 0.095, 0.14, 14);
+      const clapperGeo = new THREE.SphereGeometry(0.032, 10, 10);
+      disposables.push(bellGeo, clapperGeo);
+      const bell = new THREE.Mesh(bellGeo, goldMat);
+      bell.position.y = -0.07;
+      const clapper = new THREE.Mesh(clapperGeo, noseDarkMat);
+      clapper.position.y = -0.14;
+      bellPivot.add(bell, clapper);
+    } else if (archetype === 'cat') {
+      const bellGeo = new THREE.SphereGeometry(0.062, 14, 12);
+      disposables.push(bellGeo);
+      const bell = new THREE.Mesh(bellGeo, goldMat);
+      bell.position.y = -0.05;
+      bellPivot.add(bell);
+    } else {
+      // Dog bandana triangle + gold bone tag
+      const bandanaGeo = new THREE.ConeGeometry(0.18, 0.24, 3);
+      disposables.push(bandanaGeo);
+      const bandana = new THREE.Mesh(bandanaGeo, strapMat);
+      bandana.rotation.set(Math.PI, 0, 0);
+      bandana.position.set(0, -0.09, -0.01);
+      const tagGeo = new THREE.CapsuleGeometry(0.025, 0.06, 6, 8);
+      disposables.push(tagGeo);
+      const tag = new THREE.Mesh(tagGeo, goldMat);
+      tag.rotation.z = Math.PI / 2;
+      tag.position.set(0, -0.04, 0.04);
+      bellPivot.add(bandana, tag);
+    }
+    bodyPivot.add(bellPivot);
+  }
+
+  // ================= WINGS OR ARMS =================
+  const leftLimbPivot = new THREE.Group();
+  const rightLimbPivot = new THREE.Group();
+  leftLimbPivot.position.set(-0.42, 0.88, 0.02);
+  rightLimbPivot.position.set(0.42, 0.88, 0.02);
+  bodyPivot.add(leftLimbPivot, rightLimbPivot);
+
+  if (isBird) {
+    // Layered sculpted cartoon bird wings
+    const wingGeo = new THREE.SphereGeometry(0.24, 16, 14);
+    const featherTipGeo = new THREE.CapsuleGeometry(0.045, 0.16, 6, 10);
+    const wingSecondaryMat =
+      archetype === 'parrot'
+        ? new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.55 })
+        : accentMat;
+    disposables.push(wingGeo, featherTipGeo);
+    if (archetype === 'parrot') disposables.push(wingSecondaryMat);
+
+    [-1, 1].forEach((side) => {
+      const pivot = side === -1 ? leftLimbPivot : rightLimbPivot;
+      const wing = new THREE.Mesh(wingGeo, archetype === 'rooster' ? detailMat : primaryMat);
+      wing.scale.set(0.45, 1.25, 0.92);
+      wing.position.set(side * 0.08, -0.14, -0.02);
+      wing.rotation.z = side * 0.22;
+      wing.castShadow = true;
+      pivot.add(wing);
+
+      for (let i = 0; i < 3; i++) {
+        const tip = new THREE.Mesh(featherTipGeo, i === 1 ? wingSecondaryMat : accentMat);
+        tip.position.set(side * (0.1 + i * 0.02), -0.34 - i * 0.02, -0.08 + i * 0.07);
+        tip.rotation.z = side * (0.28 + i * 0.08);
+        pivot.add(tip);
+      }
+    });
+  } else {
+    // Expressive cartoon animal arms / front paws
+    const armGeo = new THREE.CapsuleGeometry(archetype === 'elephant' ? 0.11 : 0.085, 0.28, 8, 12);
+    const pawGeo = new THREE.SphereGeometry(archetype === 'elephant' ? 0.12 : 0.095, 14, 12);
+    disposables.push(armGeo, pawGeo);
+
+    [-1, 1].forEach((side) => {
+      const pivot = side === -1 ? leftLimbPivot : rightLimbPivot;
+      const arm = new THREE.Mesh(armGeo, primaryMat);
+      arm.position.set(side * 0.06, -0.18, 0.06);
+      arm.rotation.z = side * 0.24;
+      arm.castShadow = true;
+      pivot.add(arm);
+
+      const paw = new THREE.Mesh(pawGeo, footMat);
+      paw.position.set(side * 0.12, -0.36, 0.12);
+      pivot.add(paw);
+
+      if (isFrog) {
+        // Cute webbed frog fingers
+        const fingerGeo = new THREE.CapsuleGeometry(0.022, 0.08, 4, 8);
+        disposables.push(fingerGeo);
+        [-0.4, 0, 0.4].forEach((ang) => {
+          const finger = new THREE.Mesh(fingerGeo, accentMat);
+          finger.position.set(side * 0.12 + Math.sin(ang) * 0.06, -0.43, 0.16);
+          finger.rotation.z = ang;
+          pivot.add(finger);
+        });
+      }
+    });
+  }
+
+  // ================= TAIL =================
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.56, -0.42);
+  bodyPivot.add(tailPivot);
+
+  if (archetype === 'rooster') {
+    // Iconic arching iridescent rooster sickle tail feathers!
+    const plumeColors = [0x047857, 0x065f46, 0xd97706, 0xdc2626, 0x059669];
+    plumeColors.forEach((col, i) => {
+      const spread = (i - 2) * 0.22;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(spread * 0.6, 0.28 + (2 - Math.abs(i - 2)) * 0.08, -0.26),
+        new THREE.Vector3(spread * 1.1, 0.42 + (2 - Math.abs(i - 2)) * 0.1, -0.52),
+        new THREE.Vector3(spread * 1.25, 0.14, -0.68),
+      ]);
+      const geo = new THREE.TubeGeometry(curve, 14, 0.042, 8, false);
+      const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.22 });
+      disposables.push(geo, mat);
+      tailPivot.add(new THREE.Mesh(geo, mat));
+    });
+  } else if (archetype === 'hen' || archetype === 'parrot') {
+    const tailLen = archetype === 'parrot' ? 0.55 : 0.28;
+    const fGeo = new THREE.ConeGeometry(0.08, tailLen, 8);
+    disposables.push(fGeo);
+    [-0.28, 0, 0.28].forEach((ang, idx) => {
+      const f = new THREE.Mesh(fGeo, idx === 1 ? accentMat : primaryMat);
+      f.position.set(ang * 0.3, archetype === 'parrot' ? -0.14 : 0.14, -0.18);
+      f.rotation.set(archetype === 'parrot' ? -2.2 : -0.8, 0, ang);
+      tailPivot.add(f);
+    });
+  } else if (!isFrog) {
+    // Curved mammal tail
+    const tailCurve = new THREE.CatmullRomCurve3(
+      archetype === 'monkey' || archetype === 'cat' || archetype === 'mouse'
+        ? [
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(0.08, 0.18, -0.28),
+            new THREE.Vector3(0.24, 0.46, -0.32),
+            new THREE.Vector3(0.14, 0.58, -0.16),
+          ]
+        : [
+            new THREE.Vector3(0, 0, 0),
+            new THREE.Vector3(0, 0.08, -0.22),
+            new THREE.Vector3(0, -0.06, -0.34),
+          ]
+    );
+    const tRad = archetype === 'mouse' ? 0.022 : archetype === 'cat' ? 0.048 : 0.036;
+    const tailGeo = new THREE.TubeGeometry(tailCurve, 14, tRad, 8, false);
+    const tailMesh = new THREE.Mesh(tailGeo, archetype === 'mouse' ? pinkMat : primaryMat);
+    tailPivot.add(tailMesh);
+    disposables.push(tailGeo);
+
+    if (archetype === 'lion' || archetype === 'cow') {
+      const tuftGeo = new THREE.ConeGeometry(0.07, 0.16, 8);
+      disposables.push(tuftGeo);
+      const tuft = new THREE.Mesh(tuftGeo, detailMat);
+      tuft.position.set(0, -0.09, -0.36);
+      tuft.rotation.x = -Math.PI * 0.65;
+      tailPivot.add(tuft);
+    }
+  }
+
+  // ================= HEAD PIVOT (CENTERED AT y = 1.48) =================
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 1.48, 0.04);
+  bodyPivot.add(headPivot);
+
+  // Main head mesh (also exported as headMorphMesh for RigHandle compatibility)
+  const headGeo = new THREE.SphereGeometry(isFrog ? 0.48 : 0.46, seg, seg);
+  const headMesh = new THREE.Mesh(headGeo, primaryMat);
+  if (isFrog) {
+    headMesh.scale.set(1.22, 0.78, 1.05);
+  } else if (archetype === 'cow' || archetype === 'goat') {
+    headMesh.scale.set(0.95, 1.06, 1.05);
+  } else if (isBird) {
+    headMesh.scale.set(0.92, 0.98, 0.96);
+  } else if (archetype === 'mouse') {
+    headMesh.scale.set(0.94, 0.9, 1.08);
+  } else {
+    headMesh.scale.set(1.04, 0.98, 0.98);
+  }
+  headMesh.castShadow = true;
+  headMesh.receiveShadow = true;
+  headPivot.add(headMesh);
+  disposables.push(headGeo);
+
+  // Monkey tan heart-shaped face mask
+  if (archetype === 'monkey') {
+    const maskGeo = new THREE.SphereGeometry(0.32, 18, 16);
+    disposables.push(maskGeo);
+    [-1, 1].forEach((side) => {
+      const lobe = new THREE.Mesh(maskGeo, bellyMat);
+      lobe.scale.set(0.68, 0.68, 0.42);
+      lobe.position.set(side * 0.14, 0.07, 0.31);
+      headPivot.add(lobe);
+    });
+    const lowerMask = new THREE.Mesh(maskGeo, bellyMat);
+    lowerMask.scale.set(1.02, 0.76, 0.52);
+    lowerMask.position.set(0, -0.14, 0.31);
+    headPivot.add(lowerMask);
+  }
+
+  // Lion multi-layered majestic sculpted mane!
+  if (archetype === 'lion') {
+    const tuftGeo = new THREE.ConeGeometry(0.16, 0.36, 8);
+    const innerManeMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.78 });
+    disposables.push(tuftGeo, innerManeMat);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const tuft = new THREE.Mesh(tuftGeo, i % 2 === 0 ? detailMat : innerManeMat);
+      tuft.position.set(Math.cos(a) * 0.5, Math.sin(a) * 0.5, -0.06);
+      tuft.rotation.z = a - Math.PI / 2;
+      tuft.rotation.x = 0.25;
+      headPivot.add(tuft);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.18;
+      const tuft = new THREE.Mesh(tuftGeo, innerManeMat);
+      tuft.scale.setScalar(0.84);
+      tuft.position.set(Math.cos(a) * 0.44, Math.sin(a) * 0.44, 0.08);
+      tuft.rotation.z = a - Math.PI / 2;
+      tuft.rotation.x = 0.35;
+      headPivot.add(tuft);
+    }
+  }
+
+  // ================= EYES & EYEBROWS =================
+  const hasLashes = archetype === 'hen' || archetype === 'cat' || archetype === 'cow' || archetype === 'elephant';
+  const eyeRadius = isFrog ? 0.155 : isBird ? 0.115 : 0.12;
+  const eyeX = isFrog ? 0.24 : isBird ? 0.19 : 0.2;
+  const eyeY = isFrog ? 0.36 : 0.11;
+  const eyeZ = isFrog ? 0.18 : 0.38;
+
+  // Frog perched eye domes on top of head!
+  if (isFrog) {
+    const turretGeo = new THREE.SphereGeometry(0.195, 18, 14);
+    disposables.push(turretGeo);
+    [-1, 1].forEach((side) => {
+      const turret = new THREE.Mesh(turretGeo, primaryMat);
+      turret.position.set(side * eyeX, eyeY - 0.02, eyeZ - 0.04);
+      headPivot.add(turret);
+    });
+  }
+
+  const leftEye = createAnimalEye(eyeRadius, irisMat, primaryMat, disposables, hasLashes);
+  const rightEye = createAnimalEye(eyeRadius, irisMat, primaryMat, disposables, hasLashes);
+  leftEye.group.position.set(-eyeX, eyeY, eyeZ);
+  rightEye.group.position.set(eyeX, eyeY, eyeZ);
+  headPivot.add(leftEye.group, rightEye.group);
+
+  // Expressive sculpted 3D Eyebrows (critical for Funny, Sad, Angry, Shocked, Scared!)
+  const browGeo = new THREE.CapsuleGeometry(0.026, 0.15, 6, 10);
+  browGeo.rotateZ(Math.PI / 2);
+  const browMat = new THREE.MeshStandardMaterial({
+    color: archetype === 'cow' || archetype === 'goat' || archetype === 'mouse' ? 0x1e293b : new THREE.Color(config.hairColor),
+    roughness: 0.6,
+  });
+  disposables.push(browGeo, browMat);
+
+  const leftBrow = new THREE.Mesh(browGeo, browMat);
+  const rightBrow = new THREE.Mesh(browGeo, browMat);
+  const browBaseY = eyeY + eyeRadius + 0.065;
+  leftBrow.position.set(-eyeX, browBaseY, eyeZ + 0.08);
+  rightBrow.position.set(eyeX, browBaseY, eyeZ + 0.08);
+  headPivot.add(leftBrow, rightBrow);
+
+  // Cheek Blush Discs
+  const blushGeo = new THREE.CircleGeometry(0.095, 18);
+  disposables.push(blushGeo);
+  const leftBlush = new THREE.Mesh(blushGeo, blushMat);
+  const rightBlush = new THREE.Mesh(blushGeo, blushMat);
+  leftBlush.position.set(-0.31, -0.05, 0.37);
+  leftBlush.rotation.y = -0.5;
+  rightBlush.position.set(0.31, -0.05, 0.37);
+  rightBlush.rotation.y = 0.5;
+  headPivot.add(leftBlush, rightBlush);
+
+  // ================= EARS, HORNS, COMBS & SPECIAL HEAD FEATURES =================
+  let leftEarPivot: THREE.Group | null = null;
+  let rightEarPivot: THREE.Group | null = null;
+  let combPivot: THREE.Group | null = null;
+  let wattlePivot: THREE.Group | null = null;
+  let beardPivot: THREE.Group | null = null;
+  let leftWhiskerPivot: THREE.Group | null = null;
+  let rightWhiskerPivot: THREE.Group | null = null;
+  let trunkSegments: THREE.Group[] = [];
+  let throatSac: THREE.Mesh | null = null;
+
+  if (archetype === 'rooster' || archetype === 'hen') {
+    // Multi-lobe red comb on top of head
+    combPivot = new THREE.Group();
+    combPivot.position.set(0, 0.42, 0.06);
+    const combMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.38 });
+    const lobeGeo = new THREE.SphereGeometry(archetype === 'rooster' ? 0.1 : 0.07, 14, 12);
+    disposables.push(combMat, lobeGeo);
+    const lobes = archetype === 'rooster' ? 4 : 3;
+    for (let i = 0; i < lobes; i++) {
+      const lobe = new THREE.Mesh(lobeGeo, combMat);
+      lobe.scale.set(0.45, 1.35 - Math.abs(i - 1.2) * 0.18, 0.85);
+      lobe.position.set(0, 0.08 + (i === 1 ? 0.05 : 0), 0.14 - i * 0.12);
+      combPivot.add(lobe);
+    }
+    headPivot.add(combPivot);
+
+    // Hanging red wattle under the beak
+    wattlePivot = new THREE.Group();
+    wattlePivot.position.set(0, -0.22, 0.45);
+    const watGeo = new THREE.SphereGeometry(archetype === 'rooster' ? 0.075 : 0.048, 12, 10);
+    disposables.push(watGeo);
+    [-1, 1].forEach((side) => {
+      const w = new THREE.Mesh(watGeo, combMat);
+      w.scale.set(0.65, 1.35, 0.7);
+      w.position.set(side * 0.055, -0.07, 0);
+      wattlePivot!.add(w);
+    });
+    headPivot.add(wattlePivot);
+  } else if (archetype === 'parrot') {
+    // Cheerful parrot head crest feathers
+    combPivot = new THREE.Group();
+    combPivot.position.set(0, 0.43, 0.02);
+    const crestGeo = new THREE.ConeGeometry(0.04, 0.16, 7);
+    disposables.push(crestGeo);
+    [-0.18, 0, 0.18].forEach((ang, i) => {
+      const c = new THREE.Mesh(crestGeo, i === 1 ? accentMat : primaryMat);
+      c.position.set(0, 0.06, 0.08 - i * 0.06);
+      c.rotation.x = -0.45 - i * 0.18;
+      c.rotation.z = ang;
+      combPivot!.add(c);
+    });
+    headPivot.add(combPivot);
+  }
+
+  // Ears for Mammals
+  if (!isBird && !isFrog) {
+    leftEarPivot = new THREE.Group();
+    rightEarPivot = new THREE.Group();
+
+    if (archetype === 'cat' || archetype === 'lion') {
+      const earH = archetype === 'cat' ? 0.3 : 0.2;
+      const earR = archetype === 'cat' ? 0.15 : 0.13;
+      const outerGeo = new THREE.ConeGeometry(earR, earH, 10);
+      const innerGeo = new THREE.ConeGeometry(earR * 0.62, earH * 0.65, 8);
+      disposables.push(outerGeo, innerGeo);
+
+      leftEarPivot.position.set(-0.27, 0.34, 0.04);
+      rightEarPivot.position.set(0.27, 0.34, 0.04);
+      [-1, 1].forEach((side) => {
+        const p = side === -1 ? leftEarPivot! : rightEarPivot!;
+        const outer = new THREE.Mesh(outerGeo, primaryMat);
+        outer.position.y = earH * 0.42;
+        outer.rotation.z = -side * 0.25;
+        const inner = new THREE.Mesh(innerGeo, pinkMat);
+        inner.position.set(0, earH * 0.38, 0.045);
+        inner.rotation.z = -side * 0.25;
+        p.add(outer, inner);
+      });
+    } else if (archetype === 'mouse' || archetype === 'monkey') {
+      const earR = archetype === 'mouse' ? 0.28 : 0.18;
+      const outerGeo = new THREE.SphereGeometry(earR, 20, 16);
+      const innerGeo = new THREE.SphereGeometry(earR * 0.72, 16, 12);
+      disposables.push(outerGeo, innerGeo);
+
+      leftEarPivot.position.set(archetype === 'mouse' ? -0.36 : -0.44, archetype === 'mouse' ? 0.32 : 0.08, 0.02);
+      rightEarPivot.position.set(archetype === 'mouse' ? 0.36 : 0.44, archetype === 'mouse' ? 0.32 : 0.08, 0.02);
+      [-1, 1].forEach((side) => {
+        const p = side === -1 ? leftEarPivot! : rightEarPivot!;
+        const outer = new THREE.Mesh(outerGeo, primaryMat);
+        outer.scale.set(1, 1, 0.28);
+        const inner = new THREE.Mesh(innerGeo, archetype === 'mouse' ? pinkMat : bellyMat);
+        inner.scale.set(1, 1, 0.22);
+        inner.position.z = 0.04;
+        p.add(outer, inner);
+      });
+    } else if (archetype === 'elephant') {
+      // Giant flapping elephant fan ears!
+      const fanGeo = new THREE.SphereGeometry(0.46, 20, 16);
+      const innerFanGeo = new THREE.SphereGeometry(0.35, 16, 12);
+      disposables.push(fanGeo, innerFanGeo);
+
+      leftEarPivot.position.set(-0.38, 0.08, -0.05);
+      rightEarPivot.position.set(0.38, 0.08, -0.05);
+      [-1, 1].forEach((side) => {
+        const p = side === -1 ? leftEarPivot! : rightEarPivot!;
+        const outer = new THREE.Mesh(fanGeo, primaryMat);
+        outer.scale.set(0.95, 1.15, 0.18);
+        outer.position.set(side * 0.3, -0.06, 0);
+        const inner = new THREE.Mesh(innerFanGeo, pinkMat);
+        inner.scale.set(0.88, 1.05, 0.14);
+        inner.position.set(side * 0.3, -0.06, 0.045);
+        p.add(outer, inner);
+      });
+    } else {
+      // Floppy ears for Cow, Goat, and Dog!
+      const earLen = archetype === 'dog' ? 0.36 : 0.26;
+      const earGeo = new THREE.CapsuleGeometry(archetype === 'dog' ? 0.1 : 0.075, earLen, 8, 12);
+      const innerGeo = new THREE.CapsuleGeometry(0.05, earLen * 0.72, 6, 8);
+      disposables.push(earGeo, innerGeo);
+
+      leftEarPivot.position.set(-0.39, 0.2, 0.02);
+      rightEarPivot.position.set(0.39, 0.2, 0.02);
+      [-1, 1].forEach((side) => {
+        const p = side === -1 ? leftEarPivot! : rightEarPivot!;
+        const outer = new THREE.Mesh(earGeo, archetype === 'dog' ? detailMat : primaryMat);
+        outer.scale.set(0.7, 1, 0.48);
+        outer.position.set(side * 0.08, -earLen * 0.45, 0);
+        outer.rotation.z = side * (archetype === 'dog' ? 0.18 : 0.78);
+        p.add(outer);
+
+        if (archetype !== 'dog') {
+          const inner = new THREE.Mesh(innerGeo, pinkMat);
+          inner.scale.set(0.65, 1, 0.35);
+          inner.position.set(side * 0.08, -earLen * 0.45, 0.032);
+          inner.rotation.z = side * 0.78;
+          p.add(inner);
+        }
+      });
+    }
+    headPivot.add(leftEarPivot, rightEarPivot);
+  }
+
+  // Curved Horns for Cow & Goat
+  if (archetype === 'cow' || archetype === 'goat') {
+    [-1, 1].forEach((side) => {
+      const hornCurve = new THREE.CatmullRomCurve3(
+        archetype === 'goat'
+          ? [
+              new THREE.Vector3(side * 0.14, 0.39, 0.04),
+              new THREE.Vector3(side * 0.24, 0.58, -0.06),
+              new THREE.Vector3(side * 0.28, 0.66, -0.22),
+            ]
+          : [
+              new THREE.Vector3(side * 0.22, 0.36, 0.04),
+              new THREE.Vector3(side * 0.38, 0.48, 0.06),
+              new THREE.Vector3(side * 0.36, 0.62, 0.12),
+            ]
+      );
+      const hornGeo = new THREE.TubeGeometry(hornCurve, 12, 0.046, 8, false);
+      disposables.push(hornGeo);
+      headPivot.add(new THREE.Mesh(hornGeo, keratinMat));
+    });
+  }
+
+  // Whiskers for Cat, Mouse, Lion
+  if (archetype === 'cat' || archetype === 'mouse' || archetype === 'lion') {
+    const wGeo = new THREE.CylinderGeometry(0.006, 0.003, 0.32, 6);
+    wGeo.rotateZ(Math.PI / 2);
+    const wMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+    disposables.push(wGeo, wMat);
+    leftWhiskerPivot = new THREE.Group();
+    rightWhiskerPivot = new THREE.Group();
+    leftWhiskerPivot.position.set(-0.22, -0.09, 0.44);
+    rightWhiskerPivot.position.set(0.22, -0.09, 0.44);
+    [-1, 1].forEach((side) => {
+      const p = side === -1 ? leftWhiskerPivot! : rightWhiskerPivot!;
+      [-0.22, 0, 0.22].forEach((ang, idx) => {
+        const w = new THREE.Mesh(wGeo, wMat);
+        w.position.set(side * 0.15, (idx - 1) * 0.032, 0);
+        w.rotation.z = side * ang;
+        w.rotation.y = -side * 0.22;
+        p.add(w);
+      });
+    });
+    headPivot.add(leftWhiskerPivot, rightWhiskerPivot);
+  }
+
+  // Elephant Articulated 4-Segment Curling Trunk + Ivory Tusks!
+  if (archetype === 'elephant') {
+    const tuskGeo = new THREE.ConeGeometry(0.042, 0.24, 10);
+    disposables.push(tuskGeo);
+    [-1, 1].forEach((side) => {
+      const tusk = new THREE.Mesh(tuskGeo, teethMat);
+      tusk.position.set(side * 0.18, -0.14, 0.45);
+      tusk.rotation.set(1.25, 0, -side * 0.28);
+      headPivot.add(tusk);
+    });
+
+    let parentTrunk: THREE.Object3D = headPivot;
+    const segRadii = [0.115, 0.095, 0.078, 0.062];
+    for (let i = 0; i < 4; i++) {
+      const segPivot = new THREE.Group();
+      if (i === 0) {
+        segPivot.position.set(0, -0.02, 0.44);
+      } else {
+        segPivot.position.set(0, -0.13, 0.03);
+      }
+      const segGeo = new THREE.CapsuleGeometry(segRadii[i], 0.1, 6, 12);
+      disposables.push(segGeo);
+      const segMesh = new THREE.Mesh(segGeo, primaryMat);
+      segMesh.position.y = -0.06;
+      segPivot.add(segMesh);
+      parentTrunk.add(segPivot);
+      trunkSegments.push(segPivot);
+      parentTrunk = segPivot;
+    }
+  }
+
+  // Frog Inflating Vocal Throat Sac!
+  if (isFrog) {
+    const sacGeo = new THREE.SphereGeometry(0.24, 18, 14);
+    const sacMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.35 });
+    disposables.push(sacGeo, sacMat);
+    throatSac = new THREE.Mesh(sacGeo, sacMat);
+    throatSac.position.set(0, -0.34, 0.28);
+    throatSac.scale.set(1.1, 0.65, 0.72);
+    headPivot.add(throatSac);
+  }
+
+  // ================= ARTICULATED TALKING MOUTH / BEAK / SNOUT =================
+  const mouthAnchor = new THREE.Group();
+  mouthAnchor.position.set(0, isBird ? -0.07 : isFrog ? -0.12 : -0.13, isBird ? 0.44 : 0.42);
+  headPivot.add(mouthAnchor);
+
+  let upperBeakPivot: THREE.Group | null = null;
+  let lowerBeakPivot: THREE.Group | null = null;
+  let upperLipGroup: THREE.Group | null = null;
+  let lowerJawPivot: THREE.Group | null = null;
+  let mouthCavity: THREE.Mesh;
+  let tongueMesh: THREE.Mesh;
+  let upperTeethMesh: THREE.Mesh | null = null;
+
+  if (isBird) {
+    // Articulated Upper & Lower 3D Bird Beaks!
+    upperBeakPivot = new THREE.Group();
+    lowerBeakPivot = new THREE.Group();
+
+    const beakLen = archetype === 'parrot' ? 0.28 : 0.25;
+    const upperBeakGeo = new THREE.ConeGeometry(archetype === 'parrot' ? 0.135 : 0.11, beakLen, 12);
+    upperBeakGeo.rotateX(Math.PI / 2);
+    const upperBeak = new THREE.Mesh(upperBeakGeo, keratinMat);
+    upperBeak.position.set(0, 0.04, beakLen * 0.45);
+    upperBeak.scale.set(1.0, 0.78, 1.0);
+    upperBeakPivot.add(upperBeak);
+
+    if (archetype === 'parrot') {
+      // Iconic curved hooked parrot tip!
+      const hookGeo = new THREE.ConeGeometry(0.068, 0.15, 10);
+      hookGeo.rotateX(Math.PI * 0.92);
+      disposables.push(hookGeo);
+      const hook = new THREE.Mesh(hookGeo, keratinMat);
+      hook.position.set(0, -0.025, beakLen * 0.88);
+      upperBeakPivot.add(hook);
+    }
+
+    const lowerBeakGeo = new THREE.ConeGeometry(0.088, beakLen * 0.78, 10);
+    lowerBeakGeo.rotateX(Math.PI / 2);
+    const lowerBeakMat = archetype === 'parrot' ? noseDarkMat : keratinMat;
+    const lowerBeak = new THREE.Mesh(lowerBeakGeo, lowerBeakMat);
+    lowerBeak.position.set(0, -0.032, beakLen * 0.34);
+    lowerBeak.scale.set(0.95, 0.62, 1.0);
+    lowerBeakPivot.add(lowerBeak);
+
+    const cavGeo = new THREE.SphereGeometry(0.085, 12, 10);
+    mouthCavity = new THREE.Mesh(cavGeo, darkCavityMat);
+    mouthCavity.position.set(0, 0, 0.03);
+
+    const tGeo = new THREE.SphereGeometry(0.052, 10, 8);
+    tongueMesh = new THREE.Mesh(tGeo, tongueMat);
+    tongueMesh.scale.set(0.85, 0.45, 1.35);
+    tongueMesh.position.set(0, -0.02, 0.08);
+
+    mouthAnchor.add(upperBeakPivot, lowerBeakPivot, mouthCavity, tongueMesh);
+    disposables.push(upperBeakGeo, lowerBeakGeo, cavGeo, tGeo);
+  } else {
+    // Mammal & Frog Snout + Articulated Talking Jaw + Teeth + Tongue
+    upperLipGroup = new THREE.Group();
+    lowerJawPivot = new THREE.Group();
+
+    if (archetype === 'cow') {
+      // Iconic plush wide pink cow muzzle with nostrils
+      const muzGeo = new THREE.SphereGeometry(0.24, 18, 14);
+      disposables.push(muzGeo);
+      const muz = new THREE.Mesh(muzGeo, pinkMat);
+      muz.scale.set(1.25, 0.74, 0.72);
+      muz.position.set(0, 0.04, 0.05);
+      upperLipGroup.add(muz);
+
+      const nosGeo = new THREE.SphereGeometry(0.034, 10, 8);
+      disposables.push(nosGeo);
+      [-1, 1].forEach((s) => {
+        const n = new THREE.Mesh(nosGeo, darkCavityMat);
+        n.scale.set(1.2, 0.7, 0.6);
+        n.position.set(s * 0.11, 0.08, 0.21);
+        upperLipGroup!.add(n);
+      });
+    } else if (!isFrog && archetype !== 'elephant') {
+      // Sculpted snout bridge + adorable button/feline nose
+      const snoutGeo = new THREE.SphereGeometry(archetype === 'mouse' ? 0.14 : 0.17, 16, 12);
+      disposables.push(snoutGeo);
+      const snout = new THREE.Mesh(
+        snoutGeo,
+        archetype === 'cat' || archetype === 'dog' || archetype === 'lion' || archetype === 'monkey'
+          ? bellyMat
+          : primaryMat
+      );
+      snout.scale.set(1.18, 0.72, archetype === 'mouse' ? 1.25 : 0.85);
+      snout.position.set(0, 0.04, 0.04);
+      upperLipGroup.add(snout);
+
+      const noseGeo = new THREE.SphereGeometry(archetype === 'dog' || archetype === 'lion' ? 0.062 : 0.048, 12, 10);
+      disposables.push(noseGeo);
+      const nose = new THREE.Mesh(
+        noseGeo,
+        archetype === 'mouse' || archetype === 'cat' || archetype === 'goat' ? pinkMat : noseDarkMat
+      );
+      nose.scale.set(1.22, 0.82, 0.85);
+      nose.position.set(0, 0.09, archetype === 'mouse' ? 0.2 : 0.17);
+      upperLipGroup.add(nose);
+    }
+
+    // Wide sculpted upper lip rim
+    const lipWidth = isFrog ? 0.34 : archetype === 'cow' ? 0.2 : 0.16;
+    const lipGeo = new THREE.TorusGeometry(lipWidth, 0.026, 8, 18, Math.PI);
+    const lipMat = isFrog ? accentMat : archetype === 'cow' ? pinkMat : detailMat;
+    disposables.push(lipGeo);
+    const upperRim = new THREE.Mesh(lipGeo, lipMat);
+    upperRim.rotation.z = Math.PI;
+    upperRim.position.set(0, 0.01, 0.09);
+    upperLipGroup.add(upperRim);
+
+    // Lower jaw / chin
+    const jawGeo = new THREE.SphereGeometry(isFrog ? 0.24 : 0.15, 16, 12);
+    disposables.push(jawGeo);
+    const jaw = new THREE.Mesh(jawGeo, archetype === 'cow' ? pinkMat : isFrog ? bellyMat : bellyMat);
+    jaw.scale.set(isFrog ? 1.45 : 1.15, 0.56, 0.75);
+    jaw.position.set(0, -0.055, 0.04);
+    lowerJawPivot.add(jaw);
+
+    // Goat's bouncy chin goatee beard attached directly to lower jaw!
+    if (archetype === 'goat') {
+      beardPivot = new THREE.Group();
+      beardPivot.position.set(0, -0.1, 0.09);
+      const beardGeo = new THREE.ConeGeometry(0.085, 0.22, 9);
+      disposables.push(beardGeo);
+      const beard = new THREE.Mesh(beardGeo, detailMat);
+      beard.rotation.x = Math.PI;
+      beard.position.y = -0.08;
+      beardPivot.add(beard);
+      lowerJawPivot.add(beardPivot);
+    }
+
+    // Mouse's iconic front buck teeth or mammal upper teeth
+    const teethGeo =
+      archetype === 'mouse'
+        ? new THREE.BoxGeometry(0.095, 0.075, 0.028)
+        : new THREE.BoxGeometry(lipWidth * 1.15, 0.042, 0.025);
+    disposables.push(teethGeo);
+    upperTeethMesh = new THREE.Mesh(teethGeo, teethMat);
+    upperTeethMesh.position.set(0, -0.012, 0.1);
+    upperLipGroup.add(upperTeethMesh);
+
+    // Mouth dark cavity & expressive tongue
+    const cavGeo = new THREE.SphereGeometry(isFrog ? 0.22 : 0.13, 14, 12);
+    mouthCavity = new THREE.Mesh(cavGeo, darkCavityMat);
+    mouthCavity.scale.set(1.25, 0.75, 0.55);
+    mouthCavity.position.set(0, -0.02, 0.03);
+
+    const tGeo = new THREE.SphereGeometry(isFrog ? 0.12 : 0.075, 12, 10);
+    tongueMesh = new THREE.Mesh(tGeo, tongueMat);
+    tongueMesh.scale.set(1.05, 0.45, 1.35);
+    tongueMesh.position.set(0, -0.05, 0.09);
+
+    mouthAnchor.add(upperLipGroup, lowerJawPivot, mouthCavity, tongueMesh);
+    disposables.push(cavGeo, tGeo);
+  }
+
+  // ================= UNIVERSAL 10-REACTION 3D VFX =================
+  const vfx = createUniversalReactionVfx(headPivot, disposables, {
+    eyeOffsetX: eyeX,
+    eyeY: eyeY - 0.05,
+    faceZ: eyeZ + 0.1,
+    orbitRadius: archetype === 'lion' || archetype === 'elephant' ? 0.88 : 0.74,
+    veinPos: [0.22, eyeY + 0.2, eyeZ + 0.06],
+  });
+
+  // Idle breathing clip via AnimationMixer
+  const breathTrack = new THREE.VectorKeyframeTrack(
+    '.scale',
+    [0, 1.5, 3.0],
+    [1, 1, 1, 1.022, 0.988, 1.022, 1, 1, 1]
+  );
+  const breathClip = new THREE.AnimationClip('AnimalBreath', 3.0, [breathTrack]);
+  const mixer = new THREE.AnimationMixer(torso);
+  mixer.clipAction(breathClip).play();
+
+  // Persistent animation state (zero allocations in update loop)
+  let smoothedEnergy = 0;
+  let smoothedOpen = 0;
+  let smoothedWide = 0;
+  let smoothedPucker = 0;
+  let shockRecoil = 0;
+
+  function update(state: TalkingAnimationState, dt: number) {
+    const safeDt = Math.min(0.08, Math.max(0.001, dt));
+    const t = state.timeSec;
+    const isSpeaking = state.isSpeaking;
+    const v = state.visemes || ZERO_VISEMES;
+    const reaction: ReactionType = state.reaction ?? defaultReaction;
+
+    mixer.update(safeDt);
+
+    // Smooth energy & viseme interpolation
+    const targetEnergy = isSpeaking ? Math.min(1, state.energy * 1.35) : 0;
+    smoothedEnergy = THREE.MathUtils.damp(smoothedEnergy, targetEnergy, 14, safeDt);
+
+    const vAA = v.AA ?? 0;
+    const vEE = v.EE ?? 0;
+    const vIH = v.IH ?? 0;
+    const vOH = v.OH ?? 0;
+    const vOU = v.OU ?? 0;
+    const vFV = v.FV ?? 0;
+    const vMBP = v.MBP ?? 0;
+
+    // Reaction-driven extra jaw energy (laughing, crying, shocked, sleepy yawn!)
+    const reactionJawBonus =
+      reaction === 'laughing'
+        ? 0.42 + Math.abs(Math.sin(t * 9.5)) * 0.32
+        : reaction === 'shocked'
+          ? 0.48
+          : reaction === 'crying'
+            ? 0.28 + Math.abs(Math.sin(t * 7.5)) * 0.2
+            : reaction === 'sleepy'
+              ? Math.max(0, Math.sin(t * 1.1) - 0.55) * 0.9
+              : 0;
+
+    const rawOpen = Math.min(
+      1,
+      Math.max(
+        vAA * 1.0 + vOH * 0.78 + vIH * 0.48 + vEE * 0.34 + vOU * 0.4 - vMBP * 0.65,
+        isSpeaking ? 0 : reactionJawBonus
+      )
+    );
+    const rawWide = Math.min(1, vEE * 0.95 + vIH * 0.45 + (reaction === 'funny' || reaction === 'laughing' || reaction === 'party' ? 0.35 : 0));
+    const rawPucker = Math.min(1, vOU * 0.95 + vOH * 0.55);
+
+    smoothedOpen = THREE.MathUtils.damp(smoothedOpen, rawOpen, 22, safeDt);
+    smoothedWide = THREE.MathUtils.damp(smoothedWide, rawWide, 18, safeDt);
+    smoothedPucker = THREE.MathUtils.damp(smoothedPucker, rawPucker, 18, safeDt);
+
+    if (state.onsetStrength > 0.32 && (reaction === 'shocked' || reaction === 'scared')) {
+      shockRecoil = Math.min(1, shockRecoil + state.onsetStrength * 0.9);
+    } else if (reaction === 'shocked' && !isSpeaking) {
+      shockRecoil = THREE.MathUtils.damp(shockRecoil, 0.35 + Math.abs(Math.sin(t * 4.5)) * 0.2, 6, safeDt);
+    } else {
+      shockRecoil = THREE.MathUtils.damp(shockRecoil, 0, 7, safeDt);
+    }
+
+    // 1. Drive Articulated Beak or Mammal/Frog Mouth
+    if (isBird && upperBeakPivot && lowerBeakPivot) {
+      upperBeakPivot.rotation.x = -smoothedOpen * 0.24;
+      lowerBeakPivot.rotation.x = smoothedOpen * 0.62 + (reaction === 'crying' ? Math.sin(t * 18) * 0.06 : 0);
+      mouthAnchor.scale.set(1 + smoothedWide * 0.16 - smoothedPucker * 0.12, 1, 1);
+      mouthCavity.visible = smoothedOpen > 0.06;
+      mouthCavity.scale.setScalar(0.55 + smoothedOpen * 0.65);
+      tongueMesh.visible = smoothedOpen > 0.14;
+      tongueMesh.position.y = -0.02 - smoothedOpen * 0.03;
+    } else if (upperLipGroup && lowerJawPivot) {
+      const smileTilt =
+        reaction === 'funny' || reaction === 'laughing' || reaction === 'party' || reaction === 'love'
+          ? 0.22
+          : reaction === 'sad' || reaction === 'crying' || reaction === 'angry'
+            ? -0.2
+            : 0;
+      const cryQuiver = reaction === 'crying' || reaction === 'scared' ? Math.sin(t * 22) * 0.025 : 0;
+
+      upperLipGroup.position.y = smoothedOpen * 0.024 - vMBP * 0.01;
+      upperLipGroup.scale.set(1 + smoothedWide * 0.22 - smoothedPucker * 0.2, 1, 1 + smoothedPucker * 0.22);
+
+      lowerJawPivot.position.y = -smoothedOpen * (isFrog ? 0.16 : 0.12) + cryQuiver + vFV * 0.015;
+      lowerJawPivot.rotation.x = smoothedOpen * 0.42;
+      mouthAnchor.rotation.x = -smileTilt * 0.18;
+
+      mouthCavity.visible = smoothedOpen > 0.06;
+      mouthCavity.scale.set(1.1 + smoothedWide * 0.28 - smoothedPucker * 0.25, Math.max(0.14, smoothedOpen * 0.95), 0.52);
+      mouthCavity.position.y = -smoothedOpen * 0.045;
+
+      tongueMesh.visible = smoothedOpen > 0.16 || (archetype === 'dog' && (reaction === 'funny' || reaction === 'party'));
+      tongueMesh.position.y = -0.045 - smoothedOpen * 0.065;
+      tongueMesh.position.z = 0.09 + vAA * 0.035 + (archetype === 'dog' ? 0.04 : 0);
+
+      if (upperTeethMesh) {
+        upperTeethMesh.visible = archetype === 'mouse' || smoothedOpen > 0.12 || vFV > 0.2;
+      }
+    }
+
+    // Frog inflating vocal throat sac synced to speech & laughing!
+    if (throatSac) {
+      const inflate = 1 + smoothedEnergy * 0.52 + (reaction === 'laughing' || reaction === 'funny' ? Math.abs(Math.sin(t * 6)) * 0.24 : 0);
+      throatSac.scale.set(1.1 * inflate, 0.65 * inflate, 0.72 * (1 + smoothedEnergy * 0.7));
+    }
+
+    // Elephant multi-joint curling trunk animation per reaction!
+    if (trunkSegments.length > 0) {
+      const trunkLift =
+        reaction === 'party' || reaction === 'laughing' || reaction === 'funny'
+          ? -0.34 - Math.sin(t * 5.2) * 0.16 - smoothedEnergy * 0.18
+          : reaction === 'angry' || reaction === 'shocked'
+            ? -0.45 - smoothedEnergy * 0.22
+            : reaction === 'sad' || reaction === 'crying' || reaction === 'sleepy'
+              ? 0.24 + Math.sin(t * 1.4) * 0.05
+              : reaction === 'love'
+                ? -0.18 + Math.sin(t * 2.4) * 0.1
+                : -0.08 - smoothedEnergy * 0.15;
+      const trunkSway =
+        reaction === 'scared'
+          ? Math.sin(t * 20) * 0.08
+          : Math.sin(t * (reaction === 'party' ? 4.8 : 2.1)) * (0.14 + smoothedEnergy * 0.12);
+      trunkSegments.forEach((segPivot, idx) => {
+        segPivot.rotation.x = trunkLift * (0.65 + idx * 0.28);
+        segPivot.rotation.z = trunkSway * (0.55 + idx * 0.25);
+      });
+    }
+
+    // 2. Eyelids, Blinking, Pupils & Gaze for ALL 10 Reactions
+    const blinkCycle = t % 3.5;
+    const blinkAmount = blinkCycle > 3.34 ? Math.sin(((blinkCycle - 3.34) / 0.16) * Math.PI) : 0;
+
+    let upperLidBase = -0.86;
+    let lowerLidBase = 0.68;
+    let upperLidZ = 0;
+    let pupilScale = 1.0;
+
+    switch (reaction) {
+      case 'sad':
+        upperLidBase = -0.52;
+        lowerLidBase = 0.56;
+        upperLidZ = 0.26;
+        break;
+      case 'crying':
+        upperLidBase = -0.32 - Math.abs(Math.sin(t * 8)) * 0.1;
+        lowerLidBase = 0.32;
+        upperLidZ = 0.34;
+        break;
+      case 'funny':
+        upperLidBase = -0.9;
+        lowerLidBase = 0.45 - smoothedEnergy * 0.12;
+        break;
+      case 'laughing':
+        upperLidBase = -0.68;
+        lowerLidBase = 0.26 - Math.abs(Math.sin(t * 9)) * 0.08; // Happy laughing eye squint!
+        break;
+      case 'angry':
+        upperLidBase = -0.46 - smoothedEnergy * 0.1;
+        lowerLidBase = 0.48;
+        upperLidZ = -0.32;
+        pupilScale = 0.88;
+        break;
+      case 'love':
+        upperLidBase = -0.82;
+        lowerLidBase = 0.52;
+        pupilScale = 1.18;
+        break;
+      case 'shocked':
+        upperLidBase = -1.14;
+        lowerLidBase = 0.88;
+        pupilScale = 0.68 - shockRecoil * 0.12;
+        break;
+      case 'scared':
+        upperLidBase = -1.04;
+        lowerLidBase = 0.78;
+        upperLidZ = 0.22;
+        pupilScale = 0.74;
+        break;
+      case 'party':
+        upperLidBase = -0.88;
+        lowerLidBase = 0.42;
+        pupilScale = 1.08;
+        break;
+      case 'sleepy':
+        upperLidBase = -0.26 + Math.sin(t * 1.2) * 0.06;
+        lowerLidBase = 0.52;
+        break;
+    }
+
+    const closeUpper = THREE.MathUtils.lerp(upperLidBase, 0.04, blinkAmount);
+    const closeLower = THREE.MathUtils.lerp(lowerLidBase, 0.04, blinkAmount * 0.65);
+
+    leftEye.upperLid.rotation.x = closeUpper;
+    rightEye.upperLid.rotation.x = reaction === 'party' && Math.sin(t * 2.5) > 0.72 ? -0.1 : closeUpper; // Playful party wink!
+    leftEye.upperLid.rotation.z = upperLidZ;
+    rightEye.upperLid.rotation.z = -upperLidZ;
+    leftEye.lowerLid.rotation.x = closeLower;
+    rightEye.lowerLid.rotation.x = closeLower;
+
+    const gazeX =
+      reaction === 'scared'
+        ? Math.sin(t * 9.5) * 0.14
+        : reaction === 'shocked'
+          ? Math.sin(t * 16) * 0.03
+          : Math.sin(t * 1.0) * 0.06;
+    const gazeY =
+      reaction === 'sad' || reaction === 'crying' || reaction === 'sleepy'
+        ? -0.07
+        : Math.cos(t * 0.8) * 0.04;
+    leftEye.irisPivot.rotation.set(-gazeY, gazeX, 0);
+    rightEye.irisPivot.rotation.set(-gazeY, gazeX, 0);
+    leftEye.irisPivot.scale.setScalar(pupilScale);
+    rightEye.irisPivot.scale.setScalar(pupilScale);
+
+    // 3. Articulated Eyebrows for ALL 10 Reactions
+    const speechLift = smoothedEnergy * 0.045;
+    if (reaction === 'sad' || reaction === 'crying') {
+      leftBrow.position.y = browBaseY - 0.015 + Math.sin(t * 2.2) * 0.008;
+      rightBrow.position.y = browBaseY - 0.015 + Math.sin(t * 2.2) * 0.008;
+      leftBrow.rotation.z = 0.36 + (reaction === 'crying' ? 0.1 : 0);
+      rightBrow.rotation.z = -0.36 - (reaction === 'crying' ? 0.1 : 0);
+    } else if (reaction === 'funny' || reaction === 'party') {
+      const wiggle = Math.sin(t * 5.6) * (0.028 + smoothedEnergy * 0.03);
+      leftBrow.position.y = browBaseY + 0.015 + wiggle + speechLift;
+      rightBrow.position.y = browBaseY + 0.015 - wiggle + speechLift;
+      leftBrow.rotation.z = 0.12 + wiggle * 2.2;
+      rightBrow.rotation.z = -0.12 + wiggle * 2.2;
+    } else if (reaction === 'laughing') {
+      leftBrow.position.y = browBaseY + 0.035 + Math.abs(Math.sin(t * 8)) * 0.02;
+      rightBrow.position.y = browBaseY + 0.035 + Math.abs(Math.sin(t * 8)) * 0.02;
+      leftBrow.rotation.z = 0.2;
+      rightBrow.rotation.z = -0.2;
+    } else if (reaction === 'angry') {
+      leftBrow.position.y = browBaseY - 0.045 - smoothedEnergy * 0.025;
+      rightBrow.position.y = browBaseY - 0.045 - smoothedEnergy * 0.025;
+      leftBrow.rotation.z = -0.44 - smoothedEnergy * 0.12;
+      rightBrow.rotation.z = 0.44 + smoothedEnergy * 0.12;
+    } else if (reaction === 'shocked' || reaction === 'scared') {
+      leftBrow.position.y = browBaseY + 0.065 + shockRecoil * 0.045 + speechLift;
+      rightBrow.position.y = browBaseY + 0.065 + shockRecoil * 0.045 + speechLift;
+      leftBrow.rotation.z = reaction === 'scared' ? 0.34 : 0.18;
+      rightBrow.rotation.z = reaction === 'scared' ? -0.34 : -0.18;
+    } else if (reaction === 'sleepy') {
+      leftBrow.position.y = browBaseY - 0.025;
+      rightBrow.position.y = browBaseY - 0.025;
+      leftBrow.rotation.z = 0.1;
+      rightBrow.rotation.z = -0.1;
+    } else {
+      // Love
+      leftBrow.position.y = browBaseY + 0.012 + speechLift;
+      rightBrow.position.y = browBaseY + 0.012 + speechLift;
+      leftBrow.rotation.z = 0.14;
+      rightBrow.rotation.z = -0.14;
+    }
+
+    // Cheek Blush intensity
+    if (reaction === 'love') {
+      blushMat.opacity = 0.7 + Math.sin(t * 2.4) * 0.1;
+    } else if (reaction === 'angry') {
+      blushMat.opacity = 0.42 + smoothedEnergy * 0.45;
+    } else if (reaction === 'laughing' || reaction === 'funny' || reaction === 'party') {
+      blushMat.opacity = 0.46 + smoothedEnergy * 0.18;
+    } else {
+      blushMat.opacity = 0.22;
+    }
+
+    // 4. Head, Torso, Wings/Arms, Ears, Tail, Comb, Wattle & Bell Choreography for ALL 10 Reactions!
+    const talkBounce = smoothedEnergy;
+    let earDroop = 0;
+    let tailSpeed = 2.2;
+    let tailAmp = 0.16;
+
+    if (reaction === 'sad' || reaction === 'crying') {
+      const sob = reaction === 'crying' ? Math.sin(t * 11) * 0.045 : 0;
+      headPivot.rotation.set(0.18 + sob + talkBounce * 0.05, Math.sin(t * 0.7) * 0.09, -0.09 + Math.sin(t * 1.0) * 0.05);
+      bodyPivot.rotation.set(0.08, 0, sob * 0.5);
+      bodyPivot.position.y = 0.02 + Math.sin(t * 1.4) * 0.012;
+      leftLimbPivot.rotation.set(0.2, 0, 0.18);
+      rightLimbPivot.rotation.set(0.2, 0, -0.18);
+      earDroop = reaction === 'crying' ? 0.46 : 0.34;
+      tailSpeed = 0.9;
+      tailAmp = 0.05;
+    } else if (reaction === 'laughing') {
+      const bob = Math.sin(t * 11.5);
+      headPivot.rotation.set(-0.16 + bob * 0.14, Math.sin(t * 3.0) * 0.14, Math.cos(t * 4.2) * 0.1);
+      bodyPivot.rotation.set(-0.08 + bob * 0.05, 0, Math.sin(t * 3.8) * 0.06);
+      bodyPivot.position.y = 0.02 + Math.abs(bob) * (0.06 + talkBounce * 0.05);
+      leftLimbPivot.rotation.set(-0.5, 0, -0.58 - Math.abs(bob) * 0.32);
+      rightLimbPivot.rotation.set(-0.5, 0, 0.58 + Math.abs(bob) * 0.32);
+      earDroop = -0.22;
+      tailSpeed = 8.5;
+      tailAmp = 0.38;
+    } else if (reaction === 'party') {
+      const groove = Math.sin(t * 7.2);
+      headPivot.rotation.set(Math.abs(groove) * 0.12, Math.sin(t * 3.6) * 0.22, groove * 0.16);
+      bodyPivot.rotation.set(0, Math.sin(t * 3.6) * 0.12, groove * 0.11);
+      bodyPivot.position.y = 0.02 + Math.abs(groove) * (0.075 + talkBounce * 0.05);
+      leftLimbPivot.rotation.set(-0.7 + groove * 0.4, 0, -0.75 - Math.abs(groove) * 0.35);
+      rightLimbPivot.rotation.set(-0.7 - groove * 0.4, 0, 0.75 + Math.abs(groove) * 0.35);
+      earDroop = -0.26;
+      tailSpeed = 10.0;
+      tailAmp = 0.44;
+    } else if (reaction === 'angry') {
+      const jab = Math.sin(t * 8.2) * (0.35 + talkBounce);
+      headPivot.rotation.set(0.12 + Math.abs(jab) * 0.12, Math.sin(t * 2.6) * 0.1, Math.sin(t * 10) * 0.05);
+      bodyPivot.rotation.set(0.12 + talkBounce * 0.06, 0, 0);
+      bodyPivot.position.y = 0.02 + Math.abs(Math.sin(t * 8.2)) * 0.025;
+      leftLimbPivot.rotation.set(-0.65 - talkBounce * 0.4 + jab * 0.2, 0, -0.45);
+      rightLimbPivot.rotation.set(-0.65 - talkBounce * 0.4 - jab * 0.2, 0, 0.45);
+      earDroop = -0.35;
+      tailSpeed = 7.2;
+      tailAmp = 0.34;
+    } else if (reaction === 'love') {
+      headPivot.rotation.set(-0.04 + Math.sin(t * 1.6) * 0.04, Math.sin(t * 1.1) * 0.12, 0.13 + Math.sin(t * 1.5) * 0.08);
+      bodyPivot.rotation.set(0, 0, Math.sin(t * 1.3) * 0.055);
+      bodyPivot.position.y = 0.02 + Math.sin(t * 2.2) * 0.02;
+      leftLimbPivot.rotation.set(-0.55 - talkBounce * 0.18, 0.3, -0.12);
+      rightLimbPivot.rotation.set(-0.55 - talkBounce * 0.18, -0.3, 0.12);
+      earDroop = -0.08;
+      tailSpeed = 4.2;
+      tailAmp = 0.28;
+    } else if (reaction === 'shocked') {
+      const jit = Math.sin(t * 22) * (0.015 + shockRecoil * 0.03);
+      headPivot.rotation.set(-0.1 - shockRecoil * 0.14, jit, Math.sin(t * 4) * 0.05 + jit);
+      bodyPivot.rotation.set(-0.07 - shockRecoil * 0.08, 0, 0);
+      bodyPivot.position.y = 0.02 + shockRecoil * 0.08;
+      leftLimbPivot.rotation.set(-1.1 - shockRecoil * 0.25, 0, -0.68);
+      rightLimbPivot.rotation.set(-1.1 - shockRecoil * 0.25, 0, 0.68);
+      earDroop = -0.36;
+      tailSpeed = 12;
+      tailAmp = 0.12;
+    } else if (reaction === 'scared') {
+      const shiver = Math.sin(t * 28) * 0.035;
+      headPivot.rotation.set(0.06, Math.sin(t * 6.5) * 0.16, shiver);
+      bodyPivot.rotation.set(0.08, 0, shiver * 0.8);
+      bodyPivot.position.y = 0.02 + Math.abs(shiver) * 0.4;
+      leftLimbPivot.rotation.set(-0.7, 0.38, 0.16);
+      rightLimbPivot.rotation.set(-0.7, -0.38, -0.16);
+      earDroop = 0.42;
+      tailSpeed = 14;
+      tailAmp = 0.07;
+    } else if (reaction === 'sleepy') {
+      const nod = Math.sin(t * 1.15);
+      headPivot.rotation.set(0.16 + nod * 0.12, Math.sin(t * 0.5) * 0.06, 0.1 + Math.cos(t * 0.8) * 0.06);
+      bodyPivot.rotation.set(0.04, 0, Math.sin(t * 0.8) * 0.03);
+      bodyPivot.position.y = 0.02 + Math.sin(t * 1.1) * 0.01;
+      leftLimbPivot.rotation.set(0.15, 0, 0.12);
+      rightLimbPivot.rotation.set(0.15, 0, -0.12);
+      earDroop = 0.38;
+      tailSpeed = 0.7;
+      tailAmp = 0.04;
+    } else {
+      // Funny (default lively bouncy animation)
+      const freq = isSpeaking ? 6.5 : 3.0;
+      headPivot.rotation.set(Math.sin(t * freq) * (0.06 + talkBounce * 0.12), Math.sin(t * 2.2) * (0.14 + talkBounce * 0.15), Math.cos(t * 3.2) * (0.09 + talkBounce * 0.11));
+      bodyPivot.rotation.set(0, 0, Math.sin(t * 2.4) * 0.055);
+      bodyPivot.position.y = 0.02 + Math.abs(Math.sin(t * 3.4)) * (0.035 + talkBounce * 0.055);
+      leftLimbPivot.rotation.set(-0.4 - Math.sin(t * 4.5) * (0.2 + talkBounce * 0.35), 0, -0.42 - talkBounce * 0.25);
+      rightLimbPivot.rotation.set(-0.4 + Math.cos(t * 4.5) * (0.2 + talkBounce * 0.35), 0, 0.42 + talkBounce * 0.25);
+      earDroop = -0.12;
+      tailSpeed = 6.2;
+      tailAmp = 0.32;
+    }
+
+    // Secondary animal ear / fan-ear flap animation
+    if (leftEarPivot && rightEarPivot) {
+      const flap =
+        archetype === 'elephant'
+          ? Math.sin(t * (reaction === 'party' || reaction === 'laughing' ? 6.5 : 2.6)) * (0.24 + talkBounce * 0.26)
+          : Math.sin(t * 4.2) * (0.06 + talkBounce * 0.12);
+      if (archetype === 'elephant') {
+        leftEarPivot.rotation.y = 0.25 + flap;
+        rightEarPivot.rotation.y = -0.25 - flap;
+        leftEarPivot.rotation.z = earDroop * 0.4;
+        rightEarPivot.rotation.z = -earDroop * 0.4;
+      } else {
+        leftEarPivot.rotation.z = earDroop + flap;
+        rightEarPivot.rotation.z = -earDroop - flap;
+      }
+    }
+
+    // Rooster/Hen comb & wattle swing, Goat beard wiggle, Whiskers twitch, Bell jingle, Tail wag
+    if (combPivot) {
+      combPivot.rotation.z = -headPivot.rotation.z * 0.65 + Math.sin(t * 8) * (0.04 + talkBounce * 0.08);
+    }
+    if (wattlePivot) {
+      wattlePivot.rotation.z = -headPivot.rotation.z * 0.8 + Math.sin(t * 10) * (0.06 + talkBounce * 0.16);
+      wattlePivot.rotation.x = smoothedOpen * 0.25;
+    }
+    if (beardPivot) {
+      beardPivot.rotation.z = Math.sin(t * 9.5) * (0.06 + talkBounce * 0.18);
+    }
+    if (leftWhiskerPivot && rightWhiskerPivot) {
+      const twitch = Math.sin(t * 11) * (0.05 + talkBounce * 0.14);
+      leftWhiskerPivot.rotation.z = twitch;
+      rightWhiskerPivot.rotation.z = -twitch;
+    }
+    if (bellPivot) {
+      bellPivot.rotation.z = Math.sin(t * 6.5) * (0.08 + talkBounce * 0.24 + (reaction === 'party' ? 0.2 : 0));
+    }
+    tailPivot.rotation.y = Math.sin(t * tailSpeed) * (tailAmp + talkBounce * 0.15);
+
+    // 5. Update Universal 10-Reaction 3D VFX Particles
+    vfx.update(reaction, t, smoothedEnergy, shockRecoil);
+  }
+
+  function dispose() {
+    mixer.stopAllAction();
+    disposables.forEach((d) => {
+      try {
+        d.dispose();
+      } catch {
+        // Ignore already-disposed resources
+      }
+    });
+  }
+
+  return {
+    root,
+    mixer,
+    headMorphMesh: headMesh,
+    update,
+    dispose,
+  };
+}

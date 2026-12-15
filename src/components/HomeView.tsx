@@ -1,15 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Heart, Mic, Search, Check, Upload } from 'lucide-react';
-import { APP_CONFIG, CHARACTERS, EMOTION_CATEGORIES, getBackgroundById } from '../config/appConfig';
-import type { CharacterArchetype, CharacterConfig } from '../types/talk3d';
+import {
+  APP_CONFIG,
+  CHARACTERS,
+  EMOTION_CATEGORIES,
+  getBackgroundById,
+  getReactionPreset,
+  REACTION_PRESETS,
+} from '../config/appConfig';
+import type { CharacterConfig, CharacterFilterId, ReactionType } from '../types/talk3d';
 import { disposeThumbnailRenderer, renderCharacter3DSnapshot } from '../engine/thumbnailRenderer';
 import { TalkingStage3D } from './TalkingStage3D';
 
 interface HomeViewProps {
   selectedCharacter: CharacterConfig;
+  selectedReaction: ReactionType;
   favoriteIds: string[];
   recentIds: string[];
   onSelectCharacter: (char: CharacterConfig) => void;
+  onSelectReaction: (reaction: ReactionType) => void;
   onStartRecordingForCharacter: (char: CharacterConfig) => void;
   onUploadAudioForCharacter: (char: CharacterConfig, file: File) => void;
   onToggleFavorite: (charId: string) => void;
@@ -17,14 +26,16 @@ interface HomeViewProps {
 
 export const HomeView: React.FC<HomeViewProps> = ({
   selectedCharacter,
+  selectedReaction,
   favoriteIds,
   recentIds,
   onSelectCharacter,
+  onSelectReaction,
   onStartRecordingForCharacter,
   onUploadAudioForCharacter,
   onToggleFavorite,
 }) => {
-  const [activeCategory, setActiveCategory] = useState<'all' | CharacterArchetype>('all');
+  const [activeCategory, setActiveCategory] = useState<CharacterFilterId>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [snapshots, setSnapshots] = useState<Record<string, string>>({});
 
@@ -42,8 +53,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const filteredCharacters = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return CHARACTERS.filter((c) => {
+      const species = c.speciesGroup ?? 'human';
       const matchesCat =
         activeCategory === 'all' ||
+        (activeCategory === 'animal' && species === 'animal') ||
+        (activeCategory === 'human' && species === 'human') ||
         c.archetype === activeCategory ||
         c.emotion === activeCategory;
       const matchesQuery =
@@ -65,17 +79,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
   );
 
   const featuredCharacters = useMemo(() => CHARACTERS.filter((c) => c.featured), []);
+  const activeReactionInfo = useMemo(() => getReactionPreset(selectedReaction), [selectedReaction]);
 
   const heroBg = useMemo(() => {
-    if (selectedCharacter.archetype === 'girl') return getBackgroundById('romantic-dream');
-    if (selectedCharacter.archetype === 'grandma') return getBackgroundById('gradient-sunset');
-    if (selectedCharacter.archetype === 'grandpa') return getBackgroundById('cartoon-studio');
-    if (selectedCharacter.emotion === 'sad') return getBackgroundById('sad-rain');
-    if (selectedCharacter.emotion === 'funny') return getBackgroundById('funny-pop');
-    if (selectedCharacter.emotion === 'love') return getBackgroundById('romantic-dream');
-    if (selectedCharacter.emotion === 'angry') return getBackgroundById('gradient-sunset');
+    if (selectedReaction === 'sad' || selectedReaction === 'crying' || selectedReaction === 'sleepy') {
+      return getBackgroundById('sad-rain');
+    }
+    if (selectedReaction === 'funny' || selectedReaction === 'laughing' || selectedReaction === 'party') {
+      return getBackgroundById('funny-pop');
+    }
+    if (selectedReaction === 'love') return getBackgroundById('romantic-dream');
+    if (selectedReaction === 'angry') return getBackgroundById('gradient-sunset');
     return getBackgroundById('cartoon-studio');
-  }, [selectedCharacter.archetype, selectedCharacter.emotion]);
+  }, [selectedReaction]);
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-14">
@@ -127,14 +143,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <p className="font-mono-tabular text-xs font-semibold text-slate-400">01</p>
               <p className="mt-1 text-sm font-semibold text-slate-900">Select a 3D character</p>
               <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                Girl, Grandma, Grandpa, Sad, Funny, Angry, Love &amp; Shocked.
+                12 Animals (Rooster, Hen, Goat, Parrot, Mouse, Cat, Cow &amp; more) + 8 Humans.
               </p>
             </li>
             <li>
               <p className="font-mono-tabular text-xs font-semibold text-slate-400">02</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900">Record or upload audio</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">Pick reaction &amp; voice</p>
               <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                Speak up to 60s or upload MP3/WAV for instant automatic lip sync.
+                Switch Funny, Sad, Crying, Laughing, Angry, Love &amp; Party live with auto lip sync.
               </p>
             </li>
             <li>
@@ -152,6 +168,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div className="relative">
             <TalkingStage3D
               character={selectedCharacter}
+              reaction={selectedReaction}
               background={heroBg}
               aspectRatio="1:1"
               isPlaying={false}
@@ -167,7 +184,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <span aria-hidden="true" className="mx-2 text-slate-300">
                   ·
                 </span>
-                <span className="text-xs text-slate-500">Drag 3D character to rotate</span>
+                <span className="font-semibold text-[#FF4D3D]">
+                  {activeReactionInfo.label} ({activeReactionInfo.hindiLabel})
+                </span>
               </div>
               <button
                 type="button"
@@ -176,6 +195,35 @@ export const HomeView: React.FC<HomeViewProps> = ({
               >
                 Open Voice Studio →
               </button>
+            </div>
+
+            {/* Live 10-Reaction Preview Switcher for Selected 3D Character */}
+            <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-slate-900">
+                  Try 10 Reactions on {selectedCharacter.name}
+                </p>
+                <span className="text-[11px] text-slate-500">Instant 3D live preview</span>
+              </div>
+              <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                {REACTION_PRESETS.map((r) => {
+                  const active = selectedReaction === r.id;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => onSelectReaction(r.id)}
+                      className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                        active
+                          ? 'bg-[#FF4D3D] text-white'
+                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {r.label} · {r.hindiLabel}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -238,7 +286,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search characters or emotions..."
+              placeholder="Search मुर्गा, बकरी, तोता, बिल्ली, गाय, cat, dog..."
               aria-label="Search characters"
               className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
             />

@@ -1,6 +1,32 @@
 export type EmotionCategory = 'sad' | 'funny' | 'angry' | 'love' | 'shocked';
 
-export type CharacterArchetype =
+export type ReactionType =
+  | 'funny'
+  | 'sad'
+  | 'laughing'
+  | 'crying'
+  | 'angry'
+  | 'love'
+  | 'shocked'
+  | 'scared'
+  | 'party'
+  | 'sleepy';
+
+export type AnimalArchetype =
+  | 'rooster'
+  | 'hen'
+  | 'goat'
+  | 'parrot'
+  | 'mouse'
+  | 'cat'
+  | 'cow'
+  | 'dog'
+  | 'monkey'
+  | 'lion'
+  | 'elephant'
+  | 'frog';
+
+export type HumanArchetype =
   | 'sad'
   | 'funny'
   | 'angry'
@@ -9,6 +35,21 @@ export type CharacterArchetype =
   | 'girl'
   | 'grandma'
   | 'grandpa';
+
+export type CharacterArchetype = HumanArchetype | AnimalArchetype;
+
+export type CharacterSpeciesGroup = 'human' | 'animal';
+
+export type CharacterFilterId = 'all' | 'animal' | 'human' | EmotionCategory | CharacterArchetype;
+
+export interface ReactionPreset {
+  id: ReactionType;
+  label: string;
+  hindiLabel: string;
+  baseEmotion: EmotionCategory;
+  accentColor: string;
+  shortDesc: string;
+}
 
 export type VisemeName = 'rest' | 'AA' | 'EE' | 'IH' | 'OH' | 'OU' | 'FV' | 'MBP';
 
@@ -39,7 +80,9 @@ export interface CharacterConfig {
   id: string;
   name: string;
   emotion: EmotionCategory;
+  defaultReaction?: ReactionType;
   archetype: CharacterArchetype;
+  speciesGroup?: CharacterSpeciesGroup;
   emotionLabel: string;
   tagline: string;
   description: string;

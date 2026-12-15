@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import type { CharacterArchetype, CharacterConfig, VisemeWeights } from '../types/talk3d';
+import type { CharacterArchetype, CharacterConfig, ReactionType, VisemeWeights } from '../types/talk3d';
+import { isAnimalArchetype } from '../config/appConfig';
+import { buildAnimalCharacter } from './animalRig';
+import { createUniversalReactionVfx } from './reactionVfx';
 
 export interface TalkingAnimationState {
   timeSec: number;
@@ -8,6 +11,7 @@ export interface TalkingAnimationState {
   onsetStrength: number;
   visemes: VisemeWeights;
   emotionIntensity?: number;
+  reaction?: ReactionType;
 }
 
 export interface TalkingRigHandle {
@@ -516,6 +520,9 @@ export function buildTalkingCharacter(
   isSoftwareGl: boolean
 ): TalkingRigHandle {
   const archetype: CharacterArchetype = config.archetype ?? config.emotion;
+  if (isAnimalArchetype(archetype)) {
+    return buildAnimalCharacter(config, isSoftwareGl);
+  }
   const isElder = archetype === 'grandma' || archetype === 'grandpa';
   const isFemale = archetype === 'girl' || archetype === 'grandma' || archetype === 'love';
 
@@ -1979,6 +1986,15 @@ export function buildTalkingCharacter(
     }
   }
 
+  // Universal 10-reaction 3D VFX (activates when user switches reaction on any human character)
+  const universalVfx = createUniversalReactionVfx(headPivot, disposables, {
+    eyeOffsetX: 0.21,
+    eyeY: 0.01,
+    faceZ: 0.57,
+    orbitRadius: 0.74,
+    veinPos: [0.24, 0.34, 0.54],
+  });
+
   // Three.js AnimationMixer idle breathing clip
   const mixer = new THREE.AnimationMixer(root);
   const breathTimes = [0, 1.4, 2.8];
@@ -2334,72 +2350,170 @@ export function buildTalkingCharacter(
       });
     }
 
-    // 7. Animate Emotion 3D VFX Particles
-    if (tearDrops.length > 0) {
-      tearDrops.forEach((tear) => {
-        const side = tear.userData.side as number;
-        const phase = tear.userData.phase as number;
-        const progress = ((t * (0.75 + smoothedEnergy * 0.45) + phase) % (Math.PI * 2)) / (Math.PI * 2);
-        const startY = 0.01;
-        const dropY = startY - progress * 0.48;
-        const outX = side * (0.21 + progress * 0.08);
-        const frontZ = 0.57 - Math.pow(progress - 0.35, 2) * 0.14;
-        tear.position.set(outX, dropY, frontZ);
-        const s = Math.sin(progress * Math.PI);
-        tear.scale.set(0.65 * s, 1.35 * s, 0.65 * s);
-      });
-    }
+    // 7. Animate Emotion 3D VFX Particles (supports live 10-reaction overrides on all humans!)
+    const activeReaction: ReactionType | undefined = state.reaction;
+    const defaultHumanReaction: ReactionType = config.defaultReaction ?? config.emotion;
+    const isCustomReaction = Boolean(activeReaction && activeReaction !== defaultHumanReaction);
 
-    if (steamPuffs.length > 0) {
-      steamPuffs.forEach((puff) => {
-        const side = puff.userData.side as number;
-        const phase = puff.userData.phase as number;
-        const speed = 1.15 + smoothedEnergy * 1.4;
-        const progress = ((t * speed + phase) % (Math.PI * 2)) / (Math.PI * 2);
-        puff.position.set(
-          side * (0.62 + progress * 0.28),
-          0.12 + progress * 0.62,
-          -0.04 + Math.sin(progress * 6) * 0.04
-        );
-        const s = (0.4 + progress * 1.1) * (0.55 + smoothedEnergy * 0.65);
-        puff.scale.setScalar(s);
-        const mat = puff.material as THREE.MeshStandardMaterial;
-        mat.opacity = Math.sin(progress * Math.PI) * (0.35 + smoothedEnergy * 0.55);
+    if (isCustomReaction && activeReaction) {
+      // Hide archetype-baked static VFX so universal reaction VFX takes over cleanly
+      tearDrops.forEach((m) => {
+        m.visible = false;
       });
-    }
+      steamPuffs.forEach((m) => {
+        m.visible = false;
+      });
+      floatingHearts.forEach((m) => {
+        m.visible = false;
+      });
+      shockBolts.forEach((m) => {
+        m.visible = false;
+      });
+      if (angerVein) angerVein.visible = false;
 
-    if (floatingHearts.length > 0) {
-      floatingHearts.forEach((heart) => {
-        const angle = (heart.userData.angleOffset as number) + t * (heart.userData.speed as number);
-        const r = heart.userData.radius as number;
-        const bob = ((t * 0.35 + (heart.userData.angleOffset as number)) % 1.0) * 0.85;
-        heart.position.set(
-          Math.cos(angle) * r,
-          -0.1 + bob,
-          Math.sin(angle) * 0.35 - 0.1
-        );
-        heart.rotation.y = Math.sin(t * 2 + angle) * 0.4;
-        const pulse =
-          (0.65 + Math.sin(t * 4 + angle) * 0.15 + smoothedEnergy * 0.22) *
-          Math.sin((bob / 0.85) * Math.PI);
-        heart.scale.setScalar(Math.max(0.01, pulse));
-      });
-    }
+      // Apply expressive reaction facial & posture override on top of human character
+      if (activeReaction === 'sad' || activeReaction === 'crying') {
+        const sob = activeReaction === 'crying' ? Math.sin(t * 11) * 0.045 : 0;
+        leftEye.upperLid.rotation.x = activeReaction === 'crying' ? -0.34 : -0.54;
+        rightEye.upperLid.rotation.x = activeReaction === 'crying' ? -0.34 : -0.54;
+        leftEye.upperLid.rotation.z = 0.28;
+        rightEye.upperLid.rotation.z = -0.28;
+        leftBrow.position.y = 0.25;
+        rightBrow.position.y = 0.25;
+        leftBrow.rotation.z = 0.38;
+        rightBrow.rotation.z = -0.38;
+        headPivot.rotation.x = 0.16 + sob;
+        headPivot.rotation.z = -0.09 + Math.sin(t * 0.9) * 0.04;
+      } else if (activeReaction === 'laughing' || activeReaction === 'party') {
+        const bob = Math.sin(t * (activeReaction === 'party' ? 7.2 : 11.0));
+        leftEye.lowerLid.rotation.x = 0.26;
+        rightEye.lowerLid.rotation.x = 0.26;
+        leftBrow.position.y = 0.305 + Math.abs(bob) * 0.02;
+        rightBrow.position.y = 0.305 + Math.abs(bob) * 0.02;
+        headPivot.rotation.x = (activeReaction === 'laughing' ? -0.14 : 0) + bob * 0.12;
+        headPivot.rotation.z = bob * 0.12;
+        bodyPivot.position.y = 0.02 + Math.abs(bob) * 0.06;
+        if (activeReaction === 'party') {
+          leftShoulder.rotation.set(-0.7 + bob * 0.35, 0.2, -0.55);
+          rightShoulder.rotation.set(-0.7 - bob * 0.35, -0.2, 0.55);
+        }
+      } else if (activeReaction === 'angry') {
+        leftEye.upperLid.rotation.x = -0.46;
+        rightEye.upperLid.rotation.x = -0.46;
+        leftEye.upperLid.rotation.z = -0.3;
+        rightEye.upperLid.rotation.z = 0.3;
+        leftBrow.position.y = 0.21;
+        rightBrow.position.y = 0.21;
+        leftBrow.rotation.z = -0.42;
+        rightBrow.rotation.z = 0.42;
+        blushMat.opacity = 0.52 + smoothedEnergy * 0.35;
+        headPivot.rotation.x = 0.11 + Math.abs(Math.sin(t * 7.5)) * 0.08;
+      } else if (activeReaction === 'love') {
+        leftEye.irisPivot.scale.setScalar(1.16);
+        rightEye.irisPivot.scale.setScalar(1.16);
+        blushMat.opacity = 0.72 + Math.sin(t * 2.2) * 0.1;
+        headPivot.rotation.z = 0.12 + Math.sin(t * 1.4) * 0.06;
+      } else if (activeReaction === 'shocked' || activeReaction === 'scared') {
+        const shiver = activeReaction === 'scared' ? Math.sin(t * 26) * 0.032 : 0;
+        leftEye.upperLid.rotation.x = -1.08;
+        rightEye.upperLid.rotation.x = -1.08;
+        leftEye.irisPivot.scale.setScalar(0.72);
+        rightEye.irisPivot.scale.setScalar(0.72);
+        leftBrow.position.y = 0.34;
+        rightBrow.position.y = 0.34;
+        leftBrow.rotation.z = activeReaction === 'scared' ? 0.32 : 0.18;
+        rightBrow.rotation.z = activeReaction === 'scared' ? -0.32 : -0.18;
+        headPivot.rotation.x = activeReaction === 'shocked' ? -0.1 : 0.04;
+        headPivot.rotation.z = shiver;
+      } else if (activeReaction === 'sleepy') {
+        leftEye.upperLid.rotation.x = -0.26 + Math.sin(t * 1.2) * 0.06;
+        rightEye.upperLid.rotation.x = -0.26 + Math.sin(t * 1.2) * 0.06;
+        headPivot.rotation.x = 0.16 + Math.sin(t * 1.15) * 0.1;
+        headPivot.rotation.z = 0.1 + Math.cos(t * 0.8) * 0.05;
+      } else if (activeReaction === 'funny') {
+        const wiggle = Math.sin(t * 5.2) * 0.028;
+        leftBrow.position.y = 0.29 + wiggle;
+        rightBrow.position.y = 0.29 - wiggle;
+        headPivot.rotation.z = Math.cos(t * 3.1) * 0.1;
+        bodyPivot.position.y = 0.02 + Math.abs(Math.sin(t * 3.4)) * 0.04;
+      }
 
-    if (shockBolts.length > 0) {
-      const boltPositions: Array<[number, number, number, number]> = [
-        [-0.74, 0.45, 0.06, 0.55],
-        [0.74, 0.45, 0.06, -0.55],
-        [-0.58, 0.72, 0.0, 0.32],
-        [0.58, 0.72, 0.0, -0.32],
-      ];
-      shockBolts.forEach((bolt, i) => {
-        const [bx, by, bz, rz] = boltPositions[i];
-        const pop = 0.55 + shockRecoil * 0.75 + Math.abs(Math.sin(t * 6 + i * 1.4)) * 0.3;
-        bolt.position.set(bx * (0.95 + shockRecoil * 0.14), by + shockRecoil * 0.1, bz);
-        bolt.rotation.z = rz + Math.sin(t * 14 + i) * 0.08;
-        bolt.scale.setScalar(pop);
-      });
+      universalVfx.group.visible = true;
+      universalVfx.update(activeReaction, t, smoothedEnergy, shockRecoil);
+    } else {
+      universalVfx.group.visible = false;
+      if (angerVein) angerVein.visible = true;
+
+      if (tearDrops.length > 0) {
+        tearDrops.forEach((tear) => {
+          tear.visible = true;
+          const side = tear.userData.side as number;
+          const phase = tear.userData.phase as number;
+          const progress = ((t * (0.75 + smoothedEnergy * 0.45) + phase) % (Math.PI * 2)) / (Math.PI * 2);
+          const startY = 0.01;
+          const dropY = startY - progress * 0.48;
+          const outX = side * (0.21 + progress * 0.08);
+          const frontZ = 0.57 - Math.pow(progress - 0.35, 2) * 0.14;
+          tear.position.set(outX, dropY, frontZ);
+          const s = Math.sin(progress * Math.PI);
+          tear.scale.set(0.65 * s, 1.35 * s, 0.65 * s);
+        });
+      }
+
+      if (steamPuffs.length > 0) {
+        steamPuffs.forEach((puff) => {
+          puff.visible = true;
+          const side = puff.userData.side as number;
+          const phase = puff.userData.phase as number;
+          const speed = 1.15 + smoothedEnergy * 1.4;
+          const progress = ((t * speed + phase) % (Math.PI * 2)) / (Math.PI * 2);
+          puff.position.set(
+            side * (0.62 + progress * 0.28),
+            0.12 + progress * 0.62,
+            -0.04 + Math.sin(progress * 6) * 0.04
+          );
+          const s = (0.4 + progress * 1.1) * (0.55 + smoothedEnergy * 0.65);
+          puff.scale.setScalar(s);
+          const mat = puff.material as THREE.MeshStandardMaterial;
+          mat.opacity = Math.sin(progress * Math.PI) * (0.35 + smoothedEnergy * 0.55);
+        });
+      }
+
+      if (floatingHearts.length > 0) {
+        floatingHearts.forEach((heart) => {
+          heart.visible = true;
+          const angle = (heart.userData.angleOffset as number) + t * (heart.userData.speed as number);
+          const r = heart.userData.radius as number;
+          const bob = ((t * 0.35 + (heart.userData.angleOffset as number)) % 1.0) * 0.85;
+          heart.position.set(
+            Math.cos(angle) * r,
+            -0.1 + bob,
+            Math.sin(angle) * 0.35 - 0.1
+          );
+          heart.rotation.y = Math.sin(t * 2 + angle) * 0.4;
+          const pulse =
+            (0.65 + Math.sin(t * 4 + angle) * 0.15 + smoothedEnergy * 0.22) *
+            Math.sin((bob / 0.85) * Math.PI);
+          heart.scale.setScalar(Math.max(0.01, pulse));
+        });
+      }
+
+      if (shockBolts.length > 0) {
+        const boltPositions: Array<[number, number, number, number]> = [
+          [-0.74, 0.45, 0.06, 0.55],
+          [0.74, 0.45, 0.06, -0.55],
+          [-0.58, 0.72, 0.0, 0.32],
+          [0.58, 0.72, 0.0, -0.32],
+        ];
+        shockBolts.forEach((bolt, i) => {
+          bolt.visible = true;
+          const [bx, by, bz, rz] = boltPositions[i];
+          const pop = 0.55 + shockRecoil * 0.75 + Math.abs(Math.sin(t * 6 + i * 1.4)) * 0.3;
+          bolt.position.set(bx * (0.95 + shockRecoil * 0.14), by + shockRecoil * 0.1, bz);
+          bolt.rotation.z = rz + Math.sin(t * 14 + i) * 0.08;
+          bolt.scale.setScalar(pop);
+        });
+      }
     }
   }
 

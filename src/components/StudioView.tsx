@@ -28,6 +28,9 @@ import {
   BACKGROUND_PRESETS,
   CHARACTERS,
   getBackgroundById,
+  getBaseEmotionForReaction,
+  getReactionPreset,
+  REACTION_PRESETS,
 } from '../config/appConfig';
 import type {
   AspectRatio,
@@ -35,6 +38,7 @@ import type {
   ExportQuality,
   MusicMood,
   ProjectRecord,
+  ReactionType,
   RenderQualityMode,
   SubtitleLanguage,
   SubtitleSegment,
@@ -58,6 +62,8 @@ import { loadMediaBlob, saveMediaBlob } from '../services/localMediaStore';
 
 interface StudioViewProps {
   character: CharacterConfig;
+  reaction: ReactionType;
+  onSelectReaction: (reaction: ReactionType) => void;
   initialProjectToLoad?: ProjectRecord | null;
   onClearInitialProject?: () => void;
   initialUploadedAudio?: File | null;
@@ -79,6 +85,8 @@ function formatTimer(sec: number): string {
 
 export const StudioView: React.FC<StudioViewProps> = ({
   character,
+  reaction,
+  onSelectReaction,
   initialProjectToLoad,
   onClearInitialProject,
   initialUploadedAudio,
@@ -90,6 +98,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   userUid,
   maxRecordingSec,
 }) => {
+  const [studioSpeciesFilter, setStudioSpeciesFilter] = useState<'all' | 'animal' | 'human'>('all');
   // Recording state
   const recorderRef = useRef<VoiceRecorderSession | null>(null);
   const [recState, setRecState] = useState<'idle' | 'recording' | 'paused' | 'ready'>('idle');
@@ -404,7 +413,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
           ownerId: userUid || 'guest',
           title: cleanFileTitle || projectTitle.trim() || `${character.name} Reaction`,
           characterId: character.id,
-          emotion: character.emotion,
+          emotion: getBaseEmotionForReaction(reaction),
           durationSec: Number(exactDur.toFixed(2)),
           aspectRatio,
           backgroundId,
@@ -632,6 +641,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
     try {
       const result = await exportTalkingAvatarVideo({
         character,
+        reaction,
         customGlbUrl,
         background: selectedBackground,
         voiceBuffer: audioBuffer,
@@ -666,7 +676,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         ownerId: userUid || 'guest',
         title: projectTitle.trim() || `${character.name} Reaction`,
         characterId: character.id,
-        emotion: character.emotion,
+        emotion: getBaseEmotionForReaction(reaction),
         durationSec: Number(result.durationSec.toFixed(2)),
         aspectRatio,
         backgroundId,
@@ -781,10 +791,34 @@ export const StudioView: React.FC<StudioViewProps> = ({
         preload="auto"
       />
 
-      {/* Character Quick Switcher Bar */}
+      {/* Character Quick Switcher Bar with Animals / Humans Filter */}
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {CHARACTERS.map((c) => {
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex shrink-0 items-center rounded-xl border border-slate-200 bg-white p-1">
+            {(
+              [
+                { id: 'all', label: 'All' },
+                { id: 'animal', label: 'Animals' },
+                { id: 'human', label: 'Humans' },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setStudioSpeciesFilter(f.id)}
+                className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                  studioSpeciesFilter === f.id
+                    ? 'bg-[#FF4D3D] text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          {CHARACTERS.filter(
+            (c) => studioSpeciesFilter === 'all' || (c.speciesGroup ?? 'human') === studioSpeciesFilter
+          ).map((c) => {
             const active = c.id === character.id && !customGlbUrl;
             return (
               <button
@@ -812,16 +846,17 @@ export const StudioView: React.FC<StudioViewProps> = ({
           onChange={(e) => setProjectTitle(e.target.value.slice(0, 120))}
           aria-label="Clip title"
           placeholder="Clip title..."
-          className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none sm:w-64"
+          className="min-h-[40px] w-full shrink-0 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none sm:w-64"
         />
       </div>
 
       {/* Main Studio Split: 3D Stage (Left) + Voice, Playback & Export Controls (Right) */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Left Column: Live 3D Stage + Playback Bar */}
+        {/* Left Column: Live 3D Stage + Reaction Bar + Playback Bar */}
         <div className="lg:col-span-7">
           <TalkingStage3D
             character={character}
+            reaction={reaction}
             customGlbUrl={customGlbUrl}
             background={selectedBackground}
             aspectRatio={aspectRatio}
@@ -837,6 +872,40 @@ export const StudioView: React.FC<StudioViewProps> = ({
               activeRigRootRef.current = root;
             }}
           />
+
+          {/* Live 10-Reaction Picker (Works on ALL 20 Characters & Baked into Exported Video!) */}
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#FF4D3D]" />
+                <h2 className="text-sm font-bold text-slate-900">
+                  Character Reaction · रिएक्शन
+                </h2>
+              </div>
+              <span className="text-xs font-medium text-slate-500">
+                {getReactionPreset(reaction).shortDesc}
+              </span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {REACTION_PRESETS.map((r) => {
+                const active = reaction === r.id;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => onSelectReaction(r.id)}
+                    className={`min-h-[40px] rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-[#FF4D3D] text-white shadow-sm'
+                        : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {r.label} · {r.hindiLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Voice Recording & Audio Upload Deck (Thumb-Friendly + Drag & Drop) */}
           <div
