@@ -34,6 +34,7 @@ export interface TalkingStage3DProps {
   subtitles?: SubtitleSegment[];
   subtitleSettings?: SubtitleSettings;
   compact?: boolean;
+  paused?: boolean;
   onRigReady?: (root: THREE.Group | null) => void;
 }
 
@@ -52,6 +53,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   subtitles = [],
   subtitleSettings,
   compact = false,
+  paused = false,
   onRigReady,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -66,6 +68,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   // Mutable refs so the WebGL loop never tears down on prop/state changes
   const stateRef = useRef({
     reaction,
+    paused,
     isPlaying,
     isRecording,
     liveMicLevel,
@@ -77,6 +80,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   });
   stateRef.current = {
     reaction,
+    paused,
     isPlaying,
     isRecording,
     liveMicLevel,
@@ -156,7 +160,9 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
 
     // Procedural Studio RoomEnvironment reflections
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const roomEnv = new RoomEnvironment();
+    const envTex = pmrem.fromScene(roomEnv, 0.04).texture;
+    roomEnv.dispose();
     scene.environment = envTex;
     pmrem.dispose();
 
@@ -246,7 +252,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       const dt = Math.min(0.08, Math.max(0.001, (now - lastPerf) / 1000));
       lastPerf = now;
 
-      if (document.visibilityState === 'hidden') {
+      if (document.visibilityState === 'hidden' || stateRef.current.paused) {
         timerId = window.setTimeout(() => {
           lastPerf = performance.now();
           tick();

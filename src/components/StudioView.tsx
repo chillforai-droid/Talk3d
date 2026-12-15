@@ -51,7 +51,11 @@ import {
   analyzeAudioBufferToVisemeTimeline,
   decodeAudioBlob,
 } from '../engine/lipSyncEngine';
-import { exportTalkingAvatarVideo, type VideoExportResult } from '../engine/videoExporter';
+import {
+  exportTalkingAvatarVideo,
+  VideoExportCancelledError,
+  type VideoExportResult,
+} from '../engine/videoExporter';
 import { renderProceduralMusicTrack } from '../engine/backgroundMusic';
 import { exportCharacterToGlb } from '../engine/gltfCharacterAdapter';
 import {
@@ -132,7 +136,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [activeTab, setActiveTab] = useState<'export' | 'background' | 'subtitles' | 'audio'>('export');
   const [backgroundId, setBackgroundId] = useState<string>('cartoon-studio');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(APP_CONFIG.DEFAULT_ASPECT_RATIO);
-  const [exportQuality, setExportQuality] = useState<ExportQuality>('1080p');
+  const [exportQuality, setExportQuality] = useState<ExportQuality>('720p');
   const [renderQuality, setRenderQuality] = useState<RenderQualityMode>('auto');
   const [musicMood, setMusicMood] = useState<MusicMood>('none');
   const [customGlbUrl, setCustomGlbUrl] = useState<string | undefined>(undefined);
@@ -152,6 +156,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [transcribeError, setTranscribeError] = useState<string | null>(null);
 
   // Video Export state
+  const exportAbortRef = useRef<AbortController | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [exportStage, setExportStage] = useState('');
@@ -170,9 +175,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
   exportedVideoUrlRef.current = exportedVideoUrl;
   customGlbUrlRef.current = customGlbUrl;
 
-  // Cleanup object URLs & recorder on unmount
+  // Cleanup object URLs, recorder & in-flight video export on unmount
   useEffect(() => {
     return () => {
+      exportAbortRef.current?.abort();
       recorderRef.current?.discard();
       stopMusicPreview();
       if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
@@ -628,10 +634,18 @@ export const StudioView: React.FC<StudioViewProps> = ({
     setSubtitleSettings((s) => ({ ...s, enabled: true }));
   };
 
+  const handleCancelExport = () => {
+    exportAbortRef.current?.abort();
+  };
+
   // Real Video Export Pipeline
   const handleGenerateVideo = async () => {
-    if (!audioBuffer || visemeTimeline.length === 0) return;
+    if (!audioBuffer || visemeTimeline.length === 0 || isExporting) return;
     handleStopPlayback();
+    exportAbortRef.current?.abort();
+    const abortController = new AbortController();
+    exportAbortRef.current = abortController;
+
     setIsExporting(true);
     setExportProgress(2);
     setExportStage('Initializing video encoder...');
@@ -639,6 +653,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
     setShareFeedback(null);
 
     try {
+      // Give the live 3D stage one frame to pause so GPU memory stays dedicated to export
+      await new Promise((r) => window.setTimeout(r, 60));
+
       const result = await exportTalkingAvatarVideo({
         character,
         reaction,
@@ -651,6 +668,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         subtitles,
         subtitleSettings,
         musicMood,
+        signal: abortController.signal,
         onProgress: (pct, label) => {
           setExportProgress(pct);
           setExportStage(label);
@@ -690,12 +708,20 @@ export const StudioView: React.FC<StudioViewProps> = ({
         hasLocalVideo: true,
       });
     } catch (err) {
-      setExportError(
-        err instanceof Error
-          ? err.message
-          : 'Video generation failed on this browser. Try switching to 720p quality.'
-      );
+      if (err instanceof VideoExportCancelledError || abortController.signal.aborted) {
+        setExportStage('');
+        setExportProgress(0);
+      } else {
+        setExportError(
+          err instanceof Error
+            ? err.message
+            : 'Video generation failed on this browser. Try switching to 720p quality.'
+        );
+      }
     } finally {
+      if (exportAbortRef.current === abortController) {
+        exportAbortRef.current = null;
+      }
       setIsExporting(false);
     }
   };
@@ -861,6 +887,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             background={selectedBackground}
             aspectRatio={aspectRatio}
             qualityMode={renderQuality}
+            paused={isExporting}
             isPlaying={isPlaying}
             isRecording={recState === 'recording'}
             liveMicLevel={liveMicLevel}
@@ -1291,12 +1318,21 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   )}
                 </div>
 
-                {/* Export Progress Bar */}
+                {/* Export Progress Bar with Clean Cancel Button */}
                 {isExporting && (
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                    <div className="flex items-center justify-between text-xs font-medium text-slate-700">
-                      <span>{exportStage}</span>
-                      <span className="font-mono-tabular font-bold">{exportProgress}%</span>
+                    <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-700">
+                      <span className="truncate">{exportStage}</span>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="font-mono-tabular font-bold">{exportProgress}%</span>
+                        <button
+                          type="button"
+                          onClick={handleCancelExport}
+                          className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     </div>
                     <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
                       <div

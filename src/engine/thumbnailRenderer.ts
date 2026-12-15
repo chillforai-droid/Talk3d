@@ -32,7 +32,9 @@ function ensureRenderer(): { renderer: THREE.WebGLRenderer; env: THREE.Texture }
       sharedRenderer.setClearColor(0x000000, 0);
 
       const pmrem = new THREE.PMREMGenerator(sharedRenderer);
-      sharedEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      const roomEnv = new RoomEnvironment();
+      sharedEnv = pmrem.fromScene(roomEnv, 0.04).texture;
+      roomEnv.dispose();
       pmrem.dispose();
     } catch (err) {
       console.warn('[thumbnailRenderer] WebGL thumbnail initialization failed:', err);
