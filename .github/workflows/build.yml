@@ -17,18 +17,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22 LTS
+      - name: Setup Node.js 24 LTS
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
+          cache: 'npm'
 
-      - name: Install dependencies
+      - name: Verify lockfile and install dependencies cleanly
         run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install --no-audit --no-fund
+          if [ ! -f package-lock.json ]; then
+            echo "::error::package-lock.json is missing. Commit package-lock.json so CI installs deterministic dependencies."
+            exit 1
           fi
+          npm ci --no-audit --no-fund
 
       - name: Run TypeScript validation
         run: npm run lint
