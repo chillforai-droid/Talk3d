@@ -1,8 +1,21 @@
 import * as THREE from 'three';
-import type { CharacterArchetype, CharacterConfig, ReactionType, VisemeWeights } from '../types/talk3d';
+import type {
+  ActionType,
+  CharacterArchetype,
+  CharacterConfig,
+  PropType,
+  ReactionType,
+  VisemeWeights,
+} from '../types/talk3d';
 import { isAnimalArchetype } from '../config/appConfig';
 import { buildAnimalCharacter } from './animalRig';
 import { createUniversalReactionVfx } from './reactionVfx';
+import { createCharacterProps } from './propBuilder';
+import {
+  createActionSmoother,
+  createStudioStool,
+  updateActionPose,
+} from './actionAnimator';
 
 export interface TalkingAnimationState {
   timeSec: number;
@@ -12,6 +25,9 @@ export interface TalkingAnimationState {
   visemes: VisemeWeights;
   emotionIntensity?: number;
   reaction?: ReactionType;
+  action?: ActionType;
+  prop?: PropType;
+  lookAtYaw?: number;
 }
 
 export interface TalkingRigHandle {
@@ -695,11 +711,89 @@ export function buildTalkingCharacter(
   contactShadow.position.y = 0.01;
   root.add(contactShadow);
 
-  // Main body rig hierarchy
+  // 3D Studio Stool Prop (appears smoothly when character sits or rises!)
+  const stoolProp = createStudioStool(root, disposables, config.outfitAccent, 0.34);
+
+  // Scaled full-body actor root so feet sit flush at y = 0 while head stays framed around y = 1.62
+  const actorRoot = new THREE.Group();
+  actorRoot.scale.setScalar(0.82);
+  root.add(actorRoot);
+
+  // Main body rig hierarchy (hips at y = 0.56 inside actorRoot so legs reach y = 0.0 cleanly)
+  const BASE_BODY_Y = 0.56;
   const bodyPivot = new THREE.Group();
   bodyPivot.name = 'BodyPivot';
-  bodyPivot.position.set(0, 0.02, 0);
-  root.add(bodyPivot);
+  bodyPivot.position.set(0, BASE_BODY_Y, 0);
+  actorRoot.add(bodyPivot);
+
+  // Articulated 3D Lower Body (Hips + Thighs + Knees + Shins + Shoes/Sandals) for Sit/Walk/Run/Dance/Jump!
+  const pantsColorHex =
+    archetype === 'girl'
+      ? 0xfef3c7
+      : archetype === 'grandma'
+        ? 0x9d174d
+        : archetype === 'grandpa'
+          ? 0xfaf5eb
+          : archetype === 'love'
+            ? 0x4c1d95
+            : 0x1e293b;
+  const pantsMat = track(
+    new THREE.MeshStandardMaterial({
+      color: pantsColorHex,
+      roughness: 0.78,
+      metalness: 0.03,
+    })
+  );
+  const shoeMat = track(
+    new THREE.MeshStandardMaterial({
+      color: archetype === 'girl' || archetype === 'grandma' ? 0xb45309 : 0x111827,
+      roughness: 0.38,
+      metalness: 0.14,
+    })
+  );
+  const soleMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      roughness: 0.72,
+      metalness: 0.02,
+    })
+  );
+
+  function buildHumanLeg(side: -1 | 1) {
+    const hipPivot = new THREE.Group();
+    hipPivot.position.set(side * 0.19, 0.04, 0);
+    bodyPivot.add(hipPivot);
+
+    const thigh = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.118, 0.19, 8, 14)), pantsMat);
+    thigh.position.set(0, -0.14, 0);
+    thigh.castShadow = !isSoftwareGl;
+    hipPivot.add(thigh);
+
+    const kneePivot = new THREE.Group();
+    kneePivot.position.set(0, -0.28, 0);
+    hipPivot.add(kneePivot);
+
+    const shin = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.095, 0.17, 8, 14)), pantsMat);
+    shin.position.set(0, -0.12, 0);
+    shin.castShadow = !isSoftwareGl;
+    kneePivot.add(shin);
+
+    const shoe = new THREE.Mesh(track(new THREE.SphereGeometry(0.108, 14, 12)), shoeMat);
+    shoe.scale.set(1.02, 0.58, 1.58);
+    shoe.position.set(0, -0.24, 0.065);
+    shoe.castShadow = !isSoftwareGl;
+    kneePivot.add(shoe);
+
+    const sole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.105, 0.11, 0.024, 14)), soleMat);
+    sole.scale.set(1.0, 1.0, 1.5);
+    sole.position.set(0, -0.29, 0.065);
+    kneePivot.add(sole);
+
+    return { hipPivot, kneePivot };
+  }
+
+  const leftLeg = buildHumanLeg(-1);
+  const rightLeg = buildHumanLeg(1);
 
   // Sculpted Torso using LatheGeometry (tailored silhouette per archetype!)
   const torsoWidth = archetype === 'girl' ? 0.88 : archetype === 'grandpa' ? 1.04 : 1.0;
@@ -1995,6 +2089,17 @@ export function buildTalkingCharacter(
     veinPos: [0.24, 0.34, 0.54],
   });
 
+  // 3D Viral Props & Accessories (Thug Shades, Crown, Cap, News Mic, Chai Cup)
+  const propRig = createCharacterProps({
+    headPivot,
+    bodyPivot,
+    isAnimal: false,
+    eyeY: 0.11,
+    eyeZ: 0.58,
+    crownY: 0.65,
+    headScale: 1.04,
+  });
+
   // Three.js AnimationMixer idle breathing clip
   const mixer = new THREE.AnimationMixer(root);
   const breathTimes = [0, 1.4, 2.8];
@@ -2007,8 +2112,10 @@ export function buildTalkingCharacter(
 
   // Internal smoothed state for frame-rate independent damping
   const smoothedVisemes: VisemeWeights = { ...ZERO_VISEMES };
+  const actionSmoother = createActionSmoother();
   let smoothedEnergy = 0;
   let shockRecoil = 0;
+  let speechAccent = 0;
   let prevHeadZ = 0;
   let jhumkaVelocity = 0;
   let jhumkaAngle = 0;
@@ -2017,18 +2124,25 @@ export function buildTalkingCharacter(
     const dt = Math.min(Math.max(rawDt, 0.001), 0.1);
     const t = state.timeSec;
     const isSpeaking = state.isSpeaking;
+    const activeAction: ActionType = state.action ?? 'stand';
     const targetEnergy = isSpeaking ? THREE.MathUtils.clamp(state.energy, 0, 1) : 0;
 
     mixer.update(dt);
 
-    smoothedEnergy = THREE.MathUtils.damp(smoothedEnergy, targetEnergy, 14, dt);
+    smoothedEnergy = THREE.MathUtils.damp(smoothedEnergy, targetEnergy, 18, dt);
+    if (isSpeaking && state.onsetStrength > 0.16) {
+      speechAccent = Math.min(1, speechAccent + state.onsetStrength * 0.95);
+    }
+    speechAccent = THREE.MathUtils.damp(speechAccent, 0, 12, dt);
+
     if (isSpeaking && state.onsetStrength > 0.35) {
       shockRecoil = Math.min(1, shockRecoil + state.onsetStrength * 0.75);
     }
     shockRecoil = THREE.MathUtils.damp(shockRecoil, 0, 7, dt);
 
+    // Crisp fast-attack lip-sync damping so rapid syllables articulate clearly instead of smearing!
     const srcVisemes = isSpeaking ? state.visemes : ZERO_VISEMES;
-    const dampLambda = isSpeaking ? 24 : 18;
+    const dampLambda = isSpeaking ? 36 : 22;
     (Object.keys(smoothedVisemes) as Array<keyof VisemeWeights>).forEach((k) => {
       smoothedVisemes[k] = THREE.MathUtils.damp(smoothedVisemes[k], srcVisemes[k] ?? 0, dampLambda, dt);
     });
@@ -2041,37 +2155,44 @@ export function buildTalkingCharacter(
     const vFV = smoothedVisemes.FV;
     const vMBP = smoothedVisemes.MBP;
 
-    const mouthOpen = THREE.MathUtils.clamp(
-      vAA * 1.0 + vOH * 0.72 + vIH * 0.52 + vEE * 0.34 + vOU * 0.32 + vFV * 0.14 - vMBP * 0.4,
+    // Bilabial closure (P/B/M) clamps jaw strictly shut so lips genuinely press together between syllables!
+    const bilabialSeal = THREE.MathUtils.clamp(vMBP * 1.15, 0, 1);
+    const rawMouthOpen = THREE.MathUtils.clamp(
+      vAA * 1.12 + vOH * 0.82 + vIH * 0.56 + vEE * 0.4 + vOU * 0.36 + vFV * 0.16,
       0,
-      1.15
+      1.2
     );
+    const mouthOpen = rawMouthOpen * (1 - bilabialSeal * 0.92);
     const mouthWide = THREE.MathUtils.clamp(
-      vEE * 1.0 + vIH * 0.52 + vFV * 0.22 - vOU * 0.55 - vOH * 0.32,
-      -0.6,
-      1.0
+      vEE * 1.08 + vIH * 0.54 + vFV * 0.24 - vOU * 0.72 - vOH * 0.44,
+      -0.75,
+      1.05
     );
-    const mouthPucker = THREE.MathUtils.clamp(vOU * 1.0 + vOH * 0.62, 0, 1.0);
+    const mouthPucker = THREE.MathUtils.clamp(vOU * 1.1 + vOH * 0.72, 0, 1.1);
 
-    // 1. Apply genuine Three.js morphTargetInfluences on sculpted head mesh
+    // 1. Apply genuine Three.js morphTargetInfluences on sculpted head mesh (chin drops, cheeks lift!)
     if (headMesh.morphTargetInfluences) {
-      headMesh.morphTargetInfluences[0] = mouthOpen * 0.92; // jawOpen
+      headMesh.morphTargetInfluences[0] = THREE.MathUtils.clamp(mouthOpen * 1.05, 0, 1.1); // jawOpen
       const warmSmile =
         archetype === 'funny' || archetype === 'love' || archetype === 'girl' || archetype === 'grandma'
-          ? 0.24
+          ? 0.22
           : 0;
-      headMesh.morphTargetInfluences[1] = Math.max(0, mouthWide) * 0.85 + warmSmile; // mouthWide
-      headMesh.morphTargetInfluences[2] = mouthPucker * 0.95; // mouthPucker
+      headMesh.morphTargetInfluences[1] = THREE.MathUtils.clamp(
+        Math.max(0, mouthWide) * 0.92 + warmSmile + speechAccent * 0.12,
+        0,
+        1.1
+      ); // mouthWide
+      headMesh.morphTargetInfluences[2] = THREE.MathUtils.clamp(mouthPucker * 1.05, 0, 1.1); // mouthPucker
       headMesh.morphTargetInfluences[3] =
-        vMBP * 0.45 + (archetype === 'angry' || archetype === 'grandpa' ? smoothedEnergy * 0.3 : 0); // cheekPuff
+        bilabialSeal * 0.52 + (archetype === 'angry' || archetype === 'grandpa' ? smoothedEnergy * 0.32 : 0); // cheekPuff
     }
 
-    // 2. Drive articulated 3D lips, curved teeth, tongue, cavity & Grandpa's moustache/beard!
+    // 2. Drive articulated 3D lips, curved teeth, dynamic tongue, cavity & Grandpa's moustache/beard!
     const emoSmileBias =
       archetype === 'funny'
-        ? 0.26
+        ? 0.24
         : archetype === 'girl' || archetype === 'love' || archetype === 'grandma'
-          ? 0.22
+          ? 0.2
           : archetype === 'sad'
             ? -0.22
             : archetype === 'angry'
@@ -2080,48 +2201,65 @@ export function buildTalkingCharacter(
                 ? 0.06
                 : 0;
 
-    const lipWidthScale = 1.0 + mouthWide * 0.32 - mouthPucker * 0.38;
-    const lipProtrudeZ = 0.015 + mouthPucker * 0.048 - vMBP * 0.012;
+    // Authentic lip shaping: O-ring pursing (OU/OH), wide smile (EE), tight lip seal (MBP), teeth-on-lip (FV)
+    const lipWidthScale = THREE.MathUtils.clamp(
+      1.0 + mouthWide * 0.36 - mouthPucker * 0.46 + bilabialSeal * 0.08,
+      0.54,
+      1.42
+    );
+    const lipProtrudeZ = 0.015 + mouthPucker * 0.064 - bilabialSeal * 0.016;
 
-    upperLip.position.y = 0.012 + mouthOpen * 0.042 - vMBP * 0.01;
-    upperLip.position.z = lipProtrudeZ;
-    upperLip.scale.set(lipWidthScale, 1.0 + mouthPucker * 0.22, 1.0 + mouthPucker * 0.45);
+    upperLip.position.y = 0.012 + mouthOpen * 0.046 + vFV * 0.014 - bilabialSeal * 0.014;
+    upperLip.position.z = lipProtrudeZ + vFV * 0.008;
+    upperLip.scale.set(
+      lipWidthScale,
+      1.0 + mouthPucker * 0.28 - bilabialSeal * 0.26,
+      1.0 + mouthPucker * 0.55
+    );
 
-    lowerLip.position.y = -0.012 - mouthOpen * 0.115 + vMBP * 0.01 + vFV * 0.015;
-    lowerLip.position.z = lipProtrudeZ - vFV * 0.022;
-    lowerLip.scale.set(lipWidthScale * (1 - vFV * 0.08), 1.0 + mouthPucker * 0.25, 1.0 + mouthPucker * 0.45);
+    lowerLip.position.y = -0.012 - mouthOpen * 0.148 + bilabialSeal * 0.016 + vFV * 0.022;
+    lowerLip.position.z = lipProtrudeZ - vFV * 0.032 - mouthOpen * 0.012;
+    lowerLip.scale.set(
+      lipWidthScale * (1 - vFV * 0.1),
+      1.0 + mouthPucker * 0.32 - bilabialSeal * 0.24,
+      1.0 + mouthPucker * 0.52
+    );
 
     if (moustacheGroup) {
       // Grandpa's moustache dynamically rises, widens & wiggles with his speech!
-      moustacheGroup.position.y = 0.052 + mouthOpen * 0.036 + Math.sin(t * 10) * smoothedEnergy * 0.008;
-      moustacheGroup.position.z = 0.042 + mouthPucker * 0.03;
-      moustacheGroup.scale.set(1.0 + mouthWide * 0.12 - mouthPucker * 0.14, 1.0, 1.0);
+      moustacheGroup.position.y = 0.052 + mouthOpen * 0.044 + speechAccent * 0.012;
+      moustacheGroup.position.z = 0.042 + mouthPucker * 0.038;
+      moustacheGroup.scale.set(1.0 + mouthWide * 0.14 - mouthPucker * 0.18, 1.0, 1.0);
       moustacheGroup.rotation.z = Math.sin(t * 8.5) * smoothedEnergy * 0.06;
     }
     if (chinBeard) {
-      chinBeard.position.y = -0.14 - mouthOpen * 0.1;
+      chinBeard.position.y = -0.14 - mouthOpen * 0.135;
     }
 
-    mouthAnchor.rotation.x = -emoSmileBias * 0.16;
+    mouthAnchor.rotation.x = -emoSmileBias * 0.14 + mouthOpen * 0.08;
     const idleShockOpen = archetype === 'shocked' && !isSpeaking ? 0.28 : 0;
     const effectiveOpen = Math.max(mouthOpen, idleShockOpen);
 
-    mouthCavity.visible = effectiveOpen > 0.05;
+    mouthCavity.visible = effectiveOpen > 0.045;
     mouthCavity.scale.set(
-      (0.95 + mouthWide * 0.3 - mouthPucker * 0.35) * 1.05,
-      Math.max(0.08, effectiveOpen * 0.85),
-      0.52
+      THREE.MathUtils.clamp((0.92 + mouthWide * 0.34 - mouthPucker * 0.42) * 1.08, 0.48, 1.4),
+      Math.max(0.09, effectiveOpen * 1.08),
+      0.56
     );
-    mouthCavity.position.y = -effectiveOpen * 0.036;
+    mouthCavity.position.y = -effectiveOpen * 0.048;
 
-    upperTeeth.visible = effectiveOpen > 0.1 || vFV > 0.25;
-    upperTeeth.position.y = 0.024 + effectiveOpen * 0.01;
-    lowerTeeth.visible = effectiveOpen > 0.24;
-    lowerTeeth.position.y = -0.018 - effectiveOpen * 0.075;
+    upperTeeth.visible = effectiveOpen > 0.08 || vFV > 0.22;
+    upperTeeth.position.y = 0.026 + effectiveOpen * 0.014;
+    upperTeeth.position.z = -0.048 + vFV * 0.015;
+    lowerTeeth.visible = effectiveOpen > 0.22;
+    lowerTeeth.position.y = -0.02 - effectiveOpen * 0.096;
 
-    tongue.visible = effectiveOpen > 0.18;
-    tongue.position.y = -0.02 - effectiveOpen * 0.055;
-    tongue.position.z = 0.008 + vAA * 0.018;
+    // Tongue elevates naturally on IH/EE/FV and drops back on open AA/OH!
+    tongue.visible = effectiveOpen > 0.14;
+    const tongueLift = (vIH * 0.026 + vEE * 0.022 + vFV * 0.018) - vAA * 0.012;
+    tongue.position.y = -0.024 - effectiveOpen * 0.062 + tongueLift;
+    tongue.position.z = 0.012 + vAA * 0.02 + vIH * 0.024;
+    tongue.scale.set(1.06 - mouthPucker * 0.22, 0.42 + vIH * 0.22, 0.92 + vAA * 0.18);
 
     // 3. Natural periodic blinking + archetype eyelid pose
     const blinkCycle = t % (archetype === 'girl' ? 3.2 : 3.7);
@@ -2515,10 +2653,57 @@ export function buildTalkingCharacter(
         });
       }
     }
+
+    // 8. Layer Full-Body Action & Locomotion Kinematics (Stand, Sit, Sit & Rise, Walk, Run, Dance, Wave, Jump)
+    // + Speech Syllable Micro-Accents so the whole character speaks & moves naturally!
+    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt);
+    const bodyDeltaY = bodyPivot.position.y - 0.02;
+    bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY;
+    bodyPivot.position.z = ap.bodyZ;
+    bodyPivot.rotation.x += ap.bodyRotX;
+    bodyPivot.rotation.y = ap.bodyRotY;
+    bodyPivot.rotation.z += ap.bodyRotZ;
+
+    // Articulated legs & knees
+    leftLeg.hipPivot.rotation.x = ap.leftHipX;
+    rightLeg.hipPivot.rotation.x = ap.rightHipX;
+    leftLeg.kneePivot.rotation.x = ap.leftKneeX;
+    rightLeg.kneePivot.rotation.x = ap.rightKneeX;
+
+    // Smoothly blend action arm choreography (walk swing, wave, dance, jump) with talking gestures
+    if (ap.armOverrideBlend > 0.01) {
+      const b = ap.armOverrideBlend;
+      leftShoulder.rotation.x = THREE.MathUtils.lerp(leftShoulder.rotation.x, ap.leftArmAddX, b);
+      leftShoulder.rotation.z = THREE.MathUtils.lerp(leftShoulder.rotation.z, ap.leftArmAddZ, b);
+      rightShoulder.rotation.x = THREE.MathUtils.lerp(rightShoulder.rotation.x, ap.rightArmAddX, b);
+      rightShoulder.rotation.z = THREE.MathUtils.lerp(rightShoulder.rotation.z, ap.rightArmAddZ, b);
+      leftArm.elbow.rotation.x = THREE.MathUtils.lerp(leftArm.elbow.rotation.x, ap.leftElbowAddX, b);
+      rightArm.elbow.rotation.x = THREE.MathUtils.lerp(rightArm.elbow.rotation.x, ap.rightElbowAddX, b);
+    } else {
+      leftShoulder.rotation.x += ap.leftArmAddX;
+      rightShoulder.rotation.x += ap.rightArmAddX;
+    }
+
+    // Speech syllable micro-nods, Duet partner look-at yaw & action head accents
+    headPivot.rotation.x += ap.headAddX + speechAccent * 0.065;
+    headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
+    headPivot.rotation.z += ap.headAddZ + Math.sin(t * 7.2) * speechAccent * 0.032;
+    leftBrow.position.y += speechAccent * 0.016;
+    rightBrow.position.y += speechAccent * 0.016;
+
+    // Update 3D Viral Props (Thug Shades, Crown, Cap, News Mic, Steaming Chai Cup)
+    propRig.update(state.prop ?? 'none', t, smoothedEnergy);
+
+    // Smoothly show/scale 3D Studio Stool underneath when sitting or rising!
+    stoolProp.visible = ap.stoolScale > 0.02;
+    if (stoolProp.visible) {
+      stoolProp.scale.setScalar(Math.max(0.01, ap.stoolScale));
+    }
   }
 
   function dispose() {
     mixer.stopAllAction();
+    propRig.dispose();
     disposables.forEach((d) => {
       try {
         d.dispose();

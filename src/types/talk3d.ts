@@ -51,6 +51,148 @@ export interface ReactionPreset {
   shortDesc: string;
 }
 
+export type ActionType =
+  | 'stand'
+  | 'sit'
+  | 'standup'
+  | 'walk'
+  | 'run'
+  | 'dance'
+  | 'wave'
+  | 'jump';
+
+export interface ActionPreset {
+  id: ActionType;
+  label: string;
+  hindiLabel: string;
+  shortDesc: string;
+}
+
+export type CameraShotType = 'medium' | 'closeup' | 'fullbody' | 'dynamic';
+
+export interface CameraShotPreset {
+  id: CameraShotType;
+  label: string;
+  hindiLabel: string;
+}
+
+export type VoiceEffectType = 'original' | 'cartoon' | 'cute' | 'deep' | 'chipmunk';
+
+export interface VoiceEffectPreset {
+  id: VoiceEffectType;
+  label: string;
+  hindiLabel: string;
+  playbackRate: number;
+}
+
+export interface CustomBackgroundConfig {
+  url: string;
+  name: string;
+  image: HTMLImageElement;
+  fit: 'cover' | 'contain';
+  blurPx: number;
+  dimOpacity: number;
+}
+
+export interface TimelineCue {
+  id: string;
+  timeSec: number;
+  action: ActionType;
+  reaction: ReactionType;
+  cameraShot: CameraShotType;
+}
+
+export type PropType = 'none' | 'sunglasses' | 'crown' | 'cap' | 'news-mic' | 'chai-cup';
+
+export interface PropPreset {
+  id: PropType;
+  label: string;
+  hindiLabel: string;
+}
+
+export type MemeSfxType =
+  | 'laugh'
+  | 'vine-boom'
+  | 'sad-violin'
+  | 'drum-roll'
+  | 'scratch'
+  | 'airhorn';
+
+export interface MemeSfxPreset {
+  id: MemeSfxType;
+  label: string;
+  hindiLabel: string;
+  durationSec: number;
+}
+
+export interface SfxEvent {
+  id: string;
+  timeSec: number;
+  sfx: MemeSfxType;
+}
+
+export type OverlayMode = 'none' | 'breaking-news' | 'shayari-card' | 'sad-status';
+
+export interface ViralOverlayConfig {
+  mode: OverlayMode;
+  headline: string;
+  subline?: string;
+}
+
+export type DuetSpeakerMode = 'auto-alternate' | 'left' | 'right' | 'both';
+
+export interface DuetDialogueSpan {
+  id: string;
+  speaker: 'left' | 'right';
+  startSec: number;
+  endSec: number;
+  text?: string;
+}
+
+export interface DuetDialogueTurn {
+  id: string;
+  speaker: 'left' | 'right';
+  rawBlob: Blob;
+  rawBuffer: AudioBuffer;
+  voiceEffect: VoiceEffectType;
+  durationSec: number;
+  label: string;
+  transcriptText?: string;
+}
+
+export interface DuetConfig {
+  enabled: boolean;
+  partnerCharacterId: string;
+  partnerReaction: ReactionType;
+  partnerAction: ActionType;
+  partnerProp: PropType;
+  speakerMode: DuetSpeakerMode;
+  turnIntervalSec: number;
+  /** Exact per-dialogue speaker timeline when separate dialogues are recorded for Model 1 & Model 2 */
+  dialogueSpans?: DuetDialogueSpan[];
+}
+
+export type SubtitleStyle = 'classic' | 'karaoke' | 'bold-reel';
+
+export interface ViralTemplatePreset {
+  id: string;
+  title: string;
+  hindiTitle: string;
+  tagline: string;
+  suggestedScript: string;
+  characterId?: string;
+  reaction: ReactionType;
+  action: ActionType;
+  prop: PropType;
+  cameraShot: CameraShotType;
+  backgroundId: string;
+  musicMood: MusicMood;
+  voiceEffect?: VoiceEffectType;
+  subtitleStyle: SubtitleStyle;
+  overlay: ViralOverlayConfig;
+  duet?: Partial<DuetConfig>;
+}
+
 export type VisemeName = 'rest' | 'AA' | 'EE' | 'IH' | 'OH' | 'OU' | 'FV' | 'MBP';
 
 export type VisemeWeights = Record<VisemeName, number>;
@@ -126,6 +268,7 @@ export interface SubtitleSettings {
   backgroundColor: string;
   fontSize: 'sm' | 'md' | 'lg';
   position: SubtitlePosition;
+  style?: SubtitleStyle;
 }
 
 export interface PlanDefinition {

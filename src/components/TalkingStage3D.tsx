@@ -4,30 +4,52 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RotateCcw, AlertTriangle } from 'lucide-react';
 import type {
+  ActionType,
   AspectRatio,
   BackgroundPreset,
+  CameraShotType,
   CharacterConfig,
+  CustomBackgroundConfig,
+  DuetConfig,
+  PropType,
   ReactionType,
   RenderQualityMode,
   SubtitleSegment,
   SubtitleSettings,
+  TimelineCue,
+  ViralOverlayConfig,
   VisemeFrame,
 } from '../types/talk3d';
+import { getCharacterById } from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from '../engine/characterRig';
 import { loadCustomGlbCharacter } from '../engine/gltfCharacterAdapter';
 import { drawBackgroundTo2DContext } from '../engine/stageBackground';
 import { createRestVisemes, sampleVisemeTimeline } from '../engine/lipSyncEngine';
 import { detectSoftwareWebGL, isWebGlAvailable, scheduleAfterDraw } from '../engine/webglDetect';
+import { computeCameraShotPose, resolveDirectorStateAtTime } from '../engine/actionAnimator';
+import {
+  drawViralOverlayOnCanvas,
+  drawViralSubtitlesOnCanvas,
+  resolveDuetActiveSpeaker,
+} from '../engine/viralOverlayRenderer';
 
 export interface TalkingStage3DProps {
   character: CharacterConfig;
   reaction?: ReactionType;
+  action?: ActionType;
+  prop?: PropType;
+  duet?: DuetConfig;
+  viralOverlay?: ViralOverlayConfig;
+  cameraShot?: CameraShotType;
+  timelineCues?: TimelineCue[];
+  customBackground?: CustomBackgroundConfig | null;
   customGlbUrl?: string;
   background: BackgroundPreset;
   aspectRatio?: AspectRatio;
   qualityMode?: RenderQualityMode;
   isPlaying: boolean;
   isRecording?: boolean;
+  recordingSpeaker?: 'left' | 'right';
   liveMicLevel?: number;
   getPlaybackTimeSec?: () => number;
   visemeTimeline?: VisemeFrame[];
@@ -41,12 +63,20 @@ export interface TalkingStage3DProps {
 export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   character,
   reaction,
+  action = 'stand',
+  prop = 'none',
+  duet,
+  viralOverlay,
+  cameraShot = 'medium',
+  timelineCues,
+  customBackground = null,
   customGlbUrl,
   background,
   aspectRatio = '9:16',
   qualityMode = 'auto',
   isPlaying,
   isRecording = false,
+  recordingSpeaker = 'left',
   liveMicLevel = 0,
   getPlaybackTimeSec,
   visemeTimeline = [],
@@ -58,19 +88,28 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const webglMountRef = useRef<HTMLDivElement | null>(null);
 
   const [webglError, setWebglError] = useState<string | null>(null);
   const [modelNotice, setModelNotice] = useState<string | null>(null);
-  const [activeSubtitle, setActiveSubtitle] = useState<string>('');
   const [activeVisemeLabel, setActiveVisemeLabel] = useState<string>('rest');
 
   // Mutable refs so the WebGL loop never tears down on prop/state changes
   const stateRef = useRef({
     reaction,
+    action,
+    prop,
+    duet,
+    viralOverlay,
+    cameraShot,
+    timelineCues,
+    customBackground,
+    aspectRatio,
     paused,
     isPlaying,
     isRecording,
+    recordingSpeaker,
     liveMicLevel,
     getPlaybackTimeSec,
     visemeTimeline,
@@ -80,9 +119,18 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   });
   stateRef.current = {
     reaction,
+    action,
+    prop,
+    duet,
+    viralOverlay,
+    cameraShot,
+    timelineCues,
+    customBackground,
+    aspectRatio,
     paused,
     isPlaying,
     isRecording,
+    recordingSpeaker,
     liveMicLevel,
     getPlaybackTimeSec,
     visemeTimeline,
@@ -96,16 +144,20 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   const controlsRef = useRef<OrbitControls | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const rigRef = useRef<TalkingRigHandle | null>(null);
+  const partnerRigRef = useRef<TalkingRigHandle | null>(null);
+  const userOrbitingRef = useRef(false);
   const onRigReadyRef = useRef(onRigReady);
   onRigReadyRef.current = onRigReady;
 
   const resetCamera = () => {
+    userOrbitingRef.current = false;
     const cam = cameraRef.current;
     const ctrl = controlsRef.current;
     if (!cam || !ctrl) return;
-    const z = aspectRatio === '9:16' ? 3.9 : aspectRatio === '1:1' ? 3.5 : 3.25;
-    cam.position.set(0, 1.46, z);
-    ctrl.target.set(0, 1.32, 0);
+    const shotPose = computeCameraShotPose(cameraShot, aspectRatio, action, 0);
+    const duetZoomOut = duet?.enabled ? 1.15 : 0;
+    cam.position.set(shotPose.posX, shotPose.posY, shotPose.posZ + duetZoomOut);
+    ctrl.target.set(0, shotPose.targetY, 0);
     ctrl.update();
   };
 
@@ -196,14 +248,17 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     controls.target.set(0, 1.32, 0);
     controls.enablePan = false;
     controls.enableZoom = true;
-    controls.minDistance = 2.1;
-    controls.maxDistance = 5.4;
-    controls.minPolarAngle = Math.PI * 0.28;
-    controls.maxPolarAngle = Math.PI * 0.62;
-    controls.minAzimuthAngle = -Math.PI * 0.45;
-    controls.maxAzimuthAngle = Math.PI * 0.45;
+    controls.minDistance = 1.65;
+    controls.maxDistance = 6.2;
+    controls.minPolarAngle = Math.PI * 0.25;
+    controls.maxPolarAngle = Math.PI * 0.64;
+    controls.minAzimuthAngle = -Math.PI * 0.55;
+    controls.maxAzimuthAngle = Math.PI * 0.55;
     controls.enableDamping = !isSoftware;
     controls.dampingFactor = 0.08;
+    controls.addEventListener('start', () => {
+      userOrbitingRef.current = true;
+    });
     controls.update();
     controlsRef.current = controls;
 
@@ -231,6 +286,11 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       if (bgCanvas) {
         bgCanvas.width = Math.min(cw, 960);
         bgCanvas.height = Math.min(ch, 960);
+      }
+      const ovCanvas = overlayCanvasRef.current;
+      if (ovCanvas) {
+        ovCanvas.width = Math.min(cw * Math.min(window.devicePixelRatio || 1, 2), 1280);
+        ovCanvas.height = Math.min(ch * Math.min(window.devicePixelRatio || 1, 2), 1280);
       }
     };
     updateSize();
@@ -263,29 +323,23 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       const st = stateRef.current;
       idleClock += dt;
 
-      // Determine exact talking state & viseme weights
+      // Determine exact talking state & 60fps viseme weights
       let timeSec = idleClock;
       let isSpeaking = false;
       let energy = 0;
       let onsetStrength = 0;
       let visemes = createRestVisemes();
       let visemeName = 'rest';
-      let currentSub = '';
 
       if (st.isPlaying && st.getPlaybackTimeSec) {
         const audioT = st.getPlaybackTimeSec();
         timeSec = audioT;
-        const sample = sampleVisemeTimeline(st.visemeTimeline, audioT, 30);
+        const sample = sampleVisemeTimeline(st.visemeTimeline, audioT);
         isSpeaking = sample.isSpeech;
         energy = sample.energy;
         onsetStrength = sample.onsetStrength;
         visemes = sample.weights;
         visemeName = sample.viseme;
-
-        if (st.subtitleSettings?.enabled && st.subtitles.length > 0) {
-          const found = st.subtitles.find((s) => audioT >= s.startSec && audioT <= s.endSec);
-          currentSub = found?.text || '';
-        }
       } else if (st.isRecording && st.liveMicLevel > 0.08) {
         // Subtle live mouth response while user speaks into microphone
         isSpeaking = true;
@@ -299,25 +353,118 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         visemeName = 'AA';
       }
 
-      // Paint procedural 2D stage background
+      // Resolve active Director Cue (action + reaction + camera shot) when playing or previewing!
+      const resolved = st.isPlaying
+        ? resolveDirectorStateAtTime(
+            timeSec,
+            st.action,
+            st.reaction ?? character.defaultReaction ?? character.emotion,
+            st.cameraShot,
+            st.timelineCues
+          )
+        : {
+            action: st.action,
+            reaction: st.reaction ?? character.defaultReaction ?? character.emotion,
+            cameraShot: st.cameraShot,
+          };
+
+      const isDuet = Boolean(st.duet?.enabled && partnerRigRef.current);
+      const activeSpeaker = st.isRecording
+        ? isDuet
+          ? st.recordingSpeaker
+          : 'left'
+        : resolveDuetActiveSpeaker(st.duet, timeSec);
+
+      // Paint procedural or user-uploaded custom 2D stage background
       const bgCanvas = bgCanvasRef.current;
       if (bgCanvas) {
         const bgCtx = bgCanvas.getContext('2d');
         if (bgCtx) {
-          drawBackgroundTo2DContext(bgCtx, bgCanvas.width, bgCanvas.height, st.background, timeSec);
+          drawBackgroundTo2DContext(
+            bgCtx,
+            bgCanvas.width,
+            bgCanvas.height,
+            st.background,
+            timeSec,
+            st.customBackground,
+            resolved.action
+          );
         }
       }
 
-      // Update 3D character rig
+      // Smoothly damp camera to chosen Camera Shot / Dynamic Auto-Camera (+ auto zoom-out for 2-Character Duet!)
+      if (!userOrbitingRef.current || resolved.cameraShot === 'dynamic') {
+        const camPose = computeCameraShotPose(
+          resolved.cameraShot,
+          st.aspectRatio,
+          resolved.action,
+          timeSec
+        );
+        const duetExtraZ = isDuet ? (st.aspectRatio === '9:16' ? 1.35 : 1.05) : 0;
+        const speakerFocusX =
+          isDuet && resolved.cameraShot === 'dynamic'
+            ? activeSpeaker === 'left'
+              ? -0.22
+              : activeSpeaker === 'right'
+                ? 0.22
+                : 0
+            : 0;
+        camera.position.x = THREE.MathUtils.damp(camera.position.x, camPose.posX + speakerFocusX, 5.5, dt);
+        camera.position.y = THREE.MathUtils.damp(camera.position.y, camPose.posY, 5.5, dt);
+        camera.position.z = THREE.MathUtils.damp(camera.position.z, camPose.posZ + duetExtraZ, 5.5, dt);
+        controls.target.y = THREE.MathUtils.damp(controls.target.y, camPose.targetY, 5.5, dt);
+      }
+
+      // Update Primary 3D Character Rig (positioned Left in Duet Mode, Center in Solo Mode)
       if (rigRef.current) {
+        const leftTargetX = isDuet ? -0.68 : 0;
+        const leftTargetRotY = isDuet ? 0.24 : 0;
+        rigRef.current.root.position.x = THREE.MathUtils.damp(rigRef.current.root.position.x, leftTargetX, 8, dt);
+        rigRef.current.root.rotation.y = THREE.MathUtils.damp(rigRef.current.root.rotation.y, leftTargetRotY, 8, dt);
+
+        const leftSpeaking = !isDuet || activeSpeaker === 'left' || activeSpeaker === 'both';
         rigRef.current.update(
           {
             timeSec,
-            isSpeaking,
-            energy,
-            onsetStrength,
-            visemes,
-            reaction: st.reaction,
+            isSpeaking: leftSpeaking && isSpeaking,
+            energy: leftSpeaking ? energy : energy * 0.15,
+            onsetStrength: leftSpeaking ? onsetStrength : 0,
+            visemes: leftSpeaking ? visemes : createRestVisemes(),
+            reaction: resolved.reaction,
+            action: resolved.action,
+            prop: st.prop,
+            lookAtYaw: isDuet ? (leftSpeaking ? 0.08 : 0.24) : 0,
+          },
+          dt
+        );
+      }
+
+      // Update Partner 3D Character Rig in 2-Character Dialogue / Comedy Fight Mode!
+      if (isDuet && partnerRigRef.current && st.duet) {
+        partnerRigRef.current.root.position.x = THREE.MathUtils.damp(
+          partnerRigRef.current.root.position.x,
+          0.68,
+          8,
+          dt
+        );
+        partnerRigRef.current.root.rotation.y = THREE.MathUtils.damp(
+          partnerRigRef.current.root.rotation.y,
+          -0.24,
+          8,
+          dt
+        );
+        const rightSpeaking = activeSpeaker === 'right' || activeSpeaker === 'both';
+        partnerRigRef.current.update(
+          {
+            timeSec: timeSec + 0.35,
+            isSpeaking: rightSpeaking && isSpeaking,
+            energy: rightSpeaking ? energy : energy * 0.15,
+            onsetStrength: rightSpeaking ? onsetStrength : 0,
+            visemes: rightSpeaking ? visemes : createRestVisemes(),
+            reaction: st.duet.partnerReaction,
+            action: st.duet.partnerAction,
+            prop: st.duet.partnerProp,
+            lookAtYaw: rightSpeaking ? -0.08 : -0.24,
           },
           dt
         );
@@ -326,10 +473,30 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       controls.update();
       renderer.render(scene, camera);
 
-      // Throttle React HUD subtitle/viseme updates to ~15Hz so React never causes jank
+      // Paint Viral Overlays (Breaking News Ticker / Shayari / Sad Vignette) + Bouncing Karaoke Subtitles!
+      const ovCanvas = overlayCanvasRef.current;
+      if (ovCanvas) {
+        const ovCtx = ovCanvas.getContext('2d');
+        if (ovCtx) {
+          ovCtx.clearRect(0, 0, ovCanvas.width, ovCanvas.height);
+          drawViralOverlayOnCanvas(ovCtx, ovCanvas.width, ovCanvas.height, timeSec, st.viralOverlay);
+          if (st.subtitleSettings?.enabled && st.subtitles.length > 0 && st.isPlaying) {
+            drawViralSubtitlesOnCanvas(
+              ovCtx,
+              ovCanvas.width,
+              ovCanvas.height,
+              timeSec,
+              st.subtitles,
+              st.subtitleSettings,
+              st.viralOverlay?.mode === 'breaking-news'
+            );
+          }
+        }
+      }
+
+      // Throttle React HUD viseme badge updates to ~15Hz so React never causes jank
       if (now - lastUiSync > 65) {
         lastUiSync = now;
-        setActiveSubtitle((prev) => (prev === currentSub ? prev : currentSub));
         setActiveVisemeLabel((prev) => (prev === visemeName ? prev : visemeName));
       }
 
@@ -356,6 +523,11 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         scene.remove(rigRef.current.root);
         rigRef.current.dispose();
         rigRef.current = null;
+      }
+      if (partnerRigRef.current) {
+        scene.remove(partnerRigRef.current.root);
+        partnerRigRef.current.dispose();
+        partnerRigRef.current = null;
       }
       envTex.dispose();
       renderer.dispose();
@@ -412,24 +584,40 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     };
   }, [character, customGlbUrl]);
 
-  // Adjust camera framing smoothly when aspectRatio changes
+  // Mount / dispose Partner 3D Character whenever 2-Character Duet Mode toggles or partner changes!
   useEffect(() => {
-    resetCamera();
-  }, [aspectRatio]);
+    const scene = sceneRef.current;
+    if (!scene) return;
 
-  const subtitlePosClass =
-    subtitleSettings?.position === 'top'
-      ? 'top-5'
-      : subtitleSettings?.position === 'center'
-        ? 'top-1/2 -translate-y-1/2'
-        : 'bottom-5';
+    if (partnerRigRef.current) {
+      scene.remove(partnerRigRef.current.root);
+      partnerRigRef.current.dispose();
+      partnerRigRef.current = null;
+    }
 
-  const subtitleFontClass =
-    subtitleSettings?.fontSize === 'lg'
-      ? 'text-lg sm:text-xl'
-      : subtitleSettings?.fontSize === 'sm'
-        ? 'text-xs sm:text-sm'
-        : 'text-sm sm:text-base';
+    if (!duet?.enabled) return;
+
+    const isSoftware = detectSoftwareWebGL();
+    const partnerChar = getCharacterById(duet.partnerCharacterId);
+    const partnerRig = buildTalkingCharacter(partnerChar, isSoftware);
+    partnerRig.root.position.set(0.68, 0, 0);
+    partnerRig.root.rotation.y = -0.24;
+    partnerRigRef.current = partnerRig;
+    scene.add(partnerRig.root);
+
+    return () => {
+      if (partnerRigRef.current === partnerRig) {
+        scene.remove(partnerRig.root);
+        partnerRig.dispose();
+        partnerRigRef.current = null;
+      }
+    };
+  }, [duet?.enabled, duet?.partnerCharacterId, qualityMode]);
+
+  // Re-engage smooth camera framing when user picks a new Aspect Ratio, Camera Shot, Action, or Duet mode
+  useEffect(() => {
+    userOrbitingRef.current = false;
+  }, [aspectRatio, cameraShot, action, duet?.enabled]);
 
   return (
     <div
@@ -461,24 +649,38 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
       />
 
-      {/* Subtle Framing Guide Overlay in Studio Mode */}
+      {/* Synchronized Viral Overlay (Breaking News Ticker / Shayari) + Bouncing Karaoke Subtitles Canvas */}
+      <canvas
+        ref={overlayCanvasRef}
+        className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+      />
+
+      {/* Subtle Framing Guide Overlay in Studio Mode (Mobile-safe truncation) */}
       {!compact && (
-        <div className="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-2 rounded-lg bg-slate-950/75 px-3 py-1.5 text-xs font-medium text-white">
-          <span>{character.name}</span>
+        <div className="pointer-events-none absolute top-3 left-3 z-10 flex max-w-[calc(100%-64px)] items-center gap-1.5 overflow-hidden rounded-lg bg-slate-950/75 px-2.5 py-1.5 text-[11px] font-medium text-white sm:gap-2 sm:px-3 sm:text-xs">
+          <span className="truncate">
+            {duet?.enabled
+              ? `${character.name} vs ${getCharacterById(duet.partnerCharacterId).name}`
+              : character.name}
+          </span>
+          <span aria-hidden="true" className="hidden text-slate-400 sm:inline">
+            ·
+          </span>
+          <span className="hidden shrink-0 text-slate-300 sm:inline">
+            {duet?.enabled ? 'Duet' : character.emotionLabel}
+          </span>
           <span aria-hidden="true" className="text-slate-400">
             ·
           </span>
-          <span className="text-slate-300">{character.emotionLabel}</span>
-          <span aria-hidden="true" className="text-slate-400">
-            ·
-          </span>
-          <span className="font-mono-tabular text-slate-300">{aspectRatio}</span>
+          <span className="font-mono-tabular shrink-0 text-slate-300">{aspectRatio}</span>
           {isPlaying && (
             <>
-              <span aria-hidden="true" className="text-slate-400">
+              <span aria-hidden="true" className="hidden text-slate-400 sm:inline">
                 ·
               </span>
-              <span className="font-mono-tabular text-amber-300">Lip: {activeVisemeLabel}</span>
+              <span className="font-mono-tabular hidden shrink-0 text-amber-300 sm:inline">
+                Lip: {activeVisemeLabel}
+              </span>
             </>
           )}
         </div>
@@ -494,24 +696,6 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       >
         <RotateCcw className="h-4 w-4" />
       </button>
-
-      {/* Live Synchronized Subtitle Overlay */}
-      {subtitleSettings?.enabled && activeSubtitle && (
-        <div
-          className={`pointer-events-none absolute right-4 left-4 z-10 flex justify-center ${subtitlePosClass}`}
-        >
-          <div
-            className={`max-w-[92%] rounded-xl px-4 py-2 text-center font-bold leading-snug shadow-sm ${subtitleFontClass}`}
-            style={{
-              color: subtitleSettings.color || '#FFFFFF',
-              backgroundColor: subtitleSettings.backgroundColor || 'rgba(15, 23, 42, 0.8)',
-              textShadow: '0 1px 3px rgba(0,0,0,0.65)',
-            }}
-          >
-            {activeSubtitle}
-          </div>
-        </div>
-      )}
 
       {/* Non-blocking 3D model fallback diagnostic */}
       {modelNotice && !webglError && (

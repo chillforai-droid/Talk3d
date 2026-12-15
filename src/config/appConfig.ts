@@ -1,13 +1,23 @@
 import type {
+  ActionPreset,
+  ActionType,
   AnimalArchetype,
   BackgroundPreset,
+  CameraShotPreset,
   CharacterArchetype,
   CharacterConfig,
   CharacterFilterId,
   EmotionCategory,
+  MemeSfxPreset,
+  MemeSfxType,
   PlanDefinition,
+  PropPreset,
+  PropType,
   ReactionPreset,
   ReactionType,
+  ViralTemplatePreset,
+  VoiceEffectPreset,
+  VoiceEffectType,
 } from '../types/talk3d';
 
 /**
@@ -130,6 +140,205 @@ export function getReactionPreset(reaction: ReactionType): ReactionPreset {
 export function getBaseEmotionForReaction(reaction: ReactionType): EmotionCategory {
   return getReactionPreset(reaction).baseEmotion;
 }
+
+export const ACTION_PRESETS: ActionPreset[] = [
+  {
+    id: 'stand',
+    label: 'Stand',
+    hindiLabel: 'खड़े होकर',
+    shortDesc: 'Natural standing pose with expressive talking gestures',
+  },
+  {
+    id: 'sit',
+    label: 'Sit',
+    hindiLabel: 'बैठकर',
+    shortDesc: 'Sits comfortably on a 3D studio stool while talking',
+  },
+  {
+    id: 'standup',
+    label: 'Sit & Rise',
+    hindiLabel: 'उठना-बैठना',
+    shortDesc: 'Dynamic sit-to-stand rising motion while speaking',
+  },
+  {
+    id: 'walk',
+    label: 'Walk',
+    hindiLabel: 'चलते-चलते',
+    shortDesc: 'Full bipedal walk cycle with arm swing & moving ground feel',
+  },
+  {
+    id: 'run',
+    label: 'Run',
+    hindiLabel: 'दौड़ना',
+    shortDesc: 'Fast energetic running stride with forward lean',
+  },
+  {
+    id: 'dance',
+    label: 'Dance',
+    hindiLabel: 'नाचना',
+    shortDesc: 'Rhythmic full-body groove with hips, knees & raised hands',
+  },
+  {
+    id: 'wave',
+    label: 'Wave',
+    hindiLabel: 'नमस्ते/हाय',
+    shortDesc: 'Friendly high hand-wave & welcoming greeting gesture',
+  },
+  {
+    id: 'jump',
+    label: 'Jump',
+    hindiLabel: 'कूदना',
+    shortDesc: 'Joyful springy jumps with arms thrown skyward',
+  },
+];
+
+export function getActionPreset(action: ActionType): ActionPreset {
+  return ACTION_PRESETS.find((a) => a.id === action) ?? ACTION_PRESETS[0];
+}
+
+export const CAMERA_SHOT_PRESETS: CameraShotPreset[] = [
+  { id: 'closeup', label: 'Close-Up', hindiLabel: 'चेहरा पास' },
+  { id: 'medium', label: 'Medium', hindiLabel: 'आधा' },
+  { id: 'fullbody', label: 'Full Body', hindiLabel: 'पूरा शरीर' },
+  { id: 'dynamic', label: 'Dynamic', hindiLabel: 'ऑटो कैमरा' },
+];
+
+export const VOICE_EFFECT_PRESETS: VoiceEffectPreset[] = [
+  { id: 'original', label: 'Original', hindiLabel: 'असली आवाज़', playbackRate: 1.0 },
+  { id: 'cute', label: 'Cute Kid', hindiLabel: 'प्यारी', playbackRate: 1.15 },
+  { id: 'cartoon', label: 'Cartoon', hindiLabel: 'कार्टून', playbackRate: 1.28 },
+  { id: 'chipmunk', label: 'Chipmunk', hindiLabel: 'तेज़/चूहा', playbackRate: 1.44 },
+  { id: 'deep', label: 'Deep Bass', hindiLabel: 'भारी/शेर', playbackRate: 0.78 },
+];
+
+export function getVoiceEffectPreset(effect: VoiceEffectType): VoiceEffectPreset {
+  return VOICE_EFFECT_PRESETS.find((v) => v.id === effect) ?? VOICE_EFFECT_PRESETS[0];
+}
+
+export const PROP_PRESETS: PropPreset[] = [
+  { id: 'none', label: 'None', hindiLabel: 'कोई नहीं' },
+  { id: 'sunglasses', label: 'Thug Shades', hindiLabel: 'काला चश्मा' },
+  { id: 'crown', label: 'Royal Crown', hindiLabel: 'ताज' },
+  { id: 'cap', label: 'Swag Cap', hindiLabel: 'टोपी' },
+  { id: 'news-mic', label: 'News Mic', hindiLabel: 'न्यूज़ माइक' },
+  { id: 'chai-cup', label: 'Chai Cup', hindiLabel: 'चाय का कप' },
+];
+
+export function getPropPreset(prop: PropType): PropPreset {
+  return PROP_PRESETS.find((p) => p.id === prop) ?? PROP_PRESETS[0];
+}
+
+export const MEME_SFX_PRESETS: MemeSfxPreset[] = [
+  { id: 'laugh', label: 'Laugh Track', hindiLabel: 'हंसी', durationSec: 1.45 },
+  { id: 'vine-boom', label: 'Vine Boom', hindiLabel: 'धमाका', durationSec: 1.1 },
+  { id: 'sad-violin', label: 'Sad Violin', hindiLabel: 'उदास धुन', durationSec: 2.1 },
+  { id: 'drum-roll', label: 'Drum Roll', hindiLabel: 'ड्रम रोल', durationSec: 1.4 },
+  { id: 'scratch', label: 'Record Scratch', hindiLabel: 'अरे रुको!', durationSec: 0.7 },
+  { id: 'airhorn', label: 'Party Horn', hindiLabel: 'पार्टी हॉर्न', durationSec: 1.1 },
+];
+
+export function getMemeSfxPreset(sfx: MemeSfxType): MemeSfxPreset {
+  return MEME_SFX_PRESETS.find((m) => m.id === sfx) ?? MEME_SFX_PRESETS[0];
+}
+
+export const VIRAL_TEMPLATES: ViralTemplatePreset[] = [
+  {
+    id: 'breaking-news',
+    title: 'Breaking News Reporter',
+    hindiTitle: 'ब्रेकिंग न्यूज़ रिपोर्टर',
+    tagline: 'LIVE red news ticker + 3D reporter mic on ANY model!',
+    suggestedScript: 'ताज़ा ख़बर! मोहल्ले में आज फिर लाइट चली गई और सभी ने किया बड़ा ऐलान!',
+    reaction: 'shocked',
+    action: 'stand',
+    prop: 'news-mic',
+    cameraShot: 'medium',
+    backgroundId: 'cartoon-studio',
+    musicMood: 'dramatic',
+    subtitleStyle: 'karaoke',
+    overlay: {
+      mode: 'breaking-news',
+      headline: 'BREAKING NEWS · ताज़ा ख़बर: आज की सबसे बड़ी कॉमेडी रिपोर्ट LIVE!',
+      subline: 'LIVE 24×7',
+    },
+  },
+  {
+    id: 'comedy-fight',
+    title: '2-Model Comedy Fight',
+    hindiTitle: '2-मॉडल कॉमेडी फाइट',
+    tagline: 'Any two 3D characters arguing & reacting on the same screen!',
+    suggestedScript: 'अरे भाई, मेरा खाना क्यों खाया? — अरे मैं तो बस थोड़ा सा टेस्ट कर रहा था!',
+    reaction: 'angry',
+    action: 'stand',
+    prop: 'sunglasses',
+    cameraShot: 'medium',
+    backgroundId: 'funny-comic',
+    musicMood: 'comedy',
+    subtitleStyle: 'karaoke',
+    overlay: { mode: 'none', headline: '' },
+    duet: {
+      enabled: true,
+      partnerReaction: 'laughing',
+      partnerAction: 'wave',
+      partnerProp: 'crown',
+      speakerMode: 'auto-alternate',
+      turnIntervalSec: 2.8,
+    },
+  },
+  {
+    id: 'thug-life',
+    title: 'Thug Life Swag',
+    hindiTitle: 'ठग लाइफ स्वैग',
+    tagline: 'Black shades + full-body dance + dynamic auto-camera on ANY model!',
+    suggestedScript: 'हमसे पंगा मत लेना बॉस, अपनी एंट्री ही वायरल हो जाती है!',
+    reaction: 'party',
+    action: 'dance',
+    prop: 'sunglasses',
+    cameraShot: 'dynamic',
+    backgroundId: 'neon-stage',
+    musicMood: 'comedy',
+    subtitleStyle: 'bold-reel',
+    overlay: {
+      mode: 'shayari-card',
+      headline: 'SWAG MODE ON 🔥',
+    },
+  },
+  {
+    id: 'chai-shayari',
+    title: 'Chai Pe Shayari',
+    hindiTitle: 'चाय और शायरी',
+    tagline: 'Sitting on stool with hot 3D chai cup + karaoke lyrics on ANY model!',
+    suggestedScript: 'सुबह की गरमा-गरम चाय और सच्चे दोस्त मिल जाएं, तो ज़िंदगी स्वर्ग बन जाती है!',
+    reaction: 'love',
+    action: 'sit',
+    prop: 'chai-cup',
+    cameraShot: 'medium',
+    backgroundId: 'romantic-glow',
+    musicMood: 'romantic',
+    subtitleStyle: 'karaoke',
+    overlay: {
+      mode: 'shayari-card',
+      headline: '☕ चाय पे चर्चा · शायरी',
+    },
+  },
+  {
+    id: 'sad-status',
+    title: 'Viral Sad Status',
+    hindiTitle: 'सैड स्टेटस मोड',
+    tagline: 'Rainy night backdrop + crying reaction + soft piano on ANY model!',
+    suggestedScript: 'कुछ लोग बदलते नहीं, बस उनके असली चेहरे वक्त के साथ सामने आ जाते हैं...',
+    reaction: 'crying',
+    action: 'sit',
+    prop: 'none',
+    cameraShot: 'closeup',
+    backgroundId: 'sad-rain',
+    musicMood: 'sad',
+    subtitleStyle: 'karaoke',
+    overlay: {
+      mode: 'sad-status',
+      headline: '💔 दिल की बात...',
+    },
+  },
+];
 
 export const EMOTION_CATEGORIES: Array<{ id: CharacterFilterId; label: string }> = [
   { id: 'all', label: 'All (20)' },

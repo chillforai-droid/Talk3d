@@ -44,6 +44,7 @@ export default function App() {
   );
   const [projectToLoad, setProjectToLoad] = useState<ProjectRecord | null>(null);
   const [pendingAudioFile, setPendingAudioFile] = useState<File | null>(null);
+  const [pendingPartnerCharacter, setPendingPartnerCharacter] = useState<CharacterConfig | null>(null);
 
   // Auth & Profile state
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -152,6 +153,14 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleStartDuetWithPartner = (partner: CharacterConfig) => {
+    recordRecentCharacter(selectedCharacter.id);
+    recordRecentCharacter(partner.id);
+    setPendingPartnerCharacter(partner);
+    setPage('studio');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleProjectSaved = (project: ProjectRecord) => {
     setProjects((prev) => {
       const next = [project, ...prev.filter((p) => p.id !== project.id)].slice(0, 40);
@@ -214,7 +223,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="flex min-h-screen flex-col bg-[#F8F9FB] text-slate-900">
+      <div className="flex min-h-screen flex-col overflow-x-clip bg-[#F8F9FB] text-slate-900">
         {/* Strict 3-Zone Top Navigation Bar */}
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
           <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
@@ -333,6 +342,7 @@ export default function App() {
               onSelectReaction={setSelectedReaction}
               onStartRecordingForCharacter={handleStartRecordingForCharacter}
               onUploadAudioForCharacter={handleUploadAudioForCharacter}
+              onStartDuetWithPartner={handleStartDuetWithPartner}
               onToggleFavorite={handleToggleFavorite}
             />
           )}
@@ -346,6 +356,8 @@ export default function App() {
               onClearInitialProject={() => setProjectToLoad(null)}
               initialUploadedAudio={pendingAudioFile}
               onClearInitialUploadedAudio={() => setPendingAudioFile(null)}
+              initialPartnerCharacter={pendingPartnerCharacter}
+              onClearInitialPartner={() => setPendingPartnerCharacter(null)}
               onSelectCharacter={(c) => {
                 setSelectedCharacter(c);
                 recordRecentCharacter(c.id);

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Heart, Mic, Search, Check, Upload } from 'lucide-react';
+import { Heart, Mic, Search, Check, Upload, Users } from 'lucide-react';
 import {
   APP_CONFIG,
   CHARACTERS,
@@ -21,6 +21,7 @@ interface HomeViewProps {
   onSelectReaction: (reaction: ReactionType) => void;
   onStartRecordingForCharacter: (char: CharacterConfig) => void;
   onUploadAudioForCharacter: (char: CharacterConfig, file: File) => void;
+  onStartDuetWithPartner: (partner: CharacterConfig) => void;
   onToggleFavorite: (charId: string) => void;
 }
 
@@ -33,6 +34,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onSelectReaction,
   onStartRecordingForCharacter,
   onUploadAudioForCharacter,
+  onStartDuetWithPartner,
   onToggleFavorite,
 }) => {
   const [activeCategory, setActiveCategory] = useState<CharacterFilterId>('all');
@@ -94,7 +96,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   }, [selectedReaction]);
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-14">
+    <div className="mx-auto w-full max-w-7xl overflow-x-clip px-3 pt-4 pb-24 sm:px-6 sm:pt-6 lg:px-8 lg:pb-14">
       {/* Hero Stage Split: Clear Instructions + Live Interactive 3D Character */}
       <section className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
         <div className="flex flex-col justify-center lg:col-span-6">
@@ -112,17 +114,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </p>
 
           {/* Primary Action */}
-          <div className="mt-6 flex flex-wrap items-center gap-3">
+          <div className="mt-6 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
             <button
               type="button"
               onClick={() => onStartRecordingForCharacter(selectedCharacter)}
-              className="inline-flex min-h-[48px] items-center gap-2.5 rounded-xl bg-[#FF4D3D] px-6 py-3 text-sm font-bold text-white shadow-sm transition-transform hover:bg-[#EA3E2E] active:scale-[0.98] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#FF4D3D] px-5 py-3 text-sm font-bold text-white shadow-sm transition-transform hover:bg-[#EA3E2E] active:scale-[0.98] whitespace-nowrap sm:w-auto sm:px-6"
             >
-              <Mic className="h-4 w-4" />
-              Record with {selectedCharacter.name}
+              <Mic className="h-4 w-4 shrink-0" />
+              <span className="truncate">Record with {selectedCharacter.name}</span>
             </button>
-            <label className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0">
-              <Upload className="h-4 w-4" />
+            <label className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap sm:w-auto">
+              <Upload className="h-4 w-4 shrink-0" />
               Upload Audio
               <input
                 type="file"
@@ -397,21 +399,35 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       {char.tagline}
                     </p>
 
-                    <div className="mt-4 flex items-center gap-2">
+                    <div className="mt-4 flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelectCharacter(char);
                         }}
-                        className={`min-h-[44px] flex-1 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                        className={`min-h-[44px] min-w-0 flex-1 truncate rounded-xl px-2.5 text-xs font-semibold transition-colors ${
                           isSelected
                             ? 'bg-slate-900 text-white'
                             : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
                         }`}
                       >
-                        {isSelected ? 'Selected' : 'Select'}
+                        {isSelected ? 'Model 1' : 'Select'}
                       </button>
+                      {!isSelected && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onStartDuetWithPartner(char);
+                          }}
+                          title={`Pair ${char.name} as 2nd model with ${selectedCharacter.name}`}
+                          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-[#FF4D3D]/40 bg-[#FF4D3D]/10 px-2.5 text-xs font-bold text-[#FF4D3D] transition-colors hover:bg-[#FF4D3D] hover:text-white whitespace-nowrap"
+                        >
+                          <Users className="h-3.5 w-3.5" />
+                          + Duet
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={(e) => {

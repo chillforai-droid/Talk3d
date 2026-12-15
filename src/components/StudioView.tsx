@@ -22,47 +22,96 @@ import {
   Loader2,
   SlidersHorizontal,
   Box,
+  Camera,
+  Clapperboard,
+  Footprints,
+  Plus,
+  Wand2,
+  X,
+  Crown,
+  Flame,
+  Newspaper,
+  Users,
+  Zap,
+  ArrowLeftRight,
+  Search,
+  Check,
+  ChevronUp,
+  ChevronDown,
+  MessageSquare,
 } from 'lucide-react';
 import {
+  ACTION_PRESETS,
   APP_CONFIG,
   BACKGROUND_PRESETS,
+  CAMERA_SHOT_PRESETS,
   CHARACTERS,
+  getActionPreset,
   getBackgroundById,
   getBaseEmotionForReaction,
+  getCharacterById,
+  getMemeSfxPreset,
   getReactionPreset,
+  MEME_SFX_PRESETS,
+  PROP_PRESETS,
   REACTION_PRESETS,
+  VIRAL_TEMPLATES,
+  VOICE_EFFECT_PRESETS,
 } from '../config/appConfig';
 import type {
+  ActionType,
   AspectRatio,
+  CameraShotType,
   CharacterConfig,
+  CustomBackgroundConfig,
+  DuetConfig,
+  DuetDialogueTurn,
+  DuetSpeakerMode,
   ExportQuality,
+  MemeSfxType,
   MusicMood,
+  OverlayMode,
   ProjectRecord,
+  PropType,
   ReactionType,
   RenderQualityMode,
+  SfxEvent,
   SubtitleLanguage,
   SubtitleSegment,
   SubtitleSettings,
+  SubtitleStyle,
+  TimelineCue,
+  ViralOverlayConfig,
+  ViralTemplatePreset,
   VisemeFrame,
+  VoiceEffectType,
 } from '../types/talk3d';
 import { TalkingStage3D } from './TalkingStage3D';
 import { VoiceRecorderSession } from '../engine/voiceRecorder';
 import {
   analyzeAudioBufferToVisemeTimeline,
   decodeAudioBlob,
+  DEFAULT_LIPSYNC_FPS,
 } from '../engine/lipSyncEngine';
 import {
   exportTalkingAvatarVideo,
   VideoExportCancelledError,
   type VideoExportResult,
 } from '../engine/videoExporter';
-import { renderProceduralMusicTrack } from '../engine/backgroundMusic';
+import {
+  applyVoiceEffectToBuffer,
+  audioBufferToWavBlob,
+  renderProceduralMusicTrack,
+} from '../engine/backgroundMusic';
+import { playMemeSfxLive } from '../engine/memeSfxEngine';
 import { exportCharacterToGlb } from '../engine/gltfCharacterAdapter';
 import {
   buildSegmentsFromLiveTranscript,
   transcribeRecordedAudio,
 } from '../services/subtitleService';
 import { loadMediaBlob, saveMediaBlob } from '../services/localMediaStore';
+import { getCachedCharacterSnapshot } from '../engine/thumbnailRenderer';
+import { stitchDuetDialogueTurns } from '../engine/duetDialogueEngine';
 
 interface StudioViewProps {
   character: CharacterConfig;
@@ -72,6 +121,8 @@ interface StudioViewProps {
   onClearInitialProject?: () => void;
   initialUploadedAudio?: File | null;
   onClearInitialUploadedAudio?: () => void;
+  initialPartnerCharacter?: CharacterConfig | null;
+  onClearInitialPartner?: () => void;
   onSelectCharacter: (char: CharacterConfig) => void;
   onProjectSaved: (project: ProjectRecord) => void;
   onVideoExported: (project: ProjectRecord) => void;
@@ -95,6 +146,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onClearInitialProject,
   initialUploadedAudio,
   onClearInitialUploadedAudio,
+  initialPartnerCharacter,
+  onClearInitialPartner,
   onSelectCharacter,
   onProjectSaved,
   onVideoExported,
@@ -103,6 +156,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
   maxRecordingSec,
 }) => {
   const [studioSpeciesFilter, setStudioSpeciesFilter] = useState<'all' | 'animal' | 'human'>('all');
+  const [modelPickerSlot, setModelPickerSlot] = useState<'primary' | 'partner' | null>(null);
+  const [pickerSearch, setPickerSearch] = useState('');
+  const [pickerSpecies, setPickerSpecies] = useState<'all' | 'animal' | 'human'>('all');
   // Recording state
   const recorderRef = useRef<VoiceRecorderSession | null>(null);
   const [recState, setRecState] = useState<'idle' | 'recording' | 'paused' | 'ready'>('idle');
@@ -114,17 +170,20 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [isDraggingAudio, setIsDraggingAudio] = useState(false);
   const pendingAutoPlayRef = useRef(false);
 
-  // Audio & lip-sync state
+  // Audio & lip-sync state (keep raw original voice alongside active Voice FX buffer)
   const [projectId, setProjectId] = useState<string>(() => `clip-${Date.now()}`);
   const [projectTitle, setProjectTitle] = useState<string>(`${character.name} Reaction`);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [rawAudioBlob, setRawAudioBlob] = useState<Blob | null>(null);
+  const [rawAudioBuffer, setRawAudioBuffer] = useState<AudioBuffer | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioBuffer, setAudioBuffer] = useState<AudioBuffer | null>(null);
   const [durationSec, setDurationSec] = useState<number>(0);
   const [visemeTimeline, setVisemeTimeline] = useState<VisemeFrame[]>([]);
 
-  // Synchronized Playback state
+  // Synchronized Playback state & sub-frame clock interpolation for 60fps lip-sync
   const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const clockSyncRef = useRef<{ audioTime: number; perfMs: number }>({ audioTime: 0, perfMs: 0 });
   const musicCtxRef = useRef<AudioContext | null>(null);
   const musicSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -132,9 +191,44 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
 
-  // Customization state
-  const [activeTab, setActiveTab] = useState<'export' | 'background' | 'subtitles' | 'audio'>('export');
+  // Customization, Action Director, Camera Shots, 3D Props, 2-Character Duet, Viral Overlays & Meme SFX state
+  const [activeTab, setActiveTab] = useState<'export' | 'director' | 'background' | 'subtitles' | 'audio'>('export');
+  const [action, setAction] = useState<ActionType>('stand');
+  const [prop, setProp] = useState<PropType>('none');
+  const [cameraShot, setCameraShot] = useState<CameraShotType>('medium');
+  const [timelineCues, setTimelineCues] = useState<TimelineCue[]>([]);
+  const [duet, setDuet] = useState<DuetConfig>({
+    enabled: false,
+    partnerCharacterId: 'kitty-cat',
+    partnerReaction: 'laughing',
+    partnerAction: 'stand',
+    partnerProp: 'none',
+    speakerMode: 'auto-alternate',
+    turnIntervalSec: 2.8,
+  });
+  const [editingSlot, setEditingSlot] = useState<'primary' | 'partner'>('primary');
+  const [duetAudioMode, setDuetAudioMode] = useState<'separate' | 'single'>('separate');
+  const [dialogueTurns, setDialogueTurns] = useState<DuetDialogueTurn[]>([]);
+  const [recordingForSpeaker, setRecordingForSpeaker] = useState<'left' | 'right' | null>(null);
+  const recordingForSpeakerRef = useRef<'left' | 'right' | null>(null);
+  const [isStitchingDialogue, setIsStitchingDialogue] = useState(false);
+  const [viralOverlay, setViralOverlay] = useState<ViralOverlayConfig>({
+    mode: 'none',
+    headline: 'BREAKING NEWS · ताज़ा ख़बर: आज की सबसे बड़ी कॉमेडी रिपोर्ट LIVE!',
+    subline: 'LIVE 24×7',
+  });
+  const [sfxEvents, setSfxEvents] = useState<SfxEvent[]>([]);
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
+  const [suggestedScript, setSuggestedScript] = useState<string | null>(null);
+  const firedSfxIdsRef = useRef<Set<string>>(new Set());
+  const sfxEventsRef = useRef<SfxEvent[]>([]);
+  sfxEventsRef.current = sfxEvents;
+
   const [backgroundId, setBackgroundId] = useState<string>('cartoon-studio');
+  const [customBackground, setCustomBackground] = useState<CustomBackgroundConfig | null>(null);
+  const [customBgError, setCustomBgError] = useState<string | null>(null);
+  const [voiceEffect, setVoiceEffect] = useState<VoiceEffectType>('original');
+  const [isApplyingVoiceFx, setIsApplyingVoiceFx] = useState(false);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>(APP_CONFIG.DEFAULT_ASPECT_RATIO);
   const [exportQuality, setExportQuality] = useState<ExportQuality>('720p');
   const [renderQuality, setRenderQuality] = useState<RenderQualityMode>('auto');
@@ -142,7 +236,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [customGlbUrl, setCustomGlbUrl] = useState<string | undefined>(undefined);
   const activeRigRootRef = useRef<THREE.Group | null>(null);
 
-  // Subtitles state
+  // Subtitles state (Reels Karaoke mode default!)
   const [subtitles, setSubtitles] = useState<SubtitleSegment[]>([]);
   const [subtitleSettings, setSubtitleSettings] = useState<SubtitleSettings>({
     enabled: false,
@@ -151,6 +245,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
     backgroundColor: 'rgba(15, 23, 42, 0.82)',
     fontSize: 'md',
     position: 'bottom',
+    style: 'karaoke',
   });
   const [transcribing, setTranscribing] = useState(false);
   const [transcribeError, setTranscribeError] = useState<string | null>(null);
@@ -166,14 +261,21 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   const selectedBackground = getBackgroundById(backgroundId);
+  const partnerCharacter = getCharacterById(duet.partnerCharacterId);
+  const isEditingPartner = duet.enabled && editingSlot === 'partner';
+  const controlledAction = isEditingPartner ? duet.partnerAction : action;
+  const controlledProp = isEditingPartner ? duet.partnerProp : prop;
+  const controlledReaction = isEditingPartner ? duet.partnerReaction : reaction;
 
   // Keep refs of active object URLs so unmount cleanup never leaks blobs due to stale closures
   const audioUrlRef = useRef<string | null>(null);
   const exportedVideoUrlRef = useRef<string | null>(null);
   const customGlbUrlRef = useRef<string | undefined>(undefined);
+  const customBgUrlRef = useRef<string | null>(null);
   audioUrlRef.current = audioUrl;
   exportedVideoUrlRef.current = exportedVideoUrl;
   customGlbUrlRef.current = customGlbUrl;
+  customBgUrlRef.current = customBackground?.url ?? null;
 
   // Cleanup object URLs, recorder & in-flight video export on unmount
   useEffect(() => {
@@ -184,6 +286,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
       if (exportedVideoUrlRef.current) URL.revokeObjectURL(exportedVideoUrlRef.current);
       if (customGlbUrlRef.current) URL.revokeObjectURL(customGlbUrlRef.current);
+      if (customBgUrlRef.current) URL.revokeObjectURL(customBgUrlRef.current);
     };
   }, []);
 
@@ -197,13 +300,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
     });
   }, [character.name]);
 
-  // Re-analyze viseme timeline whenever audioBuffer or subtitles change
+  // Re-analyze 60fps formant viseme timeline whenever audioBuffer or subtitles change
   useEffect(() => {
     if (!audioBuffer) {
       setVisemeTimeline([]);
       return;
     }
-    const timeline = analyzeAudioBufferToVisemeTimeline(audioBuffer, subtitles, 30);
+    const timeline = analyzeAudioBufferToVisemeTimeline(audioBuffer, subtitles, DEFAULT_LIPSYNC_FPS);
     setVisemeTimeline(timeline);
   }, [audioBuffer, subtitles]);
 
@@ -255,6 +358,20 @@ export const StudioView: React.FC<StudioViewProps> = ({
     void processUploadedAudioFile(file);
   }, [initialUploadedAudio]);
 
+  // Enable 2-Model Duet Mode immediately when user clicks "+ Duet" on a character card from Home
+  useEffect(() => {
+    if (!initialPartnerCharacter) return;
+    const partner = initialPartnerCharacter;
+    setDuet((prev) => ({
+      ...prev,
+      enabled: true,
+      partnerCharacterId: partner.id,
+      partnerReaction: partner.defaultReaction ?? partner.emotion,
+    }));
+    setEditingSlot('partner');
+    onClearInitialPartner?.();
+  }, [initialPartnerCharacter]);
+
   // Automatically start synchronized lip-sync playback right after audio upload finishes decoding
   useEffect(() => {
     if (!audioUrl || !pendingAutoPlayRef.current || visemeTimeline.length === 0) return;
@@ -284,11 +401,28 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
   useEffect(() => {
     if (!isPlaying) return;
+    firedSfxIdsRef.current.clear();
     let raf = 0;
     const syncTime = () => {
       const audio = audioElRef.current;
       if (audio) {
-        setPlaybackTime(audio.currentTime);
+        const curT = audio.currentTime;
+        setPlaybackTime(curT);
+
+        // Fire scheduled viral Meme SFX live at their exact timeline seconds!
+        if (!isMuted && sfxEventsRef.current.length > 0) {
+          for (const ev of sfxEventsRef.current) {
+            if (
+              !firedSfxIdsRef.current.has(ev.id) &&
+              curT >= ev.timeSec &&
+              curT <= ev.timeSec + 0.25
+            ) {
+              firedSfxIdsRef.current.add(ev.id);
+              playMemeSfxLive(ev.sfx, volume * 0.75);
+            }
+          }
+        }
+
         if (audio.ended || audio.paused) {
           setIsPlaying(false);
           stopMusicPreview();
@@ -299,7 +433,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
     };
     raf = requestAnimationFrame(syncTime);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying]);
+  }, [isPlaying, isMuted, volume]);
 
   const stopMusicPreview = () => {
     try {
@@ -338,8 +472,23 @@ export const StudioView: React.FC<StudioViewProps> = ({
     }
   };
 
+  // High-precision 60fps audio clock: smoothly interpolates sub-frames between HTMLAudioElement updates
   const getPlaybackTimeSec = useCallback(() => {
-    return audioElRef.current?.currentTime ?? 0;
+    const audio = audioElRef.current;
+    if (!audio) return 0;
+    const rawTime = audio.currentTime || 0;
+    if (audio.paused || audio.ended) {
+      clockSyncRef.current = { audioTime: rawTime, perfMs: performance.now() };
+      return rawTime;
+    }
+    const now = performance.now();
+    const prev = clockSyncRef.current;
+    if (Math.abs(rawTime - prev.audioTime) > 0.0005 || now - prev.perfMs > 120) {
+      clockSyncRef.current = { audioTime: rawTime, perfMs: now };
+      return rawTime;
+    }
+    const extrap = rawTime + Math.min(0.055, Math.max(0, (now - prev.perfMs) / 1000));
+    return Number.isFinite(audio.duration) ? Math.min(audio.duration, extrap) : extrap;
   }, []);
 
   const ingestAudioBlob = async (
@@ -356,7 +505,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
     try {
       const decoded = await decodeAudioBlob(blob);
-      const exactDur = decoded.duration || fallbackDuration;
+      const effectiveBuffer =
+        voiceEffect === 'original'
+          ? decoded
+          : await applyVoiceEffectToBuffer(decoded, voiceEffect);
+      const effectiveBlob =
+        voiceEffect === 'original' ? blob : audioBufferToWavBlob(effectiveBuffer);
+      const exactDur = effectiveBuffer.duration || decoded.duration || fallbackDuration;
 
       const cleanFileTitle = options?.sourceFileName
         ? options.sourceFileName.replace(/\.[^/.]+$/, '').slice(0, 80)
@@ -374,9 +529,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
       const initialSubtitles = liveTranscript.trim()
         ? buildSegmentsFromLiveTranscript(liveTranscript, exactDur)
         : [];
-      const computedTimeline = analyzeAudioBufferToVisemeTimeline(decoded, initialSubtitles, 30);
+      const computedTimeline = analyzeAudioBufferToVisemeTimeline(
+        effectiveBuffer,
+        initialSubtitles,
+        DEFAULT_LIPSYNC_FPS
+      );
 
-      const nextUrl = URL.createObjectURL(blob);
+      const nextUrl = URL.createObjectURL(effectiveBlob);
       if (options?.autoPlayLipSync) {
         pendingAutoPlayRef.current = true;
       }
@@ -384,8 +543,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
         if (prev) URL.revokeObjectURL(prev);
         return nextUrl;
       });
-      setAudioBlob(blob);
-      setAudioBuffer(decoded);
+      setRawAudioBlob(blob);
+      setRawAudioBuffer(decoded);
+      setAudioBlob(effectiveBlob);
+      setAudioBuffer(effectiveBuffer);
       setVisemeTimeline(computedTimeline);
       setDurationSec(exactDur);
       setRecSeconds(exactDur);
@@ -439,10 +600,187 @@ export const StudioView: React.FC<StudioViewProps> = ({
     }
   };
 
-  // Start Microphone Recording
-  const handleStartRecording = async () => {
+  // Rebuild unified master audio + exact speaker spans whenever Separate 2-Model Dialogue turns change
+  const rebuildMasterFromDialogueTurns = async (
+    nextTurns: DuetDialogueTurn[],
+    autoPlay = false
+  ) => {
+    handleStopPlayback();
+    setDialogueTurns(nextTurns);
+
+    if (nextTurns.length === 0) {
+      setDuet((prev) => ({ ...prev, dialogueSpans: undefined }));
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      if (exportedVideoUrl) URL.revokeObjectURL(exportedVideoUrl);
+      setAudioUrl(null);
+      setAudioBlob(null);
+      setRawAudioBlob(null);
+      setRawAudioBuffer(null);
+      setAudioBuffer(null);
+      setVisemeTimeline([]);
+      setSubtitles([]);
+      setDurationSec(0);
+      setRecSeconds(0);
+      setPlaybackTime(0);
+      setExportedVideo(null);
+      setExportedVideoUrl(null);
+      setRecState('idle');
+      return;
+    }
+
+    setIsStitchingDialogue(true);
+    setMicError(null);
+    try {
+      const stitched = await stitchDuetDialogueTurns(nextTurns);
+      if (!stitched) return;
+
+      // Auto-build synchronized subtitles if any turn has typed/transcribed dialogue text
+      const turnSubtitles: SubtitleSegment[] = [];
+      stitched.spans.forEach((span, idx) => {
+        const turn = nextTurns[idx];
+        const text = turn?.transcriptText?.trim();
+        if (text) {
+          turnSubtitles.push({
+            id: `duet-sub-${span.id}`,
+            startSec: span.startSec,
+            endSec: span.endSec,
+            text,
+          });
+        }
+      });
+
+      const computedTimeline = analyzeAudioBufferToVisemeTimeline(
+        stitched.buffer,
+        turnSubtitles,
+        DEFAULT_LIPSYNC_FPS
+      );
+
+      const nextUrl = URL.createObjectURL(stitched.wavBlob);
+      if (autoPlay) {
+        pendingAutoPlayRef.current = true;
+      }
+      setAudioUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return nextUrl;
+      });
+      setRawAudioBlob(stitched.wavBlob);
+      setRawAudioBuffer(stitched.buffer);
+      setAudioBlob(stitched.wavBlob);
+      setAudioBuffer(stitched.buffer);
+      setVisemeTimeline(computedTimeline);
+      setDurationSec(stitched.totalDurationSec);
+      setRecSeconds(stitched.totalDurationSec);
+      setPlaybackTime(0);
+      setIsPlaying(false);
+      setRecState('ready');
+      setDuet((prev) => ({ ...prev, dialogueSpans: stitched.spans }));
+
+      if (turnSubtitles.length > 0) {
+        setSubtitles(turnSubtitles);
+        setSubtitleSettings((s) => ({ ...s, enabled: true }));
+      }
+
+      setExportedVideo(null);
+      setExportedVideoUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+    } catch (err) {
+      setMicError(
+        err instanceof Error ? err.message : 'Could not stitch separate dialogue tracks.'
+      );
+    } finally {
+      setIsStitchingDialogue(false);
+    }
+  };
+
+  const handleStartDialogueRecording = async (speaker: 'left' | 'right') => {
+    recordingForSpeakerRef.current = speaker;
+    setRecordingForSpeaker(speaker);
+    setEditingSlot(speaker === 'right' ? 'partner' : 'primary');
+    await handleStartRecording(true);
+  };
+
+  const handleUploadDialogueAudio = async (speaker: 'left' | 'right', file: File) => {
     handleStopPlayback();
     setMicError(null);
+    setIsStitchingDialogue(true);
+    try {
+      const decoded = await decodeAudioBlob(file);
+      const cleanName = file.name.replace(/\.[^.]+$/, '').slice(0, 32);
+      const newTurn: DuetDialogueTurn = {
+        id: `turn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        speaker,
+        rawBlob: file,
+        rawBuffer: decoded,
+        voiceEffect: 'original',
+        durationSec: decoded.duration,
+        label: cleanName || (speaker === 'left' ? character.name : partnerCharacter.name),
+      };
+      await rebuildMasterFromDialogueTurns([...dialogueTurns, newTurn], false);
+    } catch {
+      setMicError('Could not decode that audio file. Please upload a valid MP3, WAV, M4A, or WebM file.');
+      setIsStitchingDialogue(false);
+    }
+  };
+
+  const handleUpdateDialogueTurn = async (
+    id: string,
+    patch: Partial<Pick<DuetDialogueTurn, 'speaker' | 'voiceEffect' | 'transcriptText'>>
+  ) => {
+    const nextTurns = dialogueTurns.map((t) => (t.id === id ? { ...t, ...patch } : t));
+    if (patch.speaker !== undefined || patch.voiceEffect !== undefined) {
+      await rebuildMasterFromDialogueTurns(nextTurns, false);
+    } else {
+      // Text-only edit updates subtitles immediately without expensive audio re-stitch
+      setDialogueTurns(nextTurns);
+      const spans = duet.dialogueSpans ?? [];
+      const nextSubs: SubtitleSegment[] = [];
+      nextTurns.forEach((turn, idx) => {
+        const text = turn.transcriptText?.trim();
+        const span = spans[idx];
+        if (text && span) {
+          nextSubs.push({
+            id: `duet-sub-${turn.id}`,
+            startSec: span.startSec,
+            endSec: span.endSec,
+            text,
+          });
+        }
+      });
+      if (nextSubs.length > 0) {
+        setSubtitles(nextSubs);
+        setSubtitleSettings((s) => ({ ...s, enabled: true }));
+      }
+    }
+  };
+
+  const handleMoveDialogueTurn = async (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= dialogueTurns.length) return;
+    const nextTurns = [...dialogueTurns];
+    const [moved] = nextTurns.splice(index, 1);
+    nextTurns.splice(target, 0, moved);
+    await rebuildMasterFromDialogueTurns(nextTurns, false);
+  };
+
+  const handleRemoveDialogueTurn = async (id: string) => {
+    const nextTurns = dialogueTurns.filter((t) => t.id !== id);
+    await rebuildMasterFromDialogueTurns(nextTurns, false);
+  };
+
+  const handleClearAllDialogueTurns = async () => {
+    await rebuildMasterFromDialogueTurns([], false);
+  };
+
+  // Start Microphone Recording
+  const handleStartRecording = async (preserveDialogueSpeaker = false) => {
+    handleStopPlayback();
+    setMicError(null);
+    if (!preserveDialogueSpeaker) {
+      recordingForSpeakerRef.current = null;
+      setRecordingForSpeaker(null);
+    }
     const session = new VoiceRecorderSession();
     recorderRef.current = session;
     try {
@@ -455,6 +793,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
       });
       setRecState('recording');
     } catch (err) {
+      recordingForSpeakerRef.current = null;
+      setRecordingForSpeaker(null);
       setMicError(err instanceof Error ? err.message : 'Unable to start recording.');
       setRecState(audioBlob ? 'ready' : 'idle');
     }
@@ -474,14 +814,37 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const handleStopRecording = async () => {
     const session = recorderRef.current;
     if (!session) return;
+    const activeTurnSpeaker = recordingForSpeakerRef.current;
+    recordingForSpeakerRef.current = null;
+    setRecordingForSpeaker(null);
     try {
       const result = await session.stop();
       recorderRef.current = null;
       setLiveMicLevel(0);
+
+      // If user recorded a dedicated separate dialogue turn for Model 1 or Model 2 in Duet Mode!
+      if (duet.enabled && duetAudioMode === 'separate' && activeTurnSpeaker) {
+        setIsStitchingDialogue(true);
+        const decoded = await decodeAudioBlob(result.blob);
+        const newTurn: DuetDialogueTurn = {
+          id: `turn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          speaker: activeTurnSpeaker,
+          rawBlob: result.blob,
+          rawBuffer: decoded,
+          voiceEffect: 'original',
+          durationSec: decoded.duration || result.durationSec,
+          label: activeTurnSpeaker === 'left' ? character.name : partnerCharacter.name,
+          transcriptText: result.liveTranscript.trim() || undefined,
+        };
+        await rebuildMasterFromDialogueTurns([...dialogueTurns, newTurn], false);
+        return;
+      }
+
       await ingestAudioBlob(result.blob, result.durationSec, result.liveTranscript, true);
     } catch (err) {
+      setIsStitchingDialogue(false);
       setMicError(err instanceof Error ? err.message : 'Could not decode recorded audio.');
-      setRecState('idle');
+      setRecState(audioBlob ? 'ready' : 'idle');
     }
   };
 
@@ -489,13 +852,19 @@ export const StudioView: React.FC<StudioViewProps> = ({
     handleStopPlayback();
     recorderRef.current?.discard();
     recorderRef.current = null;
+    recordingForSpeakerRef.current = null;
+    setRecordingForSpeaker(null);
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     if (exportedVideoUrl) URL.revokeObjectURL(exportedVideoUrl);
     setAudioUrl(null);
     setAudioBlob(null);
+    setRawAudioBlob(null);
+    setRawAudioBuffer(null);
     setAudioBuffer(null);
     setVisemeTimeline([]);
     setSubtitles([]);
+    setDialogueTurns([]);
+    setDuet((prev) => ({ ...prev, dialogueSpans: undefined }));
     setDurationSec(0);
     setRecSeconds(0);
     setPlaybackTime(0);
@@ -504,6 +873,254 @@ export const StudioView: React.FC<StudioViewProps> = ({
     setUploadedFileName(null);
     setRecState('idle');
     setMicError(null);
+  };
+
+  // Apply Voice Changer FX (Original, Cute Kid, Cartoon, Chipmunk, Deep Bass) & auto re-sync 60fps lip-sync
+  const handleSelectVoiceEffect = async (nextEffect: VoiceEffectType) => {
+    setVoiceEffect(nextEffect);
+    if (!rawAudioBuffer || !rawAudioBlob) return;
+    handleStopPlayback();
+    setIsApplyingVoiceFx(true);
+    try {
+      const processedBuffer =
+        nextEffect === 'original'
+          ? rawAudioBuffer
+          : await applyVoiceEffectToBuffer(rawAudioBuffer, nextEffect);
+      const processedBlob =
+        nextEffect === 'original' ? rawAudioBlob : audioBufferToWavBlob(processedBuffer);
+      const nextUrl = URL.createObjectURL(processedBlob);
+      const nextTimeline = analyzeAudioBufferToVisemeTimeline(
+        processedBuffer,
+        subtitles,
+        DEFAULT_LIPSYNC_FPS
+      );
+
+      setAudioUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return nextUrl;
+      });
+      setAudioBlob(processedBlob);
+      setAudioBuffer(processedBuffer);
+      setDurationSec(processedBuffer.duration);
+      setVisemeTimeline(nextTimeline);
+      setPlaybackTime(0);
+      setExportedVideo(null);
+      setExportedVideoUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+    } catch {
+      setMicError('Could not apply voice effect on this browser.');
+    } finally {
+      setIsApplyingVoiceFx(false);
+    }
+  };
+
+  // Custom User Background Image Upload (PNG / JPG / WEBP)
+  const handleUploadCustomBackground = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setCustomBgError('Please choose a valid image file (PNG, JPG, WEBP).');
+      return;
+    }
+    setCustomBgError(null);
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      setCustomBackground((prev) => {
+        if (prev?.url) URL.revokeObjectURL(prev.url);
+        return {
+          url,
+          name: file.name,
+          image: img,
+          fit: prev?.fit ?? 'cover',
+          blurPx: prev?.blurPx ?? 0,
+          dimOpacity: prev?.dimOpacity ?? 0.12,
+        };
+      });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setCustomBgError('Could not load that image. Please try another JPG, PNG, or WEBP photo.');
+    };
+    img.src = url;
+  };
+
+  const handleClearCustomBackground = () => {
+    setCustomBackground((prev) => {
+      if (prev?.url) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+    setCustomBgError(null);
+  };
+
+  // Scene Director Timeline Cues
+  const handleAddTimelineCue = () => {
+    const t = Number(Math.max(0, playbackTime).toFixed(2));
+    const cue: TimelineCue = {
+      id: `cue-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timeSec: t,
+      action,
+      reaction,
+      cameraShot,
+    };
+    setTimelineCues((prev) =>
+      [...prev.filter((c) => Math.abs(c.timeSec - t) > 0.12), cue].sort((a, b) => a.timeSec - b.timeSec)
+    );
+  };
+
+  const handleApplyDirectorPreset = (presetId: 'walk-sit-talk' | 'comedy-zoom' | 'dance-finale') => {
+    const dur = Math.max(4, durationSec || 8);
+    let nextCues: TimelineCue[] = [];
+    if (presetId === 'walk-sit-talk') {
+      nextCues = [
+        { id: `p1-${Date.now()}`, timeSec: 0, action: 'walk', reaction: 'funny', cameraShot: 'fullbody' },
+        { id: `p2-${Date.now()}`, timeSec: Number((dur * 0.28).toFixed(2)), action: 'sit', reaction, cameraShot: 'medium' },
+        { id: `p3-${Date.now()}`, timeSec: Number((dur * 0.65).toFixed(2)), action: 'standup', reaction: 'laughing', cameraShot: 'closeup' },
+      ];
+    } else if (presetId === 'comedy-zoom') {
+      nextCues = [
+        { id: `c1-${Date.now()}`, timeSec: 0, action: 'stand', reaction: 'funny', cameraShot: 'medium' },
+        { id: `c2-${Date.now()}`, timeSec: Number((dur * 0.25).toFixed(2)), action: 'wave', reaction: 'shocked', cameraShot: 'closeup' },
+        { id: `c3-${Date.now()}`, timeSec: Number((dur * 0.55).toFixed(2)), action: 'jump', reaction: 'laughing', cameraShot: 'dynamic' },
+        { id: `c4-${Date.now()}`, timeSec: Number((dur * 0.78).toFixed(2)), action: 'dance', reaction: 'party', cameraShot: 'fullbody' },
+      ];
+    } else {
+      nextCues = [
+        { id: `d1-${Date.now()}`, timeSec: 0, action: 'wave', reaction: 'love', cameraShot: 'medium' },
+        { id: `d2-${Date.now()}`, timeSec: Number((dur * 0.25).toFixed(2)), action: 'walk', reaction: 'funny', cameraShot: 'fullbody' },
+        { id: `d3-${Date.now()}`, timeSec: Number((dur * 0.52).toFixed(2)), action: 'dance', reaction: 'party', cameraShot: 'dynamic' },
+        { id: `d4-${Date.now()}`, timeSec: Number((dur * 0.8).toFixed(2)), action: 'jump', reaction: 'laughing', cameraShot: 'fullbody' },
+      ];
+    }
+    setTimelineCues(nextCues);
+    setAction(nextCues[0].action);
+    setCameraShot(nextCues[0].cameraShot);
+  };
+
+  // Apply 1-Tap Viral Template directly onto WHICHEVER model(s) the user has currently selected!
+  const handleApplyViralTemplate = (tpl: ViralTemplatePreset) => {
+    setActiveTemplateId(tpl.id);
+    setSuggestedScript(tpl.suggestedScript);
+    onSelectReaction(tpl.reaction);
+    setAction(tpl.action);
+    setProp(tpl.prop);
+    setCameraShot(tpl.cameraShot);
+    handleClearCustomBackground();
+    setBackgroundId(tpl.backgroundId);
+    setMusicMood(tpl.musicMood);
+
+    const dynamicOverlay: ViralOverlayConfig =
+      tpl.overlay.mode === 'breaking-news'
+        ? {
+            ...tpl.overlay,
+            headline: `BREAKING NEWS · ताज़ा ख़बर: ${character.name} की बड़ी लाइव रिपोर्ट!`,
+          }
+        : tpl.overlay;
+    setViralOverlay(dynamicOverlay);
+    setSubtitleSettings((prev) => ({ ...prev, style: tpl.subtitleStyle }));
+
+    if (tpl.duet?.enabled) {
+      const wasAlreadyDuet = duet.enabled;
+      // Turn on 2-Model Duet Mode while preserving the user's current Model 1 & Partner!
+      setDuet((prev) => {
+        const safePartnerId =
+          prev.partnerCharacterId && prev.partnerCharacterId !== character.id
+            ? prev.partnerCharacterId
+            : (CHARACTERS.find((c) => c.id !== character.id)?.id ?? prev.partnerCharacterId);
+        return {
+          ...prev,
+          enabled: true,
+          partnerCharacterId: safePartnerId,
+          partnerReaction: tpl.duet?.partnerReaction ?? prev.partnerReaction,
+          partnerAction: tpl.duet?.partnerAction ?? prev.partnerAction,
+          partnerProp: tpl.duet?.partnerProp ?? prev.partnerProp,
+          speakerMode: tpl.duet?.speakerMode ?? 'auto-alternate',
+          turnIntervalSec: tpl.duet?.turnIntervalSec ?? prev.turnIntervalSec,
+        };
+      });
+      setEditingSlot('partner');
+      // Let the user immediately pick their favorite 2nd model instead of forcing a fixed partner!
+      if (!wasAlreadyDuet) {
+        setPickerSearch('');
+        setPickerSpecies('all');
+        setModelPickerSlot('partner');
+      }
+    } else if (duet.enabled) {
+      // Keep BOTH models on stage when user applies Breaking News / Thug Life / Chai / Sad Status in Duet mode!
+      setDuet((prev) => ({
+        ...prev,
+        partnerAction: tpl.action,
+        partnerProp: tpl.prop === 'news-mic' ? 'none' : tpl.prop,
+      }));
+    }
+    setProjectTitle(`${character.name} · ${tpl.title}`);
+  };
+
+  const openModelPicker = (slot: 'primary' | 'partner') => {
+    setPickerSearch('');
+    setPickerSpecies('all');
+    setModelPickerSlot(slot);
+  };
+
+  const handleSelectModelFromPicker = (chosen: CharacterConfig) => {
+    if (modelPickerSlot === 'partner') {
+      setDuet((prev) => ({
+        ...prev,
+        enabled: true,
+        partnerCharacterId: chosen.id,
+        partnerReaction: chosen.defaultReaction ?? chosen.emotion,
+      }));
+      setEditingSlot('partner');
+    } else if (modelPickerSlot === 'primary') {
+      setCustomGlbUrl(undefined);
+      onSelectCharacter(chosen);
+      setEditingSlot('primary');
+    }
+    setModelPickerSlot(null);
+  };
+
+  // Open the full 20-Model Visual Picker so the user picks ANY favorite 2nd model for Duet!
+  const handleAddSecondModel = () => {
+    openModelPicker('partner');
+  };
+
+  // Swap Model 1 (Left) <-> Model 2 (Right) with all their actions, reactions & props!
+  const handleSwapModels = () => {
+    if (!duet.enabled) return;
+    const prevPrimaryChar = character;
+    const prevPrimaryReaction = reaction;
+    const prevPrimaryAction = action;
+    const prevPrimaryProp = prop;
+
+    setCustomGlbUrl(undefined);
+    onSelectCharacter(partnerCharacter);
+    onSelectReaction(duet.partnerReaction);
+    setAction(duet.partnerAction);
+    setProp(duet.partnerProp);
+
+    setDuet((prev) => ({
+      ...prev,
+      partnerCharacterId: prevPrimaryChar.id,
+      partnerReaction: prevPrimaryReaction,
+      partnerAction: prevPrimaryAction,
+      partnerProp: prevPrimaryProp,
+    }));
+  };
+
+  // Play viral Meme SFX live immediately & optionally stamp onto audio timeline for video export
+  const handleTriggerMemeSfx = (sfx: MemeSfxType, stampToTimeline: boolean) => {
+    playMemeSfxLive(sfx, isMuted ? 0.6 : volume * 0.85);
+    if (!stampToTimeline) return;
+    const t = Number(Math.max(0, playbackTime).toFixed(2));
+    const ev: SfxEvent = {
+      id: `sfx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timeSec: t,
+      sfx,
+    };
+    setSfxEvents((prev) => [...prev, ev].sort((a, b) => a.timeSec - b.timeSec));
   };
 
   const processUploadedAudioFile = async (file: File) => {
@@ -659,8 +1276,16 @@ export const StudioView: React.FC<StudioViewProps> = ({
       const result = await exportTalkingAvatarVideo({
         character,
         reaction,
+        action,
+        prop,
+        duet,
+        viralOverlay,
+        sfxEvents,
+        cameraShot,
+        timelineCues,
         customGlbUrl,
         background: selectedBackground,
+        customBackground,
         voiceBuffer: audioBuffer,
         visemeTimeline,
         aspectRatio,
@@ -804,7 +1429,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:pb-12">
+    <div className="mx-auto w-full max-w-7xl overflow-x-clip px-3 pt-4 pb-24 sm:px-6 sm:pt-5 lg:px-8 lg:pb-12">
       {/* Hidden native audio element driving exact synced playback */}
       <audio
         ref={audioElRef}
@@ -817,13 +1442,237 @@ export const StudioView: React.FC<StudioViewProps> = ({
         preload="auto"
       />
 
-      {/* Character Quick Switcher Bar with Animals / Humans Filter */}
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          <div className="flex shrink-0 items-center rounded-xl border border-slate-200 bg-white p-1">
+      {/* Character & Any-Model + Any-Model 2-Character Pairing Bar */}
+      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3 sm:p-3.5">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          {/* Model 1 (Left) + Choose/Change Model 2 (Right) + Swap Controls */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Model 1 (Left) Pill + Direct Change Button */}
+            <div
+              className={`inline-flex min-h-[40px] items-center overflow-hidden rounded-xl transition-colors ${
+                !isEditingPartner
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'border border-slate-200 bg-slate-50 text-slate-800'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setEditingSlot('primary')}
+                className="inline-flex h-full items-center gap-1.5 px-3 text-xs font-bold whitespace-nowrap"
+              >
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] ${
+                    !isEditingPartner ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {duet.enabled ? 'Left 1' : 'Model 1'}
+                </span>
+                <span>{character.name}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openModelPicker('primary')}
+                className={`flex h-full items-center border-l px-2.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                  !isEditingPartner
+                    ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                बदलें
+              </button>
+            </div>
+
+            {duet.enabled ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleSwapModels}
+                  title="Swap Left & Right characters"
+                  className="inline-flex h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Swap</span>
+                </button>
+
+                {/* Model 2 (Right) Pill + Direct Change Model 2 Picker Button + Remove */}
+                <div
+                  className={`inline-flex min-h-[40px] items-center overflow-hidden rounded-xl transition-colors ${
+                    isEditingPartner
+                      ? 'bg-[#FF4D3D] text-white shadow-sm'
+                      : 'border border-[#FF4D3D]/50 bg-[#FF4D3D]/10 text-slate-900'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setEditingSlot('partner')}
+                    className="inline-flex h-full items-center gap-1.5 px-3 text-xs font-bold whitespace-nowrap"
+                  >
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] ${
+                        isEditingPartner ? 'bg-white/20 text-white' : 'bg-[#FF4D3D] text-white'
+                      }`}
+                    >
+                      Right 2
+                    </span>
+                    <span>{partnerCharacter.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModelPicker('partner')}
+                    className={`flex h-full items-center border-l px-2.5 text-[11px] font-extrabold transition-colors whitespace-nowrap ${
+                      isEditingPartner
+                        ? 'border-white/25 bg-white/15 text-white hover:bg-white/25'
+                        : 'border-[#FF4D3D]/30 bg-white text-[#FF4D3D] hover:bg-[#FF4D3D] hover:text-white'
+                    }`}
+                  >
+                    2nd बदलें
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDuet((prev) => ({ ...prev, enabled: false, dialogueSpans: undefined }));
+                      setEditingSlot('primary');
+                    }}
+                    title="Remove 2nd model"
+                    aria-label="Remove 2nd model"
+                    className={`flex h-full items-center border-l px-2 transition-colors ${
+                      isEditingPartner
+                        ? 'border-white/20 hover:bg-black/15 text-white'
+                        : 'border-[#FF4D3D]/25 hover:bg-red-50 text-slate-500 hover:text-red-600'
+                    }`}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {/* Quick Who-Speaks Switcher (shown in Single-Audio Duet Mode; in Separate Dialogues each turn auto-speaks!) */}
+                {duetAudioMode === 'single' && (
+                  <div className="grid w-full grid-cols-4 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:flex sm:w-auto">
+                    {(
+                      [
+                        { id: 'auto-alternate', label: 'बारी-बारी' },
+                        { id: 'left', label: 'Left' },
+                        { id: 'right', label: 'Right' },
+                        { id: 'both', label: 'Both' },
+                      ] as Array<{ id: DuetSpeakerMode; label: string }>
+                    ).map((mode) => (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => setDuet((prev) => ({ ...prev, speakerMode: mode.id }))}
+                        className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                          duet.speakerMode === mode.id
+                            ? 'bg-slate-900 text-white'
+                            : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                        }`}
+                      >
+                        {mode.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={handleAddSecondModel}
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#FF4D3D] px-3.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#EA3E2E] whitespace-nowrap sm:w-auto"
+              >
+                <Users className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">+ Choose 2nd Model · दूसरा मॉडल चुनें</span>
+              </button>
+            )}
+          </div>
+
+          <input
+            type="text"
+            value={projectTitle}
+            onChange={(e) => setProjectTitle(e.target.value.slice(0, 120))}
+            aria-label="Clip title"
+            placeholder="Clip title..."
+            className="min-h-[38px] w-full shrink-0 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none sm:w-56"
+          />
+        </div>
+
+        {/* Dedicated Inline Model 1 & Model 2 Dropdown Row when Duet Mode is Active */}
+        {duet.enabled && (
+          <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 sm:grid-cols-2">
+            <div className="flex items-center gap-2">
+              <span className="shrink-0 rounded-md bg-slate-900 px-2 py-1 text-[10px] font-bold text-white">
+                Model 1 (Left)
+              </span>
+              <select
+                aria-label="Choose 1st Model (Left)"
+                value={character.id}
+                onChange={(e) => {
+                  const chosen = getCharacterById(e.target.value);
+                  setCustomGlbUrl(undefined);
+                  onSelectCharacter(chosen);
+                  setEditingSlot('primary');
+                }}
+                className="min-h-[36px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-slate-900 focus:outline-none"
+              >
+                {CHARACTERS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.emotionLabel}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="shrink-0 rounded-md bg-[#FF4D3D] px-2 py-1 text-[10px] font-bold text-white">
+                Model 2 (Right)
+              </span>
+              <select
+                aria-label="Choose 2nd Model (Right)"
+                value={duet.partnerCharacterId}
+                onChange={(e) => {
+                  const chosen = getCharacterById(e.target.value);
+                  setDuet((prev) => ({
+                    ...prev,
+                    partnerCharacterId: chosen.id,
+                    partnerReaction: chosen.defaultReaction ?? prev.partnerReaction,
+                  }));
+                  setEditingSlot('partner');
+                }}
+                className="min-h-[36px] flex-1 rounded-lg border border-[#FF4D3D]/50 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-[#FF4D3D] focus:outline-none"
+              >
+                {CHARACTERS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.emotionLabel}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => openModelPicker('partner')}
+                className="shrink-0 rounded-lg bg-[#FF4D3D] px-2.5 py-2 text-[11px] font-bold text-white hover:bg-[#EA3E2E] whitespace-nowrap"
+              >
+                All 20
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Scrollable 20-Model Quick Strip (Picks Model 1 OR Model 2 depending on selected slot!) */}
+        <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {duet.enabled && (
+            <button
+              type="button"
+              onClick={() => setEditingSlot(isEditingPartner ? 'primary' : 'partner')}
+              className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors ${
+                isEditingPartner
+                  ? 'bg-[#FF4D3D] text-white'
+                  : 'bg-slate-900 text-white'
+              }`}
+            >
+              {isEditingPartner ? 'Picking Right 2 ⇄' : 'Picking Left 1 ⇄'}
+            </button>
+          )}
+          <div className="flex shrink-0 items-center rounded-xl border border-slate-200 bg-slate-50 p-1">
             {(
               [
-                { id: 'all', label: 'All' },
+                { id: 'all', label: 'All (20)' },
                 { id: 'animal', label: 'Animals' },
                 { id: 'human', label: 'Humans' },
               ] as const
@@ -832,7 +1681,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 key={f.id}
                 type="button"
                 onClick={() => setStudioSpeciesFilter(f.id)}
-                className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
                   studioSpeciesFilter === f.id
                     ? 'bg-[#FF4D3D] text-white'
                     : 'text-slate-600 hover:text-slate-900'
@@ -845,18 +1694,26 @@ export const StudioView: React.FC<StudioViewProps> = ({
           {CHARACTERS.filter(
             (c) => studioSpeciesFilter === 'all' || (c.speciesGroup ?? 'human') === studioSpeciesFilter
           ).map((c) => {
-            const active = c.id === character.id && !customGlbUrl;
+            const active = isEditingPartner
+              ? c.id === duet.partnerCharacterId
+              : c.id === character.id && !customGlbUrl;
             return (
               <button
                 key={c.id}
                 type="button"
                 onClick={() => {
-                  setCustomGlbUrl(undefined);
-                  onSelectCharacter(c);
+                  if (isEditingPartner) {
+                    setDuet((prev) => ({ ...prev, partnerCharacterId: c.id }));
+                  } else {
+                    setCustomGlbUrl(undefined);
+                    onSelectCharacter(c);
+                  }
                 }}
-                className={`min-h-[40px] rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`min-h-[38px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   active
-                    ? 'bg-slate-900 text-white'
+                    ? isEditingPartner
+                      ? 'bg-[#FF4D3D] text-white shadow-sm'
+                      : 'bg-slate-900 text-white shadow-sm'
                     : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                 }`}
               >
@@ -865,31 +1722,99 @@ export const StudioView: React.FC<StudioViewProps> = ({
             );
           })}
         </div>
+      </div>
 
-        <input
-          type="text"
-          value={projectTitle}
-          onChange={(e) => setProjectTitle(e.target.value.slice(0, 120))}
-          aria-label="Clip title"
-          placeholder="Clip title..."
-          className="min-h-[40px] w-full shrink-0 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none sm:w-64"
-        />
+      {/* 1-Tap Viral Templates Strip (Breaking News, 2-Model Fight, Thug Life, Chai Shayari, Sad Status) */}
+      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Flame className="h-4 w-4 text-[#FF4D3D]" />
+            <span className="text-xs font-extrabold tracking-tight text-slate-900">
+              1-Tap Viral Templates · वायरल मोड्स
+            </span>
+          </div>
+          {activeTemplateId && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTemplateId(null);
+                setSuggestedScript(null);
+                setViralOverlay((v) => ({ ...v, mode: 'none' }));
+                setDuet((d) => ({ ...d, enabled: false }));
+                setProp('none');
+              }}
+              className="text-[11px] font-semibold text-slate-500 hover:text-slate-900"
+            >
+              Reset Mode
+            </button>
+          )}
+        </div>
+        <div className="mt-2.5 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+          {VIRAL_TEMPLATES.map((tpl) => {
+            const active = activeTemplateId === tpl.id;
+            return (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => handleApplyViralTemplate(tpl)}
+                className={`shrink-0 rounded-xl border px-3 py-2 text-left transition-colors ${
+                  active
+                    ? 'border-[#FF4D3D] bg-[#FF4D3D] text-white shadow-sm'
+                    : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-900 hover:bg-white'
+                }`}
+              >
+                <div className="text-xs font-bold whitespace-nowrap">{tpl.hindiTitle}</div>
+                <div
+                  className={`text-[10px] whitespace-nowrap ${
+                    active ? 'text-white/85' : 'text-slate-500'
+                  }`}
+                >
+                  {tpl.title}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        {suggestedScript && (
+          <div className="mt-2.5 flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+            <div>
+              <span className="font-bold">Viral Script Idea (बोलकर रिकॉर्ड करें): </span>
+              <span>“{suggestedScript}”</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSuggestedScript(null)}
+              aria-label="Dismiss script"
+              className="shrink-0 text-amber-700 hover:text-amber-950"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Main Studio Split: 3D Stage (Left) + Voice, Playback & Export Controls (Right) */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Left Column: Live 3D Stage + Reaction Bar + Playback Bar */}
-        <div className="lg:col-span-7">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-6">
+        {/* Left Column: Live 3D Stage + Action/Props Bar + Reaction Bar + Playback Bar */}
+        <div className="min-w-0 lg:col-span-7">
           <TalkingStage3D
             character={character}
             reaction={reaction}
+            action={action}
+            prop={prop}
+            duet={duet}
+            viralOverlay={viralOverlay}
+            cameraShot={cameraShot}
+            timelineCues={timelineCues}
             customGlbUrl={customGlbUrl}
             background={selectedBackground}
+            customBackground={customBackground}
             aspectRatio={aspectRatio}
             qualityMode={renderQuality}
             paused={isExporting}
             isPlaying={isPlaying}
             isRecording={recState === 'recording'}
+            recordingSpeaker={recordingForSpeaker ?? 'left'}
             liveMicLevel={liveMicLevel}
             getPlaybackTimeSec={getPlaybackTimeSec}
             visemeTimeline={visemeTimeline}
@@ -900,28 +1825,174 @@ export const StudioView: React.FC<StudioViewProps> = ({
             }}
           />
 
-          {/* Live 10-Reaction Picker (Works on ALL 20 Characters & Baked into Exported Video!) */}
-          <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+          {/* Full-Body Action Director, Camera Shots & 3D Viral Props Bar (Works on Model 1 & Model 2 Independently!) */}
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
+            {duet.enabled && (
+              <div className="mb-3 flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+                <span className="text-[11px] font-bold text-slate-700">
+                  Editing Action, Props &amp; Reaction for:
+                </span>
+                <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center">
+                  <button
+                    type="button"
+                    onClick={() => setEditingSlot('primary')}
+                    className={`truncate rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                      !isEditingPartner
+                        ? 'bg-slate-900 text-white'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    Left 1 · {character.name}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingSlot('partner')}
+                    className={`truncate rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                      isEditingPartner
+                        ? 'bg-[#FF4D3D] text-white'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    Right 2 · {partnerCharacter.name}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-2">
+                <Footprints className="h-4 w-4 shrink-0 text-slate-900" />
+                <h2 className="truncate text-sm font-bold text-slate-900">
+                  Body Action · एक्शन ({isEditingPartner ? partnerCharacter.name : character.name})
+                </h2>
+              </div>
+              <div className="grid w-full grid-cols-4 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:flex sm:w-auto">
+                <Camera className="ml-1.5 hidden h-3.5 w-3.5 text-slate-500 sm:block" />
+                {CAMERA_SHOT_PRESETS.map((shot) => {
+                  const active = cameraShot === shot.id;
+                  return (
+                    <button
+                      key={shot.id}
+                      type="button"
+                      onClick={() => setCameraShot(shot.id)}
+                      title={`${shot.label} (${shot.hindiLabel})`}
+                      className={`min-h-[32px] truncate rounded-lg px-2 py-1 text-[11px] font-bold transition-colors ${
+                        active
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                      }`}
+                    >
+                      {shot.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              {getActionPreset(controlledAction).shortDesc}
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {ACTION_PRESETS.map((act) => {
+                const active = controlledAction === act.id;
+                return (
+                  <button
+                    key={act.id}
+                    type="button"
+                    onClick={() => {
+                      if (isEditingPartner) {
+                        setDuet((prev) => ({ ...prev, partnerAction: act.id }));
+                      } else {
+                        setAction(act.id);
+                      }
+                      if (
+                        (act.id === 'walk' ||
+                          act.id === 'run' ||
+                          act.id === 'sit' ||
+                          act.id === 'standup' ||
+                          act.id === 'jump') &&
+                        cameraShot === 'closeup'
+                      ) {
+                        setCameraShot('fullbody');
+                      }
+                    }}
+                    className={`min-h-[42px] truncate rounded-xl px-2 py-2 text-xs font-semibold transition-colors sm:px-2.5 ${
+                      active
+                        ? isEditingPartner
+                          ? 'bg-[#FF4D3D] text-white shadow-sm'
+                          : 'bg-slate-900 text-white shadow-sm'
+                        : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {act.label} · {act.hindiLabel}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* 3D Funny Props & Accessories Row */}
+            <div className="mt-3.5 border-t border-slate-100 pt-3">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                <span className="truncate">
+                  3D Props ({isEditingPartner ? partnerCharacter.name : character.name}) · चश्मा / ताज / माइक / चाय
+                </span>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {PROP_PRESETS.map((p) => {
+                  const active = controlledProp === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        if (isEditingPartner) {
+                          setDuet((prev) => ({ ...prev, partnerProp: p.id }));
+                        } else {
+                          setProp(p.id);
+                        }
+                      }}
+                      className={`min-h-[40px] truncate rounded-xl px-2 py-1.5 text-xs font-semibold transition-colors sm:px-2.5 ${
+                        active
+                          ? 'bg-amber-500 text-slate-950 shadow-sm'
+                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {p.label} · {p.hindiLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Live 10-Reaction Picker (Works on Model 1 & Model 2 Independently!) */}
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#FF4D3D]" />
-                <h2 className="text-sm font-bold text-slate-900">
-                  Character Reaction · रिएक्शन
+              <div className="flex min-w-0 items-center gap-2">
+                <Sparkles className="h-4 w-4 shrink-0 text-[#FF4D3D]" />
+                <h2 className="truncate text-sm font-bold text-slate-900">
+                  Reaction · रिएक्शन ({isEditingPartner ? partnerCharacter.name : character.name})
                 </h2>
               </div>
               <span className="text-xs font-medium text-slate-500">
-                {getReactionPreset(reaction).shortDesc}
+                {getReactionPreset(controlledReaction).shortDesc}
               </span>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
               {REACTION_PRESETS.map((r) => {
-                const active = reaction === r.id;
+                const active = controlledReaction === r.id;
                 return (
                   <button
                     key={r.id}
                     type="button"
-                    onClick={() => onSelectReaction(r.id)}
-                    className={`min-h-[40px] rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    onClick={() => {
+                      if (isEditingPartner) {
+                        setDuet((prev) => ({ ...prev, partnerReaction: r.id }));
+                      } else {
+                        onSelectReaction(r.id);
+                      }
+                    }}
+                    className={`min-h-[42px] truncate rounded-xl px-2 py-2 text-xs font-semibold transition-colors sm:px-2.5 ${
                       active
                         ? 'bg-[#FF4D3D] text-white shadow-sm'
                         : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -934,7 +2005,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
           </div>
 
-          {/* Voice Recording & Audio Upload Deck (Thumb-Friendly + Drag & Drop) */}
+          {/* Voice Recording, Separate 2-Model Dialogue Builder & Audio Upload Deck */}
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -942,25 +2013,35 @@ export const StudioView: React.FC<StudioViewProps> = ({
             }}
             onDragLeave={() => setIsDraggingAudio(false)}
             onDrop={handleAudioDrop}
-            className={`mt-4 rounded-2xl border bg-white p-4 transition-colors sm:p-5 ${
+            className={`mt-4 rounded-2xl border bg-white p-3.5 transition-colors sm:p-5 ${
               isDraggingAudio ? 'border-[#FF4D3D] bg-[#FF4D3D]/5' : 'border-slate-200'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-slate-900">Voice &amp; Audio Input</h2>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-bold text-slate-900">
+                  {duet.enabled
+                    ? 'Duet Dialogues & Voice · दोनों के अलग-अलग डायलॉग'
+                    : 'Voice & Audio Input'}
+                </h2>
                 <p className="truncate text-xs text-slate-500">
-                  {isAnalyzingAudio
-                    ? 'Analyzing audio for automatic lip sync...'
+                  {isAnalyzingAudio || isStitchingDialogue
+                    ? 'Stitching & syncing 3D lip-sync visemes...'
                     : recState === 'recording'
-                      ? 'Recording your voice — speak naturally'
+                      ? recordingForSpeaker
+                        ? `Recording ${recordingForSpeaker === 'left' ? `Model 1 (${character.name})` : `Model 2 (${partnerCharacter.name})`} — बोलें!`
+                        : 'Recording your voice — speak naturally'
                       : recState === 'paused'
                         ? 'Recording paused'
                         : recState === 'ready'
-                          ? uploadedFileName
-                            ? `Auto lip sync ready · ${uploadedFileName}`
-                            : 'Voice ready — lip sync matched automatically'
-                          : `Record up to ${maxRecordingSec}s or upload MP3/WAV/M4A for auto lip sync`}
+                          ? duet.enabled && dialogueTurns.length > 0
+                            ? `${dialogueTurns.length} dialogue turns synced (${character.name} & ${partnerCharacter.name})`
+                            : uploadedFileName
+                              ? `Auto lip sync ready · ${uploadedFileName}`
+                              : 'Voice ready — lip sync matched automatically'
+                          : duet.enabled
+                            ? 'Record or upload separate dialogues for Model 1 & Model 2'
+                            : `Record up to ${maxRecordingSec}s or upload MP3/WAV/M4A`}
                 </p>
               </div>
               <div className="font-mono-tabular text-sm font-semibold text-slate-900 shrink-0">
@@ -969,10 +2050,45 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             </div>
 
-            {isAnalyzingAudio && (
+            {/* Duet Mode Switcher: Separate Dialogues (Recommended) vs Single Audio */}
+            {duet.enabled && (
+              <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                <button
+                  type="button"
+                  onClick={() => setDuetAudioMode('separate')}
+                  className={`min-h-[38px] rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
+                    duetAudioMode === 'separate'
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                  }`}
+                >
+                  अलग-अलग डायलॉग ({dialogueTurns.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDuetAudioMode('single');
+                    setDuet((prev) => ({ ...prev, dialogueSpans: undefined }));
+                  }}
+                  className={`min-h-[38px] rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
+                    duetAudioMode === 'single'
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                  }`}
+                >
+                  Single Audio (एक ऑडियो)
+                </button>
+              </div>
+            )}
+
+            {(isAnalyzingAudio || isStitchingDialogue) && (
               <div className="mt-3 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
-                <Loader2 className="h-4 w-4 animate-spin text-[#FF4D3D]" />
-                Generating automatic 3D lip-sync visemes from your audio...
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#FF4D3D]" />
+                <span>
+                  {isStitchingDialogue
+                    ? 'Combining Model 1 & Model 2 dialogues with exact lip sync...'
+                    : 'Generating automatic 3D lip-sync visemes from your audio...'}
+                </span>
               </div>
             )}
 
@@ -986,149 +2102,463 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             )}
 
-            {/* Primary Recording & Audio Upload Buttons */}
-            <div className="mt-4 flex flex-wrap items-center gap-2.5">
-              {recState === 'idle' && (
-                <>
-                  <button
-                    type="button"
-                    disabled={isAnalyzingAudio}
-                    onClick={handleStartRecording}
-                    className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-5 text-sm font-bold text-white shadow-sm transition-transform hover:bg-[#EA3E2E] active:scale-[0.98] disabled:opacity-50 whitespace-nowrap"
-                  >
-                    <Mic className="h-5 w-5" />
-                    Record Voice
-                  </button>
-                  <label className="inline-flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-5 text-sm font-bold text-white transition-colors hover:bg-slate-800 whitespace-nowrap">
-                    <Upload className="h-4 w-4" />
-                    Upload Audio (Auto Lip Sync)
-                    <input
-                      type="file"
-                      accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac"
-                      onChange={handleUploadAudioFile}
-                      className="hidden"
-                    />
-                  </label>
-                </>
-              )}
+            {/* SEPARATE 2-MODEL DIALOGUE STUDIO (When Duet Mode is Active + Separate Mode selected) */}
+            {duet.enabled && duetAudioMode === 'separate' ? (
+              <div className="mt-3.5 space-y-3">
+                {recState === 'recording' || recState === 'paused' ? (
+                  <div className="rounded-xl border border-[#FF4D3D]/30 bg-[#FF4D3D]/5 p-3">
+                    <p className="text-xs font-extrabold text-slate-900">
+                      {recordingForSpeaker === 'right'
+                        ? `Recording Model 2 (Right): ${partnerCharacter.name}`
+                        : `Recording Model 1 (Left): ${character.name}`}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-600">
+                      बोलना खत्म होने पर Stop दबाएं — यह डायलॉग अपने आप टाइमलाइन में जुड़ जाएगा।
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleStopRecording}
+                        className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800 whitespace-nowrap"
+                      >
+                        <Square className="h-4 w-4 fill-current" />
+                        Stop &amp; Add Dialogue
+                      </button>
+                      {recorderRef.current?.canPause() && (
+                        <button
+                          type="button"
+                          onClick={
+                            recState === 'recording' ? handlePauseRecording : handleResumeRecording
+                          }
+                          className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                        >
+                          {recState === 'recording' ? (
+                            <>
+                              <Pause className="h-4 w-4" />
+                              Pause
+                            </>
+                          ) : (
+                            <>
+                              <Play className="h-4 w-4" />
+                              Resume
+                            </>
+                          )}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          recorderRef.current?.discard();
+                          recorderRef.current = null;
+                          recordingForSpeakerRef.current = null;
+                          setRecordingForSpeaker(null);
+                          setLiveMicLevel(0);
+                          setRecState(dialogueTurns.length > 0 ? 'ready' : 'idle');
+                        }}
+                        aria-label="Cancel this turn"
+                        className="flex h-[46px] w-[46px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-red-50 hover:text-red-600"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* 2 Separate Big Record Buttons (Model 1 vs Model 2) */}
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        disabled={isStitchingDialogue}
+                        onClick={() => void handleStartDialogueRecording('left')}
+                        className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white shadow-sm transition-transform hover:bg-slate-800 active:scale-[0.98] disabled:opacity-50 sm:text-sm"
+                      >
+                        <Mic className="h-4 w-4 shrink-0" />
+                        <span className="truncate">Record Left 1 · {character.name}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isStitchingDialogue}
+                        onClick={() => void handleStartDialogueRecording('right')}
+                        className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-4 text-xs font-bold text-white shadow-sm transition-transform hover:bg-[#EA3E2E] active:scale-[0.98] disabled:opacity-50 sm:text-sm"
+                      >
+                        <Mic className="h-4 w-4 shrink-0" />
+                        <span className="truncate">Record Right 2 · {partnerCharacter.name}</span>
+                      </button>
+                    </div>
 
-              {(recState === 'recording' || recState === 'paused') && (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleStopRecording}
-                    className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-bold text-white hover:bg-slate-800 whitespace-nowrap"
-                  >
-                    <Square className="h-4 w-4 fill-current" />
-                    Stop Recording
-                  </button>
-                  {recorderRef.current?.canPause() && (
+                    {/* 2 Separate Audio Upload Buttons (MP3 / WAV / M4A) */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-800 hover:bg-slate-100">
+                        <Upload className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">Upload 1 ({character.name})</span>
+                        <input
+                          type="file"
+                          accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (f) void handleUploadDialogueAudio('left', f);
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                      <label className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#FF4D3D]/30 bg-[#FF4D3D]/5 px-2.5 text-[11px] font-bold text-[#FF4D3D] hover:bg-[#FF4D3D]/10">
+                        <Upload className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">Upload 2 ({partnerCharacter.name})</span>
+                        <input
+                          type="file"
+                          accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (f) void handleUploadDialogueAudio('right', f);
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  </>
+                )}
+
+                {/* Recorded Dialogue Script Timeline (Turn 1, Turn 2, Turn 3...) */}
+                {dialogueTurns.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-3.5 text-center">
+                    <MessageSquare className="mx-auto h-5 w-5 text-slate-400" />
+                    <p className="mt-1.5 text-xs font-bold text-slate-800">
+                      पहले Model 1 का डायलॉग रिकॉर्ड करें, फिर Model 2 का जवाब रिकॉर्ड करें!
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      आप हर डायलॉग की आवाज़ (Normal / Cute / Cartoon / Deep) भी अलग-अलग बदल सकते हैं।
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-600">
+                        Dialogue Order · बातचीत का क्रम ({dialogueTurns.length} turns)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleClearAllDialogueTurns()}
+                        className="text-[11px] font-semibold text-red-600 hover:underline"
+                      >
+                        Clear All
+                      </button>
+                    </div>
+                    <div className="max-h-64 space-y-2 overflow-y-auto pr-0.5">
+                      {dialogueTurns.map((turn, idx) => {
+                        const isLeft = turn.speaker === 'left';
+                        const speakerName = isLeft ? character.name : partnerCharacter.name;
+                        const span = duet.dialogueSpans?.[idx];
+                        return (
+                          <div
+                            key={turn.id}
+                            className={`rounded-xl border p-2.5 ${
+                              isLeft
+                                ? 'border-slate-200 bg-slate-50/80'
+                                : 'border-[#FF4D3D]/30 bg-[#FF4D3D]/5'
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                <span
+                                  className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold text-white ${
+                                    isLeft ? 'bg-slate-900' : 'bg-[#FF4D3D]'
+                                  }`}
+                                >
+                                  #{idx + 1} {isLeft ? 'Left 1' : 'Right 2'}
+                                </span>
+                                <span className="truncate text-xs font-bold text-slate-900">
+                                  {speakerName}
+                                </span>
+                                <span className="font-mono-tabular shrink-0 text-[10px] text-slate-500">
+                                  · {turn.durationSec.toFixed(1)}s
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                {span && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      handleSeek(span.startSec);
+                                      void handlePlay();
+                                    }}
+                                    title="Play from this dialogue"
+                                    aria-label="Play from this dialogue"
+                                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                                  >
+                                    <Play className="h-3 w-3 fill-current" />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={idx === 0 || isStitchingDialogue}
+                                  onClick={() => void handleMoveDialogueTurn(idx, -1)}
+                                  aria-label="Move dialogue up"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-35"
+                                >
+                                  <ChevronUp className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={idx === dialogueTurns.length - 1 || isStitchingDialogue}
+                                  onClick={() => void handleMoveDialogueTurn(idx, 1)}
+                                  aria-label="Move dialogue down"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-35"
+                                >
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isStitchingDialogue}
+                                  onClick={() => void handleRemoveDialogueTurn(turn.id)}
+                                  aria-label="Delete dialogue"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Per-Turn Speaker Toggle + Independent Voice FX + Optional Subtitle Text */}
+                            <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-12">
+                              <button
+                                type="button"
+                                disabled={isStitchingDialogue}
+                                onClick={() =>
+                                  void handleUpdateDialogueTurn(turn.id, {
+                                    speaker: isLeft ? 'right' : 'left',
+                                  })
+                                }
+                                className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 hover:bg-slate-100 sm:col-span-3"
+                              >
+                                <ArrowLeftRight className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{isLeft ? 'Switch → 2' : 'Switch → 1'}</span>
+                              </button>
+                              <select
+                                aria-label="Voice effect for this dialogue"
+                                value={turn.voiceEffect}
+                                disabled={isStitchingDialogue}
+                                onChange={(e) =>
+                                  void handleUpdateDialogueTurn(turn.id, {
+                                    voiceEffect: e.target.value as VoiceEffectType,
+                                  })
+                                }
+                                className="min-h-[34px] rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800 sm:col-span-4"
+                              >
+                                {VOICE_EFFECT_PRESETS.map((fx) => (
+                                  <option key={fx.id} value={fx.id}>
+                                    Voice: {fx.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="text"
+                                value={turn.transcriptText ?? ''}
+                                onChange={(e) =>
+                                  void handleUpdateDialogueTurn(turn.id, {
+                                    transcriptText: e.target.value,
+                                  })
+                                }
+                                placeholder="Subtitle text (optional)..."
+                                className="col-span-2 min-h-[34px] rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none sm:col-span-5"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Full Duet Playback Bar */}
+                    {recState === 'ready' && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={isPlaying ? handlePausePlayback : handlePlay}
+                          className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-5 text-sm font-bold text-white shadow-sm hover:bg-[#EA3E2E] sm:w-auto sm:flex-1"
+                        >
+                          {isPlaying ? (
+                            <>
+                              <Pause className="h-4 w-4 fill-current" />
+                              Pause Duet
+                            </>
+                          ) : (
+                            <>
+                              <Play className="h-4 w-4 fill-current" />
+                              Play Full Duet · पूरा सुनें
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleRestartPlayback}
+                          title="Restart Duet"
+                          aria-label="Restart Duet"
+                          className="flex h-[46px] w-[46px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        >
+                          <RotateCcw className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleStopPlayback}
+                          title="Stop Duet"
+                          aria-label="Stop Duet"
+                          className="flex h-[46px] w-[46px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        >
+                          <Square className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* SOLO OR SINGLE-AUDIO RECORDING & PLAYBACK CONTROLS (Mobile-Responsive!) */
+              <div className="mt-4">
+                {recState === 'idle' && (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <button
                       type="button"
-                      onClick={
-                        recState === 'recording' ? handlePauseRecording : handleResumeRecording
-                      }
-                      className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+                      disabled={isAnalyzingAudio}
+                      onClick={() => void handleStartRecording(false)}
+                      className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-5 text-sm font-bold text-white shadow-sm transition-transform hover:bg-[#EA3E2E] active:scale-[0.98] disabled:opacity-50 whitespace-nowrap"
                     >
-                      {recState === 'recording' ? (
+                      <Mic className="h-5 w-5" />
+                      Record Voice
+                    </button>
+                    <label className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-5 text-sm font-bold text-white transition-colors hover:bg-slate-800 whitespace-nowrap">
+                      <Upload className="h-4 w-4" />
+                      Upload Audio (Auto Lip Sync)
+                      <input
+                        type="file"
+                        accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac"
+                        onChange={handleUploadAudioFile}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {(recState === 'recording' || recState === 'paused') && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleStopRecording}
+                      className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-bold text-white hover:bg-slate-800 whitespace-nowrap"
+                    >
+                      <Square className="h-4 w-4 fill-current" />
+                      Stop Recording
+                    </button>
+                    {recorderRef.current?.canPause() && (
+                      <button
+                        type="button"
+                        onClick={
+                          recState === 'recording' ? handlePauseRecording : handleResumeRecording
+                        }
+                        className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+                      >
+                        {recState === 'recording' ? (
+                          <>
+                            <Pause className="h-4 w-4" />
+                            Pause
+                          </>
+                        ) : (
+                          <>
+                            <Play className="h-4 w-4" />
+                            Resume
+                          </>
+                        )}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleDeleteRecording}
+                      aria-label="Discard recording"
+                      className="flex h-[48px] w-[48px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+
+                {recState === 'ready' && (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                    {/* Synchronized Play / Pause (Full-width on mobile!) */}
+                    <button
+                      type="button"
+                      onClick={isPlaying ? handlePausePlayback : handlePlay}
+                      className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-5 text-sm font-bold text-white shadow-sm hover:bg-[#EA3E2E] whitespace-nowrap sm:w-auto sm:flex-1"
+                    >
+                      {isPlaying ? (
                         <>
-                          <Pause className="h-4 w-4" />
-                          Pause
+                          <Pause className="h-4 w-4 fill-current" />
+                          Pause Talking
                         </>
                       ) : (
                         <>
-                          <Play className="h-4 w-4" />
-                          Resume
+                          <Play className="h-4 w-4 fill-current" />
+                          {playbackTime > 0.1 && playbackTime < durationSec - 0.1
+                            ? 'Resume'
+                            : 'Play Talking'}
                         </>
                       )}
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleDeleteRecording}
-                    aria-label="Discard recording"
-                    className="flex h-[48px] w-[48px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </>
-              )}
 
-              {recState === 'ready' && (
-                <>
-                  {/* Synchronized Play / Pause */}
-                  <button
-                    type="button"
-                    onClick={isPlaying ? handlePausePlayback : handlePlay}
-                    className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-5 text-sm font-bold text-white shadow-sm hover:bg-[#EA3E2E] whitespace-nowrap"
-                  >
-                    {isPlaying ? (
-                      <>
-                        <Pause className="h-4 w-4 fill-current" />
-                        Pause Talking
-                      </>
-                    ) : (
-                      <>
-                        <Play className="h-4 w-4 fill-current" />
-                        {playbackTime > 0.1 && playbackTime < durationSec - 0.1
-                          ? 'Resume'
-                          : 'Play Talking'}
-                      </>
-                    )}
-                  </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleRestartPlayback}
+                        title="Restart playback"
+                        aria-label="Restart playback"
+                        className="flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={handleRestartPlayback}
-                    title="Restart playback"
-                    aria-label="Restart playback"
-                    className="flex h-[48px] w-[48px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                  </button>
+                      <button
+                        type="button"
+                        onClick={handleStopPlayback}
+                        title="Stop playback"
+                        aria-label="Stop playback"
+                        className="flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      >
+                        <Square className="h-4 w-4" />
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={handleStopPlayback}
-                    title="Stop playback"
-                    aria-label="Stop playback"
-                    className="flex h-[48px] w-[48px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  >
-                    <Square className="h-4 w-4" />
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleStartRecording(false)}
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap sm:flex-none"
+                      >
+                        <Mic className="h-4 w-4 text-[#FF4D3D]" />
+                        Re-record
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={handleStartRecording}
-                    className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap"
-                  >
-                    <Mic className="h-4 w-4 text-[#FF4D3D]" />
-                    Re-record
-                  </button>
+                      <label className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap sm:flex-none">
+                        <Upload className="h-4 w-4 text-slate-700" />
+                        Upload
+                        <input
+                          type="file"
+                          accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac"
+                          onChange={handleUploadAudioFile}
+                          className="hidden"
+                        />
+                      </label>
 
-                  <label className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap">
-                    <Upload className="h-4 w-4 text-slate-700" />
-                    Upload Audio
-                    <input
-                      type="file"
-                      accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac"
-                      onChange={handleUploadAudioFile}
-                      className="hidden"
-                    />
-                  </label>
-
-                  <button
-                    type="button"
-                    onClick={handleDeleteRecording}
-                    title="Delete audio"
-                    aria-label="Delete audio"
-                    className="flex h-[48px] w-[48px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </>
-              )}
-            </div>
+                      <button
+                        type="button"
+                        onClick={handleDeleteRecording}
+                        title="Delete audio"
+                        aria-label="Delete audio"
+                        className="flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Scrubber & Volume Bar when Audio is Recorded */}
             {recState === 'ready' && durationSec > 0 && (
@@ -1187,12 +2617,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
         </div>
 
         {/* Right Column: Studio Controls (Export, Backgrounds, Subtitles, Audio/3D) */}
-        <div className="rounded-2xl border border-slate-200 bg-white lg:col-span-5">
+        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white lg:col-span-5">
           {/* Segmented Studio Panel Tabs */}
-          <div className="grid grid-cols-4 gap-1 border-b border-slate-200 p-2">
+          <div className="grid grid-cols-5 gap-1 border-b border-slate-200 p-1.5 sm:p-2">
             {(
               [
                 { id: 'export', label: 'Export', icon: Film },
+                { id: 'director', label: 'Director', icon: Clapperboard },
                 { id: 'background', label: 'Scene', icon: ImageIcon },
                 { id: 'subtitles', label: 'Captions', icon: Subtitles },
                 { id: 'audio', label: 'Audio', icon: SlidersHorizontal },
@@ -1205,20 +2636,20 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex min-h-[44px] flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-xs font-semibold transition-colors sm:flex-row sm:gap-1.5 ${
+                  className={`flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition-colors sm:px-1.5 sm:text-[11px] ${
                     active
                       ? 'bg-slate-900 text-white'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{tab.label}</span>
+                  <span className="max-w-full truncate">{tab.label}</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="p-4 sm:p-5">
+          <div className="p-3.5 sm:p-5">
             {/* TAB 1: VIDEO EXPORT */}
             {activeTab === 'export' && (
               <div className="space-y-5">
@@ -1402,46 +2833,520 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             )}
 
-            {/* TAB 2: BACKGROUNDS */}
-            {activeTab === 'background' && (
-              <div>
-                <p className="text-xs text-slate-600">
-                  Switch stage backgrounds freely without changing your selected character or
-                  recording.
-                </p>
-                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                  {BACKGROUND_PRESETS.map((bg) => {
-                    const active = bg.id === backgroundId;
-                    return (
+            {/* TAB 2: 2-CHARACTER DUET MODE + SCENE DIRECTOR TIMELINE */}
+            {activeTab === 'director' && (
+              <div className="space-y-4">
+                {/* 2-Character Dialogue / Comedy Fight Mode Card */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Users className="h-4 w-4 text-[#FF4D3D]" />
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">
+                          2-Character Dialogue Mode · दो मॉडल एक साथ
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Comedy fight or duet — both characters react &amp; take turns speaking!
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={duet.enabled}
+                      onClick={() => {
+                        if (duet.enabled) {
+                          setDuet((prev) => ({ ...prev, enabled: false }));
+                          setEditingSlot('primary');
+                        } else {
+                          openModelPicker('partner');
+                        }
+                      }}
+                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+                        duet.enabled ? 'bg-[#FF4D3D]' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                          duet.enabled ? 'translate-x-6' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {duet.enabled && (
+                    <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
                       <button
-                        key={bg.id}
                         type="button"
-                        onClick={() => setBackgroundId(bg.id)}
-                        className={`overflow-hidden rounded-xl border text-left transition-all ${
-                          active
-                            ? 'border-slate-900 ring-2 ring-slate-900/15'
-                            : 'border-slate-200 hover:border-slate-300'
+                        onClick={() => openModelPicker('partner')}
+                        className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#EA3E2E]"
+                      >
+                        <Users className="h-4 w-4" />
+                        Choose 2nd Model ({partnerCharacter.name}) · दूसरा मॉडल चुनें
+                      </button>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600">
+                            Partner Character (Right)
+                          </label>
+                          <select
+                            value={duet.partnerCharacterId}
+                            onChange={(e) =>
+                              setDuet((prev) => ({ ...prev, partnerCharacterId: e.target.value }))
+                            }
+                            className="mt-1 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900"
+                          >
+                            {CHARACTERS.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name} · {c.emotionLabel}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600">
+                            Who Speaks · कौन बोलेगा
+                          </label>
+                          <select
+                            value={duet.speakerMode}
+                            onChange={(e) =>
+                              setDuet((prev) => ({
+                                ...prev,
+                                speakerMode: e.target.value as DuetSpeakerMode,
+                              }))
+                            }
+                            className="mt-1 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900"
+                          >
+                            <option value="auto-alternate">Auto Alternate (बारी-बारी)</option>
+                            <option value="left">Left Speaks Only</option>
+                            <option value="right">Right Speaks Only</option>
+                            <option value="both">Both Together</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      {duet.speakerMode === 'auto-alternate' && (
+                        <div>
+                          <div className="flex justify-between text-[11px] font-semibold text-slate-600">
+                            <span>Switch Speaker Every</span>
+                            <span className="font-mono-tabular">{duet.turnIntervalSec.toFixed(1)}s</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={1.5}
+                            max={6}
+                            step={0.5}
+                            value={duet.turnIntervalSec}
+                            onChange={(e) =>
+                              setDuet((prev) => ({ ...prev, turnIntervalSec: Number(e.target.value) }))
+                            }
+                            className="mt-1 h-1.5 w-full cursor-pointer accent-[#FF4D3D]"
+                          />
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600">
+                            Partner Reaction
+                          </label>
+                          <select
+                            value={duet.partnerReaction}
+                            onChange={(e) =>
+                              setDuet((prev) => ({
+                                ...prev,
+                                partnerReaction: e.target.value as ReactionType,
+                              }))
+                            }
+                            className="mt-1 min-h-[34px] w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800"
+                          >
+                            {REACTION_PRESETS.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {r.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600">
+                            Partner Action
+                          </label>
+                          <select
+                            value={duet.partnerAction}
+                            onChange={(e) =>
+                              setDuet((prev) => ({
+                                ...prev,
+                                partnerAction: e.target.value as ActionType,
+                              }))
+                            }
+                            className="mt-1 min-h-[34px] w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800"
+                          >
+                            {ACTION_PRESETS.map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {a.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-semibold text-slate-600">
+                            Partner Prop
+                          </label>
+                          <select
+                            value={duet.partnerProp}
+                            onChange={(e) =>
+                              setDuet((prev) => ({
+                                ...prev,
+                                partnerProp: e.target.value as PropType,
+                              }))
+                            }
+                            className="mt-1 min-h-[34px] w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800"
+                          >
+                            {PROP_PRESETS.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="border-t border-slate-100 pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Clapperboard className="h-4 w-4 text-[#FF4D3D]" />
+                      <p className="text-sm font-bold text-slate-900">
+                        Scene Director · टाइमलाइन डायरेक्टर
+                      </p>
+                    </div>
+                    {timelineCues.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setTimelineCues([])}
+                        className="text-xs font-semibold text-red-600 hover:underline"
+                      >
+                        Clear All
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Schedule actions (walk, sit, rise, dance), reactions &amp; camera zooms at exact moments — plays automatically in preview &amp; exported video!
+                  </p>
+                </div>
+
+                {/* Add Cue at Current Playhead */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-slate-600">
+                    <span>
+                      Current Pose: <strong className="text-slate-900">{getActionPreset(action).label}</strong> ·{' '}
+                      <strong className="text-slate-900">{getReactionPreset(reaction).label}</strong> ·{' '}
+                      <strong className="text-slate-900">{cameraShot}</strong>
+                    </span>
+                    <span className="font-mono-tabular font-bold text-slate-900">
+                      @ {playbackTime.toFixed(1)}s
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddTimelineCue}
+                    className="mt-2.5 inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Director Cue at {playbackTime.toFixed(1)}s
+                  </button>
+                </div>
+
+                {/* 1-Tap Auto-Director Story Presets */}
+                <div>
+                  <p className="text-xs font-bold text-slate-700">
+                    1-Tap Auto-Director Presets · ऑटो कहानी मोड
+                  </p>
+                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <button
+                      type="button"
+                      onClick={() => handleApplyDirectorPreset('walk-sit-talk')}
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-slate-900 hover:bg-slate-50"
+                    >
+                      <div className="text-xs font-bold text-slate-900">Walk → Sit → Rise</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500">चलकर बैठना और उठना</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleApplyDirectorPreset('comedy-zoom')}
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-slate-900 hover:bg-slate-50"
+                    >
+                      <div className="text-xs font-bold text-slate-900">Comedy Zoom</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500">शॉक्ड ज़ूम + हंसी + डांस</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleApplyDirectorPreset('dance-finale')}
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-slate-900 hover:bg-slate-50"
+                    >
+                      <div className="text-xs font-bold text-slate-900">Dance Party</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500">हाय → वॉक → मस्ती डांस</div>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Cue List */}
+                {timelineCues.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+                    No timeline cues yet. Pick a 1-tap preset above or scrub your audio and tap <strong>Add Director Cue</strong>.
+                  </div>
+                ) : (
+                  <div className="max-h-60 space-y-2 overflow-y-auto">
+                    {timelineCues.map((cue) => (
+                      <div
+                        key={cue.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleSeek(cue.timeSec);
+                            setAction(cue.action);
+                            onSelectReaction(cue.reaction);
+                            setCameraShot(cue.cameraShot);
+                          }}
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                        >
+                          <span className="font-mono-tabular shrink-0 rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">
+                            {cue.timeSec.toFixed(1)}s
+                          </span>
+                          <span className="truncate font-semibold text-slate-800">
+                            {getActionPreset(cue.action).label} · {getReactionPreset(cue.reaction).label} · {cue.cameraShot}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTimelineCues((prev) => prev.filter((item) => item.id !== cue.id))
+                          }
+                          aria-label="Remove director cue"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: BACKGROUNDS (CUSTOM USER IMAGE UPLOAD + STUDIO PRESETS) */}
+            {activeTab === 'background' && (
+              <div className="space-y-4">
+                {/* Custom User Background Upload Card */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">
+                        Custom Background Photo · अपना बैकग्राउंड लगाएं
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Upload any photo (room, village, stage, street) — baked directly into your 3D video!
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <label className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition-colors hover:bg-slate-800 whitespace-nowrap">
+                      <Upload className="h-3.5 w-3.5" />
+                      {customBackground ? 'Change Photo' : 'Upload Background Image'}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        onChange={handleUploadCustomBackground}
+                        className="hidden"
+                      />
+                    </label>
+                    {customBackground && (
+                      <button
+                        type="button"
+                        onClick={handleClearCustomBackground}
+                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        Remove
+                      </button>
+                    )}
+                  </div>
+
+                  {customBgError && (
+                    <p className="mt-2 text-xs font-medium text-red-600">{customBgError}</p>
+                  )}
+
+                  {customBackground && (
+                    <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={customBackground.url}
+                          alt="Custom stage background"
+                          className="h-12 w-16 rounded-lg border border-slate-200 object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-slate-900">
+                            {customBackground.name}
+                          </p>
+                          <div className="mt-1 flex gap-1.5">
+                            {(['cover', 'contain'] as const).map((mode) => (
+                              <button
+                                key={mode}
+                                type="button"
+                                onClick={() =>
+                                  setCustomBackground((prev) => (prev ? { ...prev, fit: mode } : prev))
+                                }
+                                className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                                  customBackground.fit === mode
+                                    ? 'bg-slate-900 text-white'
+                                    : 'border border-slate-200 bg-white text-slate-600'
+                                }`}
+                              >
+                                {mode === 'cover' ? 'Fill Screen' : 'Fit Full Photo'}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <div className="flex justify-between text-[11px] font-semibold text-slate-600">
+                            <span>Depth Blur</span>
+                            <span>{customBackground.blurPx}px</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={12}
+                            step={1}
+                            value={customBackground.blurPx}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              setCustomBackground((prev) => (prev ? { ...prev, blurPx: val } : prev));
+                            }}
+                            className="mt-1 h-1.5 w-full cursor-pointer accent-slate-900"
+                          />
+                        </div>
+                        <div>
+                          <div className="flex justify-between text-[11px] font-semibold text-slate-600">
+                            <span>Studio Dim</span>
+                            <span>{Math.round(customBackground.dimOpacity * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={0.6}
+                            step={0.05}
+                            value={customBackground.dimOpacity}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              setCustomBackground((prev) =>
+                                prev ? { ...prev, dimOpacity: val } : prev
+                              );
+                            }}
+                            className="mt-1 h-1.5 w-full cursor-pointer accent-slate-900"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Viral Video Frame & Broadcast Overlay (Breaking News Ticker / Shayari / Sad Status) */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                  <div className="flex items-center gap-2">
+                    <Newspaper className="h-4 w-4 text-[#FF4D3D]" />
+                    <p className="text-xs font-bold text-slate-900">
+                      Viral Overlay · ब्रेकिंग न्यूज़ / शायरी बैनर
+                    </p>
+                  </div>
+                  <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: 'none', label: 'None · सादा' },
+                        { id: 'breaking-news', label: 'Breaking News LIVE' },
+                        { id: 'shayari-card', label: 'Shayari / Swag' },
+                        { id: 'sad-status', label: 'Sad Status' },
+                      ] as Array<{ id: OverlayMode; label: string }>
+                    ).map((ov) => (
+                      <button
+                        key={ov.id}
+                        type="button"
+                        onClick={() => setViralOverlay((prev) => ({ ...prev, mode: ov.id }))}
+                        className={`min-h-[36px] rounded-lg border px-2 text-xs font-semibold transition-colors ${
+                          viralOverlay.mode === ov.id
+                            ? 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
                         }`}
                       >
-                        <div
-                          className="h-14 w-full"
-                          style={
-                            bg.type === 'transparent'
-                              ? {
-                                  backgroundImage: bg.previewCss,
-                                  backgroundSize: '14px 14px',
-                                  backgroundPosition: '0 0, 0 7px, 7px -7px, -7px 0',
-                                  backgroundColor: '#F8FAFC',
-                                }
-                              : { background: bg.previewCss }
-                          }
-                        />
-                        <div className="bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 truncate">
-                          {bg.name}
-                        </div>
+                        {ov.label}
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
+                  {viralOverlay.mode !== 'none' && (
+                    <input
+                      type="text"
+                      value={viralOverlay.headline}
+                      onChange={(e) =>
+                        setViralOverlay((prev) => ({
+                          ...prev,
+                          headline: e.target.value.slice(0, 120),
+                        }))
+                      }
+                      placeholder="Type breaking news or headline..."
+                      className="mt-2.5 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-slate-900 focus:outline-none"
+                    />
+                  )}
+                </div>
+
+                <div>
+                  <p className="text-xs font-semibold text-slate-700">
+                    Built-in Studio Backgrounds
+                  </p>
+                  <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    {BACKGROUND_PRESETS.map((bg) => {
+                      const active = !customBackground && bg.id === backgroundId;
+                      return (
+                        <button
+                          key={bg.id}
+                          type="button"
+                          onClick={() => {
+                            handleClearCustomBackground();
+                            setBackgroundId(bg.id);
+                          }}
+                          className={`overflow-hidden rounded-xl border text-left transition-all ${
+                            active
+                              ? 'border-slate-900 ring-2 ring-slate-900/15'
+                              : 'border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <div
+                            className="h-14 w-full"
+                            style={
+                              bg.type === 'transparent'
+                                ? {
+                                    backgroundImage: bg.previewCss,
+                                    backgroundSize: '14px 14px',
+                                    backgroundPosition: '0 0, 0 7px, 7px -7px, -7px 0',
+                                    backgroundColor: '#F8FAFC',
+                                  }
+                                : { background: bg.previewCss }
+                            }
+                          />
+                          <div className="bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 truncate">
+                            {bg.name}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             )}
@@ -1536,8 +3441,37 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </div>
                 )}
 
+                {/* Reels Viral Caption Style Switcher (Bouncing Karaoke / Bold Reel / Classic) */}
+                <div className="border-t border-slate-100 pt-3">
+                  <label className="block text-[11px] font-semibold text-slate-600">
+                    Viral Caption Style · सबटाइटल स्टाइल
+                  </label>
+                  <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'karaoke', label: 'Karaoke Pop' },
+                        { id: 'bold-reel', label: 'Bold Reel' },
+                        { id: 'classic', label: 'Classic Box' },
+                      ] as Array<{ id: SubtitleStyle; label: string }>
+                    ).map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setSubtitleSettings((s) => ({ ...s, style: st.id }))}
+                        className={`min-h-[36px] rounded-lg border px-2 text-[11px] font-bold transition-colors ${
+                          (subtitleSettings.style ?? 'karaoke') === st.id
+                            ? 'border-[#FF4D3D] bg-[#FF4D3D] text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {/* Style Customization: Position, Size, Text Color */}
-                <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-3">
+                <div className="grid grid-cols-2 gap-3 pt-1">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600">
                       Position
@@ -1666,10 +3600,107 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             )}
 
-            {/* TAB 4: AUDIO, PERFORMANCE & GLB TOOLS */}
+            {/* TAB 5: AUDIO, VOICE FX, PERFORMANCE & GLB TOOLS */}
             {activeTab === 'audio' && (
               <div className="space-y-5">
+                {/* Voice Changer FX (Cartoon / Cute Kid / Chipmunk / Deep Bass) */}
                 <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Wand2 className="h-4 w-4 text-[#FF4D3D]" />
+                      <p className="text-xs font-bold text-slate-900">
+                        Voice Changer FX · आवाज़ बदलें
+                      </p>
+                    </div>
+                    {isApplyingVoiceFx && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF4D3D]">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Re-syncing...
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Transform your voice for animals or cartoon comedy — lip-sync stays 100% locked!
+                  </p>
+                  <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {VOICE_EFFECT_PRESETS.map((vfx) => (
+                      <button
+                        key={vfx.id}
+                        type="button"
+                        disabled={isApplyingVoiceFx}
+                        onClick={() => void handleSelectVoiceEffect(vfx.id)}
+                        className={`min-h-[42px] rounded-xl border px-2.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                          voiceEffect === vfx.id
+                            ? 'border-[#FF4D3D] bg-[#FF4D3D] text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {vfx.label} · {vfx.hindiLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Viral Meme Sound FX Board (Live Preview + Stamped into Exported Video!) */}
+                <div className="border-t border-slate-100 pt-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Zap className="h-4 w-4 text-amber-500" />
+                      <p className="text-xs font-bold text-slate-900">
+                        Viral Meme SFX Board · कॉमेडी साउंड्स
+                      </p>
+                    </div>
+                    {sfxEvents.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSfxEvents([])}
+                        className="text-[11px] font-semibold text-red-600 hover:underline"
+                      >
+                        Clear ({sfxEvents.length})
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Tap any sound to preview &amp; drop it at <strong className="font-mono-tabular text-slate-800">{playbackTime.toFixed(1)}s</strong> (baked into video export!).
+                  </p>
+                  <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {MEME_SFX_PRESETS.map((sfx) => (
+                      <button
+                        key={sfx.id}
+                        type="button"
+                        onClick={() => handleTriggerMemeSfx(sfx.id, Boolean(audioBuffer))}
+                        className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 transition-colors hover:border-amber-400 hover:bg-amber-50 active:scale-[0.98]"
+                      >
+                        {sfx.label} · {sfx.hindiLabel}
+                      </button>
+                    ))}
+                  </div>
+                  {sfxEvents.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {sfxEvents.map((ev) => (
+                        <span
+                          key={ev.id}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-950"
+                        >
+                          <span className="font-mono-tabular">{ev.timeSec.toFixed(1)}s</span>
+                          <span>{getMemeSfxPreset(ev.sfx).label}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSfxEvents((prev) => prev.filter((item) => item.id !== ev.id))
+                            }
+                            aria-label="Remove sound effect"
+                            className="text-amber-700 hover:text-red-600"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="border-t border-slate-100 pt-4">
                   <div className="flex items-center gap-2">
                     <Music className="h-4 w-4 text-slate-700" />
                     <p className="text-xs font-bold text-slate-900">
@@ -1780,6 +3811,167 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Visual 20-Model Picker Modal (Choose Model 1 OR Model 2 for Duet!) */}
+      {modelPickerSlot && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={modelPickerSlot === 'partner' ? 'Choose 2nd Model for Duet' : 'Choose 1st Model'}
+          onClick={() => setModelPickerSlot(null)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+              <div>
+                <span
+                  className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white ${
+                    modelPickerSlot === 'partner' ? 'bg-[#FF4D3D]' : 'bg-slate-900'
+                  }`}
+                >
+                  {modelPickerSlot === 'partner' ? 'Model 2 · Right Side (Duet)' : 'Model 1 · Left Side'}
+                </span>
+                <h2 className="mt-1 text-base font-extrabold text-slate-900 sm:text-lg">
+                  {modelPickerSlot === 'partner'
+                    ? 'अपना मनपसंद 2nd मॉडल चुनें · Choose 2nd Model'
+                    : 'पहला मॉडल चुनें · Choose 1st Model'}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {modelPickerSlot === 'partner'
+                    ? `Paired with ${character.name} (Model 1) — किसी भी जानवर या इंसान को चुनें!`
+                    : 'Select any of the 20 animated 3D humans or animals.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModelPickerSlot(null)}
+                aria-label="Close model picker"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Search & Species Filter Bar */}
+            <div className="flex flex-col gap-2.5 border-b border-slate-100 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={pickerSearch}
+                  onChange={(e) => setPickerSearch(e.target.value)}
+                  placeholder="Search मुर्गा, मुर्गी, बकरी, तोता, बिल्ली, गाय, शेर, इंसान..."
+                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                />
+              </div>
+              <div className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white p-1">
+                {(
+                  [
+                    { id: 'all', label: 'All (20)' },
+                    { id: 'animal', label: 'Animals (12)' },
+                    { id: 'human', label: 'Humans (8)' },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setPickerSpecies(f.id)}
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                      pickerSpecies === f.id
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Scrollable 20-Model Visual Grid */}
+            <div className="grid grid-cols-2 gap-3 overflow-y-auto p-5 sm:grid-cols-3 md:grid-cols-4">
+              {CHARACTERS.filter((c) => {
+                const matchesSpecies =
+                  pickerSpecies === 'all' || (c.speciesGroup ?? 'human') === pickerSpecies;
+                const q = pickerSearch.trim().toLowerCase();
+                const matchesQuery =
+                  !q ||
+                  c.name.toLowerCase().includes(q) ||
+                  c.emotionLabel.toLowerCase().includes(q) ||
+                  c.tagline.toLowerCase().includes(q) ||
+                  (c.searchKeywords ?? []).some((kw) => kw.toLowerCase().includes(q));
+                return matchesSpecies && matchesQuery;
+              }).map((c) => {
+                const snap = getCachedCharacterSnapshot(c.id);
+                const isModel1 = c.id === character.id;
+                const isModel2 = duet.enabled && c.id === duet.partnerCharacterId;
+                const isSelectedForThisSlot =
+                  modelPickerSlot === 'partner' ? isModel2 : isModel1;
+
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => handleSelectModelFromPicker(c)}
+                    className={`group flex flex-col overflow-hidden rounded-2xl border text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${
+                      isSelectedForThisSlot
+                        ? modelPickerSlot === 'partner'
+                          ? 'border-[#FF4D3D] ring-2 ring-[#FF4D3D]/30 bg-[#FF4D3D]/5'
+                          : 'border-slate-900 ring-2 ring-slate-900/20 bg-slate-50'
+                        : 'border-slate-200 bg-white hover:border-slate-400'
+                    }`}
+                  >
+                    <div
+                      className="relative flex h-28 w-full items-center justify-center overflow-hidden p-1.5"
+                      style={{ background: c.stageBackdrop }}
+                    >
+                      {snap ? (
+                        <img
+                          src={snap}
+                          alt={c.name}
+                          className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div
+                          className="flex h-14 w-14 items-center justify-center rounded-2xl text-xl font-extrabold text-white shadow-md"
+                          style={{ backgroundColor: c.accentColor }}
+                        >
+                          {c.name.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      {isModel1 && (
+                        <span className="absolute top-1.5 left-1.5 rounded-md bg-slate-900/90 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                          Left 1
+                        </span>
+                      )}
+                      {isModel2 && (
+                        <span className="absolute top-1.5 right-1.5 rounded-md bg-[#FF4D3D] px-1.5 py-0.5 text-[9px] font-bold text-white">
+                          Right 2
+                        </span>
+                      )}
+                      {isSelectedForThisSlot && (
+                        <span className="absolute right-1.5 bottom-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow">
+                          <Check className="h-3.5 w-3.5" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-2.5">
+                      <p className="truncate text-xs font-extrabold text-slate-900">{c.name}</p>
+                      <p className="truncate text-[10px] font-medium text-slate-500">
+                        {c.emotionLabel}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,7 +1,19 @@
 import * as THREE from 'three';
-import type { AnimalArchetype, CharacterConfig, ReactionType, VisemeWeights } from '../types/talk3d';
+import type {
+  ActionType,
+  AnimalArchetype,
+  CharacterConfig,
+  ReactionType,
+  VisemeWeights,
+} from '../types/talk3d';
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
 import { createUniversalReactionVfx } from './reactionVfx';
+import { createCharacterProps } from './propBuilder';
+import {
+  createActionSmoother,
+  createStudioStool,
+  updateActionPose,
+} from './actionAnimator';
 
 const ZERO_VISEMES: VisemeWeights = {
   rest: 1,
@@ -418,13 +430,16 @@ export function buildAnimalCharacter(
     irisMat
   );
 
+  // 3D Studio Stool Prop (appears smoothly when animal sits or rises!)
+  const stoolProp = createStudioStool(root, disposables, config.outfitAccent, 0.28);
+
   // Main Body Hierarchy (grounded at y = 0, face centered around y = 1.44 to match camera framing)
   const bodyPivot = new THREE.Group();
   bodyPivot.position.set(0, 0.02, 0);
   root.add(bodyPivot);
 
-  // ================= LEGS & FEET =================
-  const legMat = isBird ? keratinMat : archetype === 'cow' || archetype === 'goat' ? primaryMat : primaryMat;
+  // ================= ARTICULATED LEGS, KNEES & FEET (Sit/Walk/Run/Dance/Jump!) =================
+  const legMat = isBird ? keratinMat : primaryMat;
   const footMat =
     archetype === 'cow' || archetype === 'goat'
       ? noseDarkMat
@@ -434,34 +449,53 @@ export function buildAnimalCharacter(
           ? keratinMat
           : primaryMat;
 
-  const legGeo = new THREE.CapsuleGeometry(isBird ? 0.048 : 0.095, isBird ? 0.24 : 0.22, 8, 12);
+  const thighGeo = new THREE.CapsuleGeometry(isBird ? 0.05 : 0.095, 0.13, 8, 12);
+  const shinGeo = new THREE.CapsuleGeometry(isBird ? 0.042 : 0.082, 0.12, 8, 12);
   const footGeo = new THREE.SphereGeometry(isBird ? 0.08 : 0.115, 14, 12);
-  disposables.push(legGeo, footGeo);
+  const toeGeo = isBird ? new THREE.CapsuleGeometry(0.022, 0.12, 4, 8) : null;
+  disposables.push(thighGeo, shinGeo, footGeo);
+  if (toeGeo) disposables.push(toeGeo);
 
-  [-1, 1].forEach((side) => {
-    const leg = new THREE.Mesh(legGeo, legMat);
-    leg.position.set(side * (isBird ? 0.16 : 0.19), 0.25, 0.02);
-    leg.castShadow = true;
-    bodyPivot.add(leg);
+  function buildAnimalLeg(side: -1 | 1) {
+    const hipX = side * (isBird ? 0.16 : 0.19);
+    const hipPivot = new THREE.Group();
+    hipPivot.position.set(hipX, 0.4, 0.02);
+    bodyPivot.add(hipPivot);
 
-    if (isBird) {
-      // Three-toed bird claws
-      const toeGeo = new THREE.CapsuleGeometry(0.022, 0.12, 4, 8);
-      disposables.push(toeGeo);
+    const thigh = new THREE.Mesh(thighGeo, legMat);
+    thigh.position.set(0, -0.09, 0);
+    thigh.castShadow = true;
+    hipPivot.add(thigh);
+
+    const kneePivot = new THREE.Group();
+    kneePivot.position.set(0, -0.19, 0);
+    hipPivot.add(kneePivot);
+
+    const shin = new THREE.Mesh(shinGeo, legMat);
+    shin.position.set(0, -0.09, 0);
+    shin.castShadow = true;
+    kneePivot.add(shin);
+
+    if (isBird && toeGeo) {
       [-0.36, 0, 0.36].forEach((ang) => {
         const toe = new THREE.Mesh(toeGeo, footMat);
-        toe.position.set(side * 0.16 + Math.sin(ang) * 0.06, 0.04, 0.08 + Math.cos(ang) * 0.05);
+        toe.position.set(Math.sin(ang) * 0.06, -0.18, 0.06 + Math.cos(ang) * 0.05);
         toe.rotation.set(Math.PI / 2, 0, -ang);
-        bodyPivot.add(toe);
+        kneePivot.add(toe);
       });
     } else {
       const foot = new THREE.Mesh(footGeo, footMat);
       foot.scale.set(1.05, 0.68, 1.38);
-      foot.position.set(side * 0.19, 0.08, 0.08);
+      foot.position.set(0, -0.15, 0.06);
       foot.castShadow = true;
-      bodyPivot.add(foot);
+      kneePivot.add(foot);
     }
-  });
+
+    return { hipPivot, kneePivot };
+  }
+
+  const leftLeg = buildAnimalLeg(-1);
+  const rightLeg = buildAnimalLeg(1);
 
   // ================= TORSO / CHEST =================
   const torsoGeo = new THREE.SphereGeometry(isBird ? 0.44 : archetype === 'elephant' ? 0.5 : 0.42, seg, seg);
@@ -1206,6 +1240,17 @@ export function buildAnimalCharacter(
     veinPos: [0.22, eyeY + 0.2, eyeZ + 0.06],
   });
 
+  // ================= 3D VIRAL PROPS & ACCESSORIES =================
+  const propRig = createCharacterProps({
+    headPivot,
+    bodyPivot,
+    isAnimal: true,
+    eyeY: eyeY + 0.01,
+    eyeZ: eyeZ + 0.14,
+    crownY: archetype === 'rooster' || archetype === 'hen' ? 0.64 : isFrog ? 0.56 : 0.5,
+    headScale: archetype === 'lion' || archetype === 'elephant' ? 1.06 : 0.94,
+  });
+
   // Idle breathing clip via AnimationMixer
   const breathTrack = new THREE.VectorKeyframeTrack(
     '.scale',
@@ -1217,10 +1262,13 @@ export function buildAnimalCharacter(
   mixer.clipAction(breathClip).play();
 
   // Persistent animation state (zero allocations in update loop)
+  const actionSmoother = createActionSmoother();
   let smoothedEnergy = 0;
   let smoothedOpen = 0;
   let smoothedWide = 0;
   let smoothedPucker = 0;
+  let smoothedSeal = 0;
+  let speechAccent = 0;
   let shockRecoil = 0;
 
   function update(state: TalkingAnimationState, dt: number) {
@@ -1229,12 +1277,17 @@ export function buildAnimalCharacter(
     const isSpeaking = state.isSpeaking;
     const v = state.visemes || ZERO_VISEMES;
     const reaction: ReactionType = state.reaction ?? defaultReaction;
+    const activeAction: ActionType = state.action ?? 'stand';
 
     mixer.update(safeDt);
 
-    // Smooth energy & viseme interpolation
-    const targetEnergy = isSpeaking ? Math.min(1, state.energy * 1.35) : 0;
-    smoothedEnergy = THREE.MathUtils.damp(smoothedEnergy, targetEnergy, 14, safeDt);
+    // Smooth energy & crisp syllable onset accents
+    const targetEnergy = isSpeaking ? Math.min(1, state.energy * 1.4) : 0;
+    smoothedEnergy = THREE.MathUtils.damp(smoothedEnergy, targetEnergy, 18, safeDt);
+    if (isSpeaking && state.onsetStrength > 0.16) {
+      speechAccent = Math.min(1, speechAccent + state.onsetStrength * 0.95);
+    }
+    speechAccent = THREE.MathUtils.damp(speechAccent, 0, 12, safeDt);
 
     const vAA = v.AA ?? 0;
     const vEE = v.EE ?? 0;
@@ -1244,7 +1297,7 @@ export function buildAnimalCharacter(
     const vFV = v.FV ?? 0;
     const vMBP = v.MBP ?? 0;
 
-    // Reaction-driven extra jaw energy (laughing, crying, shocked, sleepy yawn!)
+    // Reaction-driven extra jaw energy (only when not actively speaking so real lip-sync always wins!)
     const reactionJawBonus =
       reaction === 'laughing'
         ? 0.42 + Math.abs(Math.sin(t * 9.5)) * 0.32
@@ -1256,19 +1309,27 @@ export function buildAnimalCharacter(
               ? Math.max(0, Math.sin(t * 1.1) - 0.55) * 0.9
               : 0;
 
-    const rawOpen = Math.min(
-      1,
-      Math.max(
-        vAA * 1.0 + vOH * 0.78 + vIH * 0.48 + vEE * 0.34 + vOU * 0.4 - vMBP * 0.65,
-        isSpeaking ? 0 : reactionJawBonus
-      )
+    const bilabialSeal = THREE.MathUtils.clamp(vMBP * 1.15, 0, 1);
+    const speechOpen = Math.min(
+      1.15,
+      (vAA * 1.12 + vOH * 0.84 + vIH * 0.56 + vEE * 0.4 + vOU * 0.42 + vFV * 0.18) *
+        (1 - bilabialSeal * 0.92)
     );
-    const rawWide = Math.min(1, vEE * 0.95 + vIH * 0.45 + (reaction === 'funny' || reaction === 'laughing' || reaction === 'party' ? 0.35 : 0));
-    const rawPucker = Math.min(1, vOU * 0.95 + vOH * 0.55);
+    const rawOpen = isSpeaking ? speechOpen : reactionJawBonus;
+    const rawWide = THREE.MathUtils.clamp(
+      vEE * 1.05 + vIH * 0.52 - vOU * 0.65 - vOH * 0.38 +
+        (reaction === 'funny' || reaction === 'laughing' || reaction === 'party' ? 0.25 : 0),
+      -0.65,
+      1.05
+    );
+    const rawPucker = Math.min(1.05, vOU * 1.08 + vOH * 0.68);
 
-    smoothedOpen = THREE.MathUtils.damp(smoothedOpen, rawOpen, 22, safeDt);
-    smoothedWide = THREE.MathUtils.damp(smoothedWide, rawWide, 18, safeDt);
-    smoothedPucker = THREE.MathUtils.damp(smoothedPucker, rawPucker, 18, safeDt);
+    // Crisp 34-lambda damping on speaking so beaks & jaws snap cleanly to every syllable!
+    const lipLambda = isSpeaking ? 34 : 18;
+    smoothedOpen = THREE.MathUtils.damp(smoothedOpen, rawOpen, lipLambda, safeDt);
+    smoothedWide = THREE.MathUtils.damp(smoothedWide, rawWide, 24, safeDt);
+    smoothedPucker = THREE.MathUtils.damp(smoothedPucker, rawPucker, 24, safeDt);
+    smoothedSeal = THREE.MathUtils.damp(smoothedSeal, bilabialSeal, 30, safeDt);
 
     if (state.onsetStrength > 0.32 && (reaction === 'shocked' || reaction === 'scared')) {
       shockRecoil = Math.min(1, shockRecoil + state.onsetStrength * 0.9);
@@ -1278,15 +1339,21 @@ export function buildAnimalCharacter(
       shockRecoil = THREE.MathUtils.damp(shockRecoil, 0, 7, safeDt);
     }
 
-    // 1. Drive Articulated Beak or Mammal/Frog Mouth
+    // 1. Drive Ultra-Expressive Articulated Beak or Mammal/Frog Mouth
     if (isBird && upperBeakPivot && lowerBeakPivot) {
-      upperBeakPivot.rotation.x = -smoothedOpen * 0.24;
-      lowerBeakPivot.rotation.x = smoothedOpen * 0.62 + (reaction === 'crying' ? Math.sin(t * 18) * 0.06 : 0);
-      mouthAnchor.scale.set(1 + smoothedWide * 0.16 - smoothedPucker * 0.12, 1, 1);
-      mouthCavity.visible = smoothedOpen > 0.06;
-      mouthCavity.scale.setScalar(0.55 + smoothedOpen * 0.65);
-      tongueMesh.visible = smoothedOpen > 0.14;
-      tongueMesh.position.y = -0.02 - smoothedOpen * 0.03;
+      upperBeakPivot.rotation.x = -smoothedOpen * 0.3 + smoothedSeal * 0.04;
+      lowerBeakPivot.rotation.x =
+        smoothedOpen * 0.72 - smoothedSeal * 0.05 + (reaction === 'crying' ? Math.sin(t * 18) * 0.06 : 0);
+      mouthAnchor.scale.set(
+        THREE.MathUtils.clamp(1 + smoothedWide * 0.22 - smoothedPucker * 0.2, 0.75, 1.28),
+        1,
+        1 + smoothedPucker * 0.16
+      );
+      mouthCavity.visible = smoothedOpen > 0.05;
+      mouthCavity.scale.setScalar(0.58 + smoothedOpen * 0.76);
+      tongueMesh.visible = smoothedOpen > 0.12;
+      tongueMesh.position.y = -0.02 - smoothedOpen * 0.032 + vIH * 0.018;
+      tongueMesh.position.z = 0.08 + vAA * 0.022;
     } else if (upperLipGroup && lowerJawPivot) {
       const smileTilt =
         reaction === 'funny' || reaction === 'laughing' || reaction === 'party' || reaction === 'love'
@@ -1296,23 +1363,34 @@ export function buildAnimalCharacter(
             : 0;
       const cryQuiver = reaction === 'crying' || reaction === 'scared' ? Math.sin(t * 22) * 0.025 : 0;
 
-      upperLipGroup.position.y = smoothedOpen * 0.024 - vMBP * 0.01;
-      upperLipGroup.scale.set(1 + smoothedWide * 0.22 - smoothedPucker * 0.2, 1, 1 + smoothedPucker * 0.22);
+      upperLipGroup.position.y = smoothedOpen * 0.032 - smoothedSeal * 0.016 + vFV * 0.012;
+      upperLipGroup.position.z = smoothedPucker * 0.042;
+      upperLipGroup.scale.set(
+        THREE.MathUtils.clamp(1 + smoothedWide * 0.28 - smoothedPucker * 0.32, 0.66, 1.35),
+        1 - smoothedSeal * 0.14,
+        1 + smoothedPucker * 0.32
+      );
 
-      lowerJawPivot.position.y = -smoothedOpen * (isFrog ? 0.16 : 0.12) + cryQuiver + vFV * 0.015;
-      lowerJawPivot.rotation.x = smoothedOpen * 0.42;
-      mouthAnchor.rotation.x = -smileTilt * 0.18;
+      lowerJawPivot.position.y =
+        -smoothedOpen * (isFrog ? 0.2 : 0.155) + cryQuiver + smoothedSeal * 0.018 + vFV * 0.02;
+      lowerJawPivot.position.z = smoothedPucker * 0.032 - vFV * 0.024;
+      lowerJawPivot.rotation.x = smoothedOpen * 0.52;
+      mouthAnchor.rotation.x = -smileTilt * 0.16 + smoothedOpen * 0.06;
 
-      mouthCavity.visible = smoothedOpen > 0.06;
-      mouthCavity.scale.set(1.1 + smoothedWide * 0.28 - smoothedPucker * 0.25, Math.max(0.14, smoothedOpen * 0.95), 0.52);
-      mouthCavity.position.y = -smoothedOpen * 0.045;
+      mouthCavity.visible = smoothedOpen > 0.045;
+      mouthCavity.scale.set(
+        THREE.MathUtils.clamp(1.1 + smoothedWide * 0.34 - smoothedPucker * 0.38, 0.58, 1.48),
+        Math.max(0.12, smoothedOpen * 1.15),
+        0.56
+      );
+      mouthCavity.position.y = -smoothedOpen * 0.056;
 
-      tongueMesh.visible = smoothedOpen > 0.16 || (archetype === 'dog' && (reaction === 'funny' || reaction === 'party'));
-      tongueMesh.position.y = -0.045 - smoothedOpen * 0.065;
-      tongueMesh.position.z = 0.09 + vAA * 0.035 + (archetype === 'dog' ? 0.04 : 0);
+      tongueMesh.visible = smoothedOpen > 0.13 || (archetype === 'dog' && (reaction === 'funny' || reaction === 'party'));
+      tongueMesh.position.y = -0.042 - smoothedOpen * 0.072 + (vIH * 0.024 + vEE * 0.018);
+      tongueMesh.position.z = 0.095 + vAA * 0.038 + vIH * 0.02 + (archetype === 'dog' ? 0.04 : 0);
 
       if (upperTeethMesh) {
-        upperTeethMesh.visible = archetype === 'mouse' || smoothedOpen > 0.12 || vFV > 0.2;
+        upperTeethMesh.visible = archetype === 'mouse' || smoothedOpen > 0.09 || vFV > 0.18;
       }
     }
 
@@ -1618,12 +1696,53 @@ export function buildAnimalCharacter(
     }
     tailPivot.rotation.y = Math.sin(t * tailSpeed) * (tailAmp + talkBounce * 0.15);
 
-    // 5. Update Universal 10-Reaction 3D VFX Particles
+    // 5. Layer Full-Body Action & Locomotion Kinematics (Stand, Sit, Sit & Rise, Walk, Run, Dance, Wave, Jump)
+    // + Speech Syllable Micro-Accents!
+    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, safeDt);
+    bodyPivot.position.y += ap.bodyY * 0.82;
+    bodyPivot.position.z = ap.bodyZ;
+    bodyPivot.rotation.x += ap.bodyRotX;
+    bodyPivot.rotation.y += ap.bodyRotY;
+    bodyPivot.rotation.z += ap.bodyRotZ;
+
+    // Drive articulated animal hips & knees
+    leftLeg.hipPivot.rotation.x = ap.leftHipX * 0.88;
+    rightLeg.hipPivot.rotation.x = ap.rightHipX * 0.88;
+    leftLeg.kneePivot.rotation.x = ap.leftKneeX * 0.85;
+    rightLeg.kneePivot.rotation.x = ap.rightKneeX * 0.85;
+
+    // Blend action wing/arm motion cleanly with reaction gestures
+    if (ap.armOverrideBlend > 0.01) {
+      const b = ap.armOverrideBlend;
+      leftLimbPivot.rotation.x = THREE.MathUtils.lerp(leftLimbPivot.rotation.x, ap.leftArmAddX * 0.85, b);
+      leftLimbPivot.rotation.z = THREE.MathUtils.lerp(leftLimbPivot.rotation.z, ap.leftArmAddZ * 0.95, b);
+      rightLimbPivot.rotation.x = THREE.MathUtils.lerp(rightLimbPivot.rotation.x, ap.rightArmAddX * 0.85, b);
+      rightLimbPivot.rotation.z = THREE.MathUtils.lerp(rightLimbPivot.rotation.z, ap.rightArmAddZ * 0.95, b);
+    }
+
+    // Speech syllable micro-nods, Duet partner look-at yaw & brow accents
+    headPivot.rotation.x += ap.headAddX + speechAccent * 0.075;
+    headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
+    headPivot.rotation.z += ap.headAddZ + Math.sin(t * 7.5) * speechAccent * 0.036;
+    leftBrow.position.y += speechAccent * 0.018;
+    rightBrow.position.y += speechAccent * 0.018;
+
+    // Update 3D Viral Props (Thug Shades, Crown, Cap, News Mic, Steaming Chai Cup)
+    propRig.update(state.prop ?? 'none', t, smoothedEnergy);
+
+    // Smoothly show/scale 3D Studio Stool underneath when sitting or rising!
+    stoolProp.visible = ap.stoolScale > 0.02;
+    if (stoolProp.visible) {
+      stoolProp.scale.setScalar(Math.max(0.01, ap.stoolScale));
+    }
+
+    // 6. Update Universal 10-Reaction 3D VFX Particles
     vfx.update(reaction, t, smoothedEnergy, shockRecoil);
   }
 
   function dispose() {
     mixer.stopAllAction();
+    propRig.dispose();
     disposables.forEach((d) => {
       try {
         d.dispose();

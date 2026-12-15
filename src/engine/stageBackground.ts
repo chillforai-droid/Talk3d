@@ -1,18 +1,95 @@
 import * as THREE from 'three';
-import type { BackgroundPreset } from '../types/talk3d';
+import type {
+  ActionType,
+  BackgroundPreset,
+  CustomBackgroundConfig,
+} from '../types/talk3d';
+
+function drawWalkMotionFloor(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  timeSec: number,
+  isRun: boolean
+): void {
+  const floorTop = height * 0.72;
+  const floorH = height - floorTop;
+  ctx.save();
+  const floorGrad = ctx.createLinearGradient(0, floorTop, 0, height);
+  floorGrad.addColorStop(0, 'rgba(15, 23, 42, 0.0)');
+  floorGrad.addColorStop(0.35, 'rgba(15, 23, 42, 0.24)');
+  floorGrad.addColorStop(1, 'rgba(15, 23, 42, 0.45)');
+  ctx.fillStyle = floorGrad;
+  ctx.fillRect(0, floorTop, width, floorH);
+
+  // Subtle scrolling horizontal perspective stripes conveying real forward motion
+  const speed = isRun ? 2.6 : 1.35;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  for (let i = 0; i < 6; i++) {
+    const phase = (i / 6 + timeSec * speed) % 1;
+    const persp = phase * phase;
+    const y = floorTop + persp * floorH;
+    ctx.lineWidth = Math.max(1, width * 0.002 + persp * 2.5);
+    ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.35;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 /**
- * Generates high-resolution procedural CanvasTextures for backgrounds so that
- * live 3D previews and exported videos match seamlessly with zero external URLs.
+ * Generates high-resolution procedural CanvasTextures & renders custom user-uploaded
+ * backgrounds so live 3D previews and exported videos match seamlessly.
  */
 export function drawBackgroundTo2DContext(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   preset: BackgroundPreset,
-  timeSec = 0
+  timeSec = 0,
+  customBackground?: CustomBackgroundConfig | null,
+  activeAction?: ActionType
 ): void {
   ctx.clearRect(0, 0, width, height);
+
+  // 1. Custom User-Uploaded Background Image (with Fill/Fit, Blur & Studio Dim controls!)
+  if (customBackground?.image && customBackground.image.complete && customBackground.image.naturalWidth > 0) {
+    const img = customBackground.image;
+    const imgW = img.naturalWidth;
+    const imgH = img.naturalHeight;
+    const scale =
+      customBackground.fit === 'contain'
+        ? Math.min(width / imgW, height / imgH)
+        : Math.max(width / imgW, height / imgH);
+    const drawW = imgW * scale;
+    const drawH = imgH * scale;
+    const dx = (width - drawW) / 2;
+    const dy = (height - drawH) / 2;
+
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    if (customBackground.blurPx > 0) {
+      ctx.filter = `blur(${Math.min(18, customBackground.blurPx)}px)`;
+    }
+    // Slight bleed when blurred so edges never vignette dark
+    const pad = customBackground.blurPx > 0 ? customBackground.blurPx * 1.4 : 0;
+    ctx.drawImage(img, dx - pad, dy - pad, drawW + pad * 2, drawH + pad * 2);
+    ctx.restore();
+
+    if (customBackground.dimOpacity > 0) {
+      ctx.fillStyle = `rgba(15, 23, 42, ${Math.min(0.75, Math.max(0, customBackground.dimOpacity))})`;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    if (activeAction === 'walk' || activeAction === 'run') {
+      drawWalkMotionFloor(ctx, width, height, timeSec, activeAction === 'run');
+    }
+    return;
+  }
 
   if (preset.type === 'transparent') {
     return;
@@ -21,6 +98,9 @@ export function drawBackgroundTo2DContext(
   if (preset.type === 'solid') {
     ctx.fillStyle = preset.primaryColor;
     ctx.fillRect(0, 0, width, height);
+    if (activeAction === 'walk' || activeAction === 'run') {
+      drawWalkMotionFloor(ctx, width, height, timeSec, activeAction === 'run');
+    }
     return;
   }
 
@@ -30,10 +110,7 @@ export function drawBackgroundTo2DContext(
     grad.addColorStop(1, preset.secondaryColor);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
-    return;
-  }
-
-  if (preset.type === 'studio') {
+  } else if (preset.type === 'studio') {
     const grad = ctx.createRadialGradient(
       width * 0.5,
       height * 0.36,
@@ -66,10 +143,7 @@ export function drawBackgroundTo2DContext(
       ctx.stroke();
     }
     ctx.restore();
-    return;
-  }
-
-  if (preset.type === 'funny') {
+  } else if (preset.type === 'funny') {
     const cx = width * 0.5;
     const cy = height * 0.45;
     const maxR = Math.hypot(width, height);
@@ -101,10 +175,7 @@ export function drawBackgroundTo2DContext(
     glow.addColorStop(1, 'rgba(249, 115, 22, 0.15)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
-    return;
-  }
-
-  if (preset.type === 'romantic') {
+  } else if (preset.type === 'romantic') {
     const grad = ctx.createLinearGradient(0, 0, width * 0.2, height);
     grad.addColorStop(0, '#500724');
     grad.addColorStop(0.5, '#9D174D');
@@ -128,10 +199,7 @@ export function drawBackgroundTo2DContext(
       ctx.fill();
     }
     ctx.restore();
-    return;
-  }
-
-  if (preset.type === 'sad') {
+  } else if (preset.type === 'sad') {
     const grad = ctx.createLinearGradient(0, 0, 0, height);
     grad.addColorStop(0, '#0B1324');
     grad.addColorStop(0.6, '#172554');
@@ -170,6 +238,10 @@ export function drawBackgroundTo2DContext(
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  if (activeAction === 'walk' || activeAction === 'run') {
+    drawWalkMotionFloor(ctx, width, height, timeSec, activeAction === 'run');
   }
 }
 

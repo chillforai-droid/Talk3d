@@ -2,27 +2,51 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 import type {
+  ActionType,
   AspectRatio,
   BackgroundPreset,
+  CameraShotType,
   CharacterConfig,
+  CustomBackgroundConfig,
+  DuetConfig,
   ExportQuality,
   MusicMood,
+  PropType,
   ReactionType,
+  SfxEvent,
   SubtitleSegment,
   SubtitleSettings,
+  TimelineCue,
+  ViralOverlayConfig,
   VisemeFrame,
 } from '../types/talk3d';
+import { getCharacterById } from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from './characterRig';
 import { loadCustomGlbCharacter } from './gltfCharacterAdapter';
 import { drawBackgroundTo2DContext } from './stageBackground';
-import { sampleVisemeTimeline } from './lipSyncEngine';
+import { createRestVisemes, sampleVisemeTimeline } from './lipSyncEngine';
 import { mixVoiceAndMusic } from './backgroundMusic';
+import { mixSfxEventsIntoAudioBuffer } from './memeSfxEngine';
 import { detectSoftwareWebGL } from './webglDetect';
 import { disposeThumbnailRenderer } from './thumbnailRenderer';
+import { computeCameraShotPose, resolveDirectorStateAtTime } from './actionAnimator';
+import {
+  drawViralOverlayOnCanvas,
+  drawViralSubtitlesOnCanvas,
+  resolveDuetActiveSpeaker,
+} from './viralOverlayRenderer';
 
 export interface VideoExportOptions {
   character: CharacterConfig;
   reaction?: ReactionType;
+  action?: ActionType;
+  prop?: PropType;
+  duet?: DuetConfig;
+  viralOverlay?: ViralOverlayConfig;
+  sfxEvents?: SfxEvent[];
+  cameraShot?: CameraShotType;
+  timelineCues?: TimelineCue[];
+  customBackground?: CustomBackgroundConfig | null;
   customGlbUrl?: string;
   background: BackgroundPreset;
   voiceBuffer: AudioBuffer;
@@ -77,103 +101,7 @@ export function getExportDimensions(
   return is1080 ? { width: 1920, height: 1080 } : { width: 1280, height: 720 };
 }
 
-function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-): void {
-  const radius = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + w - radius, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-  ctx.lineTo(x + w, y + h - radius);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-  ctx.lineTo(x + radius, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
-  ctx.closePath();
-}
-
-function drawSubtitlesOnCanvas(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  timeSec: number,
-  subtitles: SubtitleSegment[],
-  settings: SubtitleSettings
-): void {
-  if (!settings.enabled || subtitles.length === 0) return;
-
-  const active = subtitles.find((s) => timeSec >= s.startSec && timeSec <= s.endSec);
-  if (!active || !active.text.trim()) return;
-
-  const baseSize = Math.round(
-    Math.min(width, height) *
-      (settings.fontSize === 'lg' ? 0.056 : settings.fontSize === 'sm' ? 0.036 : 0.045)
-  );
-  ctx.save();
-  ctx.font = `700 ${baseSize}px "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  // Word wrap cleanly within 84% width
-  const maxWidth = width * 0.84;
-  const words = active.text.trim().split(/\s+/);
-  const lines: string[] = [];
-  let current = '';
-  for (const w of words) {
-    const test = current ? `${current} ${w}` : w;
-    if (ctx.measureText(test).width > maxWidth && current) {
-      lines.push(current);
-      current = w;
-    } else {
-      current = test;
-    }
-  }
-  if (current) lines.push(current);
-
-  const lineHeight = baseSize * 1.32;
-  const totalHeight = lines.length * lineHeight;
-  const padX = baseSize * 0.65;
-  const padY = baseSize * 0.4;
-
-  let centerY = height * 0.84;
-  if (settings.position === 'top') centerY = height * 0.14;
-  else if (settings.position === 'center') centerY = height * 0.5;
-
-  let maxLineW = 0;
-  for (const line of lines) {
-    maxLineW = Math.max(maxLineW, ctx.measureText(line).width);
-  }
-
-  const boxW = Math.min(width * 0.92, maxLineW + padX * 2);
-  const boxH = totalHeight + padY * 2;
-  const boxX = (width - boxW) / 2;
-  const boxY = centerY - boxH / 2;
-
-  // High-contrast readable backdrop box (cross-browser safe without relying on ctx.roundRect)
-  ctx.fillStyle = settings.backgroundColor || 'rgba(15, 23, 42, 0.78)';
-  const radius = Math.min(18, baseSize * 0.4);
-  drawRoundedRectPath(ctx, boxX, boxY, boxW, boxH, radius);
-  ctx.fill();
-
-  // Crisp stroke + foreground text
-  ctx.lineWidth = Math.max(2, baseSize * 0.08);
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
-  ctx.fillStyle = settings.color || '#FFFFFF';
-
-  lines.forEach((line, idx) => {
-    const y = boxY + padY + lineHeight * (idx + 0.5);
-    ctx.strokeText(line, width / 2, y);
-    ctx.fillText(line, width / 2, y);
-  });
-  ctx.restore();
-}
+// Subtitle and Viral Overlay rendering is handled by ./viralOverlayRenderer.ts for 100% live/export parity.
 
 function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
@@ -209,6 +137,7 @@ async function waitForEncoderQueue(
 
 async function createExportScene(
   character: CharacterConfig,
+  duet: DuetConfig | undefined,
   customGlbUrl: string | undefined,
   width: number,
   height: number,
@@ -299,6 +228,17 @@ async function createExportScene(
   }
   scene.add(rig.root);
 
+  let partnerRig: TalkingRigHandle | null = null;
+  if (duet?.enabled) {
+    const partnerChar = getCharacterById(duet.partnerCharacterId);
+    partnerRig = buildTalkingCharacter(partnerChar, isSoftwareGl || useLowMemoryGl);
+    rig.root.position.set(-0.68, 0, 0);
+    rig.root.rotation.y = 0.24;
+    partnerRig.root.position.set(0.68, 0, 0);
+    partnerRig.root.rotation.y = -0.24;
+    scene.add(partnerRig.root);
+  }
+
   const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 40);
   if (aspectRatio === '9:16') {
     camera.position.set(0, 1.48, 4.3);
@@ -316,12 +256,17 @@ async function createExportScene(
     scene,
     camera,
     rig,
+    partnerRig,
     isContextLost: () => contextLost,
     dispose: () => {
       try {
         webglCanvas.removeEventListener('webglcontextlost', onContextLost);
         scene.remove(rig.root);
         rig.dispose();
+        if (partnerRig) {
+          scene.remove(partnerRig.root);
+          partnerRig.dispose();
+        }
         envTex.dispose();
         renderer.dispose();
         renderer.forceContextLoss();
@@ -403,6 +348,14 @@ export async function exportTalkingAvatarVideo(
   const {
     character,
     reaction,
+    action = 'stand',
+    prop = 'none',
+    duet,
+    viralOverlay,
+    sfxEvents,
+    cameraShot = 'medium',
+    timelineCues,
+    customBackground = null,
     customGlbUrl,
     background,
     voiceBuffer,
@@ -435,19 +388,31 @@ export async function exportTalkingAvatarVideo(
   const fps = isSoftwareGl || isLowMemory ? 24 : 30;
   const durationSec = Math.max(0.5, voiceBuffer.duration);
 
-  onProgress?.(4, 'Preparing original voice audio...');
-  const mixedAudio = await mixVoiceAndMusic(voiceBuffer, musicMood);
+  onProgress?.(4, 'Preparing voice, music & meme SFX...');
+  const voiceAndMusic = await mixVoiceAndMusic(voiceBuffer, musicMood);
+  const mixedAudio = await mixSfxEventsIntoAudioBuffer(voiceAndMusic, sfxEvents);
   throwIfAborted(signal);
 
   onProgress?.(10, 'Preparing 3D studio stage...');
   const exportScene = await createExportScene(
     character,
+    duet,
     customGlbUrl,
     width,
     height,
     aspectRatio,
     isLowMemory
   );
+
+  // Snap export camera to the starting cue's Camera Shot immediately
+  const isDuet = Boolean(duet?.enabled && exportScene.partnerRig);
+  const duetExtraZ = isDuet ? (aspectRatio === '9:16' ? 1.35 : 1.05) : 0;
+  const baseReaction: ReactionType = reaction ?? character.defaultReaction ?? character.emotion;
+  const initialDirector = resolveDirectorStateAtTime(0, action, baseReaction, cameraShot, timelineCues);
+  const initCam = computeCameraShotPose(initialDirector.cameraShot, aspectRatio, initialDirector.action, 0);
+  exportScene.camera.position.set(initCam.posX, initCam.posY, initCam.posZ + duetExtraZ);
+  let camTargetY = initCam.targetY;
+  exportScene.camera.lookAt(0, camTargetY, 0);
 
   const compositeCanvas = document.createElement('canvas');
   compositeCanvas.width = width;
@@ -463,31 +428,91 @@ export async function exportTalkingAvatarVideo(
       throw new Error('3D graphics context was lost during export. Please retry in 720p mode.');
     }
 
-    const frameSample = sampleVisemeTimeline(visemeTimeline, timeSec, 30);
+    const frameSample = sampleVisemeTimeline(visemeTimeline, timeSec);
     const isSpeaking = timeSec < durationSec && frameSample.isSpeech;
+    const director = resolveDirectorStateAtTime(timeSec, action, baseReaction, cameraShot, timelineCues);
+    const activeSpeaker = resolveDuetActiveSpeaker(duet, timeSec);
 
+    // Smooth cinematic camera shot transitions during export (+ duet focus pan!)
+    const targetCam = computeCameraShotPose(director.cameraShot, aspectRatio, director.action, timeSec);
+    const speakerFocusX =
+      isDuet && director.cameraShot === 'dynamic'
+        ? activeSpeaker === 'left'
+          ? -0.22
+          : activeSpeaker === 'right'
+            ? 0.22
+            : 0
+        : 0;
+    exportScene.camera.position.x = THREE.MathUtils.damp(
+      exportScene.camera.position.x,
+      targetCam.posX + speakerFocusX,
+      5.5,
+      dt
+    );
+    exportScene.camera.position.y = THREE.MathUtils.damp(exportScene.camera.position.y, targetCam.posY, 5.5, dt);
+    exportScene.camera.position.z = THREE.MathUtils.damp(
+      exportScene.camera.position.z,
+      targetCam.posZ + duetExtraZ,
+      5.5,
+      dt
+    );
+    camTargetY = THREE.MathUtils.damp(camTargetY, targetCam.targetY, 5.5, dt);
+    exportScene.camera.lookAt(0, camTargetY, 0);
+
+    const leftSpeaking = !isDuet || activeSpeaker === 'left' || activeSpeaker === 'both';
     exportScene.rig.update(
       {
         timeSec,
-        isSpeaking,
-        energy: frameSample.energy,
-        onsetStrength: frameSample.onsetStrength,
-        visemes: frameSample.weights,
-        reaction,
+        isSpeaking: leftSpeaking && isSpeaking,
+        energy: leftSpeaking ? frameSample.energy : frameSample.energy * 0.15,
+        onsetStrength: leftSpeaking ? frameSample.onsetStrength : 0,
+        visemes: leftSpeaking ? frameSample.weights : createRestVisemes(),
+        reaction: director.reaction,
+        action: director.action,
+        prop,
+        lookAtYaw: isDuet ? (leftSpeaking ? 0.08 : 0.24) : 0,
       },
       dt
     );
+
+    if (isDuet && exportScene.partnerRig && duet) {
+      const rightSpeaking = activeSpeaker === 'right' || activeSpeaker === 'both';
+      exportScene.partnerRig.update(
+        {
+          timeSec: timeSec + 0.35,
+          isSpeaking: rightSpeaking && isSpeaking,
+          energy: rightSpeaking ? frameSample.energy : frameSample.energy * 0.15,
+          onsetStrength: rightSpeaking ? frameSample.onsetStrength : 0,
+          visemes: rightSpeaking ? frameSample.weights : createRestVisemes(),
+          reaction: duet.partnerReaction,
+          action: duet.partnerAction,
+          prop: duet.partnerProp,
+          lookAtYaw: rightSpeaking ? -0.08 : -0.24,
+        },
+        dt
+      );
+    }
+
     exportScene.renderer.render(exportScene.scene, exportScene.camera);
 
-    // Paint background (use dark matte behind transparent preset since MP4 has no alpha channel)
-    if (background.type === 'transparent') {
+    // Paint custom uploaded image or procedural background (dark matte behind transparent preset)
+    if (!customBackground && background.type === 'transparent') {
       ctx.fillStyle = '#0F172A';
       ctx.fillRect(0, 0, width, height);
     } else {
-      drawBackgroundTo2DContext(ctx, width, height, background, timeSec);
+      drawBackgroundTo2DContext(ctx, width, height, background, timeSec, customBackground, director.action);
     }
     ctx.drawImage(exportScene.webglCanvas, 0, 0, width, height);
-    drawSubtitlesOnCanvas(ctx, width, height, timeSec, subtitles, subtitleSettings);
+    drawViralOverlayOnCanvas(ctx, width, height, timeSec, viralOverlay);
+    drawViralSubtitlesOnCanvas(
+      ctx,
+      width,
+      height,
+      timeSec,
+      subtitles,
+      subtitleSettings,
+      viralOverlay?.mode === 'breaking-news'
+    );
   };
 
   try {

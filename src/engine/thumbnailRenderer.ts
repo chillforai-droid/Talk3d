@@ -9,6 +9,10 @@ const snapshotCache = new Map<string, string>();
 let sharedRenderer: THREE.WebGLRenderer | null = null;
 let sharedEnv: THREE.Texture | null = null;
 
+export function getCachedCharacterSnapshot(characterId: string): string | null {
+  return snapshotCache.get(characterId) ?? null;
+}
+
 function ensureRenderer(): { renderer: THREE.WebGLRenderer; env: THREE.Texture } | null {
   if (!isWebGlAvailable()) return null;
   if (!sharedRenderer) {

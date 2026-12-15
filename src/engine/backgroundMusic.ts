@@ -183,3 +183,107 @@ export async function mixVoiceAndMusic(
     return voiceBuffer;
   }
 }
+
+/**
+ * Applies a real pitch/speed voice character effect (Cartoon, Cute, Deep Bass, Chipmunk)
+ * via OfflineAudioContext so both Studio playback and exported MP4 videos match 100%.
+ */
+export async function applyVoiceEffectToBuffer(
+  sourceBuffer: AudioBuffer,
+  effect: import('../types/talk3d').VoiceEffectType
+): Promise<AudioBuffer> {
+  if (effect === 'original') return sourceBuffer;
+
+  const rateMap: Record<import('../types/talk3d').VoiceEffectType, number> = {
+    original: 1.0,
+    cute: 1.15,
+    cartoon: 1.28,
+    chipmunk: 1.44,
+    deep: 0.78,
+  };
+  const rate = rateMap[effect] ?? 1.0;
+  if (Math.abs(rate - 1.0) < 0.01) return sourceBuffer;
+
+  try {
+    const sampleRate = sourceBuffer.sampleRate;
+    const outDuration = Math.max(0.2, sourceBuffer.duration / rate);
+    const outSamples = Math.max(1, Math.ceil(outDuration * sampleRate));
+    const channels = Math.min(2, Math.max(1, sourceBuffer.numberOfChannels));
+    const offline = new OfflineAudioContext(channels, outSamples, sampleRate);
+
+    const src = offline.createBufferSource();
+    src.buffer = sourceBuffer;
+    src.playbackRate.value = rate;
+
+    // Gentle voice presence EQ so Deep doesn't get muddy and Cartoon/Chipmunk stays crisp
+    const eq = offline.createBiquadFilter();
+    if (effect === 'deep') {
+      eq.type = 'lowshelf';
+      eq.frequency.value = 260;
+      eq.gain.value = 4.5;
+    } else {
+      eq.type = 'peaking';
+      eq.frequency.value = 2200;
+      eq.Q.value = 1.2;
+      eq.gain.value = 3.0;
+    }
+
+    src.connect(eq);
+    eq.connect(offline.destination);
+    src.start(0);
+    return await offline.startRendering();
+  } catch (err) {
+    console.warn('[backgroundMusic] Voice FX processing failed, using original audio:', err);
+    return sourceBuffer;
+  }
+}
+
+/**
+ * Encodes an AudioBuffer to a clean 16-bit PCM WAV Blob for instant HTML5 <audio> playback.
+ */
+export function audioBufferToWavBlob(buffer: AudioBuffer): Blob {
+  const numChannels = Math.min(2, buffer.numberOfChannels);
+  const sampleRate = buffer.sampleRate;
+  const numFrames = buffer.length;
+  const bytesPerSample = 2;
+  const blockAlign = numChannels * bytesPerSample;
+  const dataSize = numFrames * blockAlign;
+  const arrayBuffer = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(arrayBuffer);
+
+  const writeStr = (offset: number, s: string) => {
+    for (let i = 0; i < s.length; i++) {
+      view.setUint8(offset + i, s.charCodeAt(i));
+    }
+  };
+
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * blockAlign, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataSize, true);
+
+  const ch0 = buffer.getChannelData(0);
+  const ch1 = numChannels > 1 ? buffer.getChannelData(1) : ch0;
+  let offset = 44;
+  for (let i = 0; i < numFrames; i++) {
+    const s0 = Math.max(-1, Math.min(1, ch0[i]));
+    view.setInt16(offset, s0 < 0 ? s0 * 0x8000 : s0 * 0x7fff, true);
+    offset += 2;
+    if (numChannels > 1) {
+      const s1 = Math.max(-1, Math.min(1, ch1[i]));
+      view.setInt16(offset, s1 < 0 ? s1 * 0x8000 : s1 * 0x7fff, true);
+      offset += 2;
+    }
+  }
+
+  return new Blob([arrayBuffer], { type: 'audio/wav' });
+}
