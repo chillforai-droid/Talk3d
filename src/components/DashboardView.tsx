@@ -1,0 +1,508 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Film,
+  Mic,
+  Download,
+  Heart,
+  Clock,
+  Settings,
+  Trash2,
+  Play,
+  LogIn,
+  LogOut,
+  Share2,
+  Check,
+} from 'lucide-react';
+import type { CharacterConfig, ProjectRecord, UserProfileData } from '../types/talk3d';
+import { CHARACTERS, getCharacterById } from '../config/appConfig';
+import { loadMediaBlob } from '../services/localMediaStore';
+
+interface DashboardViewProps {
+  userProfile: UserProfileData | null;
+  isSignedIn: boolean;
+  projects: ProjectRecord[];
+  favoriteIds: string[];
+  recentIds: string[];
+  exportCount: number;
+  onSignIn: () => void;
+  onSignOut: () => void;
+  onUpdateDisplayName: (name: string) => Promise<void>;
+  onOpenProjectInStudio: (project: ProjectRecord) => void;
+  onDeleteProject: (projectId: string) => void;
+  onSelectCharacterForStudio: (char: CharacterConfig) => void;
+  onToggleFavorite: (charId: string) => void;
+}
+
+type DashTab = 'videos' | 'recordings' | 'downloads' | 'characters' | 'settings';
+
+export const DashboardView: React.FC<DashboardViewProps> = ({
+  userProfile,
+  isSignedIn,
+  projects,
+  favoriteIds,
+  recentIds,
+  exportCount,
+  onSignIn,
+  onSignOut,
+  onUpdateDisplayName,
+  onOpenProjectInStudio,
+  onDeleteProject,
+  onSelectCharacterForStudio,
+  onToggleFavorite,
+}) => {
+  const [tab, setTab] = useState<DashTab>('videos');
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  previewUrlRef.current = previewUrl;
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    };
+  }, []);
+  const [previewTitle, setPreviewTitle] = useState<string>('');
+  const [nameInput, setNameInput] = useState(userProfile?.displayName || '');
+  const [savingName, setSavingName] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+
+  const exportedVideos = useMemo(() => projects.filter((p) => p.exported), [projects]);
+  const downloadedItems = useMemo(() => projects.filter((p) => p.downloaded), [projects]);
+  const favoriteChars = useMemo(
+    () => CHARACTERS.filter((c) => favoriteIds.includes(c.id)),
+    [favoriteIds]
+  );
+  const recentChars = useMemo(
+    () =>
+      recentIds
+        .map((id) => CHARACTERS.find((c) => c.id === id))
+        .filter((c): c is CharacterConfig => Boolean(c)),
+    [recentIds]
+  );
+
+  const handlePlayLocalVideo = async (project: ProjectRecord) => {
+    setActionNotice(null);
+    const blob = await loadMediaBlob(project.id, 'video');
+    if (!blob) {
+      setActionNotice(
+        'This video file was exported on another device or cleared from browser storage. Open it in Studio to re-export.'
+      );
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return url;
+    });
+    setPreviewTitle(project.title);
+  };
+
+  const handleDownloadSavedVideo = async (project: ProjectRecord) => {
+    setActionNotice(null);
+    const blob = await loadMediaBlob(project.id, 'video');
+    if (!blob) {
+      setActionNotice('Local video file not found in this browser. Open in Studio to regenerate.');
+      return;
+    }
+    const ext = blob.type.includes('webm') ? 'webm' : 'mp4';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'talk3d'}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+
+  const handleShareSavedVideo = async (project: ProjectRecord) => {
+    const blob = await loadMediaBlob(project.id, 'video');
+    if (!blob) {
+      setActionNotice('Local video file not found in this browser.');
+      return;
+    }
+    const ext = blob.type.includes('webm') ? 'webm' : 'mp4';
+    const file = new File([blob], `${project.id}.${ext}`, { type: blob.type || 'video/mp4' });
+    if (navigator.share && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ title: project.title, files: [file] });
+        return;
+      } catch {
+        // User cancelled or unsupported
+      }
+    }
+    await handleDownloadSavedVideo(project);
+  };
+
+  const handleSaveName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nameInput.trim()) return;
+    setSavingName(true);
+    try {
+      await onUpdateDisplayName(nameInput.trim());
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 2500);
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  const renderProjectRow = (project: ProjectRecord, mode: 'video' | 'recording') => {
+    const char = getCharacterById(project.characterId);
+    const dateStr = new Date(project.createdAtMs).toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+    });
+
+    return (
+      <div
+        key={project.id}
+        className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center"
+      >
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold text-slate-900">{project.title}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {char.name} · {char.emotionLabel} ·{' '}
+            <span className="font-mono-tabular">{project.durationSec.toFixed(1)}s</span> ·{' '}
+            {project.aspectRatio} · {dateStr}
+          </p>
+          {project.transcript && (
+            <p className="mt-1 truncate text-xs text-slate-600">“{project.transcript}”</p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {mode === 'video' && (
+            <>
+              <button
+                type="button"
+                onClick={() => handlePlayLocalVideo(project)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                <Play className="h-3.5 w-3.5" />
+                Watch
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownloadSavedVideo(project)}
+                aria-label="Download video"
+                className="flex h-[40px] w-[40px] items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
+              >
+                <Download className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleShareSavedVideo(project)}
+                aria-label="Share video"
+                className="flex h-[40px] w-[40px] items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
+              >
+                <Share2 className="h-4 w-4" />
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onOpenProjectInStudio(project)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            Open in Studio
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onDeleteProject(project.id)}
+            aria-label="Delete item"
+            className="flex h-[40px] w-[40px] items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-14">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Creator Dashboard
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            {isSignedIn && userProfile
+              ? `Signed in as ${userProfile.displayName} · ${userProfile.plan === 'premium' ? 'Studio Pro' : 'Free Plan'} · ${exportCount} videos exported`
+              : `Guest mode · Stored locally on this device · ${exportCount} videos exported`}
+          </p>
+        </div>
+
+        {!isSignedIn && (
+          <button
+            type="button"
+            onClick={onSignIn}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 whitespace-nowrap shrink-0"
+          >
+            <LogIn className="h-4 w-4" />
+            Sign in with Google to Sync
+          </button>
+        )}
+      </div>
+
+      {/* Dashboard Navigation Tabs */}
+      <div className="mt-6 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+        {(
+          [
+            { id: 'videos', label: `My Videos (${exportedVideos.length})`, icon: Film },
+            { id: 'recordings', label: `Saved Recordings (${projects.length})`, icon: Mic },
+            { id: 'downloads', label: `Downloads (${downloadedItems.length})`, icon: Download },
+            { id: 'characters', label: 'Favorites & Recent', icon: Heart },
+            { id: 'settings', label: 'Account Settings', icon: Settings },
+          ] as const
+        ).map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                active
+                  ? 'bg-slate-900 text-white'
+                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {actionNotice && (
+        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          {actionNotice}
+        </div>
+      )}
+
+      {/* Inline Video Player Drawer when watching a saved video */}
+      {previewUrl && (
+        <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-sm font-bold text-slate-900">{previewTitle}</p>
+            <button
+              type="button"
+              onClick={() => {
+                URL.revokeObjectURL(previewUrl);
+                setPreviewUrl(null);
+              }}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-900"
+            >
+              Close player
+            </button>
+          </div>
+          <video
+            src={previewUrl}
+            controls
+            autoPlay
+            playsInline
+            className="max-h-96 w-full rounded-xl bg-slate-950 object-contain"
+          />
+        </div>
+      )}
+
+      {/* Tab Content */}
+      <div className="mt-6">
+        {tab === 'videos' && (
+          <div className="space-y-3">
+            {exportedVideos.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
+                <Film className="mx-auto h-8 w-8 text-slate-300" />
+                <p className="mt-3 text-sm font-semibold text-slate-900">No exported videos yet</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Record your voice in the Studio and click Generate Video to save clips here.
+                </p>
+              </div>
+            ) : (
+              exportedVideos.map((p) => renderProjectRow(p, 'video'))
+            )}
+          </div>
+        )}
+
+        {tab === 'recordings' && (
+          <div className="space-y-3">
+            {projects.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
+                <Mic className="mx-auto h-8 w-8 text-slate-300" />
+                <p className="mt-3 text-sm font-semibold text-slate-900">No saved recordings yet</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Every voice recording you capture in Studio is saved here for instant re-use.
+                </p>
+              </div>
+            ) : (
+              projects.map((p) => renderProjectRow(p, 'recording'))
+            )}
+          </div>
+        )}
+
+        {tab === 'downloads' && (
+          <div className="space-y-3">
+            {downloadedItems.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
+                <Download className="mx-auto h-8 w-8 text-slate-300" />
+                <p className="mt-3 text-sm font-semibold text-slate-900">No download history yet</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Videos you download from TALK3D will appear here.
+                </p>
+              </div>
+            ) : (
+              downloadedItems.map((p) => renderProjectRow(p, 'video'))
+            )}
+          </div>
+        )}
+
+        {tab === 'characters' && (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <Heart className="h-4 w-4 text-[#FF4D3D]" />
+                Favorite Characters ({favoriteChars.length})
+              </h2>
+              {favoriteChars.length === 0 ? (
+                <p className="mt-3 text-xs text-slate-500">
+                  Tap the heart icon on any character card to bookmark it here.
+                </p>
+              ) : (
+                <ul className="mt-4 divide-y divide-slate-100">
+                  {favoriteChars.map((c) => (
+                    <li key={c.id} className="flex items-center justify-between py-3">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">{c.name}</p>
+                        <p className="text-xs text-slate-500">{c.emotionLabel}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onSelectCharacterForStudio(c)}
+                          className="min-h-[38px] rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white"
+                        >
+                          Record
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onToggleFavorite(c.id)}
+                          className="min-h-[38px] rounded-lg border border-slate-200 px-2.5 text-xs text-slate-600"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <Clock className="h-4 w-4 text-slate-600" />
+                Recently Used ({recentChars.length})
+              </h2>
+              {recentChars.length === 0 ? (
+                <p className="mt-3 text-xs text-slate-500">
+                  Characters you record with will appear here automatically.
+                </p>
+              ) : (
+                <ul className="mt-4 divide-y divide-slate-100">
+                  {recentChars.map((c) => (
+                    <li key={c.id} className="flex items-center justify-between py-3">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">{c.name}</p>
+                        <p className="text-xs text-slate-500">{c.emotionLabel}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onSelectCharacterForStudio(c)}
+                        className="min-h-[38px] rounded-lg bg-[#FF4D3D] px-3 text-xs font-semibold text-white"
+                      >
+                        Open Studio
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === 'settings' && (
+          <div className="max-w-xl rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="text-base font-bold text-slate-900">Account Settings</h2>
+            {isSignedIn && userProfile ? (
+              <div className="mt-4 space-y-5">
+                <form onSubmit={handleSaveName} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Display Name
+                    </label>
+                    <input
+                      type="text"
+                      value={nameInput}
+                      onChange={(e) => setNameInput(e.target.value)}
+                      maxLength={100}
+                      className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-200 px-3.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Email</label>
+                    <p className="mt-1 text-sm text-slate-600">{userProfile.email}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="submit"
+                      disabled={savingName}
+                      className="min-h-[44px] rounded-xl bg-slate-900 px-5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      {savingName ? 'Saving...' : 'Save Profile'}
+                    </button>
+                    {savedNotice && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                        <Check className="h-4 w-4" />
+                        Saved
+                      </span>
+                    )}
+                  </div>
+                </form>
+
+                <div className="border-t border-slate-100 pt-4">
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 space-y-4">
+                <p className="text-sm text-slate-600">
+                  You are currently using TALK3D in Guest Mode. All core 3D character recording and
+                  video export features work without an account. Sign in with Google to sync your
+                  favorites, recent characters, and project history to your cloud profile.
+                </p>
+                <button
+                  type="button"
+                  onClick={onSignIn}
+                  className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-slate-900 px-5 text-xs font-bold text-white hover:bg-slate-800"
+                >
+                  <LogIn className="h-4 w-4" />
+                  Sign in with Google
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

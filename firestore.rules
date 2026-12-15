@@ -1,0 +1,163 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 64));
+    }
+
+    // Pillar 2: Validation Blueprint for UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'plan', 'exportCount',
+          'favoriteCharacterIds', 'recentCharacterIds', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'plan', 'exportCount',
+          'favoriteCharacterIds', 'recentCharacterIds', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.email is string && data.email.size() <= 200
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.plan is string && data.plan in ['free', 'premium']
+        && data.exportCount is number && data.exportCount >= 0 && data.exportCount <= 100000
+        && isValidStringList(data.favoriteCharacterIds, 20)
+        && isValidStringList(data.recentCharacterIds, 10)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Pillar 2: Validation Blueprint for UserProject
+    function isValidUserProject(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'characterId', 'emotion', 'durationSec',
+          'aspectRatio', 'backgroundId', 'transcript', 'format',
+          'exported', 'downloaded', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'characterId', 'emotion', 'durationSec',
+          'aspectRatio', 'backgroundId', 'transcript', 'format',
+          'exported', 'downloaded', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.characterId is string && data.characterId.size() >= 1 && data.characterId.size() <= 64 && data.characterId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.emotion is string && data.emotion in ['sad', 'funny', 'angry', 'love', 'shocked']
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 120
+        && data.aspectRatio is string && data.aspectRatio in ['9:16', '1:1', '16:9']
+        && data.backgroundId is string && data.backgroundId.size() >= 1 && data.backgroundId.size() <= 64 && data.backgroundId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.transcript is string && data.transcript.size() <= 2000
+        && data.format is string && data.format in ['mp4', 'webm', 'audio']
+        && data.exported is bool
+        && data.downloaded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection: /users/{userId} (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().plan == 'free'
+        && incoming().exportCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().plan == existing().plan
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update profile details
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']) ||
+          // Action: Update favorites or recent characters
+          incoming().diff(existing()).affectedKeys().hasOnly(['favoriteCharacterIds', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['recentCharacterIds', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['favoriteCharacterIds', 'recentCharacterIds', 'updatedAt']) ||
+          // Action: Increment export count
+          (incoming().diff(existing()).affectedKeys().hasOnly(['exportCount', 'updatedAt']) && incoming().exportCount == existing().exportCount + 1)
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Subcollection: /users/{userId}/projects/{projectId}
+      match /projects/{projectId} {
+        allow get: if isValidId(userId)
+          && isValidId(projectId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(projectId)
+          && isOwner(userId)
+          && isValidUserProject(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(projectId)
+          && isOwner(userId)
+          && isValidUserProject(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            // Action: Rename or update metadata
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'transcript', 'backgroundId', 'aspectRatio', 'updatedAt']) ||
+            // Action: Mark exported/downloaded
+            incoming().diff(existing()).affectedKeys().hasOnly(['exported', 'downloaded', 'format', 'aspectRatio', 'backgroundId', 'transcript', 'updatedAt'])
+          );
+
+        allow delete: if isValidId(userId)
+          && isValidId(projectId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

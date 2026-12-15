@@ -1,0 +1,170 @@
+import type { ProjectRecord } from '../types/talk3d';
+
+const DB_NAME = 'talk3d_media_store_v1';
+const DB_VERSION = 1;
+const STORE_MEDIA = 'media_blobs';
+
+const LS_PROJECTS_KEY = 'talk3d_projects_v1';
+const LS_FAVORITES_KEY = 'talk3d_favorites_v1';
+const LS_RECENTS_KEY = 'talk3d_recents_v1';
+const LS_EXPORT_COUNT_KEY = 'talk3d_export_count_v1';
+
+interface MediaEntry {
+  key: string;
+  blob: Blob;
+  mimeType: string;
+  updatedAt: number;
+}
+
+function openMediaDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB is unavailable in this browser.'));
+      return;
+    }
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_MEDIA)) {
+        db.createObjectStore(STORE_MEDIA, { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error('Failed to open local media store.'));
+  });
+}
+
+export async function saveMediaBlob(
+  projectId: string,
+  kind: 'audio' | 'video',
+  blob: Blob
+): Promise<void> {
+  try {
+    const db = await openMediaDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA, 'readwrite');
+      const store = tx.objectStore(STORE_MEDIA);
+      const entry: MediaEntry = {
+        key: `${projectId}:${kind}`,
+        blob,
+        mimeType: blob.type || (kind === 'video' ? 'video/mp4' : 'audio/webm'),
+        updatedAt: Date.now(),
+      };
+      store.put(entry);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch (err) {
+    console.warn('[localMediaStore] Could not persist media blob:', err);
+  }
+}
+
+export async function loadMediaBlob(
+  projectId: string,
+  kind: 'audio' | 'video'
+): Promise<Blob | null> {
+  try {
+    const db = await openMediaDb();
+    const result = await new Promise<MediaEntry | undefined>((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA, 'readonly');
+      const req = tx.objectStore(STORE_MEDIA).get(`${projectId}:${kind}`);
+      req.onsuccess = () => resolve(req.result as MediaEntry | undefined);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return result?.blob ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteProjectMedia(projectId: string): Promise<void> {
+  try {
+    const db = await openMediaDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_MEDIA, 'readwrite');
+      const store = tx.objectStore(STORE_MEDIA);
+      store.delete(`${projectId}:audio`);
+      store.delete(`${projectId}:video`);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {
+    // Non-fatal cleanup error
+  }
+}
+
+export function loadLocalProjects(): ProjectRecord[] {
+  try {
+    const raw = localStorage.getItem(LS_PROJECTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalProjects(projects: ProjectRecord[]): void {
+  try {
+    localStorage.setItem(LS_PROJECTS_KEY, JSON.stringify(projects.slice(0, 40)));
+  } catch {
+    // Quota guard
+  }
+}
+
+export function loadLocalFavorites(): string[] {
+  try {
+    const raw = localStorage.getItem(LS_FAVORITES_KEY);
+    if (!raw) return ['bongo-funny', 'lumi-love'];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalFavorites(ids: string[]): void {
+  try {
+    localStorage.setItem(LS_FAVORITES_KEY, JSON.stringify(ids.slice(0, 20)));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadLocalRecents(): string[] {
+  try {
+    const raw = localStorage.getItem(LS_RECENTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalRecents(ids: string[]): void {
+  try {
+    localStorage.setItem(LS_RECENTS_KEY, JSON.stringify(ids.slice(0, 10)));
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadLocalExportCount(): number {
+  try {
+    return Number(localStorage.getItem(LS_EXPORT_COUNT_KEY) || '0') || 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveLocalExportCount(count: number): void {
+  try {
+    localStorage.setItem(LS_EXPORT_COUNT_KEY, String(count));
+  } catch {
+    // Ignore
+  }
+}

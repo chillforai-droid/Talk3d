@@ -1,0 +1,82 @@
+name: Build TALK3D Production & Hoststack Package
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Typecheck, Build Frontend & Package for Hoststack
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Run TypeScript validation
+        run: npm run lint
+
+      - name: Build production Vite frontend
+        env:
+          NODE_ENV: production
+          NODE_OPTIONS: '--max-old-space-size=4096'
+        run: npm run build
+
+      - name: Validate production dist output
+        run: |
+          if [ ! -f dist/index.html ]; then
+            echo "::error::Production build failed: dist/index.html was not generated."
+            exit 1
+          fi
+          if [ ! -d dist/assets ]; then
+            echo "::error::Production build failed: dist/assets directory is missing."
+            exit 1
+          fi
+          echo "Verified dist/index.html and dist/assets:"
+          ls -lh dist/
+          ls -lh dist/assets/
+
+      - name: Assemble lightweight Hoststack deployment package (no node_modules)
+        run: |
+          rm -rf hoststack-deploy
+          mkdir -p hoststack-deploy
+          cp -r dist hoststack-deploy/dist
+          cp start.mjs hoststack-deploy/start.mjs
+          cp deploy/hoststack-package.json hoststack-deploy/package.json
+          cp .env.example hoststack-deploy/.env.example
+          cp README.md hoststack-deploy/README.md
+          echo "Hoststack package contents:"
+          ls -la hoststack-deploy/
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: talk3d-dist
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Hoststack deployment artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: talk3d-hoststack-deploy
+          path: hoststack-deploy/
+          retention-days: 30
+          if-no-files-found: error

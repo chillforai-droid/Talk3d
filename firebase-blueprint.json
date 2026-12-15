@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, plan tier, favorites, and recently used characters.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "premium"]
+        },
+        "exportCount": {
+          "type": "number"
+        },
+        "favoriteCharacterIds": {
+          "type": "array",
+          "description": "Bounded list of favorite character IDs (max 20)."
+        },
+        "recentCharacterIds": {
+          "type": "array",
+          "description": "Bounded list of recently used character IDs (max 10)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "plan",
+        "exportCount",
+        "favoriteCharacterIds",
+        "recentCharacterIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProject": {
+      "title": "UserProject",
+      "description": "Metadata for a user's saved recording or exported talking avatar video.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "characterId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "emotion": {
+          "type": "string",
+          "enum": ["sad", "funny", "angry", "love", "shocked"]
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["9:16", "1:1", "16:9"]
+        },
+        "backgroundId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "transcript": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "format": {
+          "type": "string",
+          "enum": ["mp4", "webm", "audio"]
+        },
+        "exported": {
+          "type": "boolean"
+        },
+        "downloaded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "characterId",
+        "emotion",
+        "durationSec",
+        "aspectRatio",
+        "backgroundId",
+        "transcript",
+        "format",
+        "exported",
+        "downloaded",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile containing account info, plan tier, and character preferences."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/UserProject" },
+      "description": "Owner-only saved recordings, exported videos, and download history."
+    }
+  }
+}

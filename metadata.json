@@ -1,0 +1,6 @@
+{
+  "name": "TALK3D",
+  "description": "3D Talking Avatar & Reaction Video Creator — Select a 3D animated character, record your voice, watch real-time lip-synced facial animation, and export shareable videos.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

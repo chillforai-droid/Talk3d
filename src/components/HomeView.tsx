@@ -1,0 +1,389 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Heart, Mic, Search, Check, Upload } from 'lucide-react';
+import { APP_CONFIG, CHARACTERS, EMOTION_CATEGORIES, getBackgroundById } from '../config/appConfig';
+import type { CharacterArchetype, CharacterConfig } from '../types/talk3d';
+import { disposeThumbnailRenderer, renderCharacter3DSnapshot } from '../engine/thumbnailRenderer';
+import { TalkingStage3D } from './TalkingStage3D';
+
+interface HomeViewProps {
+  selectedCharacter: CharacterConfig;
+  favoriteIds: string[];
+  recentIds: string[];
+  onSelectCharacter: (char: CharacterConfig) => void;
+  onStartRecordingForCharacter: (char: CharacterConfig) => void;
+  onUploadAudioForCharacter: (char: CharacterConfig, file: File) => void;
+  onToggleFavorite: (charId: string) => void;
+}
+
+export const HomeView: React.FC<HomeViewProps> = ({
+  selectedCharacter,
+  favoriteIds,
+  recentIds,
+  onSelectCharacter,
+  onStartRecordingForCharacter,
+  onUploadAudioForCharacter,
+  onToggleFavorite,
+}) => {
+  const [activeCategory, setActiveCategory] = useState<'all' | CharacterArchetype>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [snapshots, setSnapshots] = useState<Record<string, string>>({});
+
+  // Render genuine 3D WebGL snapshots for each character card via shared offscreen renderer
+  useEffect(() => {
+    const generated: Record<string, string> = {};
+    for (const c of CHARACTERS) {
+      const url = renderCharacter3DSnapshot(c);
+      if (url) generated[c.id] = url;
+    }
+    disposeThumbnailRenderer();
+    setSnapshots(generated);
+  }, []);
+
+  const filteredCharacters = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return CHARACTERS.filter((c) => {
+      const matchesCat =
+        activeCategory === 'all' ||
+        c.archetype === activeCategory ||
+        c.emotion === activeCategory;
+      const matchesQuery =
+        !q ||
+        c.name.toLowerCase().includes(q) ||
+        c.emotionLabel.toLowerCase().includes(q) ||
+        c.tagline.toLowerCase().includes(q) ||
+        (c.searchKeywords ?? []).some((kw) => kw.toLowerCase().includes(q));
+      return matchesCat && matchesQuery;
+    });
+  }, [activeCategory, searchQuery]);
+
+  const recentCharacters = useMemo(
+    () =>
+      recentIds
+        .map((id) => CHARACTERS.find((c) => c.id === id))
+        .filter((c): c is CharacterConfig => Boolean(c)),
+    [recentIds]
+  );
+
+  const featuredCharacters = useMemo(() => CHARACTERS.filter((c) => c.featured), []);
+
+  const heroBg = useMemo(() => {
+    if (selectedCharacter.archetype === 'girl') return getBackgroundById('romantic-dream');
+    if (selectedCharacter.archetype === 'grandma') return getBackgroundById('gradient-sunset');
+    if (selectedCharacter.archetype === 'grandpa') return getBackgroundById('cartoon-studio');
+    if (selectedCharacter.emotion === 'sad') return getBackgroundById('sad-rain');
+    if (selectedCharacter.emotion === 'funny') return getBackgroundById('funny-pop');
+    if (selectedCharacter.emotion === 'love') return getBackgroundById('romantic-dream');
+    if (selectedCharacter.emotion === 'angry') return getBackgroundById('gradient-sunset');
+    return getBackgroundById('cartoon-studio');
+  }, [selectedCharacter.archetype, selectedCharacter.emotion]);
+
+  return (
+    <div className="mx-auto w-full max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-14">
+      {/* Hero Stage Split: Clear Instructions + Live Interactive 3D Character */}
+      <section className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+        <div className="flex flex-col justify-center lg:col-span-6">
+          <p className="text-sm font-semibold text-[#FF4D3D]">{APP_CONFIG.APP_TAGLINE}</p>
+          <h1
+            className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl"
+            style={{ textWrap: 'balance' }}
+          >
+            Turn your voice into a 3D talking reaction video in seconds.
+          </h1>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
+            Pick an expressive 3D character, tap the mic to record in Hindi, English, or any
+            language, watch synchronized lip movement and facial emotions come alive, and export a
+            ready-to-share video.
+          </p>
+
+          {/* Primary Action */}
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onStartRecordingForCharacter(selectedCharacter)}
+              className="inline-flex min-h-[48px] items-center gap-2.5 rounded-xl bg-[#FF4D3D] px-6 py-3 text-sm font-bold text-white shadow-sm transition-transform hover:bg-[#EA3E2E] active:scale-[0.98] whitespace-nowrap shrink-0"
+            >
+              <Mic className="h-4 w-4" />
+              Record with {selectedCharacter.name}
+            </button>
+            <label className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0">
+              <Upload className="h-4 w-4" />
+              Upload Audio
+              <input
+                type="file"
+                accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) onUploadAudioForCharacter(selectedCharacter, file);
+                }}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          {/* Clear 3-Step Recording Instructions */}
+          <ol className="mt-8 grid grid-cols-1 gap-4 border-t border-slate-200 pt-6 sm:grid-cols-3">
+            <li>
+              <p className="font-mono-tabular text-xs font-semibold text-slate-400">01</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">Select a 3D character</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                Girl, Grandma, Grandpa, Sad, Funny, Angry, Love &amp; Shocked.
+              </p>
+            </li>
+            <li>
+              <p className="font-mono-tabular text-xs font-semibold text-slate-400">02</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">Record or upload audio</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                Speak up to 60s or upload MP3/WAV for instant automatic lip sync.
+              </p>
+            </li>
+            <li>
+              <p className="font-mono-tabular text-xs font-semibold text-slate-400">03</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">Export &amp; share</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                Download 9:16, 1:1, or 16:9 video for WhatsApp &amp; Reels.
+              </p>
+            </li>
+          </ol>
+        </div>
+
+        {/* Live Interactive 3D Preview Anchor */}
+        <div className="flex flex-col justify-between lg:col-span-6">
+          <div className="relative">
+            <TalkingStage3D
+              character={selectedCharacter}
+              background={heroBg}
+              aspectRatio="1:1"
+              isPlaying={false}
+              compact
+            />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="text-sm text-slate-600">
+                <span className="font-semibold text-slate-900">{selectedCharacter.name}</span>
+                <span aria-hidden="true" className="mx-2 text-slate-300">
+                  ·
+                </span>
+                <span>{selectedCharacter.emotionLabel}</span>
+                <span aria-hidden="true" className="mx-2 text-slate-300">
+                  ·
+                </span>
+                <span className="text-xs text-slate-500">Drag 3D character to rotate</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onStartRecordingForCharacter(selectedCharacter)}
+                className="text-xs font-semibold text-[#FF4D3D] hover:underline whitespace-nowrap shrink-0"
+              >
+                Open Voice Studio →
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Recently Used Characters Strip (when available) */}
+      {recentCharacters.length > 0 && (
+        <section className="mt-10 border-t border-slate-200 pt-7">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-bold text-slate-900">Recently used</h2>
+            <span className="text-xs text-slate-500">{recentCharacters.length} characters</span>
+          </div>
+          <div className="mt-3 flex gap-3 overflow-x-auto pb-2 scrollbar-none">
+            {recentCharacters.map((char) => (
+              <button
+                key={char.id}
+                type="button"
+                onClick={() => onStartRecordingForCharacter(char)}
+                className="flex min-h-[56px] shrink-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-left transition-colors hover:border-slate-300 hover:bg-slate-50"
+              >
+                <div
+                  className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg"
+                  style={{ background: char.stageBackdrop }}
+                >
+                  {snapshots[char.id] && (
+                    <img
+                      src={snapshots[char.id]}
+                      alt={`${char.name} 3D avatar`}
+                      className="h-full w-full object-contain"
+                    />
+                  )}
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">{char.name}</p>
+                  <p className="text-xs text-slate-500">{char.emotionLabel}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Character Selection Library */}
+      <section id="character-library" className="mt-12 border-t border-slate-200 pt-8">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+              3D Character Library
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {featuredCharacters.length} featured · {CHARACTERS.length} ready-made animated 3D
+              characters with real facial blendshapes
+            </p>
+          </div>
+
+          {/* Search Input */}
+          <div className="relative w-full md:w-72">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search characters or emotions..."
+              aria-label="Search characters"
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Category Filter Tabs (Interactive Segmented Buttons) */}
+        <div className="mt-5 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+          {EMOTION_CATEGORIES.map((cat) => {
+            const active = activeCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setActiveCategory(cat.id)}
+                className={`min-h-[40px] rounded-lg px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Character Cards Grid */}
+        {filteredCharacters.length === 0 ? (
+          <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-10 text-center">
+            <p className="text-sm font-semibold text-slate-900">No characters match "{searchQuery}"</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setActiveCategory('all');
+              }}
+              className="mt-3 text-sm font-semibold text-[#FF4D3D] hover:underline"
+            >
+              Reset filters
+            </button>
+          </div>
+        ) : (
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {filteredCharacters.map((char) => {
+              const isSelected = selectedCharacter.id === char.id;
+              const isFav = favoriteIds.includes(char.id);
+              const snap = snapshots[char.id];
+
+              return (
+                <article
+                  key={char.id}
+                  onClick={() => onSelectCharacter(char)}
+                  className={`group flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white transition-all ${
+                    isSelected
+                      ? 'border-[#FF4D3D] ring-2 ring-[#FF4D3D]/25 shadow-sm'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {/* 3D Character Portrait Stage */}
+                  <div
+                    className="relative flex h-52 w-full items-center justify-center overflow-hidden p-2"
+                    style={{ background: char.stageBackdrop }}
+                  >
+                    {snap ? (
+                      <img
+                        src={snap}
+                        alt={`${char.name} 3D character preview`}
+                        className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="text-xs font-medium text-white/80">Loading 3D model...</div>
+                    )}
+
+                    {/* Favorite Button */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleFavorite(char.id);
+                      }}
+                      aria-label={isFav ? `Remove ${char.name} from favorites` : `Favorite ${char.name}`}
+                      className="absolute top-2.5 right-2.5 flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950/60 text-white transition-colors hover:bg-slate-950/80"
+                    >
+                      <Heart
+                        className={`h-4 w-4 ${isFav ? 'fill-[#FF4D3D] text-[#FF4D3D]' : 'text-white'}`}
+                      />
+                    </button>
+
+                    {isSelected && (
+                      <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded-md bg-[#FF4D3D] px-2 py-0.5 text-xs font-semibold text-white">
+                        <Check className="h-3.5 w-3.5" />
+                        Selected
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Clean Metadata + Actions */}
+                  <div className="flex flex-1 flex-col p-4">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="text-base font-bold text-slate-900">{char.name}</h3>
+                      <span className="text-xs font-medium text-slate-500">
+                        {char.emotionLabel}
+                        {char.featured ? ' · Featured' : ''}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 flex-1 text-xs leading-relaxed text-slate-600">
+                      {char.tagline}
+                    </p>
+
+                    <div className="mt-4 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectCharacter(char);
+                        }}
+                        className={`min-h-[44px] flex-1 rounded-xl px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                          isSelected
+                            ? 'bg-slate-900 text-white'
+                            : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                        }`}
+                      >
+                        {isSelected ? 'Selected' : 'Select'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onStartRecordingForCharacter(char);
+                        }}
+                        aria-label={`Record voice with ${char.name}`}
+                        title={`Record voice with ${char.name}`}
+                        className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl bg-[#FF4D3D] text-white transition-colors hover:bg-[#EA3E2E]"
+                      >
+                        <Mic className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};
