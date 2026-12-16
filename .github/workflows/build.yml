@@ -44,15 +44,17 @@ jobs:
 
       - name: Validate production dist output
         run: |
-          if [ ! -f dist/index.html ]; then
-            echo "::error::Production build failed: dist/index.html was not generated."
-            exit 1
-          fi
+          for required in dist/index.html dist/404.html dist/sitemap.xml dist/robots.txt dist/ai-talking-avatar/index.html dist/3d-character-studio/index.html dist/talking-animal-characters/index.html dist/ai-lip-sync/index.html; do
+            if [ ! -f "$required" ]; then
+              echo "::error::Production build failed: $required was not generated."
+              exit 1
+            fi
+          done
           if [ ! -d dist/assets ]; then
             echo "::error::Production build failed: dist/assets directory is missing."
             exit 1
           fi
-          echo "Verified dist/index.html and dist/assets:"
+          echo "Verified prerendered SEO outputs and dist/assets:"
           ls -lh dist/
           ls -lh dist/assets/
 
@@ -62,6 +64,8 @@ jobs:
           mkdir -p hoststack-deploy
           cp -r dist hoststack-deploy/dist
           cp start.mjs hoststack-deploy/start.mjs
+          cp seo-prerender.mjs hoststack-deploy/seo-prerender.mjs
+          cp seo-routes.json hoststack-deploy/seo-routes.json
           cp deploy/hoststack-package.json hoststack-deploy/package.json
           cp .env.example hoststack-deploy/.env.example
           cp README.md hoststack-deploy/README.md

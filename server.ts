@@ -4,9 +4,17 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
+import {
+  buildCanonicalRobotsTxt,
+  buildCanonicalSitemapXml,
+  loadSeoManifest,
+  renderRouteHtml,
+  resolveRouteRecord,
+} from './seo-prerender.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const seoManifest = loadSeoManifest();
 
 const IS_PROD = process.env.NODE_ENV === 'production';
 const ENVIRONMENT = process.env.NODE_ENV || 'development';
@@ -84,75 +92,9 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
-
-function resolveSiteOrigin(req: Request): string {
-  const override = (process.env.SITE_URL || '').trim().replace(/\/+$/, '');
-  if (override) return override;
-
-  const rawHost = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
-  const safeHost = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost) ? rawHost : '';
-  const forwardedProto = (req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
-  const protocol =
-    forwardedProto === 'https' || forwardedProto === 'http'
-      ? forwardedProto
-      : req.protocol === 'https' || req.protocol === 'http'
-        ? req.protocol
-        : 'https';
-
-  if (safeHost) {
-    return `${protocol}://${safeHost}`;
-  }
-  const envUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
-  return envUrl || 'https://www.talk3d.online';
-}
-
-const SITEMAP_PATHS: Array<{ path: string; changefreq: string; priority: string }> = [
-  { path: '/', changefreq: 'daily', priority: '1.0' },
-  { path: '/studio', changefreq: 'daily', priority: '0.9' },
-  { path: '/how-to-use', changefreq: 'weekly', priority: '0.8' },
-  { path: '/feedback', changefreq: 'weekly', priority: '0.7' },
-  { path: '/contact', changefreq: 'monthly', priority: '0.7' },
-  { path: '/faq', changefreq: 'weekly', priority: '0.7' },
-  { path: '/about', changefreq: 'monthly', priority: '0.6' },
-  { path: '/plans', changefreq: 'monthly', priority: '0.6' },
-  { path: '/privacy', changefreq: 'yearly', priority: '0.5' },
-  { path: '/terms', changefreq: 'yearly', priority: '0.5' },
-];
-
-function buildSitemapXml(origin: string): string {
-  const today = new Date().toISOString().split('T')[0];
-  const entries = SITEMAP_PATHS.map((entry) => {
-    const loc = escapeXml(`${origin}${entry.path}`);
-    return [
-      '  <url>',
-      `    <loc>${loc}</loc>`,
-      `    <lastmod>${today}</lastmod>`,
-      `    <changefreq>${entry.changefreq}</changefreq>`,
-      `    <priority>${entry.priority}</priority>`,
-      '  </url>',
-    ].join('\n');
-  }).join('\n');
-
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    entries,
-    '</urlset>',
-    '',
-  ].join('\n');
-}
-
-app.get(['/sitemap.xml', '/sitemap_index.xml'], (req, res) => {
-  const origin = resolveSiteOrigin(req);
-  const xml = buildSitemapXml(origin);
+// Always serve canonical production sitemap and robots.txt (never expose dev/preview/IP hosts)
+app.get(['/sitemap.xml', '/sitemap_index.xml'], (_req, res) => {
+  const xml = buildCanonicalSitemapXml(seoManifest);
   res
     .status(200)
     .setHeader('Content-Type', 'application/xml; charset=utf-8')
@@ -160,16 +102,8 @@ app.get(['/sitemap.xml', '/sitemap_index.xml'], (req, res) => {
     .send(xml);
 });
 
-app.get('/robots.txt', (req, res) => {
-  const origin = resolveSiteOrigin(req);
-  const body = [
-    'User-agent: *',
-    'Allow: /',
-    'Disallow: /api/',
-    '',
-    `Sitemap: ${origin}/sitemap.xml`,
-    '',
-  ].join('\n');
+app.get('/robots.txt', (_req, res) => {
+  const body = buildCanonicalRobotsTxt(seoManifest);
   res
     .status(200)
     .setHeader('Content-Type', 'text/plain; charset=utf-8')
@@ -361,9 +295,32 @@ async function startServer() {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
-      appType: 'spa',
+      appType: 'custom',
     });
     app.use(vite.middlewares);
+
+    // Serve crawler-ready route-specific HTML with accurate 200 / 404 HTTP status codes
+    app.get('*', async (req, res, next) => {
+      try {
+        const hasFileExtension = /\.[a-zA-Z0-9]{1,8}$/.test(req.path);
+        if (hasFileExtension && req.path !== '/index.html') {
+          res.status(404).type('text/plain').send('Asset not found.');
+          return;
+        }
+        const rawTemplate = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf8');
+        const routePath = req.path === '/index.html' ? '/' : req.path;
+        const rendered = renderRouteHtml(rawTemplate, routePath, seoManifest);
+        const transformedHtml = await vite.transformIndexHtml(req.originalUrl, rendered.html);
+
+        if (rendered.route?.robots?.includes('noindex')) {
+          res.setHeader('X-Robots-Tag', rendered.route.robots);
+        }
+        res.setHeader('Cache-Control', 'no-cache');
+        res.status(rendered.status).type('text/html; charset=utf-8').send(transformedHtml);
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     app.use(
       '/assets',
@@ -376,6 +333,7 @@ async function startServer() {
     app.use(
       express.static(DIST_DIR, {
         index: false,
+        redirect: false,
         maxAge: '1h',
         fallthrough: true,
       })
@@ -397,8 +355,39 @@ async function startServer() {
         res.status(503).type('text/html').send(renderMissingFrontendHtml());
         return;
       }
+
+      const routePath = req.path === '/index.html' ? '/' : req.path;
+      const resolved = resolveRouteRecord(routePath, seoManifest);
+      if (resolved.route?.robots?.includes('noindex')) {
+        res.setHeader('X-Robots-Tag', resolved.route.robots);
+      }
       res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(DIST_INDEX);
+
+      if (resolved.isNotFound) {
+        const notFoundFile = path.join(DIST_DIR, '404.html');
+        if (fs.existsSync(notFoundFile)) {
+          res.status(404).sendFile(notFoundFile);
+          return;
+        }
+        const baseTemplate = fs.readFileSync(DIST_INDEX, 'utf8');
+        const rendered = renderRouteHtml(baseTemplate, routePath, seoManifest);
+        res.status(404).type('text/html; charset=utf-8').send(rendered.html);
+        return;
+      }
+
+      const targetFile =
+        resolved.route.path === '/'
+          ? DIST_INDEX
+          : path.join(DIST_DIR, resolved.route.path.replace(/^\/+/, ''), 'index.html');
+
+      if (fs.existsSync(targetFile)) {
+        res.status(200).sendFile(targetFile);
+        return;
+      }
+
+      const baseTemplate = fs.readFileSync(DIST_INDEX, 'utf8');
+      const rendered = renderRouteHtml(baseTemplate, routePath, seoManifest);
+      res.status(rendered.status).type('text/html; charset=utf-8').send(rendered.html);
     });
   }
 

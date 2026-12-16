@@ -62,61 +62,30 @@ import {
   PrivacyPolicyView,
   TermsOfServiceView,
 } from './components/InfoPagesView';
-
-type AppPage =
-  | 'home'
-  | 'studio'
-  | 'guide'
-  | 'feedback'
-  | 'dashboard'
-  | 'plans'
-  | 'contact'
-  | 'about'
-  | 'faq'
-  | 'privacy'
-  | 'terms';
-
-const PAGE_TO_PATH: Record<AppPage, string> = {
-  home: '/',
-  studio: '/studio',
-  guide: '/how-to-use',
-  feedback: '/feedback',
-  dashboard: '/dashboard',
-  plans: '/plans',
-  contact: '/contact',
-  about: '/about',
-  faq: '/faq',
-  privacy: '/privacy',
-  terms: '/terms',
-};
-
-const PAGE_TITLES: Record<AppPage, string> = {
-  home: 'TALK3D — 3D Talking Avatar & Duet Video Creator',
-  studio: 'Voice & Duet Studio — TALK3D',
-  guide: 'How to Use TALK3D — Complete Guide',
-  feedback: 'User Feedback — TALK3D',
-  dashboard: 'Creator Dashboard — TALK3D',
-  plans: 'Creator Plans — TALK3D',
-  contact: 'Contact Support — TALK3D',
-  about: 'About TALK3D',
-  faq: 'FAQ — TALK3D',
-  privacy: 'Privacy Policy — TALK3D',
-  terms: 'Terms of Service — TALK3D',
-};
-
-function resolvePageFromPath(pathname: string): AppPage {
-  const normalized = pathname.replace(/\/+$/, '') || '/';
-  const match = (Object.entries(PAGE_TO_PATH) as [AppPage, string][]).find(
-    ([, path]) => path === normalized
-  );
-  return match ? match[0] : 'home';
-}
+import {
+  AiLipSyncSeoView,
+  AiTalkingAvatarView,
+  CharacterStudioSeoView,
+  NotFoundView,
+  TalkingAnimalCharactersView,
+} from './components/SeoLandingPagesView';
+import {
+  getPathForPage,
+  resolvePageFromPath,
+  type AppPage,
+} from './config/seoConfig';
+import { useRouteSeo } from './hooks/useRouteSeo';
 
 export default function App() {
+  const [currentPath, setCurrentPath] = useState<string>(() => window.location.pathname || '/');
   const [page, setPage] = useState<AppPage>(() => resolvePageFromPath(window.location.pathname));
+
+  useRouteSeo(page);
+
   const navigateTo = (nextPage: AppPage) => {
+    const targetPath = getPathForPage(nextPage);
     setPage(nextPage);
-    const targetPath = PAGE_TO_PATH[nextPage] || '/';
+    setCurrentPath(targetPath);
     try {
       if (window.location.pathname !== targetPath) {
         window.history.pushState({ page: nextPage }, '', targetPath);
@@ -128,12 +97,10 @@ export default function App() {
   };
 
   useEffect(() => {
-    document.title = PAGE_TITLES[page] || PAGE_TITLES.home;
-  }, [page]);
-
-  useEffect(() => {
     const onPopState = () => {
-      setPage(resolvePageFromPath(window.location.pathname));
+      const nextPath = window.location.pathname || '/';
+      setCurrentPath(nextPath);
+      setPage(resolvePageFromPath(nextPath));
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -260,8 +227,7 @@ export default function App() {
     setSelectedCharacter(char);
     setSelectedReaction(char.defaultReaction ?? char.emotion);
     recordRecentCharacter(char.id);
-    setPage('studio');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('studio');
   };
 
   const handleUploadAudioForCharacter = (char: CharacterConfig, file: File) => {
@@ -269,16 +235,14 @@ export default function App() {
     setSelectedReaction(char.defaultReaction ?? char.emotion);
     recordRecentCharacter(char.id);
     setPendingAudioFile(file);
-    setPage('studio');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('studio');
   };
 
   const handleStartDuetWithPartner = (partner: CharacterConfig) => {
     recordRecentCharacter(selectedCharacter.id);
     recordRecentCharacter(partner.id);
     setPendingPartnerCharacter(partner);
-    setPage('studio');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('studio');
   };
 
   const handleProjectSaved = (project: ProjectRecord) => {
@@ -333,8 +297,7 @@ export default function App() {
     setSelectedCharacter(char);
     setSelectedReaction(project.emotion);
     setProjectToLoad(project);
-    setPage('studio');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateTo('studio');
   };
 
   const handleSubmitFeedback = async (payload: FeedbackSubmitPayload) => {
@@ -379,9 +342,13 @@ export default function App() {
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
           <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
             {/* Zone 1: Brand Wordmark (single line) */}
-            <button
-              type="button"
-              onClick={() => navigateTo('home')}
+            <a
+              href={getPathForPage('home')}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                navigateTo('home');
+              }}
               className="flex items-center gap-2 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               <svg
@@ -405,7 +372,7 @@ export default function App() {
               <span className="font-display text-lg font-extrabold tracking-tight text-slate-900">
                 {APP_CONFIG.APP_NAME}
               </span>
-            </button>
+            </a>
 
             {/* Zone 2: Clean Single-Line Nav Links (5 concise links) */}
             <nav
@@ -421,10 +388,14 @@ export default function App() {
                   { id: 'contact', label: 'Contact' },
                 ] as const
               ).map((item) => (
-                <button
+                <a
                   key={item.id}
-                  type="button"
-                  onClick={() => navigateTo(item.id)}
+                  href={getPathForPage(item.id)}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    navigateTo(item.id);
+                  }}
                   className={`py-1 transition-colors whitespace-nowrap shrink-0 ${
                     page === item.id
                       ? 'font-semibold text-slate-900 underline decoration-[#FF4D3D] decoration-2 underline-offset-8'
@@ -432,7 +403,7 @@ export default function App() {
                   }`}
                 >
                   {item.label}
-                </button>
+                </a>
               ))}
             </nav>
 
@@ -596,6 +567,34 @@ export default function App() {
             />
           )}
 
+          {page === 'ai-talking-avatar' && (
+            <AiTalkingAvatarView
+              onNavigate={navigateTo}
+              onLaunchCharacterInStudio={handleStartRecordingForCharacter}
+            />
+          )}
+
+          {page === '3d-character-studio' && (
+            <CharacterStudioSeoView
+              onNavigate={navigateTo}
+              onLaunchCharacterInStudio={handleStartRecordingForCharacter}
+            />
+          )}
+
+          {page === 'talking-animal-characters' && (
+            <TalkingAnimalCharactersView
+              onNavigate={navigateTo}
+              onLaunchCharacterInStudio={handleStartRecordingForCharacter}
+            />
+          )}
+
+          {page === 'ai-lip-sync' && (
+            <AiLipSyncSeoView
+              onNavigate={navigateTo}
+              onLaunchCharacterInStudio={handleStartRecordingForCharacter}
+            />
+          )}
+
           {page === 'privacy' && (
             <PrivacyPolicyView onOpenContact={() => navigateTo('contact')} />
           )}
@@ -603,12 +602,16 @@ export default function App() {
           {page === 'terms' && (
             <TermsOfServiceView onOpenContact={() => navigateTo('contact')} />
           )}
+
+          {page === 'not-found' && (
+            <NotFoundView missingPath={currentPath} onNavigate={navigateTo} />
+          )}
         </main>
 
         {/* Clean Responsive Footer (Accessible on both Mobile & Desktop) */}
         <footer className="border-t border-slate-200 bg-white pt-8 pb-24 md:py-8">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5">
               <div className="sm:col-span-2 lg:col-span-2">
                 <p className="font-display text-base font-extrabold text-slate-900">
                   {APP_CONFIG.APP_NAME}
@@ -629,6 +632,34 @@ export default function App() {
               </div>
 
               <div>
+                <p className="text-xs font-bold text-slate-900">Features</p>
+                <ul className="mt-2.5 space-y-2 text-xs text-slate-600">
+                  {(
+                    [
+                      { id: 'ai-talking-avatar', label: 'AI Talking Avatar' },
+                      { id: '3d-character-studio', label: '3D Character Studio' },
+                      { id: 'talking-animal-characters', label: 'Talking Animal Characters' },
+                      { id: 'ai-lip-sync', label: 'Real-Time 3D Lip Sync' },
+                    ] as const
+                  ).map((link) => (
+                    <li key={link.id}>
+                      <a
+                        href={getPathForPage(link.id)}
+                        onClick={(e) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                          e.preventDefault();
+                          navigateTo(link.id);
+                        }}
+                        className="hover:text-slate-900 hover:underline"
+                      >
+                        {link.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
                 <p className="text-xs font-bold text-slate-900">Studio &amp; Guide</p>
                 <ul className="mt-2.5 space-y-2 text-xs text-slate-600">
                   {(
@@ -641,13 +672,17 @@ export default function App() {
                     ] as const
                   ).map((link) => (
                     <li key={link.id}>
-                      <button
-                        type="button"
-                        onClick={() => navigateTo(link.id)}
+                      <a
+                        href={getPathForPage(link.id)}
+                        onClick={(e) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                          e.preventDefault();
+                          navigateTo(link.id);
+                        }}
                         className="hover:text-slate-900 hover:underline"
                       >
                         {link.label}
-                      </button>
+                      </a>
                     </li>
                   ))}
                 </ul>
@@ -667,13 +702,17 @@ export default function App() {
                     ] as const
                   ).map((link) => (
                     <li key={link.id}>
-                      <button
-                        type="button"
-                        onClick={() => navigateTo(link.id)}
+                      <a
+                        href={getPathForPage(link.id)}
+                        onClick={(e) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                          e.preventDefault();
+                          navigateTo(link.id);
+                        }}
                         className="hover:text-slate-900 hover:underline"
                       >
                         {link.label}
-                      </button>
+                      </a>
                     </li>
                   ))}
                 </ul>

@@ -1,0 +1,361 @@
+{
+  "siteName": "TALK3D",
+  "siteTagline": "Your Voice. Your Character. Your Video.",
+  "canonicalOrigin": "https://www.talk3d.online",
+  "supportEmail": "chillforai@gmail.com",
+  "lastmod": "2026-12-16",
+  "faqItems": [
+    {
+      "q": "क्या TALK3D बिल्कुल फ्री में इस्तेमाल कर सकते हैं? (Is TALK3D free to use?)",
+      "a": "हाँ! आप बिना साइन-इन किए भी सभी 20 3D मॉडल्स, 10 रिएक्शन, 2-मॉडल डुएट, अलग-अलग डायलॉग, कस्टम बैकग्राउंड और HD वीडियो एक्सपोर्ट का पूरा इस्तेमाल कर सकते हैं।"
+    },
+    {
+      "q": "2-मॉडल Duet में दोनों कैरेक्टर के अलग-अलग डायलॉग कैसे बनाएं?",
+      "a": "Studio में \"+ Choose 2nd Model\" से अपना दूसरा मॉडल चुनें। फिर Voice सेक्शन में \"अलग-अलग डायलॉग\" चुनें, \"Record Left 1\" से पहले मॉडल का डायलॉग और \"Record Right 2\" से दूसरे मॉडल का जवाब रिकॉर्ड करें। आप हर डायलॉग की आवाज़ (Normal / Cute / Cartoon / Deep / Chipmunk) भी अलग रख सकते हैं।"
+    },
+    {
+      "q": "क्या मैं अपने खुद के बैकग्राउंड फोटो या MP3 ऑडियो लगा सकता हूँ?",
+      "a": "जी हाँ! Scene टैब में जाकर \"Upload Background Image\" से आप कोई भी PNG/JPG/WEBP फोटो लगा सकते हैं। और Voice सेक्शन में \"Upload Audio\" से कोई भी MP3, WAV, M4A या WebM ऑडियो डालकर ऑटोमैटिक लिप-सिंक कर सकते हैं।"
+    },
+    {
+      "q": "क्या TALK3D से बने वीडियो Instagram Reels, YouTube Shorts और WhatsApp पर डाल सकते हैं?",
+      "a": "बिल्कुल! आपकी आवाज़ और आपके द्वारा बनाए गए 3D वीडियो आप Instagram Reels, YouTube Shorts, Facebook और WhatsApp Status पर बेझिझक शेयर और पब्लिश कर सकते हैं।"
+    },
+    {
+      "q": "अगर मोबाइल पर वीडियो एक्सपोर्ट स्लो हो या अटक जाए तो क्या करें?",
+      "a": "Export टैब में \"720p Standard\" चुनें और Audio/3D सेटिंग्स में Render Quality को \"Auto\" या \"Low Power\" रखें। इससे कम RAM वाले Android और iPhone डिवाइस पर भी वीडियो बहुत तेज़ और बिना क्रैश के एक्सपोर्ट होता है।"
+    },
+    {
+      "q": "माइक्रोफोन काम नहीं कर रहा है तो क्या करें?",
+      "a": "कृपया अपने ब्राउज़र (Chrome/Safari) के एड्रेस बार में ताला/परमिशन आइकन पर टैप करके Microphone की अनुमति (Allow) दें, या आप अपने फोन के रिकॉर्डर से आवाज़ रिकॉर्ड करके \"Upload Audio\" से सीधे अपलोड कर सकते हैं।"
+    },
+    {
+      "q": "नए 3D जानवर या फीचर की रिक्वेस्ट कहाँ भेजें?",
+      "a": "आप हमें सीधे chillforai@gmail.com पर ईमेल कर सकते हैं या Contact पेज से अपना सुझाव भेज सकते हैं।"
+    }
+  ],
+  "routes": [
+    {
+      "page": "home",
+      "path": "/",
+      "title": "TALK3D — 3D Talking Avatar & Duet Video Creator in Your Browser",
+      "description": "Choose from 20 animated 3D animal and human characters, record or upload your voice, animate real-time 60fps lip sync, and export 9:16, 1:1, or 16:9 videos directly in your browser.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "daily",
+      "priority": "1.0",
+      "breadcrumbLabel": "Home",
+      "ogType": "website",
+      "h1": "TALK3D — 3D Talking Avatar & Reaction Video Creator",
+      "lead": "Select from 20 procedural 3D animal and human characters, record your voice or upload audio, apply 10 live reactions and 8 full-body actions, and export MP4 or WebM videos directly in your browser.",
+      "sections": [
+        {
+          "heading": "20 Ready-Made 3D Animal and Human Characters",
+          "body": "Pick from 12 expressive 3D animals including Raja Rooster, Rani Hen, Chintu Goat, Mithu Parrot, Chiku Mouse, Kitty Cat, Gauri Cow, Sheru Dog, Babloo Monkey, Simba Lion, Gajju Elephant, and Tinku Frog, plus 8 human characters."
+        },
+        {
+          "heading": "Real-Time Lip Sync, 2-Model Duets & On-Device Video Export",
+          "body": "Record directly with your microphone or upload MP3, WAV, M4A, or WebM audio. Pair any two 3D characters for separate-dialogue duets, upload custom backgrounds, add Hindi or English subtitles, and export in 9:16, 1:1, or 16:9."
+        }
+      ]
+    },
+    {
+      "page": "ai-talking-avatar",
+      "path": "/ai-talking-avatar",
+      "title": "AI Talking Avatar Maker — Animate 3D Characters With Your Voice | TALK3D",
+      "description": "Turn your voice or uploaded audio into an expressive 3D talking avatar video directly in your browser. 20 3D models, real-time lip sync, custom backgrounds, and HD video export.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "weekly",
+      "priority": "0.9",
+      "breadcrumbLabel": "AI Talking Avatar",
+      "ogType": "website",
+      "h1": "Create Expressive 3D Talking Avatars With Your Voice in Any Browser",
+      "lead": "Animate 20 procedural 3D human and animal avatars using microphone recording or uploaded audio, with 60fps formant lip synchronization, live reactions, and optional Hindi or English subtitle transcription.",
+      "sections": [
+        {
+          "heading": "How TALK3D Talking Avatar Creation Works",
+          "body": "Select any of the 20 built-in 3D characters, record up to 60 seconds of voice or upload an audio clip, customize facial reactions, actions, props, and backgrounds, and export a ready-to-share MP4 or WebM video on your device."
+        },
+        {
+          "heading": "Built for Shorts, Reels & Multilingual Creators",
+          "body": "Export vertical 9:16 Reels and Shorts, square 1:1 feed videos, or 16:9 widescreen clips in 720p or 1080p with optional timed subtitles and custom background photos."
+        }
+      ]
+    },
+    {
+      "page": "3d-character-studio",
+      "path": "/3d-character-studio",
+      "title": "3D Character Studio Online — Actions, Reactions, Props & Duets | TALK3D",
+      "description": "Direct 3D animated characters in your browser with 8 body actions, 10 reactions, 4 camera shots, 2-model duet dialogues, custom backgrounds, and GLB export in TALK3D Studio.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "weekly",
+      "priority": "0.9",
+      "breadcrumbLabel": "3D Character Studio",
+      "ogType": "website",
+      "h1": "Browser 3D Character Studio for Solo Clips & 2-Model Duet Videos",
+      "lead": "Control 3D character posture, camera framing, 10 facial reactions, 6 props, timeline cues, background scenes, and 2-model separate-dialogue scenes without installing heavy desktop 3D software.",
+      "sections": [
+        {
+          "heading": "Full-Body Actions, Camera Shots & Timeline Direction",
+          "body": "Switch between Stand, Sit, Sit & Rise, Walk, Run, Dance, Wave, and Jump actions alongside Close-Up, Medium, Full Body, and Dynamic camera shots, or schedule timed cues across your audio track."
+        },
+        {
+          "heading": "2-Model Duet Mode & Custom Scene Controls",
+          "body": "Combine any two of the 20 3D models on stage, record separate dialogues with distinct voice effects for Left and Right characters, upload your own background image, and export straight from WebGL."
+        }
+      ]
+    },
+    {
+      "page": "talking-animal-characters",
+      "path": "/talking-animal-characters",
+      "title": "Talking Animal Characters — 12 3D Animated Animals With Lip Sync | TALK3D",
+      "description": "Animate 12 talking 3D animal characters including Rooster, Hen, Goat, Parrot, Mouse, Cat, Cow, Dog, Monkey, Lion, Elephant, and Frog with your voice and 2-model duets.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "weekly",
+      "priority": "0.9",
+      "breadcrumbLabel": "Talking Animal Characters",
+      "ogType": "website",
+      "h1": "12 3D Talking Animal Characters Ready for Voice & Duet Videos",
+      "lead": "Bring farmyard and jungle 3D animal characters to life with synchronized beak and jaw lip-sync, 10 expressive reactions, voice pitch effects, and 2-character comedy duets in TALK3D.",
+      "sections": [
+        {
+          "heading": "Complete Roster of 12 Built-In 3D Talking Animals",
+          "body": "Create videos with Raja Rooster, Rani Hen, Chintu Goat, Mithu Parrot, Chiku Mouse, Kitty Cat, Gauri Cow, Sheru Dog, Babloo Monkey, Simba Lion, Gajju Elephant, and Tinku Frog—each with custom procedural geometry and speech animation."
+        },
+        {
+          "heading": "Pair Any Two Animals for Comedy Skits & Reels",
+          "body": "Enable 2-Model Duet in Studio to put any two animal or human characters side by side with separate voice tracks, voice effects like Cartoon, Cute Kid, Chipmunk, or Deep Bass, and viral scene presets."
+        }
+      ]
+    },
+    {
+      "page": "ai-lip-sync",
+      "path": "/ai-lip-sync",
+      "title": "Real-Time 3D Lip Sync Online — Audio-to-Mouth Animation | TALK3D",
+      "description": "Synchronize any Hindi, English, or multilingual voice recording or MP3 upload to 3D character mouth shapes at 60fps directly in your browser using TALK3D.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "weekly",
+      "priority": "0.9",
+      "breadcrumbLabel": "AI Lip Sync",
+      "ogType": "website",
+      "h1": "Real-Time 60fps Audio-to-3D Lip Sync for Hindi, English & Any Voice",
+      "lead": "TALK3D analyzes recorded microphone audio and uploaded MP3, WAV, M4A, or WebM tracks directly inside your browser to drive 8 distinct 3D viseme mouth shapes at 60 frames per second.",
+      "sections": [
+        {
+          "heading": "Formant & Energy Viseme Mapping on Device",
+          "body": "Audio is decoded via Web Audio API and mapped into rest, AA, EE, IH, OH, OU, FV, and MBP viseme weights, driving jaw articulation, lips, animal beaks, and subtle head motion with no server rendering queue."
+        },
+        {
+          "heading": "Works With Voice Effects, Duets & Timed Subtitles",
+          "body": "Apply Original, Cute Kid, Cartoon, Chipmunk, or Deep Bass voice effects, automatically re-sync the lip timeline, and optionally generate timed Hindi or English subtitles."
+        }
+      ]
+    },
+    {
+      "page": "studio",
+      "path": "/studio",
+      "title": "TALK3D Voice & Duet Studio — Record Audio & Export 3D Videos",
+      "description": "Open the interactive TALK3D browser studio to select 3D characters, record solo or 2-model duet dialogues, customize scenes and subtitles, and export MP4 or WebM videos.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "daily",
+      "priority": "0.85",
+      "breadcrumbLabel": "Voice & Duet Studio",
+      "ogType": "website",
+      "h1": "TALK3D Browser Voice & Duet Studio",
+      "lead": "Record your voice or upload audio, direct one or two 3D characters with actions, reactions, props, and custom backgrounds, and export HD MP4 or WebM videos locally in your browser.",
+      "sections": [
+        {
+          "heading": "Interactive Browser Recording & Real-Time 3D Preview",
+          "body": "Use Guest Mode immediately without signing in, or sign in with Google to sync project metadata and favorite characters."
+        }
+      ]
+    },
+    {
+      "page": "guide",
+      "path": "/how-to-use",
+      "title": "How to Use TALK3D — Step-by-Step 3D Avatar & Duet Video Guide",
+      "description": "Learn how to select 3D models, record separate dialogues for 2-model duets, upload custom backgrounds, add Hindi/English subtitles, and export videos smoothly on mobile and desktop.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "weekly",
+      "priority": "0.8",
+      "breadcrumbLabel": "How to Use",
+      "ogType": "article",
+      "h1": "How to Use TALK3D — Complete Step-by-Step Creator Guide",
+      "lead": "Follow clear Hindi and English steps to pick a 3D character, record voice or upload MP3 audio, set up 2-model separate dialogues, customize scenes, and export Reels or YouTube videos.",
+      "sections": [
+        {
+          "heading": "Solo & 2-Model Duet Workflow",
+          "body": "Choose your main 3D character, optionally add a second character for a duet, record individual dialogue turns with distinct voice effects, customize actions and backgrounds, and export in 720p or 1080p."
+        }
+      ]
+    },
+    {
+      "page": "plans",
+      "path": "/plans",
+      "title": "TALK3D Creator Plans — Free Creator & Studio Pro Tier Details",
+      "description": "Compare TALK3D Free Creator ($0) with all 20 3D models and browser HD exports against the upcoming Studio Pro ($9/mo) tier for extended recordings and unlimited daily exports.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.7",
+      "breadcrumbLabel": "Creator Plans",
+      "ogType": "website",
+      "h1": "TALK3D Creator Plans",
+      "lead": "Start creating 3D talking avatar videos with the Free Creator plan ($0) including all 20 3D models, 60-second recordings, and up to 1080p exports, alongside the Studio Pro ($9/mo) roadmap tier.",
+      "sections": [
+        {
+          "heading": "Free Creator vs Studio Pro",
+          "body": "Free Creator unlocks all 20 3D characters, 10 reactions, real-time lip sync, and 9:16, 1:1, and 16:9 exports up to 1080p. Studio Pro ($9/mo, billing architecture ready) is designed for unlimited daily exports and 3-minute recordings."
+        }
+      ]
+    },
+    {
+      "page": "faq",
+      "path": "/faq",
+      "title": "TALK3D FAQ — Common Questions on 3D Avatars, Duets & Video Export",
+      "description": "Answers to common questions about TALK3D free usage, 2-model duet dialogues, custom backgrounds, MP3 uploads, mobile export quality, and microphone permissions.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "weekly",
+      "priority": "0.7",
+      "breadcrumbLabel": "FAQ",
+      "ogType": "website",
+      "h1": "Common Questions & Troubleshooting — TALK3D FAQ",
+      "lead": "Find answers about using TALK3D for free, creating 2-model duet dialogues, uploading custom photos and MP3 audio, optimizing mobile video exports, and requesting new 3D models.",
+      "sections": [
+        {
+          "heading": "Frequently Asked Questions",
+          "body": "Covers Free Creator access, separate Left & Right duet recordings, PNG/JPG background uploads, MP3/WAV/M4A audio uploads, Reels/Shorts publishing, mobile 720p export settings, and browser mic permissions."
+        }
+      ]
+    },
+    {
+      "page": "about",
+      "path": "/about",
+      "title": "About TALK3D — Browser-Based 3D Talking Avatar & Duet Studio",
+      "description": "Learn about TALK3D, the browser-based 3D talking avatar studio with 20 procedural characters, 60fps formant lip sync, 2-model dialogues, and on-device video export.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.6",
+      "breadcrumbLabel": "About TALK3D",
+      "ogType": "website",
+      "h1": "About TALK3D — Built for Everyday 3D Talking Video Creators",
+      "lead": "TALK3D brings 20 expressive procedural 3D models, 60fps lip synchronization, 2-model duet dialogues, and direct on-device MP4/WebM video export to mobile and desktop browsers.",
+      "sections": [
+        {
+          "heading": "Accessible Browser 3D Creation",
+          "body": "No heavy desktop installation required—render 3D characters, reactions, actions, backgrounds, and subtitles directly on your device."
+        }
+      ]
+    },
+    {
+      "page": "contact",
+      "path": "/contact",
+      "title": "Contact TALK3D Support — chillforai@gmail.com",
+      "description": "Reach the TALK3D team at chillforai@gmail.com for technical help, new 3D character requests, bug reports, or creator collaboration inquiries.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.6",
+      "breadcrumbLabel": "Contact Us",
+      "ogType": "website",
+      "h1": "Contact the TALK3D Team",
+      "lead": "Have a question, technical issue, business inquiry, or new 3D character request? Email our support team directly at chillforai@gmail.com or compose your message on the Contact page.",
+      "sections": [
+        {
+          "heading": "Official Support Email",
+          "body": "Direct support Gmail: chillforai@gmail.com."
+        }
+      ]
+    },
+    {
+      "page": "privacy",
+      "path": "/privacy",
+      "title": "Privacy Policy — TALK3D",
+      "description": "Read how TALK3D handles local browser rendering, microphone permissions, optional Google Sign-In via Firebase, and optional subtitle transcription.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "yearly",
+      "priority": "0.4",
+      "breadcrumbLabel": "Privacy Policy",
+      "ogType": "article",
+      "h1": "TALK3D Privacy Policy",
+      "lead": "TALK3D processes 3D rendering, lip-sync analysis, custom backgrounds, and video encoding locally in your browser. Optional Google Sign-In uses Firebase to sync account metadata.",
+      "sections": [
+        {
+          "heading": "Privacy-First Local Processing & Optional Cloud Sync",
+          "body": "Recorded audio and exported videos stay in browser IndexedDB on your device during export. Optional auto-transcription sends audio only when explicitly clicked. Contact chillforai@gmail.com for privacy requests."
+        }
+      ]
+    },
+    {
+      "page": "terms",
+      "path": "/terms",
+      "title": "Terms of Service — TALK3D",
+      "description": "Review TALK3D Terms of Use covering creator ownership of exported 3D videos, responsible use guidelines, browser compatibility, and support contact.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "yearly",
+      "priority": "0.4",
+      "breadcrumbLabel": "Terms of Service",
+      "ogType": "article",
+      "h1": "TALK3D Terms of Use",
+      "lead": "Creators retain ownership of the voice recordings, uploaded media, and exported 3D videos created with TALK3D and may share them on social platforms subject to responsible use.",
+      "sections": [
+        {
+          "heading": "Creator Rights & Responsible Use",
+          "body": "Use TALK3D for personal, educational, and entertainment videos while respecting applicable laws and third-party media permissions. Questions: chillforai@gmail.com."
+        }
+      ]
+    },
+    {
+      "page": "feedback",
+      "path": "/feedback",
+      "title": "User Feedback — TALK3D",
+      "description": "Share your experience, 3D model suggestions, or lip-sync and duet feedback directly with the TALK3D team.",
+      "robots": "noindex, follow",
+      "includeInSitemap": false,
+      "changefreq": "weekly",
+      "priority": "0.3",
+      "breadcrumbLabel": "Feedback",
+      "ogType": "website",
+      "h1": "Share Your Feedback With TALK3D",
+      "lead": "Submit ratings, suggestions, and new 3D character ideas directly to help improve TALK3D.",
+      "sections": []
+    },
+    {
+      "page": "dashboard",
+      "path": "/dashboard",
+      "title": "Creator Dashboard — TALK3D",
+      "description": "Manage your saved TALK3D clips, favorite 3D characters, recent studio activity, and account profile.",
+      "robots": "noindex, nofollow",
+      "includeInSitemap": false,
+      "changefreq": "monthly",
+      "priority": "0.1",
+      "breadcrumbLabel": "Dashboard",
+      "ogType": "website",
+      "h1": "TALK3D Creator Dashboard",
+      "lead": "Private workspace for saved recordings, exported clips, favorites, and account settings.",
+      "sections": []
+    }
+  ],
+  "notFound": {
+    "page": "not-found",
+    "path": "/404",
+    "title": "Page Not Found (404) — TALK3D",
+    "description": "The page you requested could not be found on TALK3D. Browse 20 3D talking characters or open the TALK3D browser studio.",
+    "robots": "noindex, nofollow",
+    "includeInSitemap": false,
+    "breadcrumbLabel": "Not Found",
+    "ogType": "website",
+    "h1": "404 — Page Not Found",
+    "lead": "We could not find the page you were looking for on TALK3D. Explore our 3D talking characters or open the browser studio below."
+  }
+}

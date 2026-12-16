@@ -11,6 +11,7 @@ import {
   Mail,
 } from 'lucide-react';
 import { APP_CONFIG, CHARACTERS } from '../config/appConfig';
+import { FAQ_SEO_ITEMS } from '../config/seoConfig';
 import { SUPPORT_EMAIL } from './ContactView';
 
 /* =========================
@@ -102,36 +103,7 @@ export const AboutView: React.FC<{
 /* =========================
    2. FAQ PAGE
    ========================= */
-const FAQ_ITEMS = [
-  {
-    q: 'क्या TALK3D बिल्कुल फ्री में इस्तेमाल कर सकते हैं? (Is TALK3D free to use?)',
-    a: 'हाँ! आप बिना साइन-इन किए भी सभी 20 3D मॉडल्स, 10 रिएक्शन, 2-मॉडल डुएट, अलग-अलग डायलॉग, कस्टम बैकग्राउंड और HD वीडियो एक्सपोर्ट का पूरा इस्तेमाल कर सकते हैं।',
-  },
-  {
-    q: '2-मॉडल Duet में दोनों कैरेक्टर के अलग-अलग डायलॉग कैसे बनाएं?',
-    a: 'Studio में "+ Choose 2nd Model" से अपना दूसरा मॉडल चुनें। फिर Voice सेक्शन में "अलग-अलग डायलॉग" चुनें, "Record Left 1" से पहले मॉडल का डायलॉग और "Record Right 2" से दूसरे मॉडल का जवाब रिकॉर्ड करें। आप हर डायलॉग की आवाज़ (Normal / Cute / Cartoon / Deep / Chipmunk) भी अलग रख सकते हैं।',
-  },
-  {
-    q: 'क्या मैं अपने खुद के बैकग्राउंड फोटो या MP3 ऑडियो लगा सकता हूँ?',
-    a: 'जी हाँ! Scene टैब में जाकर "Upload Background Image" से आप कोई भी PNG/JPG/WEBP फोटो लगा सकते हैं। और Voice सेक्शन में "Upload Audio" से कोई भी MP3, WAV, M4A या WebM ऑडियो डालकर ऑटोमैटिक लिप-सिंक कर सकते हैं।',
-  },
-  {
-    q: 'क्या TALK3D से बने वीडियो Instagram Reels, YouTube Shorts और WhatsApp पर डाल सकते हैं?',
-    a: 'बिल्कुल! आपकी आवाज़ और आपके द्वारा बनाए गए 3D वीडियो आप Instagram Reels, YouTube Shorts, Facebook और WhatsApp Status पर बेझिझक शेयर और पब्लिश कर सकते हैं।',
-  },
-  {
-    q: 'अगर मोबाइल पर वीडियो एक्सपोर्ट स्लो हो या अटक जाए तो क्या करें?',
-    a: 'Export टैब में "720p Standard" चुनें और Audio/3D सेटिंग्स में Render Quality को "Auto" या "Low Power" रखें। इससे कम RAM वाले Android और iPhone डिवाइस पर भी वीडियो बहुत तेज़ और बिना क्रैश के एक्सपोर्ट होता है।',
-  },
-  {
-    q: 'माइक्रोफोन काम नहीं कर रहा है तो क्या करें?',
-    a: 'कृपया अपने ब्राउज़र (Chrome/Safari) के एड्रेस बार में ताला/परमिशन आइकन पर टैप करके Microphone की अनुमति (Allow) दें, या आप अपने फोन के रिकॉर्डर से आवाज़ रिकॉर्ड करके "Upload Audio" से सीधे अपलोड कर सकते हैं।',
-  },
-  {
-    q: 'नए 3D जानवर या फीचर की रिक्वेस्ट कहाँ भेजें?',
-    a: `आप हमें सीधे ${SUPPORT_EMAIL} पर ईमेल कर सकते हैं या Contact पेज से अपना सुझाव भेज सकते हैं।`,
-  },
-];
+const FAQ_ITEMS = FAQ_SEO_ITEMS;
 
 export const FaqView: React.FC<{
   onOpenContact: () => void;
