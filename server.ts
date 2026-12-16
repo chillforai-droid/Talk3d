@@ -94,14 +94,19 @@ function escapeXml(value: string): string {
 }
 
 function resolveSiteOrigin(req: Request): string {
+  const override = (process.env.SITE_URL || '').trim().replace(/\/+$/, '');
+  if (override) return override;
+
   const rawHost = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
   const safeHost = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost) ? rawHost : '';
-  const rawProto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
-  const isLocal =
-    safeHost.startsWith('localhost') ||
-    safeHost.startsWith('127.') ||
-    safeHost.startsWith('0.0.0.0');
-  const protocol = rawProto === 'http' && isLocal ? 'http' : 'https';
+  const forwardedProto = (req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+  const protocol =
+    forwardedProto === 'https' || forwardedProto === 'http'
+      ? forwardedProto
+      : req.protocol === 'https' || req.protocol === 'http'
+        ? req.protocol
+        : 'https';
+
   if (safeHost) {
     return `${protocol}://${safeHost}`;
   }
