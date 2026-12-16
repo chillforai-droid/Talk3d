@@ -84,6 +84,94 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function resolveSiteOrigin(req: Request): string {
+  const rawHost = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+  const safeHost = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost) ? rawHost : '';
+  const rawProto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+  const isLocal =
+    safeHost.startsWith('localhost') ||
+    safeHost.startsWith('127.') ||
+    safeHost.startsWith('0.0.0.0');
+  const protocol = rawProto === 'http' && isLocal ? 'http' : 'https';
+  if (safeHost) {
+    return `${protocol}://${safeHost}`;
+  }
+  const envUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  return envUrl || 'https://talk3d.app';
+}
+
+const SITEMAP_PATHS: Array<{ path: string; changefreq: string; priority: string }> = [
+  { path: '/', changefreq: 'daily', priority: '1.0' },
+  { path: '/studio', changefreq: 'daily', priority: '0.9' },
+  { path: '/how-to-use', changefreq: 'weekly', priority: '0.8' },
+  { path: '/feedback', changefreq: 'weekly', priority: '0.7' },
+  { path: '/contact', changefreq: 'monthly', priority: '0.7' },
+  { path: '/faq', changefreq: 'weekly', priority: '0.7' },
+  { path: '/about', changefreq: 'monthly', priority: '0.6' },
+  { path: '/plans', changefreq: 'monthly', priority: '0.6' },
+  { path: '/privacy', changefreq: 'yearly', priority: '0.5' },
+  { path: '/terms', changefreq: 'yearly', priority: '0.5' },
+];
+
+function buildSitemapXml(origin: string): string {
+  const today = new Date().toISOString().split('T')[0];
+  const entries = SITEMAP_PATHS.map((entry) => {
+    const loc = escapeXml(`${origin}${entry.path}`);
+    return [
+      '  <url>',
+      `    <loc>${loc}</loc>`,
+      `    <lastmod>${today}</lastmod>`,
+      `    <changefreq>${entry.changefreq}</changefreq>`,
+      `    <priority>${entry.priority}</priority>`,
+      '  </url>',
+    ].join('\n');
+  }).join('\n');
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    entries,
+    '</urlset>',
+    '',
+  ].join('\n');
+}
+
+app.get(['/sitemap.xml', '/sitemap_index.xml'], (req, res) => {
+  const origin = resolveSiteOrigin(req);
+  const xml = buildSitemapXml(origin);
+  res
+    .status(200)
+    .setHeader('Content-Type', 'application/xml; charset=utf-8')
+    .setHeader('Cache-Control', 'public, max-age=3600')
+    .send(xml);
+});
+
+app.get('/robots.txt', (req, res) => {
+  const origin = resolveSiteOrigin(req);
+  const body = [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /api/',
+    '',
+    `Sitemap: ${origin}/sitemap.xml`,
+    '',
+  ].join('\n');
+  res
+    .status(200)
+    .setHeader('Content-Type', 'text/plain; charset=utf-8')
+    .setHeader('Cache-Control', 'public, max-age=3600')
+    .send(body);
+});
+
 // Server-side automatic subtitle transcription for Hindi, English & multilingual voice recordings
 app.post('/api/transcribe', transcribeJsonParser, async (req, res) => {
   if (activeTranscriptions >= MAX_CONCURRENT_TRANSCRIPTIONS) {

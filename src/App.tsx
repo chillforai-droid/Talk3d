@@ -76,12 +76,68 @@ type AppPage =
   | 'privacy'
   | 'terms';
 
+const PAGE_TO_PATH: Record<AppPage, string> = {
+  home: '/',
+  studio: '/studio',
+  guide: '/how-to-use',
+  feedback: '/feedback',
+  dashboard: '/dashboard',
+  plans: '/plans',
+  contact: '/contact',
+  about: '/about',
+  faq: '/faq',
+  privacy: '/privacy',
+  terms: '/terms',
+};
+
+const PAGE_TITLES: Record<AppPage, string> = {
+  home: 'TALK3D — 3D Talking Avatar & Duet Video Creator',
+  studio: 'Voice & Duet Studio — TALK3D',
+  guide: 'How to Use TALK3D — Complete Guide',
+  feedback: 'User Feedback — TALK3D',
+  dashboard: 'Creator Dashboard — TALK3D',
+  plans: 'Creator Plans — TALK3D',
+  contact: 'Contact Support — TALK3D',
+  about: 'About TALK3D',
+  faq: 'FAQ — TALK3D',
+  privacy: 'Privacy Policy — TALK3D',
+  terms: 'Terms of Service — TALK3D',
+};
+
+function resolvePageFromPath(pathname: string): AppPage {
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  const match = (Object.entries(PAGE_TO_PATH) as [AppPage, string][]).find(
+    ([, path]) => path === normalized
+  );
+  return match ? match[0] : 'home';
+}
+
 export default function App() {
-  const [page, setPage] = useState<AppPage>('home');
+  const [page, setPage] = useState<AppPage>(() => resolvePageFromPath(window.location.pathname));
   const navigateTo = (nextPage: AppPage) => {
     setPage(nextPage);
+    const targetPath = PAGE_TO_PATH[nextPage] || '/';
+    try {
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ page: nextPage }, '', targetPath);
+      }
+    } catch {
+      // Non-fatal in restricted iframe environments
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  useEffect(() => {
+    document.title = PAGE_TITLES[page] || PAGE_TITLES.home;
+  }, [page]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setPage(resolvePageFromPath(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterConfig>(CHARACTERS[0]); // Raja Rooster default highlight
   const [selectedReaction, setSelectedReaction] = useState<ReactionType>(
     CHARACTERS[0].defaultReaction ?? CHARACTERS[0].emotion
