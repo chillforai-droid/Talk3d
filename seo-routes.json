@@ -156,6 +156,26 @@
       ]
     },
     {
+      "page": "image-to-3d",
+      "path": "/image-to-3d",
+      "title": "Image to 3D Model Auto-Rigging Online — Photo to Talking 3D Avatar | TALK3D",
+      "description": "Upload any photo, cartoon, or animal image and convert it into a fully rigged 3D talking avatar that can walk, run, dance, jump, and lip-sync directly in your browser.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "weekly",
+      "priority": "0.9",
+      "breadcrumbLabel": "Image to 3D Rig",
+      "ogType": "website",
+      "h1": "Convert Any Image Into a Rigged Talking & Dancing 3D Model",
+      "lead": "Upload a photo, mascot, or cartoon image to automatically remove the background, detect face and mouth joints, build an articulated 3D skeleton, and animate Walk, Run, Dance, Jump, and Lip-Sync in TALK3D Studio.",
+      "sections": [
+        {
+          "heading": "Automatic Cutout, Jaw Rigging & Full-Body Actions",
+          "body": "Tune mouth split lines, head scale, body width, Photo 3D or Stylized 3D modes, then trigger all 8 full-body actions and 10 facial reactions directly in your browser."
+        }
+      ]
+    },
+    {
       "page": "studio",
       "path": "/studio",
       "title": "TALK3D Voice & Duet Studio — Record Audio & Export 3D Videos",

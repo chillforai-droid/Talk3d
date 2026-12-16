@@ -1,14 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Heart, Mic, Search, Check, Upload, Users } from 'lucide-react';
+import { Heart, Mic, Search, Check, Upload, Users, Wand2, Trash2 } from 'lucide-react';
 import {
   APP_CONFIG,
   CHARACTERS,
+  customRigToCharacterConfig,
   EMOTION_CATEGORIES,
   getBackgroundById,
   getReactionPreset,
   REACTION_PRESETS,
 } from '../config/appConfig';
-import type { CharacterConfig, CharacterFilterId, ReactionType } from '../types/talk3d';
+import type { CharacterConfig, CharacterFilterId, CustomRigModel, ReactionType } from '../types/talk3d';
 import { disposeThumbnailRenderer, renderCharacter3DSnapshot } from '../engine/thumbnailRenderer';
 import { TalkingStage3D } from './TalkingStage3D';
 
@@ -17,12 +18,15 @@ interface HomeViewProps {
   selectedReaction: ReactionType;
   favoriteIds: string[];
   recentIds: string[];
+  customModels?: CustomRigModel[];
   onSelectCharacter: (char: CharacterConfig) => void;
   onSelectReaction: (reaction: ReactionType) => void;
   onStartRecordingForCharacter: (char: CharacterConfig) => void;
   onUploadAudioForCharacter: (char: CharacterConfig, file: File) => void;
   onStartDuetWithPartner: (partner: CharacterConfig) => void;
   onToggleFavorite: (charId: string) => void;
+  onOpenImageTo3d?: () => void;
+  onDeleteCustomModel?: (modelId: string) => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -30,27 +34,35 @@ export const HomeView: React.FC<HomeViewProps> = ({
   selectedReaction,
   favoriteIds,
   recentIds,
+  customModels = [],
   onSelectCharacter,
   onSelectReaction,
   onStartRecordingForCharacter,
   onUploadAudioForCharacter,
   onStartDuetWithPartner,
   onToggleFavorite,
+  onOpenImageTo3d,
+  onDeleteCustomModel,
 }) => {
   const [activeCategory, setActiveCategory] = useState<CharacterFilterId>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [snapshots, setSnapshots] = useState<Record<string, string>>({});
 
-  // Render genuine 3D WebGL snapshots for each character card via shared offscreen renderer
+  const customCharacters = useMemo(
+    () => customModels.map(customRigToCharacterConfig),
+    [customModels]
+  );
+
+  // Render genuine 3D WebGL snapshots for built-in + custom characters via shared offscreen renderer
   useEffect(() => {
     const generated: Record<string, string> = {};
-    for (const c of CHARACTERS) {
+    for (const c of [...customCharacters, ...CHARACTERS]) {
       const url = renderCharacter3DSnapshot(c);
       if (url) generated[c.id] = url;
     }
     disposeThumbnailRenderer();
     setSnapshots(generated);
-  }, []);
+  }, [customCharacters]);
 
   const filteredCharacters = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -137,6 +149,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 className="hidden"
               />
             </label>
+            {onOpenImageTo3d && (
+              <button
+                type="button"
+                onClick={onOpenImageTo3d}
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[#FF4D3D]/40 bg-[#FF4D3D]/10 px-5 py-3 text-sm font-bold text-[#FF4D3D] transition-colors hover:bg-[#FF4D3D] hover:text-white whitespace-nowrap sm:w-auto"
+              >
+                <Wand2 className="h-4 w-4 shrink-0" />
+                Photo → 3D Model
+              </button>
+            )}
           </div>
 
           {/* Clear 3-Step Recording Instructions */}
@@ -145,7 +167,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <p className="font-mono-tabular text-xs font-semibold text-slate-400">01</p>
               <p className="mt-1 text-sm font-semibold text-slate-900">Select a 3D character</p>
               <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                12 Animals (Rooster, Hen, Goat, Parrot, Mouse, Cat, Cow &amp; more) + 8 Humans.
+                12 Animals (Rooster, Hen, Goat, Parrot, Mouse, Cat, Cow &amp; more) + 9 Humans.
               </p>
             </li>
             <li>
@@ -264,6 +286,122 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
               </button>
             ))}
+          </div>
+        </section>
+      )}
+
+      {/* Custom Image-to-3D Rigged Models Section */}
+      {customCharacters.length > 0 && (
+        <section className="mt-10 border-t border-slate-200 pt-7">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Your Photo-to-3D Models · आपके बनाए 3D मॉडल
+              </h2>
+              <p className="text-xs text-slate-500">
+                Auto-rigged from your uploaded images — ready for Walk, Run, Dance, Lip-Sync &amp; Duet!
+              </p>
+            </div>
+            {onOpenImageTo3d && (
+              <button
+                type="button"
+                onClick={onOpenImageTo3d}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800"
+              >
+                <Wand2 className="h-3.5 w-3.5 text-[#FF4D3D]" />
+                Create Another 3D Model
+              </button>
+            )}
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {customCharacters.map((char) => {
+              const isSelected = selectedCharacter.id === char.id;
+              const previewImg = snapshots[char.id] || char.customRig?.cutoutImageDataUrl;
+              return (
+                <article
+                  key={char.id}
+                  onClick={() => onSelectCharacter(char)}
+                  className={`flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white transition-all ${
+                    isSelected
+                      ? 'border-[#FF4D3D] ring-2 ring-[#FF4D3D]/25 shadow-sm'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div
+                    className="relative flex h-44 w-full items-center justify-center overflow-hidden p-2"
+                    style={{ background: char.stageBackdrop }}
+                  >
+                    {previewImg && (
+                      <img
+                        src={previewImg}
+                        alt={char.name}
+                        className="h-full w-full object-contain"
+                      />
+                    )}
+                    {onDeleteCustomModel && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteCustomModel(char.id);
+                        }}
+                        aria-label={`Delete ${char.name}`}
+                        className="absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950/65 text-white hover:bg-red-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <span className="absolute top-2.5 left-2.5 rounded-md bg-slate-950/70 px-2 py-0.5 text-[10px] font-bold text-white">
+                      {char.emotionLabel}
+                    </span>
+                  </div>
+                  <div className="flex flex-1 flex-col p-3.5">
+                    <h3 className="truncate text-sm font-bold text-slate-900">{char.name}</h3>
+                    <p className="mt-1 line-clamp-2 flex-1 text-xs text-slate-500">{char.tagline}</p>
+                    <div className="mt-3 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectCharacter(char);
+                        }}
+                        className={`min-h-[40px] flex-1 rounded-xl px-2.5 text-xs font-semibold ${
+                          isSelected
+                            ? 'bg-slate-900 text-white'
+                            : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                        }`}
+                      >
+                        {isSelected ? 'Model 1' : 'Select'}
+                      </button>
+                      {!isSelected && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onStartDuetWithPartner(char);
+                          }}
+                          className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[#FF4D3D]/40 bg-[#FF4D3D]/10 px-2.5 text-xs font-bold text-[#FF4D3D] hover:bg-[#FF4D3D] hover:text-white"
+                        >
+                          <Users className="h-3.5 w-3.5" />
+                          + Duet
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onStartRecordingForCharacter(char);
+                        }}
+                        aria-label={`Record with ${char.name}`}
+                        className="flex h-[40px] w-[40px] items-center justify-center rounded-xl bg-[#FF4D3D] text-white hover:bg-[#EA3E2E]"
+                      >
+                        <Mic className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
       )}

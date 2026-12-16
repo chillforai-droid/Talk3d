@@ -7,6 +7,7 @@ import type {
   CharacterArchetype,
   CharacterConfig,
   CharacterFilterId,
+  CustomRigModel,
   EmotionCategory,
   MemeSfxPreset,
   MemeSfxType,
@@ -341,9 +342,9 @@ export const VIRAL_TEMPLATES: ViralTemplatePreset[] = [
 ];
 
 export const EMOTION_CATEGORIES: Array<{ id: CharacterFilterId; label: string }> = [
-  { id: 'all', label: 'All (20)' },
+  { id: 'all', label: 'All (21)' },
   { id: 'animal', label: 'Animals · जानवर (12)' },
-  { id: 'human', label: 'Humans · इंसान (8)' },
+  { id: 'human', label: 'Humans · इंसान (9)' },
   { id: 'funny', label: 'Funny · मजेदार' },
   { id: 'sad', label: 'Sad · उदास' },
   { id: 'angry', label: 'Angry · गुस्सा' },
@@ -815,6 +816,44 @@ export const CHARACTERS: CharacterConfig[] = [
     cheekColor: '#FDBA74',
     searchKeywords: ['shocked', 'surprised', 'wow', 'omg', 'zappy', 'हैरान', 'human'],
   },
+  {
+    id: 'victor-doom',
+    name: 'Victor',
+    emotion: 'angry',
+    defaultReaction: 'angry',
+    archetype: 'doom',
+    speciesGroup: 'human',
+    emotionLabel: 'Iron Doom · लॉर्ड विक्टर',
+    tagline: 'Forest-green cloak hood, riveted steel mask, twin medallions & talking mouth grille',
+    description:
+      'Armored hooded sorcerer wearing a brushed-steel riveted faceplate mask, recessed intense human eyes, forest-green woven hood & cape, chainmail gorget, engraved chest armor, and starburst silver medallions linked by chain.',
+    featured: true,
+    planTier: 'free',
+    accentColor: '#15803D',
+    stageBackdrop: 'linear-gradient(155deg, #140806 0%, #991B1B 52%, #EA580C 100%)',
+    skinColor: '#C98A72',
+    outfitColor: '#2F5B43',
+    outfitAccent: '#94A3B8',
+    hairColor: '#1E293B',
+    eyeColor: '#3B1F14',
+    cheekColor: '#B91C1C',
+    searchKeywords: [
+      'doom',
+      'dr doom',
+      'doctor doom',
+      'victor',
+      'लॉर्ड विक्टर',
+      'मास्क',
+      'mask',
+      'iron',
+      'armor',
+      'green hood',
+      'cloak',
+      'villain',
+      'superhero',
+      'human',
+    ],
+  },
 ];
 
 export const BACKGROUND_PRESETS: BackgroundPreset[] = [
@@ -943,8 +982,57 @@ export const SUBSCRIPTION_PLANS: PlanDefinition[] = [
   },
 ];
 
+let registeredCustomCharacters: CharacterConfig[] = [];
+
+export function customRigToCharacterConfig(rig: CustomRigModel): CharacterConfig {
+  const defaultReaction = rig.traits.defaultReaction || 'funny';
+  const baseEmotion = getBaseEmotionForReaction(defaultReaction);
+  const accent = rig.palette.outfitAccent || '#FF4D3D';
+  return {
+    id: rig.id,
+    name: rig.name || 'My 3D Model',
+    emotion: baseEmotion,
+    defaultReaction,
+    archetype:
+      rig.species === 'animal' && rig.traits.animalArchetype
+        ? rig.traits.animalArchetype
+        : baseEmotion,
+    speciesGroup: rig.species,
+    emotionLabel: rig.mode === 'photo-3d' ? 'Photo 3D Rig' : 'Stylized 3D',
+    tagline:
+      rig.analysisSummary ||
+      'Custom Image-to-3D rigged character — Walk, Run, Dance, Jump & Talk.',
+    description:
+      'Generated from uploaded image with auto-rigged joints, 3D lip sync, and full-body actions.',
+    featured: false,
+    planTier: 'free',
+    accentColor: accent,
+    stageBackdrop: `linear-gradient(155deg, ${rig.palette.outfitColor || '#1E293B'} 0%, ${accent} 100%)`,
+    skinColor: rig.palette.skinColor || '#F4C7A1',
+    outfitColor: rig.palette.outfitColor || '#2563EB',
+    outfitAccent: accent,
+    hairColor: rig.palette.hairColor || '#1E293B',
+    eyeColor: rig.palette.eyeColor || '#1E293B',
+    cheekColor: rig.palette.cheekColor || '#FB7185',
+    searchKeywords: ['custom', 'photo', 'image to 3d', rig.name.toLowerCase(), rig.species],
+    customRig: rig,
+  };
+}
+
+export function setRegisteredCustomCharacters(models: CustomRigModel[]): void {
+  registeredCustomCharacters = models.map(customRigToCharacterConfig);
+}
+
+export function getRegisteredCustomCharacters(): CharacterConfig[] {
+  return registeredCustomCharacters;
+}
+
 export function getCharacterById(id: string): CharacterConfig {
-  return CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[1];
+  return (
+    registeredCustomCharacters.find((c) => c.id === id) ??
+    CHARACTERS.find((c) => c.id === id) ??
+    CHARACTERS[1]
+  );
 }
 
 export function getBackgroundById(id: string): BackgroundPreset {

@@ -1,8 +1,9 @@
-import type { FeedbackEntry, ProjectRecord } from '../types/talk3d';
+import type { CustomRigModel, FeedbackEntry, ProjectRecord } from '../types/talk3d';
 
 const DB_NAME = 'talk3d_media_store_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_MEDIA = 'media_blobs';
+const STORE_CUSTOM_MODELS = 'custom_models';
 
 const LS_PROJECTS_KEY = 'talk3d_projects_v1';
 const LS_FAVORITES_KEY = 'talk3d_favorites_v1';
@@ -29,10 +30,59 @@ function openMediaDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(STORE_MEDIA)) {
         db.createObjectStore(STORE_MEDIA, { keyPath: 'key' });
       }
+      if (!db.objectStoreNames.contains(STORE_CUSTOM_MODELS)) {
+        db.createObjectStore(STORE_CUSTOM_MODELS, { keyPath: 'id' });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error ?? new Error('Failed to open local media store.'));
   });
+}
+
+export async function saveCustomRigModel(model: CustomRigModel): Promise<void> {
+  try {
+    const db = await openMediaDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_CUSTOM_MODELS, 'readwrite');
+      tx.objectStore(STORE_CUSTOM_MODELS).put(model);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch (err) {
+    console.warn('[localMediaStore] Could not save custom 3D model:', err);
+  }
+}
+
+export async function loadCustomRigModels(): Promise<CustomRigModel[]> {
+  try {
+    const db = await openMediaDb();
+    const list = await new Promise<CustomRigModel[]>((resolve, reject) => {
+      const tx = db.transaction(STORE_CUSTOM_MODELS, 'readonly');
+      const req = tx.objectStore(STORE_CUSTOM_MODELS).getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? (req.result as CustomRigModel[]) : []);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    return list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteCustomRigModel(modelId: string): Promise<void> {
+  try {
+    const db = await openMediaDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_CUSTOM_MODELS, 'readwrite');
+      tx.objectStore(STORE_CUSTOM_MODELS).delete(modelId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch {
+    // Non-fatal cleanup error
+  }
 }
 
 export async function saveMediaBlob(

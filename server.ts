@@ -27,6 +27,7 @@ const MAX_CONCURRENT_TRANSCRIPTIONS = Math.max(
   Math.min(4, Number(process.env.MAX_CONCURRENT_TRANSCRIPTIONS) || 2)
 );
 const MAX_AUDIO_BASE64_CHARS = 14 * 1024 * 1024; // ~10.5 MB raw audio
+const MAX_IMAGE_BASE64_CHARS = 7 * 1024 * 1024; // ~5 MB raw image
 
 const app = express();
 app.disable('x-powered-by');
@@ -41,7 +42,7 @@ app.use((_req, res, next) => {
 
 // Keep global JSON limit small for low-RAM production safety
 app.use((req, res, next) => {
-  if (req.path === '/api/transcribe') {
+  if (req.path === '/api/transcribe' || req.path === '/api/image-to-3d') {
     next();
     return;
   }
@@ -49,8 +50,10 @@ app.use((req, res, next) => {
 });
 
 const transcribeJsonParser = express.json({ limit: '16mb' });
+const imageTo3dJsonParser = express.json({ limit: '8mb' });
 
 let activeTranscriptions = 0;
+let activeImageTo3d = 0;
 let cachedAiClient: GoogleGenAI | null = null;
 let cachedApiKey = '';
 
@@ -256,6 +259,167 @@ app.post('/api/transcribe', transcribeJsonParser, async (req, res) => {
     });
   } finally {
     activeTranscriptions = Math.max(0, activeTranscriptions - 1);
+  }
+});
+
+// Server-side Image-to-3D character skeleton, face split & material analysis via Gemini 4 Interactions API
+app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
+  if (activeImageTo3d >= 2) {
+    res.status(429).json({
+      error: '3D auto-rigging service is busy analyzing another image. Please retry in a few seconds.',
+    });
+    return;
+  }
+
+  const ai = getGeminiClient();
+  if (!ai) {
+    res.status(503).json({
+      error: 'AI vision rigging key is not configured on this server. Using local canvas auto-rigging.',
+    });
+    return;
+  }
+
+  const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+  let imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
+
+  if (!imageBase64) {
+    res.status(400).json({ error: 'Missing uploaded image payload.' });
+    return;
+  }
+
+  if (imageBase64.length > MAX_IMAGE_BASE64_CHARS) {
+    imageBase64 = '';
+    res.status(413).json({ error: 'Uploaded image is too large (max 5 MB).' });
+    return;
+  }
+
+  const rawMime = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
+  const allowedMimes = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
+  if (rawMime && !allowedMimes.has(rawMime)) {
+    res.status(400).json({ error: 'Unsupported image format. Please upload PNG, JPEG, or WebP.' });
+    return;
+  }
+  const safeMime = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime || 'image/png';
+
+  const hintName =
+    typeof body.hintName === 'string' && body.hintName.trim()
+      ? body.hintName.trim().slice(0, 48)
+      : 'Character';
+
+  activeImageTo3d += 1;
+  const abortController = new AbortController();
+  const timeoutHandle = setTimeout(() => abortController.abort(), 12_000);
+  try {
+    const interaction = await ai.interactions.create(
+      {
+        model: 'gemini-4-hydrogen',
+        input: [
+          {
+            type: 'image',
+            mime_type: safeMime,
+            data: imageBase64,
+          },
+          {
+            type: 'text',
+            text:
+              `Analyze the main character/person/animal/mascot in this image (hint name: "${hintName}") so our 3D engine can auto-rig it into an articulated talking, walking, running, and dancing 3D model.\n` +
+              `Return precise normalized coordinates (0.0 to 1.0, top-left origin):\n` +
+              `- subjectBox: tight bounding box around the entire character/subject.\n` +
+              `- headBox: bounding box specifically around the head/face.\n` +
+              `- mouthSplitY: vertical position INSIDE headBox (0.50 to 0.88) right along the mouth opening so lower jaw separates cleanly for lip-sync.\n` +
+              `- eyeY: vertical position INSIDE headBox (0.25 to 0.60) where the eyes sit.\n` +
+              `- Extract accurate 6-digit hex colors (#RRGGBB) for skin, hair, primary outfit/fur, accent/trim, lower pants/legs, eye iris, cheek tint, and shoes.\n` +
+              `- Estimate proportions (headScale 0.8-1.35, torsoWidth 0.8-1.28, torsoHeight 0.85-1.2, limbThickness 0.8-1.28).\n` +
+              `- Detect species ('human' or 'animal'), animalArchetype if animal (cat/dog/lion/monkey/cow/goat/rooster/hen/parrot/mouse/elephant/frog), hairStyle (short/long/bun/spiky/bald), hasGlasses, hasMoustache, hasBeard, defaultReaction (funny/sad/laughing/crying/angry/love/shocked/scared/party/sleepy), a short catchy character name, and 1-sentence Hindi/English summary.`,
+          },
+        ],
+        system_instruction:
+          'You are a 3D character rigging and computer vision specialist. Respond only with clean JSON matching the requested schema.',
+        generation_config: { thinking_level: 'low' },
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              species: { type: 'string', enum: ['human', 'animal'] },
+              animalArchetype: { type: 'string' },
+              subjectX: { type: 'number' },
+              subjectY: { type: 'number' },
+              subjectW: { type: 'number' },
+              subjectH: { type: 'number' },
+              headX: { type: 'number' },
+              headY: { type: 'number' },
+              headW: { type: 'number' },
+              headH: { type: 'number' },
+              mouthSplitY: { type: 'number' },
+              eyeY: { type: 'number' },
+              headScale: { type: 'number' },
+              torsoWidth: { type: 'number' },
+              torsoHeight: { type: 'number' },
+              limbThickness: { type: 'number' },
+              skinColor: { type: 'string' },
+              hairColor: { type: 'string' },
+              outfitColor: { type: 'string' },
+              outfitAccent: { type: 'string' },
+              pantsColor: { type: 'string' },
+              eyeColor: { type: 'string' },
+              cheekColor: { type: 'string' },
+              shoeColor: { type: 'string' },
+              hairStyle: { type: 'string', enum: ['short', 'long', 'bun', 'spiky', 'bald'] },
+              hasGlasses: { type: 'boolean' },
+              hasMoustache: { type: 'boolean' },
+              hasBeard: { type: 'boolean' },
+              defaultReaction: {
+                type: 'string',
+                enum: ['funny', 'sad', 'laughing', 'crying', 'angry', 'love', 'shocked', 'scared', 'party', 'sleepy'],
+              },
+              summary: { type: 'string' },
+            },
+            required: [
+              'name',
+              'species',
+              'subjectX',
+              'subjectY',
+              'subjectW',
+              'subjectH',
+              'headX',
+              'headY',
+              'headW',
+              'headH',
+              'mouthSplitY',
+              'eyeY',
+              'skinColor',
+              'outfitColor',
+              'hairColor',
+            ],
+          },
+        },
+      },
+      { signal: abortController.signal }
+    );
+
+    imageBase64 = '';
+    body.imageBase64 = undefined;
+
+    const rawText = (interaction.output_text ?? '').trim();
+    if (!rawText) {
+      throw new Error('Empty vision response from Gemini.');
+    }
+
+    const parsed = JSON.parse(rawText) as Record<string, unknown>;
+    res.json({ rigSpec: parsed });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Image-to-3D AI analysis failed.';
+    console.error('[api/image-to-3d] Error:', message);
+    res.status(502).json({
+      error: 'AI image analysis unavailable — using smart local auto-rigging instead.',
+    });
+  } finally {
+    clearTimeout(timeoutHandle);
+    activeImageTo3d = Math.max(0, activeImageTo3d - 1);
   }
 });
 

@@ -64,6 +64,7 @@ import type {
   CameraShotType,
   CharacterConfig,
   CustomBackgroundConfig,
+  CustomRigModel,
   DuetConfig,
   DuetDialogueTurn,
   DuetSpeakerMode,
@@ -88,8 +89,10 @@ import type {
   VisemeFrame,
   VoiceEffectType,
 } from '../types/talk3d';
+import { customRigToCharacterConfig } from '../config/appConfig';
 import { TalkingStage3D } from './TalkingStage3D';
 import { PostExportFeedbackModal } from './FeedbackView';
+import { ImageTo3DWorkspace } from './ImageTo3DWorkspace';
 import { VoiceRecorderSession } from '../engine/voiceRecorder';
 import {
   analyzeAudioBufferToVisemeTimeline,
@@ -135,6 +138,9 @@ interface StudioViewProps {
   maxRecordingSec: number;
   onSubmitFeedback: (payload: FeedbackSubmitPayload) => Promise<void> | void;
   onOpenFeedbackPage: () => void;
+  customModels?: CustomRigModel[];
+  onSaveCustomModel?: (model: CustomRigModel) => Promise<void> | void;
+  onDeleteCustomModel?: (modelId: string) => void;
 }
 
 function formatTimer(sec: number): string {
@@ -163,14 +169,23 @@ export const StudioView: React.FC<StudioViewProps> = ({
   maxRecordingSec,
   onSubmitFeedback,
   onOpenFeedbackPage,
+  customModels = [],
+  onSaveCustomModel,
+  onDeleteCustomModel,
 }) => {
   const [studioSpeciesFilter, setStudioSpeciesFilter] = useState<'all' | 'animal' | 'human'>('all');
   const [modelPickerSlot, setModelPickerSlot] = useState<'primary' | 'partner' | null>(null);
+  const [imageTo3dSlot, setImageTo3dSlot] = useState<'primary' | 'partner' | null>(null);
   const [pickerSearch, setPickerSearch] = useState('');
   const [pickerSpecies, setPickerSpecies] = useState<'all' | 'animal' | 'human'>('all');
   const [showPostExportFeedback, setShowPostExportFeedback] = useState(false);
   const [exportFeedbackContext, setExportFeedbackContext] =
     useState<ExportFeedbackContext | null>(null);
+
+  const allAvailableCharacters = React.useMemo(
+    () => [...customModels.map(customRigToCharacterConfig), ...CHARACTERS],
+    [customModels]
+  );
   // Recording state
   const recorderRef = useRef<VoiceRecorderSession | null>(null);
   const [recState, setRecState] = useState<'idle' | 'recording' | 'paused' | 'ready'>('idle');
@@ -1610,6 +1625,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 <span className="truncate">+ Choose 2nd Model · दूसरा मॉडल चुनें</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setImageTo3dSlot(isEditingPartner ? 'partner' : 'primary')}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-900 px-3 text-xs font-bold text-white transition-colors hover:bg-slate-800 whitespace-nowrap"
+            >
+              <Wand2 className="h-3.5 w-3.5 text-[#FF4D3D]" />
+              <span>Photo → 3D Rig</span>
+            </button>
           </div>
 
           <input
@@ -1633,14 +1657,16 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 aria-label="Choose 1st Model (Left)"
                 value={character.id}
                 onChange={(e) => {
-                  const chosen = getCharacterById(e.target.value);
+                  const chosen =
+                    allAvailableCharacters.find((c) => c.id === e.target.value) ??
+                    getCharacterById(e.target.value);
                   setCustomGlbUrl(undefined);
                   onSelectCharacter(chosen);
                   setEditingSlot('primary');
                 }}
                 className="min-h-[36px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-slate-900 focus:outline-none"
               >
-                {CHARACTERS.map((c) => (
+                {allAvailableCharacters.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} · {c.emotionLabel}
                   </option>
@@ -1655,7 +1681,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 aria-label="Choose 2nd Model (Right)"
                 value={duet.partnerCharacterId}
                 onChange={(e) => {
-                  const chosen = getCharacterById(e.target.value);
+                  const chosen =
+                    allAvailableCharacters.find((c) => c.id === e.target.value) ??
+                    getCharacterById(e.target.value);
                   setDuet((prev) => ({
                     ...prev,
                     partnerCharacterId: chosen.id,
@@ -1665,7 +1693,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 }}
                 className="min-h-[36px] flex-1 rounded-lg border border-[#FF4D3D]/50 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-[#FF4D3D] focus:outline-none"
               >
-                {CHARACTERS.map((c) => (
+                {allAvailableCharacters.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} · {c.emotionLabel}
                   </option>
@@ -1719,7 +1747,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </button>
             ))}
           </div>
-          {CHARACTERS.filter(
+          {allAvailableCharacters.filter(
             (c) => studioSpeciesFilter === 'all' || (c.speciesGroup ?? 'human') === studioSpeciesFilter
           ).map((c) => {
             const active = isEditingPartner
@@ -3920,9 +3948,28 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             </div>
 
-            {/* Scrollable 20-Model Visual Grid */}
+            {/* Scrollable All-Models Visual Grid (Built-in 20 + User Photo-to-3D Rigs) */}
             <div className="grid grid-cols-2 gap-3 overflow-y-auto p-5 sm:grid-cols-3 md:grid-cols-4">
-              {CHARACTERS.filter((c) => {
+              {/* Quick Photo -> 3D Rig Card right inside Picker */}
+              <button
+                type="button"
+                onClick={() => {
+                  const slot = modelPickerSlot;
+                  setModelPickerSlot(null);
+                  setImageTo3dSlot(slot);
+                }}
+                className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#FF4D3D]/60 bg-[#FF4D3D]/5 p-4 text-center transition-colors hover:bg-[#FF4D3D]/10"
+              >
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FF4D3D] text-white">
+                  <Wand2 className="h-5 w-5" />
+                </div>
+                <p className="mt-2.5 text-xs font-extrabold text-slate-900">Photo → 3D Rig</p>
+                <p className="mt-0.5 text-[10px] font-medium text-slate-500">
+                  इमेज अपलोड कर 3D मॉडल बनाएं
+                </p>
+              </button>
+
+              {allAvailableCharacters.filter((c) => {
                 const matchesSpecies =
                   pickerSpecies === 'all' || (c.speciesGroup ?? 'human') === pickerSpecies;
                 const q = pickerSearch.trim().toLowerCase();
@@ -3934,7 +3981,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   (c.searchKeywords ?? []).some((kw) => kw.toLowerCase().includes(q));
                 return matchesSpecies && matchesQuery;
               }).map((c) => {
-                const snap = getCachedCharacterSnapshot(c.id);
+                const snap = getCachedCharacterSnapshot(c.id) || c.customRig?.cutoutImageDataUrl || null;
                 const isModel1 = c.id === character.id;
                 const isModel2 = duet.enabled && c.id === duet.partnerCharacterId;
                 const isSelectedForThisSlot =
@@ -3999,6 +4046,38 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Interactive Image-to-3D Rigging Converter Modal right inside Studio */}
+      {imageTo3dSlot && (
+        <ImageTo3DWorkspace
+          isModal
+          customModels={customModels}
+          targetSlotLabel={
+            imageTo3dSlot === 'partner' ? 'Model 2 · Right (Duet)' : 'Model 1 · Left'
+          }
+          onSaveModel={async (m) => {
+            await onSaveCustomModel?.(m);
+          }}
+          onUseModelInStudio={(charConfig) => {
+            if (imageTo3dSlot === 'partner') {
+              setDuet((prev) => ({
+                ...prev,
+                enabled: true,
+                partnerCharacterId: charConfig.id,
+                partnerReaction: charConfig.defaultReaction ?? prev.partnerReaction,
+              }));
+              setEditingSlot('partner');
+            } else {
+              setCustomGlbUrl(undefined);
+              onSelectCharacter(charConfig);
+              setEditingSlot('primary');
+            }
+            setImageTo3dSlot(null);
+          }}
+          onDeleteModel={onDeleteCustomModel}
+          onClose={() => setImageTo3dSlot(null)}
+        />
       )}
 
       {/* Automatic Post-Generation Feedback Modal */}

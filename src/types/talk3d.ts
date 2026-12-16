@@ -34,7 +34,8 @@ export type HumanArchetype =
   | 'shocked'
   | 'girl'
   | 'grandma'
-  | 'grandpa';
+  | 'grandpa'
+  | 'doom';
 
 export type CharacterArchetype = HumanArchetype | AnimalArchetype;
 
@@ -218,6 +219,64 @@ export type BackgroundStyleType =
   | 'sad'
   | 'transparent';
 
+export type ImageTo3DRigMode = 'photo-3d' | 'stylized-3d';
+
+export interface NormalizedBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface CustomRigTraits {
+  hairStyle: 'short' | 'long' | 'bun' | 'spiky' | 'bald';
+  hasGlasses: boolean;
+  hasMoustache: boolean;
+  hasBeard: boolean;
+  defaultReaction: ReactionType;
+  animalArchetype?: AnimalArchetype;
+}
+
+export interface CustomRigPalette {
+  skinColor: string;
+  hairColor: string;
+  outfitColor: string;
+  outfitAccent: string;
+  pantsColor: string;
+  eyeColor: string;
+  cheekColor: string;
+  shoeColor: string;
+}
+
+export interface CustomRigProportions {
+  headScale: number;
+  torsoWidth: number;
+  torsoHeight: number;
+  limbThickness: number;
+}
+
+export interface CustomRigModel {
+  id: string;
+  name: string;
+  createdAtMs: number;
+  mode: ImageTo3DRigMode;
+  species: 'human' | 'animal';
+  cutoutImageDataUrl: string;
+  originalImageDataUrl: string;
+  thumbnailDataUrl?: string;
+  bgRemovalEnabled: boolean;
+  bgTolerance: number;
+  subjectBox: NormalizedBox;
+  headBox: NormalizedBox;
+  mouthSplitY: number;
+  eyeY: number;
+  proportions: CustomRigProportions;
+  palette: CustomRigPalette;
+  traits: CustomRigTraits;
+  analysisSource: 'ai-vision' | 'local-canvas';
+  analysisSummary?: string;
+}
+
 export interface CharacterConfig {
   id: string;
   name: string;
@@ -241,6 +300,8 @@ export interface CharacterConfig {
   searchKeywords?: string[];
   /** Optional external GLB URL if using custom GLTF avatar override */
   glbUrl?: string;
+  /** Optional custom Image-to-3D auto-rigged model spec */
+  customRig?: CustomRigModel;
 }
 
 export interface BackgroundPreset {

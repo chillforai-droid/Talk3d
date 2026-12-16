@@ -9,9 +9,17 @@ import {
   MessageSquareHeart,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { APP_CONFIG, CHARACTERS, getCharacterById, SUBSCRIPTION_PLANS } from './config/appConfig';
+import {
+  APP_CONFIG,
+  CHARACTERS,
+  customRigToCharacterConfig,
+  getCharacterById,
+  setRegisteredCustomCharacters,
+  SUBSCRIPTION_PLANS,
+} from './config/appConfig';
 import type {
   CharacterConfig,
+  CustomRigModel,
   FeedbackEntry,
   FeedbackSubmitPayload,
   ProjectRecord,
@@ -36,18 +44,22 @@ import {
   updateUserRecents,
 } from './firebase';
 import {
+  deleteCustomRigModel,
   deleteProjectMedia,
+  loadCustomRigModels,
   loadLocalExportCount,
   loadLocalFavorites,
   loadLocalFeedback,
   loadLocalProjects,
   loadLocalRecents,
+  saveCustomRigModel,
   saveLocalExportCount,
   saveLocalFavorites,
   saveLocalFeedback,
   saveLocalProjects,
   saveLocalRecents,
 } from './services/localMediaStore';
+import { preloadCutoutImage } from './engine/imageTo3dAnalyzer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomeView } from './components/HomeView';
 import { StudioView } from './components/StudioView';
@@ -56,6 +68,7 @@ import { PlansView } from './components/PlansView';
 import { HowToUseView } from './components/HowToUseView';
 import { ContactView, SUPPORT_EMAIL } from './components/ContactView';
 import { FeedbackView } from './components/FeedbackView';
+import { ImageTo3DWorkspace } from './components/ImageTo3DWorkspace';
 import {
   AboutView,
   FaqView,
@@ -124,6 +137,22 @@ export default function App() {
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadLocalFavorites());
   const [recentIds, setRecentIds] = useState<string[]>(() => loadLocalRecents());
   const [exportCount, setExportCount] = useState<number>(() => loadLocalExportCount());
+  const [customModels, setCustomModels] = useState<CustomRigModel[]>([]);
+
+  // Load saved custom Image-to-3D rigged models from IndexedDB & keep registry synced
+  useEffect(() => {
+    let active = true;
+    void loadCustomRigModels().then(async (models) => {
+      if (!active || models.length === 0) return;
+      await Promise.all(models.map((m) => preloadCutoutImage(m.cutoutImageDataUrl).catch(() => {})));
+      if (!active) return;
+      setRegisteredCustomCharacters(models);
+      setCustomModels(models);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Load public community feedback from Firestore and merge with local feedback
   useEffect(() => {
@@ -331,6 +360,31 @@ export default function App() {
     }
   };
 
+  const handleSaveCustomModel = async (model: CustomRigModel) => {
+    await preloadCutoutImage(model.cutoutImageDataUrl).catch(() => {});
+    await saveCustomRigModel(model);
+    setCustomModels((prev) => {
+      const next = [model, ...prev.filter((m) => m.id !== model.id)].slice(0, 24);
+      setRegisteredCustomCharacters(next);
+      return next;
+    });
+    const nextChar = customRigToCharacterConfig(model);
+    setSelectedCharacter((prev) => (prev.id === model.id ? nextChar : prev));
+  };
+
+  const handleDeleteCustomModel = (modelId: string) => {
+    void deleteCustomRigModel(modelId);
+    setCustomModels((prev) => {
+      const next = prev.filter((m) => m.id !== modelId);
+      setRegisteredCustomCharacters(next);
+      return next;
+    });
+    if (selectedCharacter.id === modelId) {
+      setSelectedCharacter(CHARACTERS[0]);
+      setSelectedReaction(CHARACTERS[0].defaultReaction ?? CHARACTERS[0].emotion);
+    }
+  };
+
   const currentPlanId = userProfile?.plan ?? 'free';
   const activePlan =
     SUBSCRIPTION_PLANS.find((p) => p.id === currentPlanId) ?? SUBSCRIPTION_PLANS[0];
@@ -457,6 +511,7 @@ export default function App() {
               selectedReaction={selectedReaction}
               favoriteIds={favoriteIds}
               recentIds={recentIds}
+              customModels={customModels}
               onSelectCharacter={(c) => {
                 setSelectedCharacter(c);
                 setSelectedReaction(c.defaultReaction ?? c.emotion);
@@ -467,6 +522,19 @@ export default function App() {
               onUploadAudioForCharacter={handleUploadAudioForCharacter}
               onStartDuetWithPartner={handleStartDuetWithPartner}
               onToggleFavorite={handleToggleFavorite}
+              onOpenImageTo3d={() => navigateTo('image-to-3d')}
+              onDeleteCustomModel={handleDeleteCustomModel}
+            />
+          )}
+
+          {page === 'image-to-3d' && (
+            <ImageTo3DWorkspace
+              customModels={customModels}
+              onSaveModel={handleSaveCustomModel}
+              onUseModelInStudio={(char) => {
+                handleStartRecordingForCharacter(char);
+              }}
+              onDeleteModel={handleDeleteCustomModel}
             />
           )}
 
@@ -493,6 +561,9 @@ export default function App() {
               maxRecordingSec={activePlan.maxRecordingSec}
               onSubmitFeedback={handleSubmitFeedback}
               onOpenFeedbackPage={() => navigateTo('feedback')}
+              customModels={customModels}
+              onSaveCustomModel={handleSaveCustomModel}
+              onDeleteCustomModel={handleDeleteCustomModel}
             />
           )}
 
@@ -640,6 +711,7 @@ export default function App() {
                       { id: '3d-character-studio', label: '3D Character Studio' },
                       { id: 'talking-animal-characters', label: 'Talking Animal Characters' },
                       { id: 'ai-lip-sync', label: 'Real-Time 3D Lip Sync' },
+                      { id: 'image-to-3d', label: 'Image → 3D Auto-Rig' },
                     ] as const
                   ).map((link) => (
                     <li key={link.id}>

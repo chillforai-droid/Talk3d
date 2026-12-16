@@ -23,6 +23,7 @@ import type {
 import { getCharacterById } from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from '../engine/characterRig';
 import { loadCustomGlbCharacter } from '../engine/gltfCharacterAdapter';
+import { preloadCutoutImage } from '../engine/imageTo3dAnalyzer';
 import { drawBackgroundTo2DContext } from '../engine/stageBackground';
 import { createRestVisemes, sampleVisemeTimeline } from '../engine/lipSyncEngine';
 import { detectSoftwareWebGL, isWebGlAvailable, scheduleAfterDraw } from '../engine/webglDetect';
@@ -564,6 +565,10 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
           nextRig = buildTalkingCharacter(character, isSoftware);
         }
       } else {
+        if (character.customRig?.cutoutImageDataUrl) {
+          await preloadCutoutImage(character.customRig.cutoutImageDataUrl).catch(() => {});
+        }
+        if (cancelled) return;
         nextRig = buildTalkingCharacter(character, isSoftware);
       }
 
@@ -597,18 +602,29 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
 
     if (!duet?.enabled) return;
 
+    let cancelled = false;
     const isSoftware = detectSoftwareWebGL();
     const partnerChar = getCharacterById(duet.partnerCharacterId);
-    const partnerRig = buildTalkingCharacter(partnerChar, isSoftware);
-    partnerRig.root.position.set(0.68, 0, 0);
-    partnerRig.root.rotation.y = -0.24;
-    partnerRigRef.current = partnerRig;
-    scene.add(partnerRig.root);
+
+    const mountPartner = async () => {
+      if (partnerChar.customRig?.cutoutImageDataUrl) {
+        await preloadCutoutImage(partnerChar.customRig.cutoutImageDataUrl).catch(() => {});
+      }
+      if (cancelled) return;
+      const partnerRig = buildTalkingCharacter(partnerChar, isSoftware);
+      partnerRig.root.position.set(0.68, 0, 0);
+      partnerRig.root.rotation.y = -0.24;
+      partnerRigRef.current = partnerRig;
+      scene.add(partnerRig.root);
+    };
+
+    void mountPartner();
 
     return () => {
-      if (partnerRigRef.current === partnerRig) {
-        scene.remove(partnerRig.root);
-        partnerRig.dispose();
+      cancelled = true;
+      if (partnerRigRef.current) {
+        scene.remove(partnerRigRef.current.root);
+        partnerRigRef.current.dispose();
         partnerRigRef.current = null;
       }
     };

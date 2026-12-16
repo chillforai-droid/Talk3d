@@ -23,6 +23,7 @@ import type {
 import { getCharacterById } from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from './characterRig';
 import { loadCustomGlbCharacter } from './gltfCharacterAdapter';
+import { preloadCutoutImage } from './imageTo3dAnalyzer';
 import { drawBackgroundTo2DContext } from './stageBackground';
 import { createRestVisemes, sampleVisemeTimeline } from './lipSyncEngine';
 import { mixVoiceAndMusic } from './backgroundMusic';
@@ -210,6 +211,14 @@ async function createExportScene(
   rimLight.position.set(-2.8, 2.6, -2.5);
   scene.add(rimLight);
 
+  if (character.customRig?.cutoutImageDataUrl) {
+    await preloadCutoutImage(character.customRig.cutoutImageDataUrl).catch(() => {});
+  }
+  const partnerChar = duet?.enabled ? getCharacterById(duet.partnerCharacterId) : null;
+  if (partnerChar?.customRig?.cutoutImageDataUrl) {
+    await preloadCutoutImage(partnerChar.customRig.cutoutImageDataUrl).catch(() => {});
+  }
+
   let rig: TalkingRigHandle;
   try {
     if (customGlbUrl) {
@@ -229,8 +238,7 @@ async function createExportScene(
   scene.add(rig.root);
 
   let partnerRig: TalkingRigHandle | null = null;
-  if (duet?.enabled) {
-    const partnerChar = getCharacterById(duet.partnerCharacterId);
+  if (duet?.enabled && partnerChar) {
     partnerRig = buildTalkingCharacter(partnerChar, isSoftwareGl || useLowMemoryGl);
     rig.root.position.set(-0.68, 0, 0);
     rig.root.rotation.y = 0.24;

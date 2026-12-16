@@ -13,6 +13,10 @@ export function getCachedCharacterSnapshot(characterId: string): string | null {
   return snapshotCache.get(characterId) ?? null;
 }
 
+export function invalidateCharacterSnapshot(characterId: string): void {
+  snapshotCache.delete(characterId);
+}
+
 function ensureRenderer(): { renderer: THREE.WebGLRenderer; env: THREE.Texture } | null {
   if (!isWebGlAvailable()) return null;
   if (!sharedRenderer) {
@@ -151,7 +155,7 @@ export function renderCharacter3DSnapshot(config: CharacterConfig): string | nul
     0.05
   );
 
-  // Three-quarter angle so beaks, horns, ears, elephant trunk, lion mane, hair bun & moustache read clearly
+  // Three-quarter angle so beaks, horns, ears, elephant trunk, lion mane, hair bun, iron mask & medallions read clearly
   rig.root.rotation.y =
     archetype === 'rooster' || archetype === 'parrot' || archetype === 'elephant'
       ? -0.28
@@ -159,9 +163,11 @@ export function renderCharacter3DSnapshot(config: CharacterConfig): string | nul
         ? -0.18
         : archetype === 'grandma'
           ? -0.22
-          : archetype === 'angry' || archetype === 'grandpa' || archetype === 'goat' || archetype === 'cow'
-            ? 0.2
-            : 0.14;
+          : archetype === 'doom'
+            ? 0.08
+            : archetype === 'angry' || archetype === 'grandpa' || archetype === 'goat' || archetype === 'cow'
+              ? 0.2
+              : 0.14;
 
   const camera = new THREE.PerspectiveCamera(32, 400 / 440, 0.1, 30);
   camera.position.set(0, 1.46, isAnimal ? 3.55 : 3.38);

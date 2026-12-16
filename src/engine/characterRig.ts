@@ -9,6 +9,8 @@ import type {
 } from '../types/talk3d';
 import { isAnimalArchetype } from '../config/appConfig';
 import { buildAnimalCharacter } from './animalRig';
+import { buildImageTo3dRig } from './imageTo3dRig';
+import { buildIronDoomCharacter } from './ironDoomRig';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
 import {
@@ -535,9 +537,15 @@ export function buildTalkingCharacter(
   config: CharacterConfig,
   isSoftwareGl: boolean
 ): TalkingRigHandle {
+  if (config.customRig) {
+    return buildImageTo3dRig(config, isSoftwareGl);
+  }
   const archetype: CharacterArchetype = config.archetype ?? config.emotion;
   if (isAnimalArchetype(archetype)) {
     return buildAnimalCharacter(config, isSoftwareGl);
+  }
+  if (archetype === 'doom') {
+    return buildIronDoomCharacter(config, isSoftwareGl);
   }
   const isElder = archetype === 'grandma' || archetype === 'grandpa';
   const isFemale = archetype === 'girl' || archetype === 'grandma' || archetype === 'love';
