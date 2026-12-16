@@ -1,4 +1,4 @@
-import type { ProjectRecord } from '../types/talk3d';
+import type { FeedbackEntry, ProjectRecord } from '../types/talk3d';
 
 const DB_NAME = 'talk3d_media_store_v1';
 const DB_VERSION = 1;
@@ -8,6 +8,7 @@ const LS_PROJECTS_KEY = 'talk3d_projects_v1';
 const LS_FAVORITES_KEY = 'talk3d_favorites_v1';
 const LS_RECENTS_KEY = 'talk3d_recents_v1';
 const LS_EXPORT_COUNT_KEY = 'talk3d_export_count_v1';
+const LS_FEEDBACK_KEY = 'talk3d_feedback_v1';
 
 interface MediaEntry {
   key: string;
@@ -168,3 +169,23 @@ export function saveLocalExportCount(count: number): void {
     // Ignore
   }
 }
+
+export function loadLocalFeedback(): FeedbackEntry[] {
+  try {
+    const raw = localStorage.getItem(LS_FEEDBACK_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalFeedback(entries: FeedbackEntry[]): void {
+  try {
+    localStorage.setItem(LS_FEEDBACK_KEY, JSON.stringify(entries.slice(0, 50)));
+  } catch {
+    // Quota guard
+  }
+}
+

@@ -67,7 +67,9 @@ import type {
   DuetConfig,
   DuetDialogueTurn,
   DuetSpeakerMode,
+  ExportFeedbackContext,
   ExportQuality,
+  FeedbackSubmitPayload,
   MemeSfxType,
   MusicMood,
   OverlayMode,
@@ -87,6 +89,7 @@ import type {
   VoiceEffectType,
 } from '../types/talk3d';
 import { TalkingStage3D } from './TalkingStage3D';
+import { PostExportFeedbackModal } from './FeedbackView';
 import { VoiceRecorderSession } from '../engine/voiceRecorder';
 import {
   analyzeAudioBufferToVisemeTimeline,
@@ -128,7 +131,10 @@ interface StudioViewProps {
   onVideoExported: (project: ProjectRecord) => void;
   onVideoDownloaded: (projectId: string) => void;
   userUid: string | null;
+  userDisplayName?: string;
   maxRecordingSec: number;
+  onSubmitFeedback: (payload: FeedbackSubmitPayload) => Promise<void> | void;
+  onOpenFeedbackPage: () => void;
 }
 
 function formatTimer(sec: number): string {
@@ -153,12 +159,18 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onVideoExported,
   onVideoDownloaded,
   userUid,
+  userDisplayName = '',
   maxRecordingSec,
+  onSubmitFeedback,
+  onOpenFeedbackPage,
 }) => {
   const [studioSpeciesFilter, setStudioSpeciesFilter] = useState<'all' | 'animal' | 'human'>('all');
   const [modelPickerSlot, setModelPickerSlot] = useState<'primary' | 'partner' | null>(null);
   const [pickerSearch, setPickerSearch] = useState('');
   const [pickerSpecies, setPickerSpecies] = useState<'all' | 'animal' | 'human'>('all');
+  const [showPostExportFeedback, setShowPostExportFeedback] = useState(false);
+  const [exportFeedbackContext, setExportFeedbackContext] =
+    useState<ExportFeedbackContext | null>(null);
   // Recording state
   const recorderRef = useRef<VoiceRecorderSession | null>(null);
   const [recState, setRecState] = useState<'idle' | 'recording' | 'paused' | 'ready'>('idle');
@@ -1314,10 +1326,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
       }
 
       const fullTranscript = subtitles.map((s) => s.text).join(' ').trim();
+      const resolvedTitle = projectTitle.trim() || `${character.name} Reaction`;
       onVideoExported({
         id: projectId,
         ownerId: userUid || 'guest',
-        title: projectTitle.trim() || `${character.name} Reaction`,
+        title: resolvedTitle,
         characterId: character.id,
         emotion: getBaseEmotionForReaction(reaction),
         durationSec: Number(result.durationSec.toFixed(2)),
@@ -1332,6 +1345,21 @@ export const StudioView: React.FC<StudioViewProps> = ({
         hasLocalAudio: true,
         hasLocalVideo: true,
       });
+
+      // Automatically prompt user for feedback after every successful video generation
+      const partnerForFeedback = duet.enabled ? getCharacterById(duet.partnerCharacterId) : null;
+      setExportFeedbackContext({
+        projectId,
+        projectTitle: resolvedTitle,
+        characterName: partnerForFeedback
+          ? `${character.name} + ${partnerForFeedback.name}`
+          : character.name,
+        aspectRatio,
+        format: result.extension,
+        durationSec: Number(result.durationSec.toFixed(2)),
+        isDuet: duet.enabled,
+      });
+      setShowPostExportFeedback(true);
     } catch (err) {
       if (err instanceof VideoExportCancelledError || abortController.signal.aborted) {
         setExportStage('');
@@ -3972,6 +4000,16 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Automatic Post-Generation Feedback Modal */}
+      <PostExportFeedbackModal
+        open={showPostExportFeedback}
+        context={exportFeedbackContext}
+        defaultAuthorName={userDisplayName}
+        onClose={() => setShowPostExportFeedback(false)}
+        onSubmitFeedback={onSubmitFeedback}
+        onOpenFeedbackPage={onOpenFeedbackPage}
+      />
     </div>
   );
 };

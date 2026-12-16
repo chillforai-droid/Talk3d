@@ -1,14 +1,32 @@
 import React, { useEffect, useState } from 'react';
-import { Home, Mic, LayoutDashboard, CreditCard, LogIn, User as UserIcon } from 'lucide-react';
+import {
+  Home,
+  Mic,
+  BookOpen,
+  Mail,
+  LogIn,
+  User as UserIcon,
+  MessageSquareHeart,
+} from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { APP_CONFIG, CHARACTERS, getCharacterById, SUBSCRIPTION_PLANS } from './config/appConfig';
-import type { CharacterConfig, ProjectRecord, ReactionType, UserProfileData } from './types/talk3d';
+import type {
+  CharacterConfig,
+  FeedbackEntry,
+  FeedbackSubmitPayload,
+  ProjectRecord,
+  ReactionType,
+  UserProfileData,
+} from './types/talk3d';
 import {
   deleteUserProject,
   ensureUserProfile,
   firebaseInitError,
   incrementUserExports,
+  listPublicFeedback,
   listUserProjects,
+  savePublicFeedback,
+  saveUserFeedback,
   saveUserProject,
   signInWithGoogle,
   signOutUser,
@@ -21,10 +39,12 @@ import {
   deleteProjectMedia,
   loadLocalExportCount,
   loadLocalFavorites,
+  loadLocalFeedback,
   loadLocalProjects,
   loadLocalRecents,
   saveLocalExportCount,
   saveLocalFavorites,
+  saveLocalFeedback,
   saveLocalProjects,
   saveLocalRecents,
 } from './services/localMediaStore';
@@ -33,11 +53,35 @@ import { HomeView } from './components/HomeView';
 import { StudioView } from './components/StudioView';
 import { DashboardView } from './components/DashboardView';
 import { PlansView } from './components/PlansView';
+import { HowToUseView } from './components/HowToUseView';
+import { ContactView, SUPPORT_EMAIL } from './components/ContactView';
+import { FeedbackView } from './components/FeedbackView';
+import {
+  AboutView,
+  FaqView,
+  PrivacyPolicyView,
+  TermsOfServiceView,
+} from './components/InfoPagesView';
 
-type AppPage = 'home' | 'studio' | 'dashboard' | 'plans';
+type AppPage =
+  | 'home'
+  | 'studio'
+  | 'guide'
+  | 'feedback'
+  | 'dashboard'
+  | 'plans'
+  | 'contact'
+  | 'about'
+  | 'faq'
+  | 'privacy'
+  | 'terms';
 
 export default function App() {
   const [page, setPage] = useState<AppPage>('home');
+  const navigateTo = (nextPage: AppPage) => {
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterConfig>(CHARACTERS[0]); // Raja Rooster default highlight
   const [selectedReaction, setSelectedReaction] = useState<ReactionType>(
     CHARACTERS[0].defaultReaction ?? CHARACTERS[0].emotion
@@ -53,9 +97,29 @@ export default function App() {
 
   // Local + Cloud synchronized workspace state
   const [projects, setProjects] = useState<ProjectRecord[]>(() => loadLocalProjects());
+  const [feedbackList, setFeedbackList] = useState<FeedbackEntry[]>(() => loadLocalFeedback());
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadLocalFavorites());
   const [recentIds, setRecentIds] = useState<string[]>(() => loadLocalRecents());
   const [exportCount, setExportCount] = useState<number>(() => loadLocalExportCount());
+
+  // Load public community feedback from Firestore and merge with local feedback
+  useEffect(() => {
+    let active = true;
+    void listPublicFeedback().then((cloudFeedback) => {
+      if (!active || cloudFeedback.length === 0) return;
+      setFeedbackList((prev) => {
+        const byId = new Map<string, FeedbackEntry>();
+        for (const f of prev) byId.set(f.id, f);
+        for (const f of cloudFeedback) byId.set(f.id, f);
+        return Array.from(byId.values())
+          .sort((a, b) => b.createdAtMs - a.createdAtMs)
+          .slice(0, 50);
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Subscribe to Firebase Auth & sync Firestore profile/projects when signed in
   useEffect(() => {
@@ -217,6 +281,37 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleSubmitFeedback = async (payload: FeedbackSubmitPayload) => {
+    const entry: FeedbackEntry = {
+      id: `fb-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      ownerId: authUser?.uid || 'guest',
+      rating: Math.max(1, Math.min(5, Math.round(payload.rating))),
+      category: payload.category,
+      authorName:
+        payload.authorName.trim() ||
+        userProfile?.displayName ||
+        authUser?.displayName ||
+        'Creator',
+      message: payload.message.trim().slice(0, 1000),
+      quickTags: payload.quickTags.slice(0, 6),
+      source: payload.source,
+      projectTitle: (payload.projectTitle || '').slice(0, 120),
+      characterName: (payload.characterName || '').slice(0, 80),
+      createdAtMs: Date.now(),
+    };
+
+    setFeedbackList((prev) => {
+      const next = [entry, ...prev.filter((item) => item.id !== entry.id)].slice(0, 50);
+      saveLocalFeedback(next);
+      return next;
+    });
+
+    if (authUser) {
+      void saveUserFeedback(authUser.uid, entry).catch(() => {});
+      void savePublicFeedback(authUser.uid, entry).catch(() => {});
+    }
+  };
+
   const currentPlanId = userProfile?.plan ?? 'free';
   const activePlan =
     SUBSCRIPTION_PLANS.find((p) => p.id === currentPlanId) ?? SUBSCRIPTION_PLANS[0];
@@ -230,7 +325,7 @@ export default function App() {
             {/* Zone 1: Brand Wordmark (single line) */}
             <button
               type="button"
-              onClick={() => setPage('home')}
+              onClick={() => navigateTo('home')}
               className="flex items-center gap-2 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               <svg
@@ -256,7 +351,7 @@ export default function App() {
               </span>
             </button>
 
-            {/* Zone 2: Clean Single-Line Nav Links */}
+            {/* Zone 2: Clean Single-Line Nav Links (5 concise links) */}
             <nav
               aria-label="Primary navigation"
               className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600"
@@ -265,14 +360,15 @@ export default function App() {
                 [
                   { id: 'home', label: 'Characters' },
                   { id: 'studio', label: 'Studio' },
-                  { id: 'dashboard', label: 'Dashboard' },
-                  { id: 'plans', label: 'Plans' },
+                  { id: 'guide', label: 'How to Use' },
+                  { id: 'feedback', label: 'Feedback' },
+                  { id: 'contact', label: 'Contact' },
                 ] as const
               ).map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setPage(item.id)}
+                  onClick={() => navigateTo(item.id)}
                   className={`py-1 transition-colors whitespace-nowrap shrink-0 ${
                     page === item.id
                       ? 'font-semibold text-slate-900 underline decoration-[#FF4D3D] decoration-2 underline-offset-8'
@@ -289,7 +385,7 @@ export default function App() {
               {authUser ? (
                 <button
                   type="button"
-                  onClick={() => setPage('dashboard')}
+                  onClick={() => navigateTo('dashboard')}
                   className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0"
                 >
                   <UserIcon className="h-3.5 w-3.5 text-[#FF4D3D]" />
@@ -366,7 +462,10 @@ export default function App() {
               onVideoExported={handleVideoExported}
               onVideoDownloaded={handleVideoDownloaded}
               userUid={authUser?.uid ?? null}
+              userDisplayName={userProfile?.displayName || authUser?.displayName || ''}
               maxRecordingSec={activePlan.maxRecordingSec}
+              onSubmitFeedback={handleSubmitFeedback}
+              onOpenFeedbackPage={() => navigateTo('feedback')}
             />
           )}
 
@@ -396,18 +495,139 @@ export default function App() {
             <PlansView
               currentPlan={currentPlanId}
               exportCount={exportCount}
-              onStartCreating={() => setPage('studio')}
+              onStartCreating={() => navigateTo('studio')}
             />
+          )}
+
+          {page === 'guide' && (
+            <HowToUseView
+              onOpenStudio={() => navigateTo('studio')}
+              onBrowseCharacters={() => navigateTo('home')}
+              onOpenFaq={() => navigateTo('faq')}
+              onOpenContact={() => navigateTo('contact')}
+            />
+          )}
+
+          {page === 'feedback' && (
+            <FeedbackView
+              feedbackList={feedbackList}
+              defaultAuthorName={userProfile?.displayName || authUser?.displayName || ''}
+              isSignedIn={Boolean(authUser)}
+              onSubmitFeedback={handleSubmitFeedback}
+              onOpenStudio={() => navigateTo('studio')}
+              onOpenContact={() => navigateTo('contact')}
+            />
+          )}
+
+          {page === 'contact' && (
+            <ContactView
+              onOpenGuide={() => navigateTo('guide')}
+              onOpenFaq={() => navigateTo('faq')}
+            />
+          )}
+
+          {page === 'about' && (
+            <AboutView
+              onOpenStudio={() => navigateTo('studio')}
+              onOpenContact={() => navigateTo('contact')}
+            />
+          )}
+
+          {page === 'faq' && (
+            <FaqView
+              onOpenContact={() => navigateTo('contact')}
+              onOpenGuide={() => navigateTo('guide')}
+            />
+          )}
+
+          {page === 'privacy' && (
+            <PrivacyPolicyView onOpenContact={() => navigateTo('contact')} />
+          )}
+
+          {page === 'terms' && (
+            <TermsOfServiceView onOpenContact={() => navigateTo('contact')} />
           )}
         </main>
 
-        {/* Quiet Desktop Footer */}
-        <footer className="hidden border-t border-slate-200 bg-white py-6 md:block">
-          <div className="mx-auto flex max-w-7xl items-center justify-between px-6 text-xs text-slate-500 lg:px-8">
-            <span>
-              {APP_CONFIG.APP_NAME} · {APP_CONFIG.APP_TAGLINE}
-            </span>
-            <span>Real-time WebGL 3D Lip Sync &amp; Video Creator</span>
+        {/* Clean Responsive Footer (Accessible on both Mobile & Desktop) */}
+        <footer className="border-t border-slate-200 bg-white pt-8 pb-24 md:py-8">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="sm:col-span-2 lg:col-span-2">
+                <p className="font-display text-base font-extrabold text-slate-900">
+                  {APP_CONFIG.APP_NAME}
+                </p>
+                <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-600">
+                  {APP_CONFIG.APP_TAGLINE}. Create 3D talking avatar &amp; 2-model duet videos with
+                  synchronized lip movement directly in your browser.
+                </p>
+                <p className="mt-2.5 text-xs text-slate-600">
+                  Support Gmail:{' '}
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL}`}
+                    className="font-semibold text-[#FF4D3D] hover:underline"
+                  >
+                    {SUPPORT_EMAIL}
+                  </a>
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold text-slate-900">Studio &amp; Guide</p>
+                <ul className="mt-2.5 space-y-2 text-xs text-slate-600">
+                  {(
+                    [
+                      { id: 'home', label: '3D Characters (20)' },
+                      { id: 'studio', label: 'Voice & Duet Studio' },
+                      { id: 'guide', label: 'How to Use · पूरा गाइड' },
+                      { id: 'plans', label: 'Creator Plans' },
+                      { id: 'dashboard', label: 'My Dashboard' },
+                    ] as const
+                  ).map((link) => (
+                    <li key={link.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigateTo(link.id)}
+                        className="hover:text-slate-900 hover:underline"
+                      >
+                        {link.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold text-slate-900">Help &amp; Legal</p>
+                <ul className="mt-2.5 space-y-2 text-xs text-slate-600">
+                  {(
+                    [
+                      { id: 'feedback', label: 'Feedback · फीडबैक दें' },
+                      { id: 'contact', label: 'Contact Us · संपर्क करें' },
+                      { id: 'faq', label: 'FAQ · सवाल-जवाब' },
+                      { id: 'about', label: 'About TALK3D' },
+                      { id: 'privacy', label: 'Privacy Policy' },
+                      { id: 'terms', label: 'Terms of Service' },
+                    ] as const
+                  ).map((link) => (
+                    <li key={link.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigateTo(link.id)}
+                        className="hover:text-slate-900 hover:underline"
+                      >
+                        {link.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col items-start justify-between gap-2 border-t border-slate-100 pt-4 text-[11px] text-slate-500 sm:flex-row sm:items-center">
+              <span>© {new Date().getFullYear()} {APP_CONFIG.APP_NAME}. All rights reserved.</span>
+              <span>Contact: {SUPPORT_EMAIL}</span>
+            </div>
           </div>
         </footer>
 
@@ -416,13 +636,14 @@ export default function App() {
           aria-label="Mobile navigation"
           className="fixed right-0 bottom-0 left-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-sm pb-safe md:hidden"
         >
-          <div className="grid h-14 grid-cols-4 items-center">
+          <div className="grid h-14 grid-cols-5 items-center">
             {(
               [
-                { id: 'home', label: 'Characters', icon: Home },
+                { id: 'home', label: 'Models', icon: Home },
                 { id: 'studio', label: 'Studio', icon: Mic },
-                { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-                { id: 'plans', label: 'Plans', icon: CreditCard },
+                { id: 'guide', label: 'Guide', icon: BookOpen },
+                { id: 'feedback', label: 'Feedback', icon: MessageSquareHeart },
+                { id: 'contact', label: 'Contact', icon: Mail },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
@@ -431,13 +652,13 @@ export default function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setPage(item.id)}
-                  className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  onClick={() => navigateTo(item.id)}
+                  className={`flex h-full min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold transition-colors ${
                     active ? 'text-[#FF4D3D]' : 'text-slate-500'
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
-                  <span>{item.label}</span>
+                  <Icon className="h-5 w-5 shrink-0" />
+                  <span className="truncate">{item.label}</span>
                 </button>
               );
             })}

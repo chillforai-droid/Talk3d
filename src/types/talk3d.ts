@@ -321,3 +321,49 @@ export interface VisemeFrame {
   isSpeech: boolean;
   onsetStrength: number;
 }
+
+export type FeedbackCategory =
+  | 'video-quality'
+  | 'lip-sync'
+  | 'duet-mode'
+  | 'new-model'
+  | 'bug'
+  | 'praise';
+
+export type FeedbackSource = 'page' | 'post-export';
+
+export interface FeedbackEntry {
+  id: string;
+  ownerId: string;
+  rating: number;
+  category: FeedbackCategory;
+  authorName: string;
+  message: string;
+  quickTags: string[];
+  source: FeedbackSource;
+  projectTitle: string;
+  characterName: string;
+  createdAtMs: number;
+}
+
+export interface FeedbackSubmitPayload {
+  rating: number;
+  category: FeedbackCategory;
+  authorName: string;
+  message: string;
+  quickTags: string[];
+  source: FeedbackSource;
+  projectTitle?: string;
+  characterName?: string;
+}
+
+export interface ExportFeedbackContext {
+  projectId: string;
+  projectTitle: string;
+  characterName: string;
+  aspectRatio: AspectRatio;
+  format: 'mp4' | 'webm' | 'audio';
+  durationSec: number;
+  isDuet: boolean;
+}
+

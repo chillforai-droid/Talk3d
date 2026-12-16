@@ -133,6 +133,113 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "UserFeedback": {
+      "title": "UserFeedback",
+      "description": "Owner-scoped user feedback submitted from the Feedback page or after a successful video generation.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["video-quality", "lip-sync", "duet-mode", "new-model", "bug", "praise"]
+        },
+        "authorName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "quickTags": {
+          "type": "array",
+          "description": "Bounded list of quick feedback tags (max 6)."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["page", "post-export"]
+        },
+        "projectTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "characterName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "rating",
+        "category",
+        "authorName",
+        "message",
+        "quickTags",
+        "source",
+        "projectTitle",
+        "characterName",
+        "createdAt"
+      ]
+    },
+    "PublicFeedback": {
+      "title": "PublicFeedback",
+      "description": "Publicly visible non-PII user feedback displayed on the Feedback page.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["video-quality", "lip-sync", "duet-mode", "new-model", "bug", "praise"]
+        },
+        "authorName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "quickTags": {
+          "type": "array",
+          "description": "Bounded list of quick feedback tags (max 6)."
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "rating",
+        "category",
+        "authorName",
+        "message",
+        "quickTags",
+        "isPublic",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -143,6 +250,14 @@
     "/users/{userId}/projects/{projectId}": {
       "schema": { "$ref": "#/entities/UserProject" },
       "description": "Owner-only saved recordings, exported videos, and download history."
+    },
+    "/users/{userId}/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/UserFeedback" },
+      "description": "Owner-only feedback submitted via the Feedback page or automatically after video generation."
+    },
+    "/publicFeedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/PublicFeedback" },
+      "description": "Publicly readable non-PII user feedback shown on the Feedback page."
     }
   }
 }

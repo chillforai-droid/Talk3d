@@ -28,7 +28,7 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
-import type { ProjectRecord, UserProfileData } from './types/talk3d';
+import type { FeedbackEntry, ProjectRecord, UserProfileData } from './types/talk3d';
 
 let app: FirebaseApp | null = null;
 let dbInstance: Firestore | null = null;
@@ -380,3 +380,140 @@ export async function deleteUserProject(uid: string, projectId: string): Promise
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+export async function listUserFeedback(uid: string): Promise<FeedbackEntry[]> {
+  if (!db) return [];
+  const path = `users/${uid}/feedback`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'feedback'),
+      where('ownerId', '==', uid),
+      orderBy('createdAt', 'desc'),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      const createdTs = data.createdAt as Timestamp | undefined;
+      return {
+        id: d.id,
+        ownerId: String(data.ownerId || uid),
+        rating: Math.max(1, Math.min(5, Number(data.rating || 5))),
+        category: data.category || 'praise',
+        authorName: String(data.authorName || ''),
+        message: String(data.message || ''),
+        quickTags: Array.isArray(data.quickTags)
+          ? data.quickTags.map(String).slice(0, 6)
+          : [],
+        source: data.source === 'post-export' ? 'post-export' : 'page',
+        projectTitle: String(data.projectTitle || ''),
+        characterName: String(data.characterName || ''),
+        createdAtMs: createdTs?.toMillis ? createdTs.toMillis() : Date.now(),
+      } as FeedbackEntry;
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveUserFeedback(uid: string, entry: FeedbackEntry): Promise<void> {
+  if (!db) return;
+  const safeFeedbackId = sanitizeId(entry.id);
+  const path = `users/${uid}/feedback/${safeFeedbackId}`;
+  const ref = doc(db, 'users', uid, 'feedback', safeFeedbackId);
+  try {
+    const safeTags = (entry.quickTags || [])
+      .map((t) => clampString(t, 64))
+      .filter(Boolean)
+      .slice(0, 6);
+    await setDoc(ref, {
+      ownerId: uid,
+      rating: Math.max(1, Math.min(5, Math.round(Number(entry.rating) || 5))),
+      category: entry.category,
+      authorName: clampString(entry.authorName, 80),
+      message: clampString(entry.message, 1000),
+      quickTags: safeTags,
+      source: entry.source === 'post-export' ? 'post-export' : 'page',
+      projectTitle: clampString(entry.projectTitle, 120),
+      characterName: clampString(entry.characterName, 80),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteUserFeedback(uid: string, feedbackId: string): Promise<void> {
+  if (!db) return;
+  const safeFeedbackId = sanitizeId(feedbackId);
+  const path = `users/${uid}/feedback/${safeFeedbackId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'feedback', safeFeedbackId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function listPublicFeedback(): Promise<FeedbackEntry[]> {
+  if (!db) return [];
+  const path = 'publicFeedback';
+  try {
+    const q = query(
+      collection(db, 'publicFeedback'),
+      where('isPublic', '==', true),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        const createdTs = data.createdAt as Timestamp | undefined;
+        return {
+          id: d.id,
+          ownerId: String(data.ownerId || ''),
+          rating: Math.max(1, Math.min(5, Number(data.rating || 5))),
+          category: data.category || 'praise',
+          authorName: String(data.authorName || 'Creator'),
+          message: String(data.message || ''),
+          quickTags: Array.isArray(data.quickTags)
+            ? data.quickTags.map(String).slice(0, 6)
+            : [],
+          source: 'page',
+          projectTitle: '',
+          characterName: '',
+          createdAtMs: createdTs?.toMillis ? createdTs.toMillis() : Date.now(),
+        } as FeedbackEntry;
+      })
+      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+  } catch (error) {
+    console.warn('[firebase] Could not load public feedback:', error);
+    return [];
+  }
+}
+
+export async function savePublicFeedback(uid: string, entry: FeedbackEntry): Promise<void> {
+  if (!db) return;
+  const safeFeedbackId = sanitizeId(entry.id);
+  const path = `publicFeedback/${safeFeedbackId}`;
+  const ref = doc(db, 'publicFeedback', safeFeedbackId);
+  try {
+    const safeTags = (entry.quickTags || [])
+      .map((t) => clampString(t, 64))
+      .filter(Boolean)
+      .slice(0, 6);
+    await setDoc(ref, {
+      ownerId: uid,
+      rating: Math.max(1, Math.min(5, Math.round(Number(entry.rating) || 5))),
+      category: entry.category,
+      authorName: clampString(entry.authorName, 80) || 'Creator',
+      message: clampString(entry.message, 1000),
+      quickTags: safeTags,
+      isPublic: true,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+

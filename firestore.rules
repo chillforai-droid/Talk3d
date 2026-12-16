@@ -86,6 +86,48 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // Pillar 2: Validation Blueprint for UserFeedback
+    function isValidUserFeedback(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'rating', 'category', 'authorName', 'message',
+          'quickTags', 'source', 'projectTitle', 'characterName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'rating', 'category', 'authorName', 'message',
+          'quickTags', 'source', 'projectTitle', 'characterName', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.category is string && data.category in ['video-quality', 'lip-sync', 'duet-mode', 'new-model', 'bug', 'praise']
+        && data.authorName is string && data.authorName.size() <= 80
+        && data.message is string && data.message.size() <= 1000
+        && isValidStringList(data.quickTags, 6)
+        && data.source is string && data.source in ['page', 'post-export']
+        && data.projectTitle is string && data.projectTitle.size() <= 120
+        && data.characterName is string && data.characterName.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    // Pillar 2: Validation Blueprint for PublicFeedback (Zero PII)
+    function isValidPublicFeedback(data) {
+      return data.keys().hasAll([
+          'ownerId', 'rating', 'category', 'authorName', 'message',
+          'quickTags', 'isPublic', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'rating', 'category', 'authorName', 'message',
+          'quickTags', 'isPublic', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.category is string && data.category in ['video-quality', 'lip-sync', 'duet-mode', 'new-model', 'bug', 'praise']
+        && data.authorName is string && data.authorName.size() <= 80
+        && data.message is string && data.message.size() <= 1000
+        && isValidStringList(data.quickTags, 6)
+        && data.isPublic is bool && data.isPublic == true
+        && data.createdAt is timestamp;
+    }
+
     // Collection: /users/{userId} (PII strictly isolated to owner)
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -158,6 +200,49 @@ service cloud.firestore {
           && isOwner(userId)
           && existing().ownerId == request.auth.uid;
       }
+
+      // Subcollection: /users/{userId}/feedback/{feedbackId}
+      match /feedback/{feedbackId} {
+        allow get: if isValidId(userId)
+          && isValidId(feedbackId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(feedbackId)
+          && isOwner(userId)
+          && isValidUserFeedback(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId)
+          && isValidId(feedbackId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+
+    // Collection: /publicFeedback/{feedbackId} (Publicly visible non-PII user feedback)
+    match /publicFeedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && resource.data.isPublic == true;
+      allow list: if resource.data.isPublic == true;
+
+      allow create: if isValidId(feedbackId)
+        && isVerified()
+        && isValidPublicFeedback(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(feedbackId)
+        && isVerified()
+        && existing().ownerId == request.auth.uid;
     }
   }
 }
