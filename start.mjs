@@ -110,7 +110,7 @@ function resolveSiteOrigin(req) {
     return `${protocol}://${safeHost}`;
   }
   const envUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
-  return envUrl || 'https://talk3d.app';
+  return envUrl || 'https://www.talk3d.online';
 }
 
 const SITEMAP_PATHS = [

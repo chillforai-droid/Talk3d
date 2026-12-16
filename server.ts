@@ -111,7 +111,7 @@ function resolveSiteOrigin(req: Request): string {
     return `${protocol}://${safeHost}`;
   }
   const envUrl = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
-  return envUrl || 'https://talk3d.app';
+  return envUrl || 'https://www.talk3d.online';
 }
 
 const SITEMAP_PATHS: Array<{ path: string; changefreq: string; priority: string }> = [
