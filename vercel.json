@@ -26,6 +26,10 @@
     {
       "source": "/robots.txt",
       "destination": "/api/index.mjs"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
     }
   ]
 }
