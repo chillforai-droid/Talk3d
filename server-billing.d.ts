@@ -25,7 +25,14 @@ export function verifyRazorpayWebhookSignature(params: {
   signature: string;
   webhookSecret: string;
 }): boolean;
-export function createBillingEngine(options?: Record<string, unknown>): Record<string, unknown>;
+export function createBillingEngine(options?: {
+  dataDir?: string;
+  env?: Record<string, string | undefined>;
+  now?: () => number;
+  verifyIdToken?: (token: string) => Promise<{ uid: string; email?: string; email_verified?: boolean }>;
+  razorpayClient?: Record<string, unknown>;
+  redisCmd?: (args: string[]) => Promise<unknown>;
+}): Record<string, unknown>;
 export function registerBillingRoutes(
   app: Express,
   billing: Record<string, unknown>,

@@ -207,9 +207,35 @@ export class BillingError extends Error {
 
 export function createBillingEngine(options = {}) {
   const env = options.env || process.env;
+  const redisUrl = (
+    env.UPSTASH_REDIS_REST_URL ||
+    env.KV_REST_API_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const redisToken = (
+    env.UPSTASH_REDIS_REST_TOKEN ||
+    env.KV_REST_API_TOKEN ||
+    ''
+  ).trim();
+  const customRedisCmd = typeof options.redisCmd === 'function' ? options.redisCmd : null;
+  const hasRedis = Boolean(customRedisCmd || (redisUrl && redisToken));
+  const isVercel = Boolean((env.VERCEL || '').trim() || (env.VERCEL_ENV || '').trim());
+  const redisPrefix =
+    (env.TALK3D_REDIS_PREFIX || 'talk3d:billing:v1').trim() || 'talk3d:billing:v1';
+  const storageMode = hasRedis
+    ? 'upstash-redis'
+    : isVercel
+      ? 'ephemeral-tmp'
+      : 'local-file';
+  const storagePersistent = hasRedis || !isVercel;
+
   const dataDir =
     options.dataDir ||
-    path.resolve(process.cwd(), env.TALK3D_DATA_DIR || 'data');
+    (isVercel && !env.TALK3D_DATA_DIR
+      ? path.join('/tmp', 'talk3d-data')
+      : path.resolve(process.cwd(), env.TALK3D_DATA_DIR || 'data'));
   const ledgerPath = path.join(dataDir, 'billing-ledger.json');
   const nowFn = typeof options.now === 'function' ? options.now : () => Date.now();
   const verifyIdTokenFn =
@@ -226,16 +252,48 @@ export function createBillingEngine(options = {}) {
       return auth.verifyIdToken(token);
     });
 
-  function ensureLedgerLoaded() {
-    if (!fs.existsSync(dataDir)) {
-      fs.mkdirSync(dataDir, { recursive: true });
+  async function execRedis(commandArgs) {
+    if (customRedisCmd) {
+      return customRedisCmd(commandArgs);
     }
-    if (!fs.existsSync(ledgerPath)) {
-      return createEmptyLedger();
-    }
+    let res;
     try {
-      const raw = fs.readFileSync(ledgerPath, 'utf8');
-      const parsed = JSON.parse(raw);
+      res = await fetch(redisUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${redisToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(commandArgs),
+      });
+    } catch (err) {
+      throw new BillingError(
+        503,
+        'REDIS_UNAVAILABLE',
+        'Could not reach Upstash Redis billing storage.',
+        { detail: err instanceof Error ? err.message : String(err) }
+      );
+    }
+    let parsed = null;
+    try {
+      parsed = await res.json();
+    } catch {
+      // Non-JSON response
+    }
+    if (!res.ok || (parsed && parsed.error)) {
+      throw new BillingError(
+        503,
+        'REDIS_UNAVAILABLE',
+        parsed?.error || `Upstash Redis error (HTTP ${res.status}).`
+      );
+    }
+    return parsed ? parsed.result : null;
+  }
+
+  function parseLedgerPayload(raw) {
+    if (!raw) return createEmptyLedger();
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
       return {
         ...createEmptyLedger(),
         ...(parsed && typeof parsed === 'object' ? parsed : {}),
@@ -245,14 +303,36 @@ export function createBillingEngine(options = {}) {
     }
   }
 
+  function pruneLedgerForSave(ledger) {
+    // Keep last 2000 transactions to prevent unbounded payload/file growth
+    if (Array.isArray(ledger.transactions) && ledger.transactions.length > 2000) {
+      ledger.transactions = ledger.transactions.slice(-2000);
+    }
+  }
+
+  function ensureLedgerLoaded() {
+    if (hasRedis) {
+      return createEmptyLedger();
+    }
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    if (!fs.existsSync(ledgerPath)) {
+      return createEmptyLedger();
+    }
+    try {
+      const raw = fs.readFileSync(ledgerPath, 'utf8');
+      return parseLedgerPayload(raw);
+    } catch {
+      return createEmptyLedger();
+    }
+  }
+
   function saveLedgerAtomically(ledger) {
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
     }
-    // Keep last 2000 transactions to prevent unbounded file growth
-    if (Array.isArray(ledger.transactions) && ledger.transactions.length > 2000) {
-      ledger.transactions = ledger.transactions.slice(-2000);
-    }
+    pruneLedgerForSave(ledger);
     const tmpPath = `${ledgerPath}.tmp-${process.pid}-${Date.now()}-${Math.random()
       .toString(36)
       .slice(2, 8)}`;
@@ -263,13 +343,13 @@ export function createBillingEngine(options = {}) {
   let ledgerCache = ensureLedgerLoaded();
   let lockChain = Promise.resolve();
 
-  // Persist a stable guest cookie signing secret in the server ledger when env secrets are unset
-  // so guest monthly balances survive server restarts instead of breaking mid-month.
+  // Persist a stable guest cookie signing secret when env secrets are unset
+  // so guest monthly balances survive cold starts & restarts instead of breaking mid-month.
   const envRuntimeSecret =
     (env.GUEST_SESSION_SECRET || '').trim() ||
     (env.RAZORPAY_KEY_SECRET || '').trim();
-  let runtimeSecret = envRuntimeSecret;
-  if (!runtimeSecret) {
+  let runtimeSecret = envRuntimeSecret || '';
+  if (!runtimeSecret && !hasRedis) {
     if (!ledgerCache.meta || typeof ledgerCache.meta !== 'object') {
       ledgerCache.meta = {};
     }
@@ -289,22 +369,113 @@ export function createBillingEngine(options = {}) {
     }
   }
 
+  async function ensureRuntimeSecret() {
+    if (runtimeSecret) return runtimeSecret;
+    if (!hasRedis) {
+      runtimeSecret = crypto.randomBytes(32).toString('hex');
+      return runtimeSecret;
+    }
+    const secretKey = `${redisPrefix}:guest_secret`;
+    const candidate = crypto.randomBytes(32).toString('hex');
+    await execRedis(['SET', secretKey, candidate, 'NX']);
+    const stored = await execRedis(['GET', secretKey]);
+    runtimeSecret =
+      typeof stored === 'string' && stored.length >= 32 ? stored : candidate;
+    return runtimeSecret;
+  }
+
+  const REDIS_LEDGER_KEY = `${redisPrefix}:ledger`;
+  const REDIS_LOCK_KEY = `${redisPrefix}:lock`;
+  const REDIS_RELEASE_LUA =
+    "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
+
+  async function acquireRedisLock() {
+    const token = crypto.randomBytes(16).toString('hex');
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      const res = await execRedis(['SET', REDIS_LOCK_KEY, token, 'NX', 'PX', '8000']);
+      if (res === 'OK') {
+        return token;
+      }
+      const jitter = 20 + Math.floor(Math.random() * 45);
+      await new Promise((r) => setTimeout(r, jitter));
+    }
+    throw new BillingError(
+      503,
+      'BILLING_BUSY',
+      'Credit wallet is busy processing another request. Please retry in a second.'
+    );
+  }
+
+  async function releaseRedisLock(token) {
+    try {
+      await execRedis(['EVAL', REDIS_RELEASE_LUA, '1', REDIS_LOCK_KEY, token]);
+    } catch {
+      // Lock auto-expires after 8000ms
+    }
+  }
+
+  async function loadLedgerSnapshot() {
+    if (!hasRedis) return ledgerCache;
+    const raw = await execRedis(['GET', REDIS_LEDGER_KEY]);
+    const parsed = parseLedgerPayload(raw);
+    ledgerCache = parsed;
+    return parsed;
+  }
+
   function withTransaction(fn) {
     const run = lockChain.then(async () => {
-      const res = await fn(ledgerCache);
-      saveLedgerAtomically(ledgerCache);
-      return res;
+      if (!hasRedis) {
+        const res = await fn(ledgerCache);
+        saveLedgerAtomically(ledgerCache);
+        return res;
+      }
+      const lockToken = await acquireRedisLock();
+      try {
+        const freshRaw = await execRedis(['GET', REDIS_LEDGER_KEY]);
+        const freshLedger = parseLedgerPayload(freshRaw);
+        const res = await fn(freshLedger);
+        pruneLedgerForSave(freshLedger);
+        await execRedis(['SET', REDIS_LEDGER_KEY, JSON.stringify(freshLedger)]);
+        ledgerCache = freshLedger;
+        return res;
+      } finally {
+        await releaseRedisLock(lockToken);
+      }
     });
     lockChain = run.catch(() => {});
     return run;
   }
 
-  // Sliding window IP rate limiters for guest session minting & order creation
+  // Sliding/fixed window IP rate limiters for guest session minting & order creation
   const ipBuckets = new Map();
-  function checkRateLimit(bucketKey, ip, maxRequests, windowMs) {
+  async function checkRateLimit(bucketKey, ip, maxRequests, windowMs) {
     const safeIp = String(ip || 'unknown').slice(0, 64);
-    const key = `${bucketKey}:${safeIp}`;
     const now = nowFn();
+    if (hasRedis) {
+      const windowBucket = Math.floor(now / windowMs);
+      const rKey = `${redisPrefix}:rl:${bucketKey}:${safeIp}:${windowBucket}`;
+      try {
+        const count = Number(await execRedis(['INCR', rKey])) || 1;
+        if (count === 1) {
+          await execRedis(['EXPIRE', rKey, String(Math.max(1, Math.ceil(windowMs / 1000)))]);
+        }
+        if (count > maxRequests) {
+          throw new BillingError(
+            429,
+            'RATE_LIMITED',
+            'Too many requests from this network. Please wait a moment and try again.'
+          );
+        }
+        return;
+      } catch (err) {
+        if (err instanceof BillingError && err.code === 'RATE_LIMITED') {
+          throw err;
+        }
+        // Fail open on rate limit helper if Redis transient error occurs
+      }
+    }
+
+    const key = `${bucketKey}:${safeIp}`;
     const list = (ipBuckets.get(key) || []).filter((t) => now - t < windowMs);
     if (list.length >= maxRequests) {
       throw new BillingError(
@@ -352,8 +523,9 @@ export function createBillingEngine(options = {}) {
   }
 
   function signGuestId(guestId) {
+    const secret = runtimeSecret || envRuntimeSecret || 'talk3d-fallback-guest-secret';
     const sig = crypto
-      .createHmac('sha256', runtimeSecret)
+      .createHmac('sha256', secret)
       .update(`guest:${guestId}`)
       .digest('hex');
     return `${guestId}.${sig}`;
@@ -366,8 +538,10 @@ export function createBillingEngine(options = {}) {
     const guestId = token.slice(0, dot);
     const sig = token.slice(dot + 1);
     if (!VALID_ID_RE.test(guestId)) return null;
+    const secret = runtimeSecret || envRuntimeSecret;
+    if (!secret) return null;
     const expected = crypto
-      .createHmac('sha256', runtimeSecret)
+      .createHmac('sha256', secret)
       .update(`guest:${guestId}`)
       .digest('hex');
     const a = Buffer.from(expected, 'utf8');
@@ -637,6 +811,7 @@ export function createBillingEngine(options = {}) {
   }
 
   async function resolveActor(req, { mintGuestIfMissing = false } = {}) {
+    await ensureRuntimeSecret();
     const authHeader = String(req.headers?.authorization || '');
     if (authHeader.startsWith('Bearer ')) {
       const token = authHeader.slice(7).trim();
@@ -683,7 +858,7 @@ export function createBillingEngine(options = {}) {
       );
     }
 
-    checkRateLimit('guest_mint', req.ip, 120, 60 * 60 * 1000);
+    await checkRateLimit('guest_mint', req.ip, 120, 60 * 60 * 1000);
     const newGuestId = `g_${crypto.randomBytes(12).toString('hex')}`;
     const signedToken = signGuestId(newGuestId);
     return {
@@ -868,6 +1043,9 @@ export function createBillingEngine(options = {}) {
         razorpayMode: creds.mode,
         keyId: creds.configured ? creds.keyId : null,
         currency: 'INR',
+        storageMode,
+        storagePersistent,
+        isServerless: isVercel,
         costs: {
           videoGeneration: CREDIT_COST_VIDEO,
           imageTo3d: CREDIT_COST_IMAGE_TO_3D,
@@ -962,7 +1140,7 @@ export function createBillingEngine(options = {}) {
       }
 
       const actor = await resolveActor(req, { mintGuestIfMissing: true });
-      checkRateLimit('reserve_credits', `${actor.type}:${req.ip}`, 60, 60 * 60 * 1000);
+      await checkRateLimit('reserve_credits', `${actor.type}:${req.ip}`, 60, 60 * 60 * 1000);
 
       const actorKey = actor.type === 'user' ? `user:${actor.uid}` : `guest:${actor.guestId}`;
       const lookupKey = `${actorKey}:${cleanKey}`;
@@ -1188,6 +1366,14 @@ export function createBillingEngine(options = {}) {
     },
 
     async createOrder(req, { planId }) {
+      if (isVercel && !hasRedis) {
+        throw new BillingError(
+          503,
+          'STORAGE_NOT_CONFIGURED',
+          'Upstash Redis is not connected on Vercel yet. Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN in Vercel Environment Variables before accepting payments.'
+        );
+      }
+
       const actor = await resolveActor(req, { mintGuestIfMissing: false });
       if (actor.type !== 'user') {
         throw new BillingError(
@@ -1196,7 +1382,7 @@ export function createBillingEngine(options = {}) {
           'Please sign in with Google before purchasing a Creator Pro plan.'
         );
       }
-      checkRateLimit('create_order', `${actor.uid}:${req.ip}`, 15, 60 * 60 * 1000);
+      await checkRateLimit('create_order', `${actor.uid}:${req.ip}`, 15, 60 * 60 * 1000);
 
       const plans = getPaidPlanCatalog(env);
       const plan = plans[planId];
@@ -1284,7 +1470,8 @@ export function createBillingEngine(options = {}) {
         throw new BillingError(503, 'RAZORPAY_NOT_CONFIGURED', 'Razorpay secret is not configured.');
       }
 
-      const existingOrder = ledgerCache.paymentOrders[orderId];
+      const snapshot = await loadLedgerSnapshot();
+      const existingOrder = snapshot.paymentOrders[orderId];
       if (!existingOrder) {
         throw new BillingError(404, 'ORDER_NOT_FOUND', 'Payment order does not exist.');
       }
@@ -1601,7 +1788,9 @@ export function registerBillingRoutes(app, billing, expressLib) {
       const eventId = String(req.headers['x-razorpay-event-id'] || '');
       const rawBody = Buffer.isBuffer(req.body)
         ? req.body
-        : Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}), 'utf8');
+        : Buffer.isBuffer(req.rawBody)
+          ? req.rawBody
+          : Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}), 'utf8');
       const result = await billing.handleWebhook({ rawBody, signature, eventId });
       res.status(200).json(result);
     } catch (err) {

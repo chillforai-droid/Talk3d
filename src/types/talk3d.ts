@@ -583,6 +583,9 @@ export interface PublicPlansResponse {
   razorpayMode: 'test' | 'live' | 'unconfigured';
   keyId: string | null;
   currency: 'INR';
+  storageMode?: 'upstash-redis' | 'ephemeral-tmp' | 'local-file';
+  storagePersistent?: boolean;
+  isServerless?: boolean;
   costs: {
     videoGeneration: number;
     imageTo3d: number;

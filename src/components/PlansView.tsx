@@ -125,6 +125,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
   const activePaidPlan = paidPlans.find((p) => p.id === selectedCycle) ?? paidPlans[0];
   const razorpayConfigured = localPlans?.razorpayConfigured ?? false;
   const razorpayMode = localPlans?.razorpayMode ?? 'unconfigured';
+  const storagePersistent = localPlans?.storagePersistent !== false;
 
   const handleSubscribe = async (plan: BillingPlanInfo) => {
     setErrorMsg(null);
@@ -409,6 +410,15 @@ export const PlansView: React.FC<PlansViewProps> = ({
               </div>
             )}
 
+            {!storagePersistent && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+                Serverless persistent storage is not connected yet. Add{' '}
+                <code className="font-mono font-semibold">UPSTASH_REDIS_REST_URL</code> and{' '}
+                <code className="font-mono font-semibold">UPSTASH_REDIS_REST_TOKEN</code> in Vercel
+                Environment Variables to enable persistent credits and payments.
+              </div>
+            )}
+
             {!razorpayConfigured && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
                 Razorpay Test Mode keys are not configured on this server yet. Add your Razorpay
@@ -418,7 +428,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
 
             <button
               type="button"
-              disabled={busyPlanId !== null || !razorpayConfigured}
+              disabled={busyPlanId !== null || !razorpayConfigured || !storagePersistent}
               onClick={() => void handleSubscribe(activePaidPlan)}
               className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-4 text-sm font-bold text-white transition-colors hover:bg-[#EA3E2E] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
             >
