@@ -207,13 +207,17 @@ export class BillingError extends Error {
 
 export function createBillingEngine(options = {}) {
   const env = options.env || process.env;
-  const redisUrl = (
+  let rawRedisUrl = (
     env.UPSTASH_REDIS_REST_URL ||
     env.KV_REST_API_URL ||
     ''
   )
     .trim()
     .replace(/\/+$/, '');
+  if (rawRedisUrl && !/^https?:\/\//i.test(rawRedisUrl)) {
+    rawRedisUrl = `https://${rawRedisUrl}`;
+  }
+  const redisUrl = rawRedisUrl;
   const redisToken = (
     env.UPSTASH_REDIS_REST_TOKEN ||
     env.KV_REST_API_TOKEN ||
@@ -258,6 +262,7 @@ export function createBillingEngine(options = {}) {
     }
     let res;
     try {
+      // Upstash REST API accepts raw JSON array of command parts e.g. ["GET", "key"]
       res = await fetch(redisUrl, {
         method: 'POST',
         headers: {
@@ -281,6 +286,25 @@ export function createBillingEngine(options = {}) {
       // Non-JSON response
     }
     if (!res.ok || (parsed && parsed.error)) {
+      // Fallback try object payload format if array format rejected
+      if (res.status === 400 && Array.isArray(commandArgs)) {
+        try {
+          const altRes = await fetch(redisUrl, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${redisToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ command: commandArgs }),
+          });
+          const altParsed = await altRes.json();
+          if (altRes.ok && altParsed && !altParsed.error) {
+            return altParsed.result;
+          }
+        } catch {
+          // Ignore fallback error
+        }
+      }
       throw new BillingError(
         503,
         'REDIS_UNAVAILABLE',
