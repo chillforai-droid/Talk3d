@@ -144,7 +144,12 @@ export default function App() {
     let active = true;
     void loadCustomRigModels().then(async (models) => {
       if (!active || models.length === 0) return;
-      await Promise.all(models.map((m) => preloadCutoutImage(m.cutoutImageDataUrl).catch(() => {})));
+      await Promise.all(
+        models.flatMap((m) => [
+          preloadCutoutImage(m.cutoutImageDataUrl).catch(() => {}),
+          m.faceCropDataUrl ? preloadCutoutImage(m.faceCropDataUrl).catch(() => {}) : Promise.resolve(),
+        ])
+      );
       if (!active) return;
       setRegisteredCustomCharacters(models);
       setCustomModels(models);
@@ -362,6 +367,9 @@ export default function App() {
 
   const handleSaveCustomModel = async (model: CustomRigModel) => {
     await preloadCutoutImage(model.cutoutImageDataUrl).catch(() => {});
+    if (model.faceCropDataUrl) {
+      await preloadCutoutImage(model.faceCropDataUrl).catch(() => {});
+    }
     await saveCustomRigModel(model);
     setCustomModels((prev) => {
       const next = [model, ...prev.filter((m) => m.id !== model.id)].slice(0, 24);

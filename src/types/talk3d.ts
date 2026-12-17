@@ -228,24 +228,87 @@ export interface NormalizedBox {
   h: number;
 }
 
+export type CustomOutfitType =
+  | 'tshirt'
+  | 'hoodie'
+  | 'shirt'
+  | 'jacket'
+  | 'dress'
+  | 'suit'
+  | 'sportswear'
+  | 'kurta';
+
+export type CustomOutfitPattern =
+  | 'solid'
+  | 'horizontal_stripes'
+  | 'vertical_stripes'
+  | 'plaid'
+  | 'denim'
+  | 'colorblock';
+
+export type CustomHeadwearType =
+  | 'none'
+  | 'cap'
+  | 'beanie'
+  | 'hat'
+  | 'helmet'
+  | 'hood'
+  | 'crown';
+
+export type CustomFaceShape = 'oval' | 'round' | 'square' | 'heart' | 'long';
+
+export type CustomBeardStyle = 'none' | 'stubble' | 'short_beard' | 'full_beard' | 'goatee';
+
+export type CustomHairPreset =
+  | 'short_side_part'
+  | 'quiff'
+  | 'buzz'
+  | 'curly'
+  | 'long_straight'
+  | 'long_wavy'
+  | 'bob'
+  | 'bun'
+  | 'ponytail'
+  | 'bald';
+
 export interface CustomRigTraits {
   hairStyle: 'short' | 'long' | 'bun' | 'spiky' | 'bald';
+  hairPreset?: CustomHairPreset;
+  faceShape?: CustomFaceShape;
+  beardStyle?: CustomBeardStyle;
+  jawSquareness?: number;
+  browThickness?: number;
+  noseWidth?: number;
+  noseLength?: number;
+  lipFullness?: number;
+  eyeScale?: number;
+  eyeTilt?: number;
   hasGlasses: boolean;
   hasMoustache: boolean;
   hasBeard: boolean;
   defaultReaction: ReactionType;
   animalArchetype?: AnimalArchetype;
+  outfitType?: CustomOutfitType;
+  outfitPattern?: CustomOutfitPattern;
+  sleeveStyle?: 'short' | 'long' | 'sleeveless';
+  headwear?: CustomHeadwearType;
+  bodyBuild?: 'slim' | 'average' | 'athletic' | 'broad';
 }
 
 export interface CustomRigPalette {
   skinColor: string;
   hairColor: string;
+  browColor?: string;
+  beardColor?: string;
   outfitColor: string;
+  outfitSecondaryColor?: string;
   outfitAccent: string;
   pantsColor: string;
   eyeColor: string;
   cheekColor: string;
   shoeColor: string;
+  headwearColor?: string;
+  lipColor?: string;
 }
 
 export interface CustomRigProportions {
@@ -263,6 +326,7 @@ export interface CustomRigModel {
   species: 'human' | 'animal';
   cutoutImageDataUrl: string;
   originalImageDataUrl: string;
+  faceCropDataUrl?: string;
   thumbnailDataUrl?: string;
   bgRemovalEnabled: boolean;
   bgTolerance: number;

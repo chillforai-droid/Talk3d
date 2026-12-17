@@ -308,11 +308,18 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
 
   activeImageTo3d += 1;
   const abortController = new AbortController();
-  const timeoutHandle = setTimeout(() => abortController.abort(), 12_000);
+  let clientClosed = false;
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      clientClosed = true;
+      abortController.abort();
+    }
+  });
+  const timeoutHandle = setTimeout(() => abortController.abort(), 40_000);
   try {
     const interaction = await ai.interactions.create(
       {
-        model: 'gemini-4-hydrogen',
+        model: 'gemini-3.5-flash-lite',
         input: [
           {
             type: 'image',
@@ -322,20 +329,19 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
           {
             type: 'text',
             text:
-              `Analyze the main character/person/animal/mascot in this image (hint name: "${hintName}") so our 3D engine can auto-rig it into an articulated talking, walking, running, and dancing 3D model.\n` +
-              `Return precise normalized coordinates (0.0 to 1.0, top-left origin):\n` +
-              `- subjectBox: tight bounding box around the entire character/subject.\n` +
-              `- headBox: bounding box specifically around the head/face.\n` +
-              `- mouthSplitY: vertical position INSIDE headBox (0.50 to 0.88) right along the mouth opening so lower jaw separates cleanly for lip-sync.\n` +
-              `- eyeY: vertical position INSIDE headBox (0.25 to 0.60) where the eyes sit.\n` +
-              `- Extract accurate 6-digit hex colors (#RRGGBB) for skin, hair, primary outfit/fur, accent/trim, lower pants/legs, eye iris, cheek tint, and shoes.\n` +
-              `- Estimate proportions (headScale 0.8-1.35, torsoWidth 0.8-1.28, torsoHeight 0.85-1.2, limbThickness 0.8-1.28).\n` +
-              `- Detect species ('human' or 'animal'), animalArchetype if animal (cat/dog/lion/monkey/cow/goat/rooster/hen/parrot/mouse/elephant/frog), hairStyle (short/long/bun/spiky/bald), hasGlasses, hasMoustache, hasBeard, defaultReaction (funny/sad/laughing/crying/angry/love/shocked/scared/party/sleepy), a short catchy character name, and 1-sentence Hindi/English summary.`,
+              `Analyze the main person/character/animal in this image (hint name: "${hintName}") for realistic 3D character reconstruction and facial likeness sculpting.\n` +
+              `Return precise normalized coordinates (0.0 to 1.0 floats, top-left origin):\n` +
+              `- subjectBox: tight box around the person/character only (exclude walls/background).\n` +
+              `- headBox: VERY TIGHT bounding box ONLY around the bare face (forehead hairline to chin tip, left cheek to right cheek). Exclude background, shirt, hair top, and hat.\n` +
+              `- mouthSplitY: vertical position INSIDE headBox (0.58 to 0.85) right between upper & lower lips.\n` +
+              `- eyeY: vertical position INSIDE headBox (0.28 to 0.52) at eye pupils.\n` +
+              `- Extract accurate #RRGGBB hex colors ONLY from the person's skin, hair, beard, outfit, secondary outfit stripe/trim, accent, pants, eyes, lips, headwear, and shoes.\n` +
+              `- Extract 3D FACIAL LIKENESS: faceShape (oval/round/square/heart/long), hairPreset (short_side_part/quiff/buzz/curly/long_straight/long_wavy/bob/bun/ponytail/bald), beardStyle (none/stubble/short_beard/full_beard/goatee), jawSquareness (0.0-1.0), browThickness (0.65-1.45), noseWidth (0.8-1.3), noseLength (0.8-1.25), lipFullness (0.75-1.4), eyeScale (0.85-1.22), eyeTilt (-0.2 to 0.25), hasGlasses, hasMoustache, hasBeard.\n` +
+              `- Identify outfitType, outfitPattern, sleeveStyle, headwear, bodyBuild, proportions (headScale 0.84-1.08, torsoWidth, torsoHeight, limbThickness), species, animalArchetype, hairStyle, defaultReaction, clean character name, and 1-sentence summary.`,
           },
         ],
         system_instruction:
-          'You are a 3D character rigging and computer vision specialist. Respond only with clean JSON matching the requested schema.',
-        generation_config: { thinking_level: 'low' },
+          'You are a 3D character sculptor and computer vision specialist. Respond only with clean JSON matching the requested schema.',
         store: false,
         response_format: {
           type: 'text',
@@ -356,18 +362,66 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
               headH: { type: 'number' },
               mouthSplitY: { type: 'number' },
               eyeY: { type: 'number' },
+              faceShape: { type: 'string', enum: ['oval', 'round', 'square', 'heart', 'long'] },
+              hairPreset: {
+                type: 'string',
+                enum: [
+                  'short_side_part',
+                  'quiff',
+                  'buzz',
+                  'curly',
+                  'long_straight',
+                  'long_wavy',
+                  'bob',
+                  'bun',
+                  'ponytail',
+                  'bald',
+                ],
+              },
+              beardStyle: {
+                type: 'string',
+                enum: ['none', 'stubble', 'short_beard', 'full_beard', 'goatee'],
+              },
+              jawSquareness: { type: 'number' },
+              browThickness: { type: 'number' },
+              noseWidth: { type: 'number' },
+              noseLength: { type: 'number' },
+              lipFullness: { type: 'number' },
+              eyeScale: { type: 'number' },
+              eyeTilt: { type: 'number' },
               headScale: { type: 'number' },
               torsoWidth: { type: 'number' },
               torsoHeight: { type: 'number' },
               limbThickness: { type: 'number' },
               skinColor: { type: 'string' },
               hairColor: { type: 'string' },
+              beardColor: { type: 'string' },
               outfitColor: { type: 'string' },
+              outfitSecondaryColor: { type: 'string' },
               outfitAccent: { type: 'string' },
               pantsColor: { type: 'string' },
               eyeColor: { type: 'string' },
               cheekColor: { type: 'string' },
               shoeColor: { type: 'string' },
+              headwearColor: { type: 'string' },
+              lipColor: { type: 'string' },
+              outfitType: {
+                type: 'string',
+                enum: ['tshirt', 'hoodie', 'shirt', 'jacket', 'dress', 'suit', 'sportswear', 'kurta'],
+              },
+              outfitPattern: {
+                type: 'string',
+                enum: ['solid', 'horizontal_stripes', 'vertical_stripes', 'plaid', 'denim', 'colorblock'],
+              },
+              sleeveStyle: { type: 'string', enum: ['short', 'long', 'sleeveless'] },
+              headwear: {
+                type: 'string',
+                enum: ['none', 'cap', 'beanie', 'hat', 'helmet', 'hood', 'crown'],
+              },
+              bodyBuild: {
+                type: 'string',
+                enum: ['slim', 'average', 'athletic', 'broad'],
+              },
               hairStyle: { type: 'string', enum: ['short', 'long', 'bun', 'spiky', 'bald'] },
               hasGlasses: { type: 'boolean' },
               hasMoustache: { type: 'boolean' },
@@ -410,13 +464,33 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
     }
 
     const parsed = JSON.parse(rawText) as Record<string, unknown>;
-    res.json({ rigSpec: parsed });
+    if (!clientClosed && !res.headersSent) {
+      res.json({ rigSpec: parsed });
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Image-to-3D AI analysis failed.';
-    console.error('[api/image-to-3d] Error:', message);
-    res.status(502).json({
-      error: 'AI image analysis unavailable — using smart local auto-rigging instead.',
-    });
+    if (clientClosed || res.headersSent || res.writableEnded) {
+      return;
+    }
+    const isAbortOrTimeout =
+      abortController.signal.aborted ||
+      (err instanceof Error && err.name === 'AbortError') ||
+      /abort|timed?\s*out/i.test(message);
+
+    if (isAbortOrTimeout) {
+      console.warn('[api/image-to-3d] Timed out or cancelled, falling back to on-device rigging.');
+      res.status(200).json({
+        rigSpec: null,
+        timedOut: true,
+        notice: 'AI Vision took too long — created 3D rig using fast on-device portrait & outfit analyzer.',
+      });
+    } else {
+      console.warn('[api/image-to-3d] Fallback:', message);
+      res.status(200).json({
+        rigSpec: null,
+        notice: 'AI image analysis busy — created 3D rig using fast on-device analyzer.',
+      });
+    }
   } finally {
     clearTimeout(timeoutHandle);
     activeImageTo3d = Math.max(0, activeImageTo3d - 1);

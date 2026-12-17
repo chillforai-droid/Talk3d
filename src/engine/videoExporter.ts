@@ -214,9 +214,15 @@ async function createExportScene(
   if (character.customRig?.cutoutImageDataUrl) {
     await preloadCutoutImage(character.customRig.cutoutImageDataUrl).catch(() => {});
   }
+  if (character.customRig?.faceCropDataUrl) {
+    await preloadCutoutImage(character.customRig.faceCropDataUrl).catch(() => {});
+  }
   const partnerChar = duet?.enabled ? getCharacterById(duet.partnerCharacterId) : null;
   if (partnerChar?.customRig?.cutoutImageDataUrl) {
     await preloadCutoutImage(partnerChar.customRig.cutoutImageDataUrl).catch(() => {});
+  }
+  if (partnerChar?.customRig?.faceCropDataUrl) {
+    await preloadCutoutImage(partnerChar.customRig.faceCropDataUrl).catch(() => {});
   }
 
   let rig: TalkingRigHandle;

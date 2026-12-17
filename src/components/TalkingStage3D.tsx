@@ -568,6 +568,9 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         if (character.customRig?.cutoutImageDataUrl) {
           await preloadCutoutImage(character.customRig.cutoutImageDataUrl).catch(() => {});
         }
+        if (character.customRig?.faceCropDataUrl) {
+          await preloadCutoutImage(character.customRig.faceCropDataUrl).catch(() => {});
+        }
         if (cancelled) return;
         nextRig = buildTalkingCharacter(character, isSoftware);
       }
@@ -609,6 +612,9 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     const mountPartner = async () => {
       if (partnerChar.customRig?.cutoutImageDataUrl) {
         await preloadCutoutImage(partnerChar.customRig.cutoutImageDataUrl).catch(() => {});
+      }
+      if (partnerChar.customRig?.faceCropDataUrl) {
+        await preloadCutoutImage(partnerChar.customRig.faceCropDataUrl).catch(() => {});
       }
       if (cancelled) return;
       const partnerRig = buildTalkingCharacter(partnerChar, isSoftware);

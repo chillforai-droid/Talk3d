@@ -21,6 +21,9 @@ import {
 import type {
   ActionType,
   CharacterConfig,
+  CustomBeardStyle,
+  CustomFaceShape,
+  CustomHairPreset,
   CustomRigModel,
   ImageTo3DRigMode,
   ReactionType,
@@ -121,7 +124,10 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
     if (draft?.cutoutImageDataUrl) {
       void preloadCutoutImage(draft.cutoutImageDataUrl).catch(() => {});
     }
-  }, [draft?.cutoutImageDataUrl]);
+    if (draft?.faceCropDataUrl) {
+      void preloadCutoutImage(draft.faceCropDataUrl).catch(() => {});
+    }
+  }, [draft?.cutoutImageDataUrl, draft?.faceCropDataUrl]);
 
   const previewChar: CharacterConfig | null = useMemo(() => {
     if (!draft) return null;
@@ -137,18 +143,21 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
     setErrorMsg(null);
     setNoticeMsg(null);
     setIsProcessing(true);
-    setProcessingStage('Removing background & detecting body/face joints...');
+    setProcessingStage('Detecting face, outfit pattern & building 3D rig...');
 
     try {
       const result = await convertImageToRigged3DModel(file, {
-        preferredMode: draft?.mode ?? 'photo-3d',
+        preferredMode: 'stylized-3d',
         removeBackground: draft?.bgRemovalEnabled ?? true,
-        bgTolerance: draft?.bgTolerance ?? 32,
+        bgTolerance: draft?.bgTolerance ?? 30,
       });
       await preloadCutoutImage(result.model.cutoutImageDataUrl);
+      if (result.model.faceCropDataUrl) {
+        await preloadCutoutImage(result.model.faceCropDataUrl);
+      }
       setDraft(result.model);
       setPreviewReaction(result.model.traits.defaultReaction);
-      setPreviewAction('dance');
+      setPreviewAction('stand');
       setIsTestingTalk(true);
       talkStartRef.current = performance.now();
       if (result.notice) {
@@ -392,12 +401,12 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     />
                   </label>
 
-                  {/* Mode Switch: Real Photo 3D Rig vs Stylized 3D */}
+                  {/* Mode Switch: Real 3D Sculpted Likeness vs Optional Photo Blend */}
                   <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
                     {(
                       [
-                        { id: 'photo-3d', label: 'Photo 3D Rig' },
-                        { id: 'stylized-3d', label: 'Stylized 3D' },
+                        { id: 'stylized-3d', label: '3D Sculpted Face' },
+                        { id: 'photo-3d', label: 'Photo Blend' },
                       ] as Array<{ id: ImageTo3DRigMode; label: string }>
                     ).map((m) => (
                       <button
@@ -562,6 +571,154 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     }`}
                   >
                     {draft.traits.hasGlasses ? '✓ 3D Glasses' : '+ Glasses'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDraftRig((p) => ({
+                        ...p,
+                        traits: {
+                          ...p.traits,
+                          headwear: p.traits.headwear === 'cap' ? 'none' : 'cap',
+                        },
+                      }))
+                    }
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                      draft.traits.headwear === 'cap'
+                        ? 'bg-slate-900 text-white'
+                        : 'border border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
+                    {draft.traits.headwear === 'cap' ? '✓ 3D Cap' : '+ Cap'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDraftRig((p) => ({
+                        ...p,
+                        traits: {
+                          ...p.traits,
+                          sleeveStyle: p.traits.sleeveStyle === 'long' ? 'short' : 'long',
+                        },
+                      }))
+                    }
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    Sleeves: {draft.traits.sleeveStyle === 'long' ? 'Full' : 'Half'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const order: CustomHairPreset[] = [
+                        'short_side_part',
+                        'quiff',
+                        'curly',
+                        'bun',
+                        'long_wavy',
+                        'bob',
+                        'ponytail',
+                        'buzz',
+                        'bald',
+                      ];
+                      updateDraftRig((p) => {
+                        const curr = p.traits.hairPreset ?? 'short_side_part';
+                        const nextPreset = order[(order.indexOf(curr) + 1) % order.length];
+                        const nextHairStyle =
+                          nextPreset === 'bun'
+                            ? 'bun'
+                            : nextPreset === 'long_wavy' || nextPreset === 'bob' || nextPreset === 'ponytail'
+                              ? 'long'
+                              : nextPreset === 'quiff'
+                                ? 'spiky'
+                                : nextPreset === 'bald'
+                                  ? 'bald'
+                                  : 'short';
+                        return {
+                          ...p,
+                          traits: { ...p.traits, hairPreset: nextPreset, hairStyle: nextHairStyle },
+                        };
+                      });
+                    }}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    Hair: {(draft.traits.hairPreset ?? 'short_side_part').replace(/_/g, ' ')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const order: CustomBeardStyle[] = [
+                        'none',
+                        'stubble',
+                        'short_beard',
+                        'full_beard',
+                        'goatee',
+                      ];
+                      updateDraftRig((p) => {
+                        const curr = p.traits.beardStyle ?? (p.traits.hasBeard ? 'short_beard' : 'none');
+                        const nextBeard = order[(order.indexOf(curr) + 1) % order.length];
+                        return {
+                          ...p,
+                          traits: {
+                            ...p.traits,
+                            beardStyle: nextBeard,
+                            hasBeard: nextBeard !== 'none',
+                            hasMoustache: nextBeard !== 'none',
+                          },
+                        };
+                      });
+                    }}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                      (draft.traits.beardStyle ?? 'none') !== 'none'
+                        ? 'bg-slate-900 text-white'
+                        : 'border border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
+                    Beard: {(draft.traits.beardStyle ?? 'none').replace(/_/g, ' ')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const order: CustomFaceShape[] = ['oval', 'round', 'square', 'heart', 'long'];
+                      updateDraftRig((p) => {
+                        const curr = p.traits.faceShape ?? 'oval';
+                        const nextFace = order[(order.indexOf(curr) + 1) % order.length];
+                        return {
+                          ...p,
+                          traits: {
+                            ...p.traits,
+                            faceShape: nextFace,
+                            jawSquareness: nextFace === 'square' ? 0.78 : nextFace === 'heart' ? 0.2 : 0.35,
+                          },
+                        };
+                      });
+                    }}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    Face: {draft.traits.faceShape ?? 'oval'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDraftRig((p) => ({
+                        ...p,
+                        traits: {
+                          ...p.traits,
+                          outfitPattern:
+                            p.traits.outfitPattern === 'horizontal_stripes'
+                              ? 'solid'
+                              : 'horizontal_stripes',
+                        },
+                      }))
+                    }
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                      draft.traits.outfitPattern === 'horizontal_stripes'
+                        ? 'bg-[#FF4D3D] text-white'
+                        : 'border border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
+                    {draft.traits.outfitPattern === 'horizontal_stripes'
+                      ? '✓ Striped Outfit'
+                      : 'Pattern: Solid'}
                   </button>
                 </div>
               </div>
