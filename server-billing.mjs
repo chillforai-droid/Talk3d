@@ -680,40 +680,130 @@ export function createBillingEngine(options = {}) {
     ipBuckets.set(key, list);
   }
 
+  function cleanEnvValue(raw) {
+    let val = String(raw || '').trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"') && val.length >= 2) ||
+      (val.startsWith("'") && val.endsWith("'") && val.length >= 2)
+    ) {
+      val = val.slice(1, -1).trim();
+    }
+    return val;
+  }
+
   function getRazorpayCredentials() {
-    const keyId = (env.RAZORPAY_KEY_ID || '').trim();
-    const keySecret = (env.RAZORPAY_KEY_SECRET || '').trim();
-    const webhookSecret = (env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+    const keyId = cleanEnvValue(env.RAZORPAY_KEY_ID);
+    const keySecret = cleanEnvValue(env.RAZORPAY_KEY_SECRET);
+    const webhookSecret = cleanEnvValue(env.RAZORPAY_WEBHOOK_SECRET);
+    const mode = keyId.startsWith('rzp_test_')
+      ? 'test'
+      : keyId.startsWith('rzp_live_')
+        ? 'live'
+        : 'unconfigured';
     return {
       keyId,
       keySecret,
       webhookSecret,
-      configured: Boolean(keyId && keySecret),
+      configured: Boolean(keyId && keySecret && mode !== 'unconfigured'),
+      hasAnyKeys: Boolean(keyId && keySecret),
       webhookConfigured: Boolean(webhookSecret),
-      mode: keyId.startsWith('rzp_test_')
-        ? 'test'
-        : keyId.startsWith('rzp_live_')
-          ? 'live'
-          : 'unconfigured',
+      mode,
     };
+  }
+
+  function extractRazorpayErrorMessage(err) {
+    if (!err) return 'Unknown Razorpay API error.';
+    if (typeof err === 'string') return err;
+    if (typeof err === 'object') {
+      const apiErr = err.error && typeof err.error === 'object' ? err.error : null;
+      const desc =
+        (apiErr && typeof apiErr.description === 'string' && apiErr.description.trim()) ||
+        (apiErr && typeof apiErr.reason === 'string' && apiErr.reason.trim()) ||
+        (typeof err.description === 'string' && err.description.trim()) ||
+        (err instanceof Error && err.message ? err.message.trim() : '');
+      if (desc) return desc;
+    }
+    return 'Razorpay gateway rejected the request.';
+  }
+
+  async function callRazorpayRestApi(creds, method, endpointPath, payload = null) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8500);
+    const authHeader = `Basic ${Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64')}`;
+    try {
+      const res = await fetch(`https://api.razorpay.com/v1${endpointPath}`, {
+        method,
+        headers: {
+          Authorization: authHeader,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
+        signal: controller.signal,
+      });
+      const text = await res.text();
+      let parsed = null;
+      try {
+        parsed = text ? JSON.parse(text) : null;
+      } catch {
+        parsed = null;
+      }
+      if (!res.ok) {
+        const apiErr = parsed && typeof parsed.error === 'object' ? parsed.error : null;
+        throw {
+          statusCode: res.status,
+          error: apiErr || {
+            description: text ? text.slice(0, 200) : `Razorpay HTTP ${res.status}`,
+          },
+        };
+      }
+      return parsed;
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw {
+          statusCode: 504,
+          error: { description: 'Razorpay API request timed out. Please retry.' },
+        };
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function getRazorpayClient() {
     if (options.razorpayClient) return options.razorpayClient;
     const creds = getRazorpayCredentials();
-    if (!creds.configured) {
+    if (!creds.hasAnyKeys) {
       throw new BillingError(
         503,
         'RAZORPAY_NOT_CONFIGURED',
         'Razorpay keys are not configured on this server yet. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in server environment variables.'
       );
     }
-    const mod = await import('razorpay');
-    const RazorpayCtor = mod.default || mod;
-    return new RazorpayCtor({
-      key_id: creds.keyId,
-      key_secret: creds.keySecret,
-    });
+    if (creds.mode === 'unconfigured') {
+      throw new BillingError(
+        503,
+        'RAZORPAY_INVALID_KEY_FORMAT',
+        'RAZORPAY_KEY_ID must start with "rzp_test_" or "rzp_live_". Check your Vercel Environment Variables and redeploy.'
+      );
+    }
+    return {
+      orders: {
+        create: (data) => callRazorpayRestApi(creds, 'POST', '/orders', data),
+      },
+      payments: {
+        fetch: (paymentId) =>
+          callRazorpayRestApi(creds, 'GET', `/payments/${encodeURIComponent(paymentId)}`),
+        capture: (paymentId, amount, currency = 'INR') =>
+          callRazorpayRestApi(
+            creds,
+            'POST',
+            `/payments/${encodeURIComponent(paymentId)}/capture`,
+            { amount, currency }
+          ),
+      },
+    };
   }
 
   function signGuestId(guestId) {
@@ -2223,18 +2313,44 @@ export function createBillingEngine(options = {}) {
       const creds = getRazorpayCredentials();
       const rzp = await getRazorpayClient();
       const nowMs = nowFn();
-      const receipt = `t3d_${actor.uid.slice(0, 8)}_${nowMs}`;
+      const uidPart = actor.uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 8) || 'user';
+      const receipt = `t3d_${uidPart}_${nowMs}`;
 
-      const rzpOrder = await rzp.orders.create({
-        amount: plan.amountPaise,
-        currency: 'INR',
-        receipt,
-        notes: {
-          uid: actor.uid,
-          planId: plan.id,
-          product: 'TALK3D',
-        },
-      });
+      let rzpOrder;
+      try {
+        rzpOrder = await rzp.orders.create({
+          amount: plan.amountPaise,
+          currency: 'INR',
+          receipt,
+          notes: {
+            uid: actor.uid,
+            planId: plan.id,
+            product: 'TALK3D',
+          },
+        });
+      } catch (err) {
+        if (err instanceof BillingError) throw err;
+        const statusCode =
+          err && typeof err === 'object' && 'statusCode' in err ? Number(err.statusCode) : 502;
+        const desc = extractRazorpayErrorMessage(err);
+        console.error('[billing] Razorpay orders.create error:', {
+          mode: creds.mode,
+          statusCode,
+          desc,
+        });
+        if (statusCode === 401 || /authentication failed/i.test(desc)) {
+          throw new BillingError(
+            502,
+            'RAZORPAY_AUTH_FAILED',
+            `Razorpay ${creds.mode === 'live' ? 'Live' : 'Test'} authentication failed (${desc}). Make sure RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET match the same active Razorpay mode and redeploy Vercel.`
+          );
+        }
+        throw new BillingError(
+          statusCode >= 400 && statusCode < 500 ? 400 : 502,
+          'RAZORPAY_ORDER_FAILED',
+          `Razorpay could not create the order (${desc}).`
+        );
+      }
 
       if (!rzpOrder || !rzpOrder.id) {
         throw new BillingError(

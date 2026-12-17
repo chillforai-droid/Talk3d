@@ -1656,3 +1656,74 @@ test('Vercel api/index.mjs entrypoint mounts handler, /api/health, plans, sitema
   }
 });
 
+test('Razorpay Live Mode detection, quoted env trimming, and diagnostic order error forwarding', async () => {
+  const failingMockRazorpay = {
+    orders: {
+      async create() {
+        throw {
+          statusCode: 401,
+          error: {
+            code: 'BAD_REQUEST_ERROR',
+            description: 'Authentication failed',
+          },
+        };
+      },
+    },
+    payments: {
+      async fetch() {
+        throw new Error('not used');
+      },
+      async capture() {
+        throw new Error('not used');
+      },
+    },
+  };
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'talk3d-rzp-live-'));
+  const billing = createBillingEngine({
+    dataDir: tmpDir,
+    env: {
+      RAZORPAY_KEY_ID: ' "rzp_live_1234567890abcd" ',
+      RAZORPAY_KEY_SECRET: "'live_secret_1234567890'",
+      RAZORPAY_WEBHOOK_SECRET: 'whsec_live_12345',
+    },
+    razorpayClient: failingMockRazorpay,
+    verifyIdToken: async () => ({
+      uid: 'u_live_diag',
+      email: 'creator@example.com',
+      email_verified: true,
+    }),
+  });
+
+  const app = express();
+  registerBillingRoutes(app, billing, express);
+  const srv = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const baseUrl = `http://127.0.0.1:${srv.address().port}`;
+
+  try {
+    const plans = await fetch(`${baseUrl}/api/plans`).then((r) => r.json());
+    assert.equal(plans.razorpayConfigured, true);
+    assert.equal(plans.razorpayMode, 'live');
+    assert.equal(plans.keyId, 'rzp_live_1234567890abcd');
+
+    const ordRes = await fetch(`${baseUrl}/api/create-order`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer valid-live-token',
+      },
+      body: JSON.stringify({ planId: 'monthly' }),
+    });
+    assert.equal(ordRes.status, 502);
+    const ordJson = await ordRes.json();
+    assert.equal(ordJson.code, 'RAZORPAY_AUTH_FAILED');
+    assert.ok(ordJson.error.includes('Razorpay Live authentication failed'));
+    assert.ok(ordJson.error.includes('Authentication failed'));
+  } finally {
+    await new Promise((r) => srv.close(r));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+

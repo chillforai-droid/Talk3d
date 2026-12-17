@@ -104,21 +104,27 @@ export const PlansView: React.FC<PlansViewProps> = ({
   }, [plansConfig]);
 
   useEffect(() => {
-    if (!localPlans) {
-      void fetchPublicPlans()
-        .then((res) => {
-          setLocalPlans(res);
-          setPlansLoadError(null);
-        })
-        .catch((err) => {
+    let cancelled = false;
+    void fetchPublicPlans()
+      .then((res) => {
+        if (cancelled) return;
+        setLocalPlans(res);
+        setPlansLoadError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (!localPlans) {
           const msg =
             err instanceof BillingApiError || err instanceof Error
               ? err.message
               : 'Could not load billing configuration from backend API.';
           setPlansLoadError(msg);
-        });
-    }
-  }, [localPlans]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isSignedIn) {
@@ -248,6 +254,12 @@ export const PlansView: React.FC<PlansViewProps> = ({
           <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 shrink-0">
             <ShieldCheck className="h-4 w-4 text-amber-600" />
             Razorpay Test Mode Active
+          </div>
+        )}
+        {razorpayMode === 'live' && (
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 shrink-0">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            Razorpay Live Checkout Active
           </div>
         )}
       </div>
