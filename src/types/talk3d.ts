@@ -492,3 +492,150 @@ export interface ExportFeedbackContext {
   isDuet: boolean;
 }
 
+export type CreditOperationType = 'video_generation' | 'image_to_3d';
+
+export interface CreditTransactionItem {
+  id: string;
+  actorKey: string;
+  uid?: string | null;
+  guestId?: string | null;
+  jobId?: string;
+  orderId?: string;
+  paymentId?: string;
+  planId?: string;
+  type:
+    | 'initial_grant'
+    | 'guest_grant'
+    | 'daily_reset'
+    | 'monthly_reset'
+    | 'reserve'
+    | 'commit'
+    | 'refund'
+    | 'subscription_credit'
+    | 'subscription_renewal'
+    | 'subscription_cycle_reset'
+    | 'subscription_expired'
+    | 'subscription_cancelled'
+    | 'guest_migration';
+  operation?: CreditOperationType;
+  amount: number;
+  spentCredits?: number;
+  forfeitedUnusedCredits?: number;
+  forfeitedPaidCredits?: number;
+  balanceAfter: number;
+  periodKey?: string;
+  reason: string;
+  createdAtMs: number;
+}
+
+export interface SubscriptionRecord {
+  planId: 'monthly' | 'yearly';
+  status: 'active' | 'expired' | 'cancelled';
+  startedAtMs: number;
+  expiresAtMs: number;
+  currentCycleIndex?: number;
+  currentCycleEndMs?: number;
+  renewalCount?: number;
+  renewalType: 'manual';
+  lastPaymentId: string | null;
+  lastOrderId: string | null;
+}
+
+export interface CreditWalletState {
+  walletId: string;
+  ownerType: 'user' | 'guest';
+  uid: string | null;
+  guestId: string | null;
+  accountTier: 'guest' | 'free' | 'paid';
+  planId: 'guest' | 'free' | 'monthly' | 'yearly';
+  planName: string;
+  availableCredits: number;
+  reservedCredits: number;
+  creditsUsedInPeriod: number;
+  lifetimeUsedCredits: number;
+  periodType: 'daily' | 'monthly' | 'subscription';
+  periodKey: string;
+  resetDescription: string;
+  nextResetAtIso: string | null;
+  costs: {
+    videoGeneration: number;
+    imageTo3d: number;
+  };
+  subscription: SubscriptionRecord | null;
+}
+
+export interface BillingPlanInfo {
+  id: 'monthly' | 'yearly';
+  name: string;
+  amountPaise: number;
+  amountInr: number;
+  currency: 'INR';
+  durationDays: number;
+  creditsAllowance: number;
+  creditsPerCycle?: number;
+  creditResetDays?: number;
+  billingCycle: 'monthly' | 'yearly';
+  renewalType: 'manual';
+}
+
+export interface PublicPlansResponse {
+  razorpayConfigured: boolean;
+  razorpayMode: 'test' | 'live' | 'unconfigured';
+  keyId: string | null;
+  currency: 'INR';
+  costs: {
+    videoGeneration: number;
+    imageTo3d: number;
+  };
+  freeDailyCredits: number;
+  guestMonthlyCredits: number;
+  plans: BillingPlanInfo[];
+}
+
+export interface PaymentOrderRecord {
+  orderId: string;
+  uid: string;
+  email: string;
+  planId: 'monthly' | 'yearly';
+  amountPaise: number;
+  currency: 'INR';
+  receipt: string;
+  status: 'created' | 'pending' | 'paid' | 'failed' | 'refunded';
+  mode: string;
+  razorpayPaymentId?: string;
+  failureReason?: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+  paidAtMs?: number;
+}
+
+export interface CreateOrderResponse {
+  orderId: string;
+  amount: number;
+  currency: 'INR';
+  receipt: string;
+  keyId: string;
+  mode: 'test' | 'live' | 'unconfigured';
+  plan: BillingPlanInfo;
+}
+
+export interface VerifyPaymentResponse {
+  verified: boolean;
+  alreadyProcessed: boolean;
+  subscription: SubscriptionRecord;
+  wallet: CreditWalletState;
+}
+
+export interface ReserveCreditsResult {
+  idempotent: boolean;
+  job: {
+    jobId: string;
+    operation: CreditOperationType;
+    cost: number;
+    status: 'reserved' | 'completed' | 'released';
+  };
+  wallet: CreditWalletState;
+  guestToken?: string | null;
+}
+
+

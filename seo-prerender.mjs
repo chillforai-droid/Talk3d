@@ -128,17 +128,17 @@ export function buildJsonLdGraph(route, manifest = loadSeoManifest()) {
           '@type': 'Offer',
           name: 'Free Creator',
           price: '0',
-          priceCurrency: 'USD',
+          priceCurrency: 'INR',
           description:
-            'Includes all 20 3D characters, 10 reactions, 60-second voice recordings, and up to 1080p browser video exports.',
+            'Includes 100 free daily credits when signed in (100 monthly credits in Guest mode), 20 credits per generation, and up to 1080p browser video exports.',
         },
         {
           '@type': 'Offer',
-          name: 'Studio Pro (Architecture Ready)',
-          price: '9',
-          priceCurrency: 'USD',
+          name: 'Monthly Plan',
+          price: '299',
+          priceCurrency: 'INR',
           description:
-            'Planned monthly tier designed for extended 3-minute recordings, unlimited daily exports, and custom GLB library sync.',
+            '30-day paid plan with 1,000 credits granted at activation and renewal (no rollover).',
         },
       ],
     });

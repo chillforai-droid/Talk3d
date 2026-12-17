@@ -21,6 +21,7 @@ import {
 import type {
   ActionType,
   CharacterConfig,
+  CreditWalletState,
   CustomBeardStyle,
   CustomFaceShape,
   CustomHairPreset,
@@ -44,11 +45,22 @@ import {
 import { exportCharacterToGlb } from '../engine/gltfCharacterAdapter';
 import { invalidateCharacterSnapshot } from '../engine/thumbnailRenderer';
 import { TalkingStage3D } from './TalkingStage3D';
+import {
+  BillingApiError,
+  buildIdempotencyKey,
+  commitCredits,
+  releaseCredits,
+  reserveCredits,
+} from '../services/billingService';
+import { InsufficientCreditsNotice } from './CreditWallet';
 
 interface ImageTo3DWorkspaceProps {
   customModels: CustomRigModel[];
   initialModel?: CustomRigModel | null;
   targetSlotLabel?: string;
+  wallet?: CreditWalletState | null;
+  onWalletUpdated?: (wallet: CreditWalletState) => void;
+  onOpenPlans?: () => void;
   onSaveModel: (model: CustomRigModel) => Promise<void> | void;
   onUseModelInStudio: (char: CharacterConfig) => void;
   onDeleteModel?: (modelId: string) => void;
@@ -93,6 +105,9 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
   customModels,
   initialModel = null,
   targetSlotLabel,
+  wallet = null,
+  onWalletUpdated,
+  onOpenPlans,
   onSaveModel,
   onUseModelInStudio,
   onDeleteModel,
@@ -135,17 +150,31 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
     return customRigToCharacterConfig(draft);
   }, [draft]);
 
+  const imageTo3dCost = wallet?.costs?.imageTo3d ?? 20;
+  const hasEnoughCredits = !wallet || wallet.availableCredits >= imageTo3dCost;
+
   const handleImageFile = async (file: File) => {
     if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp)$/i.test(file.name)) {
       setErrorMsg('Please upload a PNG, JPG, or WEBP image.');
       return;
     }
+    if (isProcessing) return;
+
     setErrorMsg(null);
     setNoticeMsg(null);
     setIsProcessing(true);
-    setProcessingStage('Detecting face, outfit pattern & building 3D rig...');
+    setProcessingStage('Reserving 20 credits...');
 
+    let reservedJobId: string | null = null;
     try {
+      const idempotencyKey = buildIdempotencyKey('img3d');
+      const reservation = await reserveCredits('image_to_3d', idempotencyKey, {
+        fileName: file.name.slice(0, 64),
+      });
+      reservedJobId = reservation.job.jobId;
+      onWalletUpdated?.(reservation.wallet);
+
+      setProcessingStage('Detecting face, outfit pattern & building 3D rig...');
       const result = await convertImageToRigged3DModel(file, {
         preferredMode: 'stylized-3d',
         removeBackground: draft?.bgRemovalEnabled ?? true,
@@ -155,6 +184,11 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
       if (result.model.faceCropDataUrl) {
         await preloadCutoutImage(result.model.faceCropDataUrl);
       }
+
+      const committed = await commitCredits(reservedJobId);
+      onWalletUpdated?.(committed.wallet);
+      reservedJobId = null;
+
       setDraft(result.model);
       setPreviewReaction(result.model.traits.defaultReaction);
       setPreviewAction('stand');
@@ -165,6 +199,17 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
       }
       await onSaveModel(result.model);
     } catch (err) {
+      if (reservedJobId) {
+        try {
+          const released = await releaseCredits(reservedJobId, 'conversion_failed');
+          onWalletUpdated?.(released.wallet);
+        } catch {
+          // Best-effort client release
+        }
+      }
+      if (err instanceof BillingApiError && err.wallet) {
+        onWalletUpdated?.(err.wallet);
+      }
       setErrorMsg(err instanceof Error ? err.message : 'Failed to convert image to 3D rig.');
     } finally {
       setIsProcessing(false);
@@ -291,6 +336,27 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
       <div className={`grid grid-cols-1 gap-6 lg:grid-cols-12 ${isModal ? 'overflow-y-auto p-5' : ''}`}>
         {/* LEFT COLUMN: Upload, Cutout + Rig Joint Visualizer + Sliders */}
         <div className="space-y-4 lg:col-span-5">
+          {/* Credit Cost & Balance Strip */}
+          {wallet && (
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs">
+              <span className="font-semibold text-slate-700">
+                Conversion cost: <strong className="font-mono-tabular">{imageTo3dCost} credits</strong>
+              </span>
+              <span className="font-mono-tabular font-bold text-slate-900">
+                Balance: {wallet.availableCredits} cr
+              </span>
+            </div>
+          )}
+
+          {!hasEnoughCredits && wallet && onOpenPlans && (
+            <InsufficientCreditsNotice
+              availableCredits={wallet.availableCredits}
+              requiredCredits={imageTo3dCost}
+              resetDescription={wallet.resetDescription}
+              onUpgrade={onOpenPlans}
+            />
+          )}
+
           {/* Upload Dropzone */}
           <div
             onDragOver={(e) => {
@@ -302,15 +368,21 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
               e.preventDefault();
               setIsDragging(false);
               const f = e.dataTransfer.files?.[0];
-              if (f) void handleImageFile(f);
+              if (f && hasEnoughCredits) void handleImageFile(f);
             }}
             className={`rounded-2xl border-2 border-dashed p-4 text-center transition-colors ${
-              isDragging
-                ? 'border-[#FF4D3D] bg-[#FF4D3D]/5'
-                : 'border-slate-300 bg-slate-50 hover:border-slate-400'
+              !hasEnoughCredits
+                ? 'border-slate-200 bg-slate-100 opacity-70'
+                : isDragging
+                  ? 'border-[#FF4D3D] bg-[#FF4D3D]/5'
+                  : 'border-slate-300 bg-slate-50 hover:border-slate-400'
             }`}
           >
-            <label className="flex cursor-pointer flex-col items-center gap-2 py-2">
+            <label
+              className={`flex flex-col items-center gap-2 py-2 ${
+                hasEnoughCredits ? 'cursor-pointer' : 'cursor-not-allowed'
+              }`}
+            >
               {isProcessing ? (
                 <Loader2 className="h-8 w-8 animate-spin text-[#FF4D3D]" />
               ) : (
@@ -319,15 +391,19 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                 </div>
               )}
               <span className="text-sm font-extrabold text-slate-900">
-                {isProcessing ? processingStage : 'Upload Photo / Character Image'}
+                {isProcessing
+                  ? processingStage
+                  : hasEnoughCredits
+                    ? 'Upload Photo / Character Image'
+                    : 'Not Enough Credits for New 3D Conversion'}
               </span>
               <span className="text-xs text-slate-500">
-                PNG, JPG, WEBP · Photo, Cartoon, Animal या Mascot अपलोड करें
+                PNG, JPG, WEBP · Photo, Cartoon, Animal या Mascot अपलोड करें (20 credits)
               </span>
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
-                disabled={isProcessing}
+                disabled={isProcessing || !hasEnoughCredits}
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   e.target.value = '';

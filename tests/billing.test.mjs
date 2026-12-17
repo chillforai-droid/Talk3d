@@ -1,0 +1,1058 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import express from 'express';
+import {
+  BILLING_CYCLE_MS,
+  createBillingEngine,
+  getKolkataDateKey,
+  getKolkataMonthKey,
+  PAID_CYCLE_CREDITS,
+  registerBillingRoutes,
+} from '../server-billing.mjs';
+
+const TEST_KEY_ID = 'rzp_test_talk3d_mock';
+const TEST_KEY_SECRET = 'rzp_test_secret_1234567890abcdef';
+const TEST_WEBHOOK_SECRET = 'whsec_talk3d_mock_9876543210';
+const TEST_GUEST_SECRET = 'guest_secret_talk3d_test_key';
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+function signPayment({ orderId, paymentId, keySecret = TEST_KEY_SECRET }) {
+  return crypto
+    .createHmac('sha256', keySecret)
+    .update(`${orderId}|${paymentId}`)
+    .digest('hex');
+}
+
+function signWebhook(rawBody, secret = TEST_WEBHOOK_SECRET) {
+  return crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+}
+
+async function createTestHarness(initialNowMs = Date.parse('2026-12-16T10:00:00+05:30')) {
+  let currentNowMs = initialNowMs;
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'talk3d-billing-test-'));
+
+  let orderCounter = 0;
+  const mockOrders = new Map();
+  const mockPayments = new Map();
+
+  const mockRazorpayClient = {
+    orders: {
+      async create(params) {
+        orderCounter += 1;
+        const id = `order_test_${orderCounter}`;
+        const ord = { id, ...params, status: 'created' };
+        mockOrders.set(id, ord);
+        return ord;
+      },
+    },
+    payments: {
+      async fetch(paymentId) {
+        const found = mockPayments.get(paymentId);
+        if (!found) {
+          throw new Error(`Mock payment ${paymentId} not found`);
+        }
+        return { ...found };
+      },
+      async capture(paymentId, amount, currency) {
+        const found = mockPayments.get(paymentId);
+        if (!found) throw new Error('Payment not found');
+        found.status = 'captured';
+        found.amount = amount;
+        found.currency = currency;
+        return { ...found };
+      },
+    },
+  };
+
+  const billing = createBillingEngine({
+    dataDir: tmpDir,
+    now: () => currentNowMs,
+    env: {
+      RAZORPAY_KEY_ID: TEST_KEY_ID,
+      RAZORPAY_KEY_SECRET: TEST_KEY_SECRET,
+      RAZORPAY_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
+      GUEST_SESSION_SECRET: TEST_GUEST_SECRET,
+    },
+    razorpayClient: mockRazorpayClient,
+    verifyIdToken: async (token) => {
+      if (!token.startsWith('valid-user-')) {
+        throw new Error('Invalid token');
+      }
+      const uid = token.slice('valid-user-'.length);
+      return {
+        uid,
+        email: `${uid}@example.com`,
+        email_verified: true,
+      };
+    },
+  });
+
+  const app = express();
+  registerBillingRoutes(app, billing, express);
+  app.use(express.json());
+
+  const server = await new Promise((resolve) => {
+    const srv = app.listen(0, '127.0.0.1', () => resolve(srv));
+  });
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+  async function api(routePath, { method = 'GET', token, guestToken, cookie, body, rawBody, headers = {} } = {}) {
+    const reqHeaders = { ...headers };
+    if (token) reqHeaders.Authorization = `Bearer ${token}`;
+    if (guestToken) reqHeaders['x-talk3d-guest-token'] = guestToken;
+    if (cookie) reqHeaders.Cookie = cookie;
+
+    let payloadBody = undefined;
+    if (rawBody !== undefined) {
+      payloadBody = rawBody;
+      if (!reqHeaders['Content-Type']) reqHeaders['Content-Type'] = 'application/json';
+    } else if (body !== undefined) {
+      payloadBody = JSON.stringify(body);
+      if (!reqHeaders['Content-Type']) reqHeaders['Content-Type'] = 'application/json';
+    }
+
+    const res = await fetch(`${baseUrl}${routePath}`, {
+      method,
+      headers: reqHeaders,
+      body: payloadBody,
+    });
+    const text = await res.text();
+    let json = {};
+    try {
+      json = text ? JSON.parse(text) : {};
+    } catch {
+      json = { raw: text };
+    }
+    return {
+      status: res.status,
+      json,
+      setCookie: res.headers.get('set-cookie') || '',
+    };
+  }
+
+  return {
+    baseUrl,
+    api,
+    mockOrders,
+    mockPayments,
+    setNowMs(nextMs) {
+      currentNowMs = nextMs;
+    },
+    getNowMs() {
+      return currentNowMs;
+    },
+    async cleanup() {
+      await new Promise((resolve) => server.close(resolve));
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    },
+  };
+}
+
+// =========================================================================
+// PART A: RAZORPAY & PAID CREDIT POLICY TESTS
+// =========================================================================
+
+test('Razorpay Scenario 1: Order creation requires Firebase authentication', async () => {
+  const h = await createTestHarness();
+  try {
+    const res = await h.api('/api/create-order', {
+      method: 'POST',
+      body: { planId: 'monthly' },
+    });
+    assert.equal(res.status, 401);
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Razorpay Scenario 2: Server enforces ₹299 (29900p) Monthly & ₹2,999 (299900p) Yearly with 1,000-credit cycle allowance', async () => {
+  const h = await createTestHarness();
+  try {
+    const monthly = await h.api('/api/create-order', {
+      method: 'POST',
+      token: 'valid-user-u_price',
+      body: { planId: 'monthly', amount: 100, price: 1 },
+    });
+    assert.equal(monthly.status, 200);
+    assert.equal(monthly.json.amount, 29900);
+    assert.equal(monthly.json.currency, 'INR');
+    assert.equal(monthly.json.plan.creditsAllowance, 1000);
+    assert.equal(monthly.json.plan.durationDays, 30);
+
+    const yearly = await h.api('/api/create-order', {
+      method: 'POST',
+      token: 'valid-user-u_price',
+      body: { planId: 'yearly', amount: 500 },
+    });
+    assert.equal(yearly.status, 200);
+    assert.equal(yearly.json.amount, 299900);
+    assert.equal(yearly.json.currency, 'INR');
+    assert.equal(yearly.json.plan.creditsAllowance, 1000);
+    assert.equal(yearly.json.plan.durationDays, 365);
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Razorpay Scenario 3: Invalid plan ID is rejected with 400', async () => {
+  const h = await createTestHarness();
+  try {
+    const res = await h.api('/api/create-order', {
+      method: 'POST',
+      token: 'valid-user-u_badplan',
+      body: { planId: 'lifetime_free' },
+    });
+    assert.equal(res.status, 400);
+    assert.equal(res.json.code, 'INVALID_PLAN');
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Razorpay Scenario 4 & 6: Valid signature activates Monthly plan with exact 1,000 credits, duplicate verify is idempotent', async () => {
+  const h = await createTestHarness();
+  try {
+    const ordRes = await h.api('/api/create-order', {
+      method: 'POST',
+      token: 'valid-user-u_valid',
+      body: { planId: 'monthly' },
+    });
+    const orderId = ordRes.json.orderId;
+    const paymentId = 'pay_test_valid_1';
+    h.mockPayments.set(paymentId, {
+      id: paymentId,
+      order_id: orderId,
+      amount: 29900,
+      currency: 'INR',
+      status: 'captured',
+    });
+
+    const sig = signPayment({ orderId, paymentId });
+    const verify1 = await h.api('/api/verify-payment', {
+      method: 'POST',
+      token: 'valid-user-u_valid',
+      body: {
+        razorpay_order_id: orderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: sig,
+      },
+    });
+    assert.equal(verify1.status, 200);
+    assert.equal(verify1.json.verified, true);
+    assert.equal(verify1.json.alreadyProcessed, false);
+    assert.equal(verify1.json.subscription.planId, 'monthly');
+    assert.equal(verify1.json.subscription.status, 'active');
+    assert.equal(verify1.json.wallet.availableCredits, PAID_CYCLE_CREDITS);
+    assert.equal(verify1.json.wallet.availableCredits, 1000);
+    assert.equal(verify1.json.wallet.accountTier, 'paid');
+
+    // Duplicate verification callback must NOT double-credit or re-extend expiry
+    const expiryAfterFirst = verify1.json.subscription.expiresAtMs;
+    const verify2 = await h.api('/api/verify-payment', {
+      method: 'POST',
+      token: 'valid-user-u_valid',
+      body: {
+        razorpay_order_id: orderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: sig,
+      },
+    });
+    assert.equal(verify2.status, 200);
+    assert.equal(verify2.json.alreadyProcessed, true);
+    assert.equal(verify2.json.wallet.availableCredits, 1000);
+    assert.equal(verify2.json.subscription.expiresAtMs, expiryAfterFirst);
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Monthly Renewal Policy: Renewal resets credits to exact 1,000 (unused credits do NOT roll over) and extends 30 days', async () => {
+  const t0 = Date.parse('2026-12-01T10:00:00+05:30');
+  const h = await createTestHarness(t0);
+  try {
+    const token = 'valid-user-u_monthly_ren';
+
+    // Activation Order 1
+    const ord1 = await h.api('/api/create-order', {
+      method: 'POST',
+      token,
+      body: { planId: 'monthly' },
+    });
+    h.mockPayments.set('pay_m_1', {
+      id: 'pay_m_1',
+      order_id: ord1.json.orderId,
+      amount: 29900,
+      currency: 'INR',
+      status: 'captured',
+    });
+    await h.api('/api/verify-payment', {
+      method: 'POST',
+      token,
+      body: {
+        razorpay_order_id: ord1.json.orderId,
+        razorpay_payment_id: 'pay_m_1',
+        razorpay_signature: signPayment({ orderId: ord1.json.orderId, paymentId: 'pay_m_1' }),
+      },
+    });
+
+    // Spend 60 credits -> 940 remaining
+    for (let i = 1; i <= 3; i++) {
+      const r = await h.api('/api/credits/reserve', {
+        method: 'POST',
+        token,
+        body: { operation: 'video_generation', idempotencyKey: `m_use_${i}` },
+      });
+      await h.api('/api/credits/commit', {
+        method: 'POST',
+        token,
+        body: { jobId: r.json.job.jobId },
+      });
+    }
+    const mid = await h.api('/api/wallet', { token });
+    assert.equal(mid.json.wallet.availableCredits, 940);
+
+    // Renew at Day 29 before expiry (unused 940 MUST NOT roll over!)
+    h.setNowMs(t0 + 29 * ONE_DAY_MS);
+    const ord2 = await h.api('/api/create-order', {
+      method: 'POST',
+      token,
+      body: { planId: 'monthly' },
+    });
+    h.mockPayments.set('pay_m_2', {
+      id: 'pay_m_2',
+      order_id: ord2.json.orderId,
+      amount: 29900,
+      currency: 'INR',
+      status: 'captured',
+    });
+    const ren = await h.api('/api/verify-payment', {
+      method: 'POST',
+      token,
+      body: {
+        razorpay_order_id: ord2.json.orderId,
+        razorpay_payment_id: 'pay_m_2',
+        razorpay_signature: signPayment({ orderId: ord2.json.orderId, paymentId: 'pay_m_2' }),
+      },
+    });
+    assert.equal(ren.status, 200);
+    // Must be exactly 1,000, NOT 1,940
+    assert.equal(ren.json.wallet.availableCredits, 1000);
+    assert.equal(ren.json.subscription.renewalCount, 1);
+    assert.equal(ren.json.subscription.expiresAtMs, t0 + 60 * ONE_DAY_MS);
+
+    // Advancing past Day 35 within renewed term must NOT grant an extra unpaid monthly cycle
+    h.setNowMs(t0 + 35 * ONE_DAY_MS);
+    const check = await h.api('/api/wallet', { token });
+    assert.equal(check.json.wallet.availableCredits, 1000);
+
+    // Auditable ledger must contain both subscription_credit and subscription_renewal with forfeitedUnusedCredits: 940
+    const renewalTx = check.json.transactions.find((t) => t.type === 'subscription_renewal');
+    assert.ok(renewalTx);
+    assert.equal(renewalTx.amount, 1000);
+    assert.equal(renewalTx.forfeitedUnusedCredits, 940);
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Yearly 30-Day Cycle Policy: Grants 1,000 (not 12,000) upfront, resets every 30d with no rollover, caps at 365d expiry, stops after expiry', async () => {
+  const t0 = Date.parse('2026-01-01T10:00:00+05:30');
+  const h = await createTestHarness(t0);
+  try {
+    const token = 'valid-user-u_yearly_sched';
+    const ordRes = await h.api('/api/create-order', {
+      method: 'POST',
+      token,
+      body: { planId: 'yearly' },
+    });
+    const orderId = ordRes.json.orderId;
+    const paymentId = 'pay_yr_sched_1';
+    h.mockPayments.set(paymentId, {
+      id: paymentId,
+      order_id: orderId,
+      amount: 299900,
+      currency: 'INR',
+      status: 'captured',
+    });
+
+    // Activation at Day 0 -> EXACTLY 1,000 credits (NOT 12,000!)
+    const act = await h.api('/api/verify-payment', {
+      method: 'POST',
+      token,
+      body: {
+        razorpay_order_id: orderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: signPayment({ orderId, paymentId }),
+      },
+    });
+    assert.equal(act.status, 200);
+    assert.equal(act.json.wallet.planId, 'yearly');
+    assert.equal(act.json.wallet.availableCredits, 1000);
+    assert.equal(act.json.subscription.expiresAtMs, t0 + 365 * ONE_DAY_MS);
+
+    // Spend 40 credits in Cycle 0 -> 960 remaining
+    for (let i = 1; i <= 2; i++) {
+      const r = await h.api('/api/credits/reserve', {
+        method: 'POST',
+        token,
+        body: { operation: 'image_to_3d', idempotencyKey: `yr_c0_${i}` },
+      });
+      await h.api('/api/credits/commit', {
+        method: 'POST',
+        token,
+        body: { jobId: r.json.job.jobId },
+      });
+    }
+
+    // Check at Day 15 -> still in Cycle 0, stays 960 (idempotent, no duplicate cycle grant)
+    h.setNowMs(t0 + 15 * ONE_DAY_MS);
+    const d15 = await h.api('/api/wallet', { token });
+    assert.equal(d15.json.wallet.availableCredits, 960);
+
+    // Advance to Day 30 -> enters Cycle 1, resets to EXACT 1,000 (960 unused do NOT roll over!)
+    h.setNowMs(t0 + 30 * ONE_DAY_MS);
+    const d30a = await h.api('/api/wallet', { token });
+    assert.equal(d30a.json.wallet.availableCredits, 1000);
+    assert.equal(d30a.json.wallet.subscription.currentCycleIndex, 1);
+
+    // Spend 20 on Day 31 -> 980; refresh later on Day 32 -> stays 980 (never grants twice for Cycle 1)
+    const r31 = await h.api('/api/credits/reserve', {
+      method: 'POST',
+      token,
+      body: { operation: 'video_generation', idempotencyKey: 'yr_c1_use' },
+    });
+    await h.api('/api/credits/commit', {
+      method: 'POST',
+      token,
+      body: { jobId: r31.json.job.jobId },
+    });
+    h.setNowMs(t0 + 32 * ONE_DAY_MS);
+    const d32 = await h.api('/api/wallet', { token });
+    assert.equal(d32.json.wallet.availableCredits, 980);
+
+    // Advance to Day 360 (Cycle 12, 5 days before 365-day expiry): grants 1,000 capped strictly at expiresAtMs
+    h.setNowMs(t0 + 360 * ONE_DAY_MS);
+    const d360 = await h.api('/api/wallet', { token });
+    assert.equal(d360.json.wallet.availableCredits, 1000);
+    assert.equal(d360.json.wallet.subscription.currentCycleIndex, 12);
+    assert.equal(
+      d360.json.wallet.subscription.currentCycleEndMs,
+      d360.json.wallet.subscription.expiresAtMs
+    );
+
+    // Advance to exact Day 365 expiry -> paid access ends immediately, reverts to Free 100/day IST
+    h.setNowMs(t0 + 365 * ONE_DAY_MS);
+    const d365 = await h.api('/api/wallet', { token });
+    assert.equal(d365.json.wallet.accountTier, 'free');
+    assert.equal(d365.json.wallet.availableCredits, 100);
+    assert.equal(d365.json.wallet.subscription.status, 'expired');
+
+    // Advance well past expiry (Day 395) -> still Free 100/day, NEVER grants future 1,000 cycles
+    h.setNowMs(t0 + 395 * ONE_DAY_MS);
+    const d395 = await h.api('/api/wallet', { token });
+    assert.equal(d395.json.wallet.accountTier, 'free');
+    assert.equal(d395.json.wallet.availableCredits, 100);
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Cancelled/Refunded Yearly subscription forfeits paid credits and never grants future 30-day cycles', async () => {
+  const t0 = Date.parse('2026-02-01T10:00:00+05:30');
+  const h = await createTestHarness(t0);
+  try {
+    const token = 'valid-user-u_cancel_yr';
+    const ordRes = await h.api('/api/create-order', {
+      method: 'POST',
+      token,
+      body: { planId: 'yearly' },
+    });
+    const orderId = ordRes.json.orderId;
+    const paymentId = 'pay_yr_refund_1';
+    h.mockPayments.set(paymentId, {
+      id: paymentId,
+      order_id: orderId,
+      amount: 299900,
+      currency: 'INR',
+      status: 'captured',
+    });
+
+    await h.api('/api/verify-payment', {
+      method: 'POST',
+      token,
+      body: {
+        razorpay_order_id: orderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: signPayment({ orderId, paymentId }),
+      },
+    });
+
+    // Refund / cancel at Day 10 via Razorpay webhook
+    h.setNowMs(t0 + 10 * ONE_DAY_MS);
+    const refundBody = JSON.stringify({
+      event: 'refund.processed',
+      payload: {
+        refund: { entity: { id: 'rfnd_1', payment_id: paymentId } },
+      },
+    });
+    const rfRes = await h.api('/api/razorpay/webhook', {
+      method: 'POST',
+      rawBody: refundBody,
+      headers: {
+        'x-razorpay-signature': signWebhook(refundBody),
+        'x-razorpay-event-id': 'evt_rfnd_1',
+      },
+    });
+    assert.equal(rfRes.status, 200);
+
+    const w10 = await h.api('/api/wallet', { token });
+    assert.equal(w10.json.wallet.accountTier, 'free');
+    assert.equal(w10.json.wallet.availableCredits, 100);
+    assert.equal(w10.json.wallet.subscription.status, 'cancelled');
+
+    // Advance to Day 30 & Day 60 -> MUST NEVER grant future 1,000-credit cycles
+    h.setNowMs(t0 + 35 * ONE_DAY_MS);
+    const w35 = await h.api('/api/wallet', { token });
+    assert.equal(w35.json.wallet.accountTier, 'free');
+    assert.equal(w35.json.wallet.availableCredits, 100);
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Razorpay Scenario 5: Invalid/forged HMAC signature fails and does NOT activate plan', async () => {
+  const h = await createTestHarness();
+  try {
+    const ordRes = await h.api('/api/create-order', {
+      method: 'POST',
+      token: 'valid-user-u_forged',
+      body: { planId: 'monthly' },
+    });
+    const orderId = ordRes.json.orderId;
+
+    const verify = await h.api('/api/verify-payment', {
+      method: 'POST',
+      token: 'valid-user-u_forged',
+      body: {
+        razorpay_order_id: orderId,
+        razorpay_payment_id: 'pay_forged_1',
+        razorpay_signature: '0'.repeat(64),
+      },
+    });
+    assert.equal(verify.status, 400);
+    assert.equal(verify.json.code, 'INVALID_SIGNATURE');
+
+    const wallet = await h.api('/api/wallet', { token: 'valid-user-u_forged' });
+    assert.equal(wallet.json.wallet.accountTier, 'free');
+    assert.equal(wallet.json.wallet.availableCredits, 100);
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Razorpay Scenario 7, 8 & 9: Webhook valid activation (1,000 cr), invalid signature rejection, and duplicate delivery idempotency', async () => {
+  const h = await createTestHarness();
+  try {
+    const ordRes = await h.api('/api/create-order', {
+      method: 'POST',
+      token: 'valid-user-u_wh',
+      body: { planId: 'yearly' },
+    });
+    const orderId = ordRes.json.orderId;
+    const rawBody = JSON.stringify({
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: {
+            id: 'pay_wh_100',
+            order_id: orderId,
+            amount: 299900,
+            currency: 'INR',
+            status: 'captured',
+          },
+        },
+      },
+    });
+
+    // Invalid webhook signature rejected
+    const badWh = await h.api('/api/razorpay/webhook', {
+      method: 'POST',
+      rawBody,
+      headers: {
+        'x-razorpay-signature': 'tampered_sig',
+        'x-razorpay-event-id': 'evt_bad_1',
+      },
+    });
+    assert.equal(badWh.status, 400);
+    assert.equal(badWh.json.code, 'INVALID_WEBHOOK_SIGNATURE');
+
+    // Valid webhook activates Yearly plan + exact 1,000 initial credits (NOT 12,000!)
+    const validSig = signWebhook(rawBody);
+    const goodWh = await h.api('/api/razorpay/webhook', {
+      method: 'POST',
+      rawBody,
+      headers: {
+        'x-razorpay-signature': validSig,
+        'x-razorpay-event-id': 'evt_wh_good_1',
+      },
+    });
+    assert.equal(goodWh.status, 200);
+    assert.equal(goodWh.json.activated, true);
+
+    const wallet1 = await h.api('/api/wallet', { token: 'valid-user-u_wh' });
+    assert.equal(wallet1.json.wallet.planId, 'yearly');
+    assert.equal(wallet1.json.wallet.availableCredits, 1000);
+
+    // Duplicate webhook delivery ignored idempotently
+    const dupWh = await h.api('/api/razorpay/webhook', {
+      method: 'POST',
+      rawBody,
+      headers: {
+        'x-razorpay-signature': validSig,
+        'x-razorpay-event-id': 'evt_wh_good_1',
+      },
+    });
+    assert.equal(dupWh.status, 200);
+    assert.equal(dupWh.json.duplicate, true);
+
+    const wallet2 = await h.api('/api/wallet', { token: 'valid-user-u_wh' });
+    assert.equal(wallet2.json.wallet.availableCredits, 1000);
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Razorpay Scenario 10: Out-of-order webhook before verify-payment fulfills exactly once', async () => {
+  const h = await createTestHarness();
+  try {
+    const ordRes = await h.api('/api/create-order', {
+      method: 'POST',
+      token: 'valid-user-u_ooo',
+      body: { planId: 'monthly' },
+    });
+    const orderId = ordRes.json.orderId;
+    const paymentId = 'pay_ooo_1';
+    h.mockPayments.set(paymentId, {
+      id: paymentId,
+      order_id: orderId,
+      amount: 29900,
+      currency: 'INR',
+      status: 'captured',
+    });
+
+    const rawBody = JSON.stringify({
+      event: 'order.paid',
+      payload: {
+        payment: {
+          entity: { id: paymentId, order_id: orderId, amount: 29900, currency: 'INR' },
+        },
+      },
+    });
+
+    const wh = await h.api('/api/razorpay/webhook', {
+      method: 'POST',
+      rawBody,
+      headers: {
+        'x-razorpay-signature': signWebhook(rawBody),
+        'x-razorpay-event-id': 'evt_ooo_1',
+      },
+    });
+    assert.equal(wh.status, 200);
+    assert.equal(wh.json.activated, true);
+
+    const verifyLater = await h.api('/api/verify-payment', {
+      method: 'POST',
+      token: 'valid-user-u_ooo',
+      body: {
+        razorpay_order_id: orderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: signPayment({ orderId, paymentId }),
+      },
+    });
+    assert.equal(verifyLater.status, 200);
+    assert.equal(verifyLater.json.alreadyProcessed, true);
+    assert.equal(verifyLater.json.wallet.availableCredits, 1000);
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Razorpay Scenario 11: Pending & payment.failed events never activate subscription', async () => {
+  const h = await createTestHarness();
+  try {
+    const ordRes = await h.api('/api/create-order', {
+      method: 'POST',
+      token: 'valid-user-u_fail',
+      body: { planId: 'monthly' },
+    });
+    const orderId = ordRes.json.orderId;
+    const paymentId = 'pay_failed_1';
+
+    const failBody = JSON.stringify({
+      event: 'payment.failed',
+      payload: {
+        payment: {
+          entity: {
+            id: paymentId,
+            order_id: orderId,
+            amount: 29900,
+            currency: 'INR',
+            status: 'failed',
+            error_description: 'Insufficient funds',
+          },
+        },
+      },
+    });
+    const wh = await h.api('/api/razorpay/webhook', {
+      method: 'POST',
+      rawBody: failBody,
+      headers: {
+        'x-razorpay-signature': signWebhook(failBody),
+        'x-razorpay-event-id': 'evt_fail_1',
+      },
+    });
+    assert.equal(wh.status, 200);
+    assert.equal(wh.json.markedFailed, true);
+
+    h.mockPayments.set(paymentId, {
+      id: paymentId,
+      order_id: orderId,
+      amount: 29900,
+      currency: 'INR',
+      status: 'failed',
+    });
+    const verify = await h.api('/api/verify-payment', {
+      method: 'POST',
+      token: 'valid-user-u_fail',
+      body: {
+        razorpay_order_id: orderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: signPayment({ orderId, paymentId }),
+      },
+    });
+    assert.equal(verify.status, 400);
+    assert.equal(verify.json.code, 'PAYMENT_NOT_CAPTURED');
+
+    const wallet = await h.api('/api/wallet', { token: 'valid-user-u_fail' });
+    assert.equal(wallet.json.wallet.accountTier, 'free');
+    assert.equal(wallet.json.wallet.availableCredits, 100);
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Razorpay Scenario 12: Monthly plan survives daily IST rollovers inside 30d and reverts to Free 100/day on expiry', async () => {
+  const startMs = Date.parse('2026-12-16T22:00:00+05:30');
+  const h = await createTestHarness(startMs);
+  try {
+    const ordRes = await h.api('/api/create-order', {
+      method: 'POST',
+      token: 'valid-user-u_exp',
+      body: { planId: 'monthly' },
+    });
+    const orderId = ordRes.json.orderId;
+    const paymentId = 'pay_exp_1';
+    h.mockPayments.set(paymentId, {
+      id: paymentId,
+      order_id: orderId,
+      amount: 29900,
+      currency: 'INR',
+      status: 'captured',
+    });
+
+    await h.api('/api/verify-payment', {
+      method: 'POST',
+      token: 'valid-user-u_exp',
+      body: {
+        razorpay_order_id: orderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: signPayment({ orderId, paymentId }),
+      },
+    });
+
+    // Advance 3 days across IST midnights -> still active, retains 1,000 paid credits
+    h.setNowMs(startMs + 3 * ONE_DAY_MS);
+    const midSub = await h.api('/api/wallet', { token: 'valid-user-u_exp' });
+    assert.equal(midSub.json.wallet.accountTier, 'paid');
+    assert.equal(midSub.json.wallet.availableCredits, 1000);
+
+    // Advance 31 days past 30-day expiry -> cleanly reverts to Free 100/day
+    h.setNowMs(startMs + 31 * ONE_DAY_MS);
+    const expiredSub = await h.api('/api/wallet', { token: 'valid-user-u_exp' });
+    assert.equal(expiredSub.json.wallet.accountTier, 'free');
+    assert.equal(expiredSub.json.wallet.planId, 'free');
+    assert.equal(expiredSub.json.wallet.availableCredits, 100);
+    assert.equal(expiredSub.json.wallet.subscription.status, 'expired');
+  } finally {
+    await h.cleanup();
+  }
+});
+
+// =========================================================================
+// PART B: CREDIT SYSTEM TESTS (FREE, GUEST, DEDUCTIONS, CONCURRENCY, MIGRATION)
+// =========================================================================
+
+test('Credit Scenarios 1, 2 & 3: Free user gets 100 cr, keeps balance on refresh, resets across Asia/Kolkata midnight', async () => {
+  const beforeMidnightIst = Date.parse('2026-12-16T23:50:00+05:30');
+  const h = await createTestHarness(beforeMidnightIst);
+  try {
+    assert.equal(getKolkataDateKey(beforeMidnightIst), '2026-12-16');
+
+    const w1 = await h.api('/api/wallet', { token: 'valid-user-u_daily' });
+    assert.equal(w1.status, 200);
+    assert.equal(w1.json.wallet.availableCredits, 100);
+
+    const res1 = await h.api('/api/credits/reserve', {
+      method: 'POST',
+      token: 'valid-user-u_daily',
+      body: { operation: 'video_generation', idempotencyKey: 'vid_day1' },
+    });
+    assert.equal(res1.status, 200);
+    await h.api('/api/credits/commit', {
+      method: 'POST',
+      token: 'valid-user-u_daily',
+      body: { jobId: res1.json.job.jobId },
+    });
+
+    h.setNowMs(Date.parse('2026-12-16T23:55:00+05:30'));
+    const w2 = await h.api('/api/wallet', { token: 'valid-user-u_daily' });
+    assert.equal(w2.json.wallet.availableCredits, 80);
+
+    const afterMidnightIst = Date.parse('2026-12-17T00:02:00+05:30');
+    assert.equal(getKolkataDateKey(afterMidnightIst), '2026-12-17');
+    h.setNowMs(afterMidnightIst);
+    const w3 = await h.api('/api/wallet', { token: 'valid-user-u_daily' });
+    assert.equal(w3.json.wallet.availableCredits, 100);
+    assert.equal(w3.json.wallet.periodKey, '2026-12-17');
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Credit Scenarios 4, 5 & 6: Guest gets 100 monthly credits, keeps balance in same month, resets across Asia/Kolkata month', async () => {
+  const decEndIst = Date.parse('2026-12-31T23:50:00+05:30');
+  const h = await createTestHarness(decEndIst);
+  try {
+    assert.equal(getKolkataMonthKey(decEndIst), '2026-12');
+
+    const g1 = await h.api('/api/wallet');
+    assert.equal(g1.status, 200);
+    assert.equal(g1.json.wallet.accountTier, 'guest');
+    assert.equal(g1.json.wallet.availableCredits, 100);
+    const guestToken = g1.json.guestToken;
+    assert.ok(guestToken);
+    assert.ok(g1.setCookie.includes('talk3d_guest='));
+
+    const r1 = await h.api('/api/credits/reserve', {
+      method: 'POST',
+      guestToken,
+      body: { operation: 'image_to_3d', idempotencyKey: 'g_img_1' },
+    });
+    await h.api('/api/credits/commit', {
+      method: 'POST',
+      guestToken,
+      body: { jobId: r1.json.job.jobId },
+    });
+
+    h.setNowMs(Date.parse('2026-12-31T23:58:00+05:30'));
+    const g2 = await h.api('/api/wallet', { guestToken });
+    assert.equal(g2.json.wallet.availableCredits, 80);
+
+    h.setNowMs(Date.parse('2027-01-01T00:05:00+05:30'));
+    const g3 = await h.api('/api/wallet', { guestToken });
+    assert.equal(g3.json.wallet.availableCredits, 100);
+    assert.equal(g3.json.wallet.periodKey, '2027-01');
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Credit Scenarios 7, 8 & 9: Video (-20), Image-to-3D (-20), and failed/cancelled release (+20 refund)', async () => {
+  const h = await createTestHarness();
+  try {
+    const token = 'valid-user-u_gen';
+    await h.api('/api/wallet', { token });
+
+    const vid = await h.api('/api/credits/reserve', {
+      method: 'POST',
+      token,
+      body: { operation: 'video_generation', idempotencyKey: 'vid_ok' },
+    });
+    assert.equal(vid.json.wallet.availableCredits, 80);
+    assert.equal(vid.json.wallet.reservedCredits, 20);
+    const vidCommit = await h.api('/api/credits/commit', {
+      method: 'POST',
+      token,
+      body: { jobId: vid.json.job.jobId },
+    });
+    assert.equal(vidCommit.json.wallet.availableCredits, 80);
+    assert.equal(vidCommit.json.wallet.reservedCredits, 0);
+
+    const i3d = await h.api('/api/credits/reserve', {
+      method: 'POST',
+      token,
+      body: { operation: 'image_to_3d', idempotencyKey: 'i3d_ok' },
+    });
+    assert.equal(i3d.json.wallet.availableCredits, 60);
+    const i3dCommit = await h.api('/api/credits/commit', {
+      method: 'POST',
+      token,
+      body: { jobId: i3d.json.job.jobId },
+    });
+    assert.equal(i3dCommit.json.wallet.availableCredits, 60);
+    assert.equal(i3dCommit.json.wallet.lifetimeUsedCredits, 40);
+
+    const cancelled = await h.api('/api/credits/reserve', {
+      method: 'POST',
+      token,
+      body: { operation: 'video_generation', idempotencyKey: 'vid_cancel' },
+    });
+    assert.equal(cancelled.json.wallet.availableCredits, 40);
+    const released = await h.api('/api/credits/release', {
+      method: 'POST',
+      token,
+      body: { jobId: cancelled.json.job.jobId, reason: 'cancelled' },
+    });
+    assert.equal(released.status, 200);
+    assert.equal(released.json.wallet.availableCredits, 60);
+    assert.equal(released.json.wallet.reservedCredits, 0);
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Credit Scenario 10: Duplicate idempotencyKey prevents double deduction and blocks replay after commit', async () => {
+  const h = await createTestHarness();
+  try {
+    const token = 'valid-user-u_idem';
+    await h.api('/api/wallet', { token });
+
+    const r1 = await h.api('/api/credits/reserve', {
+      method: 'POST',
+      token,
+      body: { operation: 'video_generation', idempotencyKey: 'same_key_123' },
+    });
+    assert.equal(r1.status, 200);
+    assert.equal(r1.json.wallet.availableCredits, 80);
+
+    const r2 = await h.api('/api/credits/reserve', {
+      method: 'POST',
+      token,
+      body: { operation: 'video_generation', idempotencyKey: 'same_key_123' },
+    });
+    assert.equal(r2.status, 200);
+    assert.equal(r2.json.idempotent, true);
+    assert.equal(r2.json.job.jobId, r1.json.job.jobId);
+    assert.equal(r2.json.wallet.availableCredits, 80);
+
+    await h.api('/api/credits/commit', {
+      method: 'POST',
+      token,
+      body: { jobId: r1.json.job.jobId },
+    });
+
+    const r3 = await h.api('/api/credits/reserve', {
+      method: 'POST',
+      token,
+      body: { operation: 'video_generation', idempotencyKey: 'same_key_123' },
+    });
+    assert.equal(r3.status, 409);
+    assert.equal(r3.json.code, 'IDEMPOTENCY_KEY_USED');
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Credit Scenario 11: Concurrent requests when balance is 20 allow ONLY ONE and reject the second with 402 (never negative)', async () => {
+  const h = await createTestHarness();
+  try {
+    const token = 'valid-user-u_race';
+    await h.api('/api/wallet', { token });
+
+    for (let i = 1; i <= 4; i++) {
+      const r = await h.api('/api/credits/reserve', {
+        method: 'POST',
+        token,
+        body: { operation: 'video_generation', idempotencyKey: `burn_${i}` },
+      });
+      await h.api('/api/credits/commit', {
+        method: 'POST',
+        token,
+        body: { jobId: r.json.job.jobId },
+      });
+    }
+
+    const [c1, c2] = await Promise.all([
+      h.api('/api/credits/reserve', {
+        method: 'POST',
+        token,
+        body: { operation: 'video_generation', idempotencyKey: 'race_a' },
+      }),
+      h.api('/api/credits/reserve', {
+        method: 'POST',
+        token,
+        body: { operation: 'image_to_3d', idempotencyKey: 'race_b' },
+      }),
+    ]);
+
+    const statuses = [c1.status, c2.status].sort();
+    assert.deepEqual(statuses, [200, 402]);
+
+    const finalWallet = await h.api('/api/wallet', { token });
+    assert.equal(finalWallet.json.wallet.availableCredits, 0);
+  } finally {
+    await h.cleanup();
+  }
+});
+
+test('Credit Scenario 12: Guest uses 40 credits (60 left) -> signs in & migrates without duplicating free allowance', async () => {
+  const h = await createTestHarness();
+  try {
+    const gw = await h.api('/api/wallet');
+    const guestToken = gw.json.guestToken;
+    assert.equal(gw.json.wallet.availableCredits, 100);
+
+    for (let i = 1; i <= 2; i++) {
+      const r = await h.api('/api/credits/reserve', {
+        method: 'POST',
+        guestToken,
+        body: { operation: 'video_generation', idempotencyKey: `guest_spend_${i}` },
+      });
+      await h.api('/api/credits/commit', {
+        method: 'POST',
+        guestToken,
+        body: { jobId: r.json.job.jobId },
+      });
+    }
+
+    const gwAfterSpend = await h.api('/api/wallet', { guestToken });
+    assert.equal(gwAfterSpend.json.wallet.availableCredits, 60);
+
+    const userToken = 'valid-user-u_migrated';
+    const mig1 = await h.api('/api/wallet/migrate-guest', {
+      method: 'POST',
+      token: userToken,
+      guestToken,
+    });
+    assert.equal(mig1.status, 200);
+    assert.equal(mig1.json.migrated, true);
+    assert.equal(mig1.json.wallet.availableCredits, 60);
+    assert.equal(mig1.json.wallet.creditsUsedInPeriod, 40);
+
+    const mig2 = await h.api('/api/wallet/migrate-guest', {
+      method: 'POST',
+      token: userToken,
+      guestToken,
+    });
+    assert.equal(mig2.status, 200);
+    assert.equal(mig2.json.migrated, false);
+    assert.equal(mig2.json.wallet.availableCredits, 60);
+  } finally {
+    await h.cleanup();
+  }
+});

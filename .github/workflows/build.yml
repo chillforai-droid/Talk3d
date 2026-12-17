@@ -64,6 +64,8 @@ jobs:
           mkdir -p hoststack-deploy
           cp -r dist hoststack-deploy/dist
           cp start.mjs hoststack-deploy/start.mjs
+          cp server-billing.mjs hoststack-deploy/server-billing.mjs
+          cp firebase-applet-config.json hoststack-deploy/firebase-applet-config.json
           cp seo-prerender.mjs hoststack-deploy/seo-prerender.mjs
           cp seo-routes.json hoststack-deploy/seo-routes.json
           cp deploy/hoststack-package.json hoststack-deploy/package.json

@@ -128,7 +128,7 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    // Collection: /users/{userId} (PII strictly isolated to owner)
+    // Collection: /users/{userId} (PII strictly isolated to owner; plan & privileges strictly protected)
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list: if false;
@@ -243,6 +243,42 @@ service cloud.firestore {
       allow delete: if isValidId(feedbackId)
         && isVerified()
         && existing().ownerId == request.auth.uid;
+    }
+
+    // Zero-Trust Server-Managed Billing & Credit Collections (Client writes strictly forbidden)
+    match /creditWallets/{walletId} {
+      allow get: if isValidId(walletId) && isVerified() && resource.data.uid == request.auth.uid;
+      allow list: if isVerified() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /creditTransactions/{txId} {
+      allow get: if isValidId(txId) && isVerified() && resource.data.uid == request.auth.uid;
+      allow list: if isVerified() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /paymentOrders/{orderId} {
+      allow get: if isValidId(orderId) && isVerified() && resource.data.uid == request.auth.uid;
+      allow list: if isVerified() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /subscriptions/{subId} {
+      allow get: if isValidId(subId) && isVerified() && resource.data.uid == request.auth.uid;
+      allow list: if isVerified() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /generationJobs/{jobId} {
+      allow get: if isValidId(jobId) && isVerified() && resource.data.uid == request.auth.uid;
+      allow list: if isVerified() && resource.data.uid == request.auth.uid;
+      allow write: if false;
+    }
+
+    // Strictly server-only guest sessions (never readable or writable from client SDKs)
+    match /guestSessions/{guestId} {
+      allow read, write: if false;
     }
   }
 }

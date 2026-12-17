@@ -1,85 +1,516 @@
-import React from 'react';
-import { Check } from 'lucide-react';
-import { SUBSCRIPTION_PLANS } from '../config/appConfig';
+import React, { useEffect, useState } from 'react';
+import {
+  Check,
+  Coins,
+  CreditCard,
+  Loader2,
+  LogIn,
+  ShieldCheck,
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Receipt,
+} from 'lucide-react';
+import type {
+  BillingPlanInfo,
+  CreditWalletState,
+  PaymentOrderRecord,
+  PublicPlansResponse,
+  SubscriptionRecord,
+} from '../types/talk3d';
+import {
+  BillingApiError,
+  createRazorpayOrder,
+  fetchPublicPlans,
+  fetchSubscriptionStatus,
+  openRazorpayCheckout,
+  verifyRazorpayPayment,
+} from '../services/billingService';
+import { CreditWalletCard } from './CreditWallet';
 
 interface PlansViewProps {
-  currentPlan: 'free' | 'premium';
-  exportCount: number;
+  wallet: CreditWalletState | null;
+  plansConfig: PublicPlansResponse | null;
+  isSignedIn: boolean;
+  userEmail?: string;
+  userDisplayName?: string;
+  onSignIn: () => Promise<void> | void;
+  onWalletUpdated: (wallet: CreditWalletState) => void;
+  onRefreshWallet: () => Promise<void>;
   onStartCreating: () => void;
 }
 
+const DEFAULT_PLANS: BillingPlanInfo[] = [
+  {
+    id: 'monthly',
+    name: 'Monthly Plan',
+    amountPaise: 29900,
+    amountInr: 299,
+    currency: 'INR',
+    durationDays: 30,
+    creditsAllowance: 1000,
+    creditsPerCycle: 1000,
+    creditResetDays: 30,
+    billingCycle: 'monthly',
+    renewalType: 'manual',
+  },
+  {
+    id: 'yearly',
+    name: 'Yearly Plan',
+    amountPaise: 299900,
+    amountInr: 2999,
+    currency: 'INR',
+    durationDays: 365,
+    creditsAllowance: 1000,
+    creditsPerCycle: 1000,
+    creditResetDays: 30,
+    billingCycle: 'yearly',
+    renewalType: 'manual',
+  },
+];
+
 export const PlansView: React.FC<PlansViewProps> = ({
-  currentPlan,
-  exportCount,
+  wallet,
+  plansConfig,
+  isSignedIn,
+  userEmail,
+  userDisplayName,
+  onSignIn,
+  onWalletUpdated,
+  onRefreshWallet,
   onStartCreating,
 }) => {
+  const [localPlans, setLocalPlans] = useState<PublicPlansResponse | null>(plansConfig);
+  const [selectedCycle, setSelectedCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const [busyPlanId, setBusyPlanId] = useState<'monthly' | 'yearly' | null>(null);
+  const [checkoutStage, setCheckoutStage] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [orders, setOrders] = useState<PaymentOrderRecord[]>([]);
+  const [subscription, setSubscription] = useState<SubscriptionRecord | null>(
+    wallet?.subscription ?? null
+  );
+
+  useEffect(() => {
+    setLocalPlans(plansConfig);
+  }, [plansConfig]);
+
+  useEffect(() => {
+    if (!localPlans) {
+      void fetchPublicPlans()
+        .then(setLocalPlans)
+        .catch(() => {});
+    }
+  }, [localPlans]);
+
+  useEffect(() => {
+    if (!isSignedIn) {
+      setOrders([]);
+      return;
+    }
+    void fetchSubscriptionStatus()
+      .then((res) => {
+        if (res.subscription) setSubscription(res.subscription);
+        if (Array.isArray(res.orders)) setOrders(res.orders);
+        if (res.wallet) onWalletUpdated(res.wallet);
+      })
+      .catch(() => {});
+  }, [isSignedIn, wallet?.planId]);
+
+  const paidPlans = localPlans?.plans?.length ? localPlans.plans : DEFAULT_PLANS;
+  const activePaidPlan = paidPlans.find((p) => p.id === selectedCycle) ?? paidPlans[0];
+  const razorpayConfigured = localPlans?.razorpayConfigured ?? false;
+  const razorpayMode = localPlans?.razorpayMode ?? 'unconfigured';
+
+  const handleSubscribe = async (plan: BillingPlanInfo) => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    if (!isSignedIn) {
+      setErrorMsg('Please sign in with Google first to link your subscription to your account.');
+      return;
+    }
+
+    setBusyPlanId(plan.id);
+    setCheckoutStage('Creating secure Razorpay order...');
+
+    try {
+      const order = await createRazorpayOrder(plan.id);
+      setCheckoutStage('Opening Razorpay Checkout...');
+
+      await openRazorpayCheckout({
+        order,
+        prefill: {
+          name: userDisplayName || undefined,
+          email: userEmail || undefined,
+        },
+        onPaymentSuccess: async (paymentResp) => {
+          setCheckoutStage('Verifying payment signature with server...');
+          try {
+            const verified = await verifyRazorpayPayment(paymentResp);
+            onWalletUpdated(verified.wallet);
+            setSubscription(verified.subscription);
+            await onRefreshWallet();
+            const subData = await fetchSubscriptionStatus().catch(() => null);
+            if (subData?.orders) setOrders(subData.orders);
+
+            setSuccessMsg(
+              `${plan.name} is now active! ${verified.wallet.availableCredits.toLocaleString('en-IN')} credits are ready in your wallet.`
+            );
+          } catch (err) {
+            const msg =
+              err instanceof BillingApiError
+                ? err.message
+                : 'Payment verification failed on server. If funds were deducted, Razorpay webhook will reconcile automatically.';
+            setErrorMsg(msg);
+          } finally {
+            setBusyPlanId(null);
+            setCheckoutStage(null);
+          }
+        },
+        onPaymentFailed: (message) => {
+          setErrorMsg(message);
+          setBusyPlanId(null);
+          setCheckoutStage(null);
+        },
+        onDismiss: () => {
+          setCheckoutStage(null);
+          setBusyPlanId(null);
+        },
+      });
+    } catch (err) {
+      const msg =
+        err instanceof BillingApiError || err instanceof Error
+          ? err.message
+          : 'Could not start Razorpay Checkout.';
+      setErrorMsg(msg);
+      setBusyPlanId(null);
+      setCheckoutStage(null);
+    }
+  };
+
+  const hasActivePaidSub =
+    wallet?.accountTier === 'paid' &&
+    subscription?.status === 'active' &&
+    subscription.expiresAtMs > Date.now();
+
+  const paidFeatures =
+    activePaidPlan.id === 'yearly'
+      ? [
+          '1,000 credits granted immediately at verified subscription activation',
+          'Resets to 1,000 credits every 30 days while active for up to 365 days',
+          'Final credit cycle is capped at your subscription expiry date',
+          'Unused credits do not roll over into the next 30-day cycle',
+          'Use credits across Video Generation (20 cr) and Image-to-3D (20 cr)',
+        ]
+      : [
+          '1,000 credits granted immediately at verified subscription activation',
+          '30-day active subscription validity; grants another 1,000 credits on renewal',
+          'Unused credits reset each 30-day cycle with no rollover',
+          'Use credits across Video Generation (20 cr) and Image-to-3D (20 cr)',
+          'Server-verified Razorpay checkout with automatic failure refunds',
+        ];
+
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pt-8 pb-24 sm:px-6 lg:px-8 lg:pb-14">
-      <div className="max-w-2xl">
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-          Creator Plans
-        </h1>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">
-          Start creating 3D talking avatar videos for free with no mandatory sign-up. Subscription
-          billing hooks are architecturally ready for future Studio Pro expansion.
-        </p>
-        <p className="mt-2 font-mono-tabular text-xs text-slate-500">
-          Current tier: {currentPlan === 'premium' ? 'Studio Pro' : 'Free Creator'} · Total exports
-          completed: {exportCount}
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="max-w-2xl">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Creator Plans &amp; Credit Wallet
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+            Start with free daily or monthly credits. Every Video Generation or Image-to-3D model
+            conversion costs <span className="font-semibold text-slate-900">20 credits</span> —
+            failed or cancelled jobs are refunded automatically.
+          </p>
+        </div>
+
+        {razorpayMode === 'test' && (
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 shrink-0">
+            <ShieldCheck className="h-4 w-4 text-amber-600" />
+            Razorpay Test Mode Active
+          </div>
+        )}
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-        {SUBSCRIPTION_PLANS.map((plan) => {
-          const isCurrent = plan.id === currentPlan;
-          return (
-            <div
-              key={plan.id}
-              className={`flex flex-col justify-between rounded-2xl border bg-white p-6 ${
-                plan.id === 'premium' ? 'border-slate-900' : 'border-slate-200'
-              }`}
+      {/* Live Wallet Summary */}
+      <div className="mt-6">
+        <CreditWalletCard wallet={wallet} onUpgradeClick={onStartCreating} compact />
+      </div>
+
+      {!isSignedIn && (
+        <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
+          <div className="text-xs text-slate-600">
+            <p className="font-bold text-slate-900">
+              Guest Mode (100 credits/month · Asia/Kolkata reset)
+            </p>
+            <p className="mt-0.5">
+              Sign in with Google for 100 credits every day, cloud sync, and Razorpay plan
+              upgrades.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void onSignIn()}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 shrink-0"
+          >
+            <LogIn className="h-3.5 w-3.5" />
+            Sign in with Google
+          </button>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-900">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <div className="flex-1">{errorMsg}</div>
+        </div>
+      )}
+
+      {successMsg && (
+        <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+          <div className="flex-1 font-medium">{successMsg}</div>
+        </div>
+      )}
+
+      {checkoutStage && (
+        <div className="mt-5 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 text-xs font-semibold text-slate-800">
+          <Loader2 className="h-4 w-4 animate-spin text-[#FF4D3D]" />
+          <span>{checkoutStage}</span>
+        </div>
+      )}
+
+      {/* Monthly vs Yearly Selector */}
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-extrabold text-slate-900">Choose Your Plan</h2>
+        <div
+          role="group"
+          aria-label="Billing cycle"
+          className="inline-flex rounded-xl border border-slate-200 bg-white p-1"
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedCycle('monthly')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              selectedCycle === 'monthly'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Monthly (₹299 / 30d)
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedCycle('yearly')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              selectedCycle === 'yearly'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Yearly (₹2,999 / 365d)
+          </button>
+        </div>
+      </div>
+
+      {/* Plans Grid */}
+      <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
+        {/* Free / Guest Card */}
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6">
+          <div>
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="text-lg font-bold text-slate-900">Free Creator</h3>
+              <span className="font-mono-tabular text-2xl font-extrabold text-slate-900">₹0</span>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Signed-in: 100 credits/day (IST) · Guest: 100 credits/month (IST)
+            </p>
+
+            <ul className="mt-6 space-y-3 border-t border-slate-100 pt-5">
+              {[
+                '100 free credits daily when signed in (Asia/Kolkata midnight reset)',
+                '100 free credits/month in Guest mode without sign-in',
+                'All 21 built-in 3D human & animal characters + 10 live reactions',
+                'Solo voice recording, MP3 upload & 2-model duet dialogue studio',
+                'Image-to-3D auto-rigging & 720p/1080p browser MP4/WebM export',
+              ].map((feat) => (
+                <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-700">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
+                  <span>{feat}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="mt-8">
+            <button
+              type="button"
+              onClick={onStartCreating}
+              className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 hover:bg-slate-50"
             >
-              <div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="text-lg font-bold text-slate-900">{plan.name}</h2>
-                  <span className="font-mono-tabular text-2xl font-extrabold text-slate-900">
-                    {plan.priceMonthly}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-slate-500">
-                  Max recording: {plan.maxRecordingSec}s · Daily exports:{' '}
-                  {plan.dailyExportLimit >= 999 ? 'Unlimited' : plan.dailyExportLimit}
-                </p>
+              {wallet?.accountTier !== 'paid' ? 'Current Tier · Open Studio' : 'Open Studio'}
+            </button>
+          </div>
+        </div>
 
-                <ul className="mt-6 space-y-3 border-t border-slate-100 pt-5">
-                  {plan.features.map((feat) => (
-                    <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-700">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="mt-8">
-                {isCurrent ? (
-                  <button
-                    type="button"
-                    onClick={onStartCreating}
-                    className="min-h-[46px] w-full rounded-xl bg-[#FF4D3D] px-4 text-sm font-bold text-white hover:bg-[#EA3E2E]"
-                  >
-                    Active Plan · Open Studio
-                  </button>
-                ) : (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-center text-xs font-medium text-slate-600">
-                    Billing integration ready — all core 3D export tools are unlocked in Free
-                    Creator today.
-                  </div>
-                )}
+        {/* Paid Plan Card */}
+        <div className="flex flex-col justify-between rounded-2xl border-2 border-slate-900 bg-white p-6">
+          <div>
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="text-lg font-bold text-slate-900">{activePaidPlan.name}</h3>
+              <div className="text-right">
+                <span className="font-mono-tabular text-2xl font-extrabold text-slate-900">
+                  ₹{activePaidPlan.amountInr.toLocaleString('en-IN')}
+                </span>
+                <span className="text-xs font-medium text-slate-500">
+                  /{activePaidPlan.durationDays} days
+                </span>
               </div>
             </div>
-          );
-        })}
+            <p className="mt-1 text-xs text-slate-500">
+              1,000 credits every 30 days · {activePaidPlan.durationDays} days validity · No
+              rollover
+            </p>
+
+            <ul className="mt-6 space-y-3 border-t border-slate-100 pt-5">
+              {paidFeatures.map((feat) => (
+                <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-700">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
+                  <span>{feat}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="mt-8 space-y-3">
+            {hasActivePaidSub && wallet?.planId === activePaidPlan.id && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
+                Active until{' '}
+                {new Date(subscription!.expiresAtMs).toLocaleDateString('en-IN', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                  timeZone: 'Asia/Kolkata',
+                })}{' '}
+                IST. Renewing resets your cycle to 1,000 credits (no rollover) and extends expiry
+                by {activePaidPlan.durationDays} days.
+              </div>
+            )}
+
+            {!razorpayConfigured && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+                Razorpay Test Mode keys are not configured on this server yet. Add your Razorpay
+                Test Mode keys in the server environment to enable checkout.
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={busyPlanId !== null || !razorpayConfigured}
+              onClick={() => void handleSubscribe(activePaidPlan)}
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-4 text-sm font-bold text-white transition-colors hover:bg-[#EA3E2E] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+            >
+              {busyPlanId === activePaidPlan.id ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Processing Checkout...
+                </>
+              ) : (
+                <>
+                  <CreditCard className="h-4 w-4" />
+                  Pay ₹{activePaidPlan.amountInr.toLocaleString('en-IN')} with Razorpay
+                </>
+              )}
+            </button>
+
+            <p className="text-center text-[11px] text-slate-500">
+              1,000 credits granted per 30-day cycle · Reverts to Free 100 credits/day automatically
+              on expiry without deleting your saved models.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Billing Policy & Recent Orders */}
+      <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-xs leading-relaxed text-slate-600">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <Coins className="h-4 w-4 text-[#FF4D3D]" />
+            Credit Rules &amp; Billing Policy
+          </h3>
+          <ul className="mt-3 space-y-2">
+            <li>
+              • <strong>Cost per generation:</strong> 20 credits for Video Generation; 20 credits
+              for Image-to-3D model conversion.
+            </li>
+            <li>
+              • <strong>Paid 30-day credit cycles:</strong> Both Monthly (30 days) and Yearly (365
+              days) grant 1,000 credits at activation and reset to 1,000 every 30 days while active.
+              Unused credits do not roll over.
+            </li>
+            <li>
+              • <strong>Automatic failure refunds:</strong> Failed or cancelled generation jobs
+              release their 20-credit reservation immediately.
+            </li>
+            <li>
+              • <strong>Billing support:</strong> Email{' '}
+              <a
+                href="mailto:chillforai@gmail.com"
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                chillforai@gmail.com
+              </a>{' '}
+              with your Order ID for refund or payment support.
+            </li>
+          </ul>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <Receipt className="h-4 w-4 text-slate-700" />
+            Payment Order History
+          </h3>
+          {!isSignedIn ? (
+            <p className="mt-3 text-xs text-slate-500">
+              Sign in with Google to view your Razorpay orders and receipts.
+            </p>
+          ) : orders.length === 0 ? (
+            <p className="mt-3 text-xs text-slate-500">No subscription orders placed yet.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-slate-100 text-xs">
+              {orders.slice(0, 6).map((ord) => (
+                <li key={ord.orderId} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900">
+                      {ord.planId === 'yearly' ? 'Yearly Plan' : 'Monthly Plan'} · ₹
+                      {(ord.amountPaise / 100).toLocaleString('en-IN')}
+                    </p>
+                    <p className="truncate font-mono-tabular text-[11px] text-slate-500">
+                      {ord.orderId} · <Clock className="inline h-3 w-3" />{' '}
+                      {new Date(ord.createdAtMs).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        timeZone: 'Asia/Kolkata',
+                      })}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase ${
+                      ord.status === 'paid'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : ord.status === 'failed'
+                          ? 'bg-red-50 text-red-700'
+                          : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {ord.status}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -19,13 +19,22 @@ import {
 } from './config/appConfig';
 import type {
   CharacterConfig,
+  CreditTransactionItem,
+  CreditWalletState,
   CustomRigModel,
   FeedbackEntry,
   FeedbackSubmitPayload,
   ProjectRecord,
+  PublicPlansResponse,
   ReactionType,
   UserProfileData,
 } from './types/talk3d';
+import {
+  fetchPublicPlans,
+  fetchWalletState,
+  migrateGuestWalletToUser,
+} from './services/billingService';
+import { CreditWalletChip } from './components/CreditWallet';
 import {
   deleteUserProject,
   ensureUserProfile,
@@ -130,6 +139,27 @@ export default function App() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfileData | null>(null);
   const [authError, setAuthError] = useState<string | null>(() => firebaseInitError);
+  const [wallet, setWallet] = useState<CreditWalletState | null>(null);
+  const [walletTransactions, setWalletTransactions] = useState<CreditTransactionItem[]>([]);
+  const [plansConfig, setPlansConfig] = useState<PublicPlansResponse | null>(null);
+  const [walletLoading, setWalletLoading] = useState<boolean>(true);
+
+  const refreshWallet = async () => {
+    setWalletLoading(true);
+    try {
+      const res = await fetchWalletState();
+      setWallet(res.wallet);
+      setWalletTransactions(res.transactions || []);
+    } catch {
+      // Non-fatal if offline briefly
+    } finally {
+      setWalletLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchPublicPlans().then(setPlansConfig).catch(() => {});
+  }, []);
 
   // Local + Cloud synchronized workspace state
   const [projects, setProjects] = useState<ProjectRecord[]>(() => loadLocalProjects());
@@ -178,7 +208,7 @@ export default function App() {
     };
   }, []);
 
-  // Subscribe to Firebase Auth & sync Firestore profile/projects when signed in
+  // Subscribe to Firebase Auth & sync Firestore profile/projects + backend Credit Wallet
   useEffect(() => {
     const unsub = subscribeToAuth(async (user) => {
       setAuthUser(user);
@@ -188,10 +218,15 @@ export default function App() {
         setFavoriteIds(loadLocalFavorites());
         setRecentIds(loadLocalRecents());
         setExportCount(loadLocalExportCount());
+        void refreshWallet();
         return;
       }
 
       try {
+        // Safely migrate any active guest credits without duplicating free allowances
+        await migrateGuestWalletToUser().catch(() => {});
+        await refreshWallet();
+
         const profile = await ensureUserProfile(user);
         setUserProfile(profile);
         setExportCount(Math.max(profile.exportCount, loadLocalExportCount()));
@@ -393,7 +428,7 @@ export default function App() {
     }
   };
 
-  const currentPlanId = userProfile?.plan ?? 'free';
+  const currentPlanId = wallet?.accountTier === 'paid' ? 'premium' : userProfile?.plan ?? 'free';
   const activePlan =
     SUBSCRIPTION_PLANS.find((p) => p.id === currentPlanId) ?? SUBSCRIPTION_PLANS[0];
 
@@ -469,8 +504,13 @@ export default function App() {
               ))}
             </nav>
 
-            {/* Zone 3: Single Primary Action */}
-            <div className="flex items-center shrink-0">
+            {/* Zone 3: Credit Balance + Primary Action */}
+            <div className="flex items-center gap-2 shrink-0">
+              <CreditWalletChip
+                wallet={wallet}
+                loading={walletLoading}
+                onClick={() => navigateTo('plans')}
+              />
               {authUser ? (
                 <button
                   type="button"
@@ -538,6 +578,12 @@ export default function App() {
           {page === 'image-to-3d' && (
             <ImageTo3DWorkspace
               customModels={customModels}
+              wallet={wallet}
+              onWalletUpdated={(nextWallet) => {
+                setWallet(nextWallet);
+                void refreshWallet();
+              }}
+              onOpenPlans={() => navigateTo('plans')}
               onSaveModel={handleSaveCustomModel}
               onUseModelInStudio={(char) => {
                 handleStartRecordingForCharacter(char);
@@ -567,6 +613,12 @@ export default function App() {
               userUid={authUser?.uid ?? null}
               userDisplayName={userProfile?.displayName || authUser?.displayName || ''}
               maxRecordingSec={activePlan.maxRecordingSec}
+              wallet={wallet}
+              onWalletUpdated={(nextWallet) => {
+                setWallet(nextWallet);
+                void refreshWallet();
+              }}
+              onOpenPlans={() => navigateTo('plans')}
               onSubmitFeedback={handleSubmitFeedback}
               onOpenFeedbackPage={() => navigateTo('feedback')}
               customModels={customModels}
@@ -579,12 +631,15 @@ export default function App() {
             <DashboardView
               userProfile={userProfile}
               isSignedIn={Boolean(authUser)}
+              wallet={wallet}
+              walletTransactions={walletTransactions}
               projects={projects}
               favoriteIds={favoriteIds}
               recentIds={recentIds}
               exportCount={exportCount}
               onSignIn={handleSignIn}
               onSignOut={handleSignOut}
+              onOpenPlans={() => navigateTo('plans')}
               onUpdateDisplayName={async (name) => {
                 if (!authUser) return;
                 await updateUserDisplayName(authUser.uid, name);
@@ -599,8 +654,14 @@ export default function App() {
 
           {page === 'plans' && (
             <PlansView
-              currentPlan={currentPlanId}
-              exportCount={exportCount}
+              wallet={wallet}
+              plansConfig={plansConfig}
+              isSignedIn={Boolean(authUser)}
+              userEmail={authUser?.email || userProfile?.email || ''}
+              userDisplayName={userProfile?.displayName || authUser?.displayName || ''}
+              onSignIn={handleSignIn}
+              onWalletUpdated={setWallet}
+              onRefreshWallet={refreshWallet}
               onStartCreating={() => navigateTo('studio')}
             />
           )}

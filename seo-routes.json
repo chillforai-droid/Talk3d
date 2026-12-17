@@ -218,20 +218,20 @@
     {
       "page": "plans",
       "path": "/plans",
-      "title": "TALK3D Creator Plans — Free Creator & Studio Pro Tier Details",
-      "description": "Compare TALK3D Free Creator ($0) with all 20 3D models and browser HD exports against the upcoming Studio Pro ($9/mo) tier for extended recordings and unlimited daily exports.",
+      "title": "TALK3D Creator Plans — Free Credits, ₹299/30d & ₹2,999/365d Plans",
+      "description": "Start with 100 free daily credits (signed in) or 100 monthly Guest credits, or upgrade for 1,000 credits every 30 days on Monthly (₹299) or Yearly (₹2,999) plans.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "monthly",
       "priority": "0.7",
       "breadcrumbLabel": "Creator Plans",
       "ogType": "website",
-      "h1": "TALK3D Creator Plans",
-      "lead": "Start creating 3D talking avatar videos with the Free Creator plan ($0) including all 20 3D models, 60-second recordings, and up to 1080p exports, alongside the Studio Pro ($9/mo) roadmap tier.",
+      "h1": "TALK3D Creator Plans & Credit Wallet",
+      "lead": "Start creating 3D talking avatar videos with 100 free credits/day (signed in) or 100 credits/month (Guest), or upgrade to Monthly (₹299 / 30 days) or Yearly (₹2,999 / 365 days) for 1,000 credits every 30 days.",
       "sections": [
         {
-          "heading": "Free Creator vs Studio Pro",
-          "body": "Free Creator unlocks all 20 3D characters, 10 reactions, real-time lip sync, and 9:16, 1:1, and 16:9 exports up to 1080p. Studio Pro ($9/mo, billing architecture ready) is designed for unlimited daily exports and 3-minute recordings."
+          "heading": "Free Credits vs Paid 30-Day Credit Cycles",
+          "body": "Each Video Generation or Image-to-3D model conversion costs 20 credits and refunds automatically if cancelled or failed. Paid plans grant 1,000 credits every 30 days while active with no rollover."
         }
       ]
     },

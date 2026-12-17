@@ -240,6 +240,98 @@
         "isPublic",
         "createdAt"
       ]
+    },
+    "CreditWallet": {
+      "title": "CreditWallet",
+      "description": "Server-managed user credit balance, reserved credits, and reset period metadata. Client writes forbidden.",
+      "type": "object",
+      "properties": {
+        "walletId": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerType": { "type": "string", "enum": ["user"] },
+        "availableCredits": { "type": "number" },
+        "reservedCredits": { "type": "number" },
+        "creditsUsedInPeriod": { "type": "number" },
+        "lifetimeUsedCredits": { "type": "number" },
+        "periodType": { "type": "string", "enum": ["daily", "subscription"] },
+        "periodKey": { "type": "string", "maxLength": 64 },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["walletId", "uid", "ownerType", "availableCredits", "reservedCredits", "periodType", "periodKey"]
+    },
+    "CreditTransaction": {
+      "title": "CreditTransaction",
+      "description": "Immutable server-generated credit audit log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "maxLength": 64 },
+        "amount": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 300 },
+        "createdAtMs": { "type": "number" }
+      },
+      "required": ["id", "uid", "type", "amount", "balanceAfter", "createdAtMs"]
+    },
+    "PaymentOrder": {
+      "title": "PaymentOrder",
+      "description": "Server-authoritative Razorpay payment order record and verification state.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "planId": { "type": "string", "enum": ["monthly", "yearly"] },
+        "amountPaise": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "status": { "type": "string", "enum": ["created", "pending", "paid", "failed", "refunded"] },
+        "razorpayPaymentId": { "type": "string", "maxLength": 128 },
+        "createdAtMs": { "type": "number" }
+      },
+      "required": ["orderId", "uid", "planId", "amountPaise", "currency", "status", "createdAtMs"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Server-verified user paid subscription state and expiration.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "planId": { "type": "string", "enum": ["monthly", "yearly"] },
+        "status": { "type": "string", "enum": ["active", "expired", "cancelled", "failed", "pending"] },
+        "startedAtMs": { "type": "number" },
+        "expiresAtMs": { "type": "number" },
+        "renewalType": { "type": "string", "enum": ["manual"] },
+        "lastOrderId": { "type": "string", "maxLength": 128 },
+        "lastPaymentId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["uid", "planId", "status", "startedAtMs", "expiresAtMs"]
+    },
+    "GenerationJob": {
+      "title": "GenerationJob",
+      "description": "Idempotent server credit reservation & completion record for video/image-to-3D generation.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "operation": { "type": "string", "enum": ["video_generation", "image_to_3d"] },
+        "cost": { "type": "number" },
+        "status": { "type": "string", "enum": ["reserved", "completed", "released"] },
+        "createdAtMs": { "type": "number" }
+      },
+      "required": ["jobId", "idempotencyKey", "operation", "cost", "status", "createdAtMs"]
+    },
+    "GuestSession": {
+      "title": "GuestSession",
+      "description": "Server-only monthly guest wallet session and migration state.",
+      "type": "object",
+      "properties": {
+        "guestId": { "type": "string", "maxLength": 128 },
+        "availableCredits": { "type": "number" },
+        "periodKey": { "type": "string", "maxLength": 32 },
+        "migratedToUid": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["guestId", "availableCredits", "periodKey"]
     }
   },
   "firestore": {
@@ -258,6 +350,30 @@
     "/publicFeedback/{feedbackId}": {
       "schema": { "$ref": "#/entities/PublicFeedback" },
       "description": "Publicly readable non-PII user feedback shown on the Feedback page."
+    },
+    "/creditWallets/{walletId}": {
+      "schema": { "$ref": "#/entities/CreditWallet" },
+      "description": "Server-managed credit wallets; client writes forbidden."
+    },
+    "/creditTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/CreditTransaction" },
+      "description": "Server-managed credit transactions; client writes forbidden."
+    },
+    "/paymentOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/PaymentOrder" },
+      "description": "Server-managed Razorpay payment orders; client writes forbidden."
+    },
+    "/subscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "Server-managed subscriptions; client writes forbidden."
+    },
+    "/generationJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/GenerationJob" },
+      "description": "Server-managed billable generation jobs; client writes forbidden."
+    },
+    "/guestSessions/{guestId}": {
+      "schema": { "$ref": "#/entities/GuestSession" },
+      "description": "Strictly server-only guest credit sessions; client read and write forbidden."
     }
   }
 }

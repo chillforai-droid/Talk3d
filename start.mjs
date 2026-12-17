@@ -11,6 +11,10 @@ import {
   renderRouteHtml,
   resolveRouteRecord,
 } from './seo-prerender.mjs';
+import {
+  createBillingEngine,
+  registerBillingRoutes,
+} from './server-billing.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,9 +44,17 @@ app.use((_req, res, next) => {
   next();
 });
 
+const billingEngine = createBillingEngine();
+// Mount Razorpay webhook (raw body) and credit wallet / payment routes BEFORE global JSON parser
+registerBillingRoutes(app, billingEngine, express);
+
 // Keep global JSON limit small for 1 GB RAM safety
 app.use((req, res, next) => {
-  if (req.path === '/api/transcribe' || req.path === '/api/image-to-3d') {
+  if (
+    req.path === '/api/transcribe' ||
+    req.path === '/api/image-to-3d' ||
+    req.path === '/api/razorpay/webhook'
+  ) {
     next();
     return;
   }
@@ -89,6 +101,10 @@ app.get('/api/health', (_req, res) => {
     environment: ENVIRONMENT,
     frontendReady: isFrontendReady(),
     transcriptionConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+    razorpayConfigured: Boolean(
+      (process.env.RAZORPAY_KEY_ID || '').trim() &&
+        (process.env.RAZORPAY_KEY_SECRET || '').trim()
+    ),
     port: PORT,
     uptimeSec: Math.round(process.uptime()),
   });

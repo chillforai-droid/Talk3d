@@ -63,6 +63,7 @@ import type {
   AspectRatio,
   CameraShotType,
   CharacterConfig,
+  CreditWalletState,
   CustomBackgroundConfig,
   CustomRigModel,
   DuetConfig,
@@ -93,6 +94,14 @@ import { customRigToCharacterConfig } from '../config/appConfig';
 import { TalkingStage3D } from './TalkingStage3D';
 import { PostExportFeedbackModal } from './FeedbackView';
 import { ImageTo3DWorkspace } from './ImageTo3DWorkspace';
+import { InsufficientCreditsNotice } from './CreditWallet';
+import {
+  BillingApiError,
+  buildIdempotencyKey,
+  commitCredits,
+  releaseCredits,
+  reserveCredits,
+} from '../services/billingService';
 import { VoiceRecorderSession } from '../engine/voiceRecorder';
 import {
   analyzeAudioBufferToVisemeTimeline,
@@ -136,6 +145,9 @@ interface StudioViewProps {
   userUid: string | null;
   userDisplayName?: string;
   maxRecordingSec: number;
+  wallet?: CreditWalletState | null;
+  onWalletUpdated?: (wallet: CreditWalletState) => void;
+  onOpenPlans?: () => void;
   onSubmitFeedback: (payload: FeedbackSubmitPayload) => Promise<void> | void;
   onOpenFeedbackPage: () => void;
   customModels?: CustomRigModel[];
@@ -167,6 +179,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
   userUid,
   userDisplayName = '',
   maxRecordingSec,
+  wallet = null,
+  onWalletUpdated,
+  onOpenPlans,
   onSubmitFeedback,
   onOpenFeedbackPage,
   customModels = [],
@@ -1282,7 +1297,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
     exportAbortRef.current?.abort();
   };
 
-  // Real Video Export Pipeline
+  const videoCreditCost = wallet?.costs?.videoGeneration ?? 20;
+  const hasEnoughVideoCredits = !wallet || wallet.availableCredits >= videoCreditCost;
+
+  // Real Video Export Pipeline with atomic credit reservation & automatic failure/cancel refund
   const handleGenerateVideo = async () => {
     if (!audioBuffer || visemeTimeline.length === 0 || isExporting) return;
     handleStopPlayback();
@@ -1292,11 +1310,22 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
     setIsExporting(true);
     setExportProgress(2);
-    setExportStage('Initializing video encoder...');
+    setExportStage('Reserving 20 credits...');
     setExportError(null);
     setShareFeedback(null);
 
+    let reservedJobId: string | null = null;
     try {
+      const idempotencyKey = buildIdempotencyKey(`vid_${projectId.slice(-8)}`);
+      const reservation = await reserveCredits('video_generation', idempotencyKey, {
+        projectId,
+        aspectRatio,
+        quality: exportQuality,
+      });
+      reservedJobId = reservation.job.jobId;
+      onWalletUpdated?.(reservation.wallet);
+
+      setExportStage('Initializing video encoder...');
       // Give the live 3D stage one frame to pause so GPU memory stays dedicated to export
       await new Promise((r) => window.setTimeout(r, 60));
 
@@ -1326,6 +1355,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
           setExportStage(label);
         },
       });
+
+      const committed = await commitCredits(reservedJobId);
+      onWalletUpdated?.(committed.wallet);
+      reservedJobId = null;
 
       const url = URL.createObjectURL(result.blob);
       setExportedVideoUrl((prev) => {
@@ -1376,7 +1409,22 @@ export const StudioView: React.FC<StudioViewProps> = ({
       });
       setShowPostExportFeedback(true);
     } catch (err) {
-      if (err instanceof VideoExportCancelledError || abortController.signal.aborted) {
+      const wasCancelled = err instanceof VideoExportCancelledError || abortController.signal.aborted;
+      if (reservedJobId) {
+        try {
+          const released = await releaseCredits(
+            reservedJobId,
+            wasCancelled ? 'cancelled' : 'export_failed'
+          );
+          onWalletUpdated?.(released.wallet);
+        } catch {
+          // Best-effort client refund release
+        }
+      }
+      if (err instanceof BillingApiError && err.wallet) {
+        onWalletUpdated?.(err.wallet);
+      }
+      if (wasCancelled) {
         setExportStage('');
         setExportProgress(0);
       } else {
@@ -2778,11 +2826,32 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </div>
                 </div>
 
-                {/* Generate Video CTA */}
-                <div>
+                {/* Credit Cost & Generate Video CTA */}
+                <div className="space-y-3">
+                  {wallet && (
+                    <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs">
+                      <span className="font-semibold text-slate-700">
+                        Export cost:{' '}
+                        <strong className="font-mono-tabular">{videoCreditCost} credits</strong>
+                      </span>
+                      <span className="font-mono-tabular font-bold text-slate-900">
+                        Available: {wallet.availableCredits} cr ({wallet.planName})
+                      </span>
+                    </div>
+                  )}
+
+                  {!hasEnoughVideoCredits && wallet && onOpenPlans && (
+                    <InsufficientCreditsNotice
+                      availableCredits={wallet.availableCredits}
+                      requiredCredits={videoCreditCost}
+                      resetDescription={wallet.resetDescription}
+                      onUpgrade={onOpenPlans}
+                    />
+                  )}
+
                   <button
                     type="button"
-                    disabled={!audioBuffer || isExporting}
+                    disabled={!audioBuffer || isExporting || !hasEnoughVideoCredits}
                     onClick={handleGenerateVideo}
                     className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#EA3E2E] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
                   >
@@ -2794,12 +2863,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     ) : (
                       <>
                         <Film className="h-4 w-4" />
-                        Generate Video
+                        Generate Video ({videoCreditCost} cr)
                       </>
                     )}
                   </button>
                   {!audioBuffer && (
-                    <p className="mt-2 text-center text-xs text-slate-500">
+                    <p className="text-center text-xs text-slate-500">
                       Record your voice first to enable video export.
                     </p>
                   )}
@@ -4053,6 +4122,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
         <ImageTo3DWorkspace
           isModal
           customModels={customModels}
+          wallet={wallet}
+          onWalletUpdated={onWalletUpdated}
+          onOpenPlans={onOpenPlans}
           targetSlotLabel={
             imageTo3dSlot === 'partner' ? 'Model 2 · Right (Duet)' : 'Model 1 · Left'
           }

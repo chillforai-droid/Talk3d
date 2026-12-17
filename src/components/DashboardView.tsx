@@ -13,19 +13,29 @@ import {
   Share2,
   Check,
 } from 'lucide-react';
-import type { CharacterConfig, ProjectRecord, UserProfileData } from '../types/talk3d';
+import type {
+  CharacterConfig,
+  CreditTransactionItem,
+  CreditWalletState,
+  ProjectRecord,
+  UserProfileData,
+} from '../types/talk3d';
 import { CHARACTERS, getCharacterById } from '../config/appConfig';
 import { loadMediaBlob } from '../services/localMediaStore';
+import { CreditWalletCard } from './CreditWallet';
 
 interface DashboardViewProps {
   userProfile: UserProfileData | null;
   isSignedIn: boolean;
+  wallet: CreditWalletState | null;
+  walletTransactions: CreditTransactionItem[];
   projects: ProjectRecord[];
   favoriteIds: string[];
   recentIds: string[];
   exportCount: number;
   onSignIn: () => void;
   onSignOut: () => void;
+  onOpenPlans: () => void;
   onUpdateDisplayName: (name: string) => Promise<void>;
   onOpenProjectInStudio: (project: ProjectRecord) => void;
   onDeleteProject: (projectId: string) => void;
@@ -38,12 +48,15 @@ type DashTab = 'videos' | 'recordings' | 'downloads' | 'characters' | 'settings'
 export const DashboardView: React.FC<DashboardViewProps> = ({
   userProfile,
   isSignedIn,
+  wallet,
+  walletTransactions,
   projects,
   favoriteIds,
   recentIds,
   exportCount,
   onSignIn,
   onSignOut,
+  onOpenPlans,
   onUpdateDisplayName,
   onOpenProjectInStudio,
   onDeleteProject,
@@ -230,7 +243,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             {isSignedIn && userProfile
-              ? `Signed in as ${userProfile.displayName} · ${userProfile.plan === 'premium' ? 'Studio Pro' : 'Free Plan'} · ${exportCount} videos exported`
+              ? `Signed in as ${userProfile.displayName} · ${wallet?.planName || 'Free Creator'} · ${exportCount} videos exported`
               : `Guest mode · Stored locally on this device · ${exportCount} videos exported`}
           </p>
         </div>
@@ -245,6 +258,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             Sign in with Google to Sync
           </button>
         )}
+      </div>
+
+      {/* Live Credit Wallet & Subscription Status */}
+      <div className="mt-5">
+        <CreditWalletCard
+          wallet={wallet}
+          transactions={walletTransactions}
+          onUpgradeClick={onOpenPlans}
+        />
       </div>
 
       {/* Dashboard Navigation Tabs */}
