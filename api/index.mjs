@@ -37,9 +37,8 @@ app.use((_req, res, next) => {
 });
 
 const billingEngine = createBillingEngine();
-// Mount Razorpay raw-body webhook and billing/credit routes BEFORE global express.json()
-registerBillingRoutes(app, billingEngine, express);
 
+// Keep global JSON limit small for low-RAM production safety
 app.use((req, res, next) => {
   if (
     req.path === '/api/transcribe' ||
@@ -51,6 +50,9 @@ app.use((req, res, next) => {
   }
   express.json({ limit: '1mb' })(req, res, next);
 });
+
+// Mount Razorpay raw-body webhook and billing/credit routes
+registerBillingRoutes(app, billingEngine, express);
 
 const transcribeJsonParser = express.json({ limit: '6mb' });
 const imageTo3dJsonParser = express.json({ limit: '6mb' });
