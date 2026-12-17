@@ -15,18 +15,59 @@ const GUEST_TOKEN_STORAGE_KEY = 'talk3d_guest_session_token';
 
 function readStoredGuestToken(): string | null {
   try {
-    return window.sessionStorage.getItem(GUEST_TOKEN_STORAGE_KEY);
-  } catch {
+    const fromLocal = window.localStorage.getItem(GUEST_TOKEN_STORAGE_KEY);
+    if (fromLocal) return fromLocal;
+    const fromSession = window.sessionStorage.getItem(GUEST_TOKEN_STORAGE_KEY);
+    if (fromSession) {
+      try {
+        window.localStorage.setItem(GUEST_TOKEN_STORAGE_KEY, fromSession);
+      } catch {
+        // Ignore quota errors
+      }
+      return fromSession;
+    }
     return null;
+  } catch {
+    try {
+      return window.sessionStorage.getItem(GUEST_TOKEN_STORAGE_KEY);
+    } catch {
+      return null;
+    }
   }
 }
 
 function writeStoredGuestToken(token: string | null | undefined): void {
   if (!token) return;
   try {
+    window.localStorage.setItem(GUEST_TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Non-fatal in private browsing
+  }
+  try {
     window.sessionStorage.setItem(GUEST_TOKEN_STORAGE_KEY, token);
   } catch {
     // Non-fatal in private browsing
+  }
+}
+
+export async function clearGuestSession(): Promise<void> {
+  try {
+    window.localStorage.removeItem(GUEST_TOKEN_STORAGE_KEY);
+  } catch {
+    // Non-fatal
+  }
+  try {
+    window.sessionStorage.removeItem(GUEST_TOKEN_STORAGE_KEY);
+  } catch {
+    // Non-fatal
+  }
+  try {
+    await fetch('/api/wallet/clear-guest-cookie', {
+      method: 'POST',
+      credentials: 'include',
+    });
+  } catch {
+    // Non-fatal if offline
   }
 }
 
@@ -57,7 +98,10 @@ export class BillingApiError extends Error {
   }
 }
 
-async function buildAuthHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
+async function buildAuthHeaders(
+  extra: Record<string, string> = {},
+  forceRefreshToken = false
+): Promise<Record<string, string>> {
   const headers: Record<string, string> = { ...extra };
   const guestToken = readStoredGuestToken();
   if (guestToken) {
@@ -66,7 +110,7 @@ async function buildAuthHeaders(extra: Record<string, string> = {}): Promise<Rec
   const currentUser = auth?.currentUser;
   if (currentUser) {
     try {
-      const idToken = await currentUser.getIdToken();
+      const idToken = await currentUser.getIdToken(forceRefreshToken);
       if (idToken) {
         headers.Authorization = `Bearer ${idToken}`;
       }
@@ -77,15 +121,34 @@ async function buildAuthHeaders(extra: Record<string, string> = {}): Promise<Rec
   return headers;
 }
 
-async function requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
+async function requestJson<T>(
+  url: string,
+  init: RequestInit = {},
+  canRetryAuth = true
+): Promise<T> {
   const headers = await buildAuthHeaders(
-    (init.headers as Record<string, string> | undefined) || {}
+    (init.headers as Record<string, string> | undefined) || {},
+    false
   );
-  const res = await fetch(url, {
+  let res = await fetch(url, {
     ...init,
     credentials: 'include',
+    cache: 'no-store',
     headers,
   });
+
+  if (res.status === 401 && canRetryAuth && auth?.currentUser) {
+    const refreshedHeaders = await buildAuthHeaders(
+      (init.headers as Record<string, string> | undefined) || {},
+      true
+    );
+    res = await fetch(url, {
+      ...init,
+      credentials: 'include',
+      cache: 'no-store',
+      headers: refreshedHeaders,
+    });
+  }
 
   const text = await res.text();
   let data: Record<string, unknown> = {};

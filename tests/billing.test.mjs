@@ -1052,7 +1052,78 @@ test('Credit Scenario 12: Guest uses 40 credits (60 left) -> signs in & migrates
     assert.equal(mig2.status, 200);
     assert.equal(mig2.json.migrated, false);
     assert.equal(mig2.json.wallet.availableCredits, 60);
+
+    // Unauthenticated /api/wallet carrying an already-migrated guest token rotates cleanly to a fresh guest session (100 cr/month)
+    const afterSignOut = await h.api('/api/wallet', { guestToken });
+    assert.equal(afterSignOut.status, 200);
+    assert.equal(afterSignOut.json.wallet.accountTier, 'guest');
+    assert.equal(afterSignOut.json.wallet.availableCredits, 100);
+    assert.notEqual(afterSignOut.json.guestToken, guestToken);
+
+    // Clear-guest-cookie endpoint returns cleared: true and expires cookie
+    const cleared = await h.api('/api/wallet/clear-guest-cookie', { method: 'POST' });
+    assert.equal(cleared.status, 200);
+    assert.equal(cleared.json.cleared, true);
+    assert.ok(cleared.setCookie.includes('Max-Age=0'));
   } finally {
     await h.cleanup();
   }
 });
+
+test('Guest monthly 100-credit session survives server restart even when env secrets are unset', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'talk3d-guest-restart-'));
+  try {
+    // Server instance 1 (no env secrets configured)
+    const b1 = createBillingEngine({ dataDir: tmpDir, env: {} });
+    const app1 = express();
+    registerBillingRoutes(app1, b1, express);
+    const s1 = await new Promise((resolve) => {
+      const srv = app1.listen(0, '127.0.0.1', () => resolve(srv));
+    });
+    const base1 = `http://127.0.0.1:${s1.address().port}`;
+    const w1Res = await fetch(`${base1}/api/wallet`);
+    const w1 = await w1Res.json();
+    assert.equal(w1.wallet.availableCredits, 100);
+    const guestToken = w1.guestToken;
+    assert.ok(guestToken);
+
+    const res1 = await fetch(`${base1}/api/credits/reserve`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-talk3d-guest-token': guestToken,
+      },
+      body: JSON.stringify({ operation: 'video_generation', idempotencyKey: 'restart_vid_1' }),
+    });
+    const res1Json = await res1.json();
+    assert.equal(res1Json.wallet.availableCredits, 80);
+    await new Promise((r) => s1.close(r));
+
+    // Server instance 2 (restarted with empty env secrets on same dataDir)
+    const b2 = createBillingEngine({ dataDir: tmpDir, env: {} });
+    const app2 = express();
+    registerBillingRoutes(app2, b2, express);
+    const s2 = await new Promise((resolve) => {
+      const srv = app2.listen(0, '127.0.0.1', () => resolve(srv));
+    });
+    const base2 = `http://127.0.0.1:${s2.address().port}`;
+
+    // Commit in-flight job across restart succeeds without 401 SESSION_REQUIRED
+    const commit2 = await fetch(`${base2}/api/credits/commit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-talk3d-guest-token': guestToken,
+      },
+      body: JSON.stringify({ jobId: res1Json.job.jobId }),
+    });
+    assert.equal(commit2.status, 200);
+    const commit2Json = await commit2.json();
+    assert.equal(commit2Json.wallet.availableCredits, 80);
+    assert.equal(commit2Json.wallet.guestId, w1.wallet.guestId);
+    await new Promise((r) => s2.close(r));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+

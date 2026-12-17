@@ -1,9 +1,12 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { fileURLToPath } from 'url';
+import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import Razorpay from 'razorpay';
+
+const __billingDirname = path.dirname(fileURLToPath(import.meta.url));
 
 export const KOLKATA_TIME_ZONE = 'Asia/Kolkata';
 export const CREDIT_COST_VIDEO = 20;
@@ -18,16 +21,21 @@ export const GUEST_COOKIE_NAME = 'talk3d_guest';
 const VALID_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
 
 function loadFirebaseProjectId() {
-  try {
-    const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-    if (fs.existsSync(cfgPath)) {
-      const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-      if (parsed && typeof parsed.projectId === 'string' && parsed.projectId.trim()) {
-        return parsed.projectId.trim();
+  const candidates = [
+    path.resolve(process.cwd(), 'firebase-applet-config.json'),
+    path.resolve(__billingDirname, 'firebase-applet-config.json'),
+  ];
+  for (const cfgPath of candidates) {
+    try {
+      if (fs.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+        if (parsed && typeof parsed.projectId === 'string' && parsed.projectId.trim()) {
+          return parsed.projectId.trim();
+        }
       }
+    } catch {
+      // Non-fatal fallback
     }
-  } catch {
-    // Non-fatal fallback
   }
   return (process.env.FIREBASE_PROJECT_ID || '').trim();
 }
@@ -37,7 +45,9 @@ function getFirebaseAdminAuth() {
   if (cachedAuthInstance) return cachedAuthInstance;
   const projectId = loadFirebaseProjectId();
   if (!projectId) return null;
-  const app = getApps().length ? getApp() : initializeApp({ projectId });
+  const appName = 'talk3d-billing';
+  const existing = getApps().find((a) => a.name === appName);
+  const app = existing || initializeApp({ projectId }, appName);
   cachedAuthInstance = getAuth(app);
   return cachedAuthInstance;
 }
@@ -157,6 +167,7 @@ export function verifyRazorpayWebhookSignature({
 function createEmptyLedger() {
   return {
     version: 1,
+    meta: {},
     wallets: {},
     guestSessions: {},
     subscriptions: {},
@@ -215,12 +226,6 @@ export function createBillingEngine(options = {}) {
       return auth.verifyIdToken(token);
     });
 
-  // Process-local cryptographic secret fallback when GUEST_SESSION_SECRET isn't set
-  const runtimeSecret =
-    (env.GUEST_SESSION_SECRET || '').trim() ||
-    (env.RAZORPAY_KEY_SECRET || '').trim() ||
-    crypto.randomBytes(32).toString('hex');
-
   function ensureLedgerLoaded() {
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
@@ -257,6 +262,32 @@ export function createBillingEngine(options = {}) {
 
   let ledgerCache = ensureLedgerLoaded();
   let lockChain = Promise.resolve();
+
+  // Persist a stable guest cookie signing secret in the server ledger when env secrets are unset
+  // so guest monthly balances survive server restarts instead of breaking mid-month.
+  const envRuntimeSecret =
+    (env.GUEST_SESSION_SECRET || '').trim() ||
+    (env.RAZORPAY_KEY_SECRET || '').trim();
+  let runtimeSecret = envRuntimeSecret;
+  if (!runtimeSecret) {
+    if (!ledgerCache.meta || typeof ledgerCache.meta !== 'object') {
+      ledgerCache.meta = {};
+    }
+    if (
+      typeof ledgerCache.meta.guestSigningSecret === 'string' &&
+      ledgerCache.meta.guestSigningSecret.length >= 32
+    ) {
+      runtimeSecret = ledgerCache.meta.guestSigningSecret;
+    } else {
+      runtimeSecret = crypto.randomBytes(32).toString('hex');
+      ledgerCache.meta.guestSigningSecret = runtimeSecret;
+      try {
+        saveLedgerAtomically(ledgerCache);
+      } catch {
+        // Non-fatal in read-only edge cases
+      }
+    }
+  }
 
   function withTransaction(fn) {
     const run = lockChain.then(async () => {
@@ -627,6 +658,10 @@ export function createBillingEngine(options = {}) {
         };
       } catch (err) {
         if (err instanceof BillingError) throw err;
+        console.warn(
+          '[billing] Firebase ID token verification failed:',
+          err && typeof err === 'object' && 'code' in err ? err.code : String(err)
+        );
         throw new BillingError(401, 'UNAUTHORIZED', 'Authentication session expired. Please sign in again.');
       }
     }
@@ -648,7 +683,7 @@ export function createBillingEngine(options = {}) {
       );
     }
 
-    checkRateLimit('guest_mint', req.ip, 25, 60 * 60 * 1000);
+    checkRateLimit('guest_mint', req.ip, 120, 60 * 60 * 1000);
     const newGuestId = `g_${crypto.randomBytes(12).toString('hex')}`;
     const signedToken = signGuestId(newGuestId);
     return {
@@ -850,12 +885,27 @@ export function createBillingEngine(options = {}) {
         if (actor.type === 'user' && actor.guestIdFromCookie) {
           applyGuestMigrationInTx(ledger, actor.uid, actor.guestIdFromCookie, nowMs);
         }
-        const { wallet, sub } = reconcileWalletState(ledger, actor, nowMs);
+        // If an unauthenticated browser still carries an already-migrated guest cookie
+        // from an earlier sign-in, rotate it cleanly to a fresh guest wallet.
+        let effectiveActor = actor;
+        if (
+          actor.type === 'guest' &&
+          !actor.newlyMintedGuestToken &&
+          ledger.guestSessions[actor.guestId]?.migratedToUid
+        ) {
+          const freshGuestId = `g_${crypto.randomBytes(12).toString('hex')}`;
+          effectiveActor = {
+            type: 'guest',
+            guestId: freshGuestId,
+            newlyMintedGuestToken: signGuestId(freshGuestId),
+          };
+        }
+        const { wallet, sub } = reconcileWalletState(ledger, effectiveActor, nowMs);
         const recentTx = ledger.transactions
           .filter((t) =>
-            actor.type === 'user'
-              ? t.uid === actor.uid
-              : t.actorKey === `guest:${actor.guestId}`
+            effectiveActor.type === 'user'
+              ? t.uid === effectiveActor.uid
+              : t.actorKey === `guest:${effectiveActor.guestId}`
           )
           .slice(-20)
           .reverse();
@@ -863,8 +913,8 @@ export function createBillingEngine(options = {}) {
           wallet: formatWalletView(wallet, sub, nowMs),
           transactions: recentTx,
           guestToken:
-            actor.type === 'guest'
-              ? actor.newlyMintedGuestToken || signGuestId(actor.guestId)
+            effectiveActor.type === 'guest'
+              ? effectiveActor.newlyMintedGuestToken || signGuestId(effectiveActor.guestId)
               : null,
         };
       });
@@ -1513,6 +1563,20 @@ function setGuestSessionCookie(req, res, guestToken) {
   res.setHeader('Set-Cookie', attrs);
 }
 
+function clearGuestSessionCookie(req, res) {
+  const proto = String(req.headers?.['x-forwarded-proto'] || '').toLowerCase();
+  const isHttps = Boolean(req.secure || proto.includes('https'));
+  const attrs = isHttps
+    ? `${GUEST_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=None; Secure; Partitioned`
+    : `${GUEST_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
+  res.setHeader('Set-Cookie', attrs);
+}
+
+function setNoStoreHeaders(res) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+}
+
 function sendBillingError(res, err, fallbackMsg) {
   if (err instanceof BillingError) {
     res.status(err.status).json({
@@ -1546,10 +1610,12 @@ export function registerBillingRoutes(app, billing, expressLib) {
   });
 
   app.get('/api/plans', (_req, res) => {
+    setNoStoreHeaders(res);
     res.json(billing.getPublicPlanConfig());
   });
 
   app.get('/api/wallet', async (req, res) => {
+    setNoStoreHeaders(res);
     try {
       const data = await billing.getWalletState(req);
       if (data.guestToken) {
@@ -1561,7 +1627,14 @@ export function registerBillingRoutes(app, billing, expressLib) {
     }
   });
 
+  app.post('/api/wallet/clear-guest-cookie', (req, res) => {
+    setNoStoreHeaders(res);
+    clearGuestSessionCookie(req, res);
+    res.json({ cleared: true });
+  });
+
   app.post('/api/wallet/migrate-guest', jsonSmall, async (req, res) => {
+    setNoStoreHeaders(res);
     try {
       const data = await billing.migrateGuestWallet(req);
       res.json(data);
@@ -1571,6 +1644,7 @@ export function registerBillingRoutes(app, billing, expressLib) {
   });
 
   app.post('/api/credits/reserve', jsonSmall, async (req, res) => {
+    setNoStoreHeaders(res);
     try {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       const data = await billing.reserveGenerationCredits(req, {
@@ -1639,6 +1713,7 @@ export function registerBillingRoutes(app, billing, expressLib) {
   });
 
   app.get('/api/subscription', async (req, res) => {
+    setNoStoreHeaders(res);
     try {
       const data = await billing.getSubscriptionStatus(req);
       res.json(data);

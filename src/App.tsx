@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Home,
   Mic,
@@ -30,6 +30,7 @@ import type {
   UserProfileData,
 } from './types/talk3d';
 import {
+  clearGuestSession,
   fetchPublicPlans,
   fetchWalletState,
   migrateGuestWalletToUser,
@@ -143,17 +144,34 @@ export default function App() {
   const [walletTransactions, setWalletTransactions] = useState<CreditTransactionItem[]>([]);
   const [plansConfig, setPlansConfig] = useState<PublicPlansResponse | null>(null);
   const [walletLoading, setWalletLoading] = useState<boolean>(true);
+  const [walletError, setWalletError] = useState<string | null>(null);
+  const walletReqSeqRef = useRef(0);
 
   const refreshWallet = async () => {
+    const reqId = ++walletReqSeqRef.current;
     setWalletLoading(true);
+    setWalletError(null);
     try {
-      const res = await fetchWalletState();
+      let res;
+      try {
+        res = await fetchWalletState();
+      } catch {
+        await new Promise((r) => window.setTimeout(r, 450));
+        if (reqId !== walletReqSeqRef.current) return;
+        res = await fetchWalletState();
+      }
+      if (reqId !== walletReqSeqRef.current) return;
       setWallet(res.wallet);
       setWalletTransactions(res.transactions || []);
-    } catch {
-      // Non-fatal if offline briefly
+      setWalletError(null);
+    } catch (err) {
+      if (reqId !== walletReqSeqRef.current) return;
+      const msg = err instanceof Error ? err.message : 'Could not load credit wallet.';
+      setWalletError(msg);
     } finally {
-      setWalletLoading(false);
+      if (reqId === walletReqSeqRef.current) {
+        setWalletLoading(false);
+      }
     }
   };
 
@@ -265,6 +283,9 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    setWallet(null);
+    setWalletTransactions([]);
+    await clearGuestSession();
     await signOutUser();
   };
 
@@ -632,6 +653,8 @@ export default function App() {
               userProfile={userProfile}
               isSignedIn={Boolean(authUser)}
               wallet={wallet}
+              walletLoading={walletLoading}
+              walletError={walletError}
               walletTransactions={walletTransactions}
               projects={projects}
               favoriteIds={favoriteIds}
@@ -640,6 +663,7 @@ export default function App() {
               onSignIn={handleSignIn}
               onSignOut={handleSignOut}
               onOpenPlans={() => navigateTo('plans')}
+              onRefreshWallet={refreshWallet}
               onUpdateDisplayName={async (name) => {
                 if (!authUser) return;
                 await updateUserDisplayName(authUser.uid, name);
@@ -655,6 +679,8 @@ export default function App() {
           {page === 'plans' && (
             <PlansView
               wallet={wallet}
+              walletLoading={walletLoading}
+              walletError={walletError}
               plansConfig={plansConfig}
               isSignedIn={Boolean(authUser)}
               userEmail={authUser?.email || userProfile?.email || ''}

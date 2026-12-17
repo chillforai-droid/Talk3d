@@ -28,6 +28,8 @@ interface DashboardViewProps {
   userProfile: UserProfileData | null;
   isSignedIn: boolean;
   wallet: CreditWalletState | null;
+  walletLoading?: boolean;
+  walletError?: string | null;
   walletTransactions: CreditTransactionItem[];
   projects: ProjectRecord[];
   favoriteIds: string[];
@@ -36,6 +38,7 @@ interface DashboardViewProps {
   onSignIn: () => void;
   onSignOut: () => void;
   onOpenPlans: () => void;
+  onRefreshWallet?: () => void;
   onUpdateDisplayName: (name: string) => Promise<void>;
   onOpenProjectInStudio: (project: ProjectRecord) => void;
   onDeleteProject: (projectId: string) => void;
@@ -49,6 +52,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   userProfile,
   isSignedIn,
   wallet,
+  walletLoading = false,
+  walletError = null,
   walletTransactions,
   projects,
   favoriteIds,
@@ -57,6 +62,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSignIn,
   onSignOut,
   onOpenPlans,
+  onRefreshWallet,
   onUpdateDisplayName,
   onOpenProjectInStudio,
   onDeleteProject,
@@ -264,6 +270,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="mt-5">
         <CreditWalletCard
           wallet={wallet}
+          loading={walletLoading}
+          error={walletError}
+          onRetry={onRefreshWallet}
           transactions={walletTransactions}
           onUpgradeClick={onOpenPlans}
         />

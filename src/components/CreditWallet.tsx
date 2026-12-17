@@ -44,6 +44,9 @@ export const CreditWalletChip: React.FC<CreditWalletChipProps> = ({
 interface CreditWalletCardProps {
   wallet: CreditWalletState | null;
   transactions?: CreditTransactionItem[];
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onUpgradeClick: () => void;
   compact?: boolean;
 }
@@ -51,13 +54,27 @@ interface CreditWalletCardProps {
 export const CreditWalletCard: React.FC<CreditWalletCardProps> = ({
   wallet,
   transactions = [],
+  loading = false,
+  error = null,
+  onRetry,
   onUpgradeClick,
   compact = false,
 }) => {
   if (!wallet) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-500">
-        Loading credit wallet...
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
+        <span>
+          {loading ? 'Loading credit wallet...' : error || 'Credit wallet could not be loaded.'}
+        </span>
+        {!loading && onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex min-h-[34px] items-center rounded-lg bg-slate-900 px-3 text-xs font-bold text-white hover:bg-slate-800"
+          >
+            Retry
+          </button>
+        )}
       </div>
     );
   }

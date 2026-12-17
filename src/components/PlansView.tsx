@@ -30,6 +30,8 @@ import { CreditWalletCard } from './CreditWallet';
 
 interface PlansViewProps {
   wallet: CreditWalletState | null;
+  walletLoading?: boolean;
+  walletError?: string | null;
   plansConfig: PublicPlansResponse | null;
   isSignedIn: boolean;
   userEmail?: string;
@@ -71,6 +73,8 @@ const DEFAULT_PLANS: BillingPlanInfo[] = [
 
 export const PlansView: React.FC<PlansViewProps> = ({
   wallet,
+  walletLoading = false,
+  walletError = null,
   plansConfig,
   isSignedIn,
   userEmail,
@@ -235,7 +239,14 @@ export const PlansView: React.FC<PlansViewProps> = ({
 
       {/* Live Wallet Summary */}
       <div className="mt-6">
-        <CreditWalletCard wallet={wallet} onUpgradeClick={onStartCreating} compact />
+        <CreditWalletCard
+          wallet={wallet}
+          loading={walletLoading}
+          error={walletError}
+          onRetry={() => void onRefreshWallet()}
+          onUpgradeClick={onStartCreating}
+          compact
+        />
       </div>
 
       {!isSignedIn && (
