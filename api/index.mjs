@@ -1,5 +1,4 @@
 import express from 'express';
-import { GoogleGenAI, Type } from '@google/genai';
 import {
   buildCanonicalRobotsTxt,
   buildCanonicalSitemapXml,
@@ -9,12 +8,6 @@ import {
   createBillingEngine,
   registerBillingRoutes,
 } from '../server-billing.mjs';
-
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};
 
 const MAX_AUDIO_BASE64_CHARS = 5.5 * 1024 * 1024;
 const MAX_IMAGE_BASE64_CHARS = 5.5 * 1024 * 1024;
@@ -38,6 +31,9 @@ app.use((_req, res, next) => {
 
 const billingEngine = createBillingEngine();
 
+// Mount Razorpay raw-body webhook and billing/credit routes BEFORE global express.json()
+registerBillingRoutes(app, billingEngine, express);
+
 // Keep global JSON limit small for low-RAM production safety
 app.use((req, res, next) => {
   if (
@@ -51,19 +47,17 @@ app.use((req, res, next) => {
   express.json({ limit: '1mb' })(req, res, next);
 });
 
-// Mount Razorpay raw-body webhook and billing/credit routes
-registerBillingRoutes(app, billingEngine, express);
-
 const transcribeJsonParser = express.json({ limit: '6mb' });
 const imageTo3dJsonParser = express.json({ limit: '6mb' });
 
 let cachedAiClient = null;
 let cachedApiKey = '';
 
-function getGeminiClient() {
+async function getGeminiClient() {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   if (!key) return null;
   if (!cachedAiClient || cachedApiKey !== key) {
+    const { GoogleGenAI } = await import('@google/genai');
     cachedApiKey = key;
     cachedAiClient = new GoogleGenAI({
       apiKey: key,
@@ -77,19 +71,35 @@ function getGeminiClient() {
   return cachedAiClient;
 }
 
-app.get('/api/health', (_req, res) => {
-  const planConfig = billingEngine.getPublicPlanConfig();
-  res.setHeader('Cache-Control', 'no-store');
-  res.json({
-    ok: true,
-    runtime: 'vercel-serverless',
-    environment: process.env.VERCEL_ENV || process.env.NODE_ENV || 'production',
-    storageMode: planConfig.storageMode,
-    storagePersistent: planConfig.storagePersistent,
-    transcriptionConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
-    razorpayConfigured: Boolean(planConfig.razorpayConfigured),
-    razorpayMode: planConfig.razorpayMode,
-  });
+app.get(['/api', '/api/health'], async (_req, res) => {
+  try {
+    const planConfig = billingEngine.getPublicPlanConfig();
+    const storageHealth = await billingEngine.checkStorageHealth();
+    const ok = Boolean(storageHealth.ok);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(ok ? 200 : 503).json({
+      ok,
+      runtime: 'vercel-serverless',
+      environment: process.env.VERCEL_ENV || process.env.NODE_ENV || 'production',
+      storageMode: planConfig.storageMode,
+      storagePersistent: planConfig.storagePersistent,
+      storageHealthy: Boolean(storageHealth.ok),
+      storageLatencyMs:
+        typeof storageHealth.latencyMs === 'number' ? storageHealth.latencyMs : null,
+      storageError: storageHealth.error || null,
+      transcriptionConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+      razorpayConfigured: Boolean(planConfig.razorpayConfigured),
+      razorpayMode: planConfig.razorpayMode,
+      webhookConfigured: Boolean(planConfig.webhookConfigured),
+    });
+  } catch (err) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(503).json({
+      ok: false,
+      runtime: 'vercel-serverless',
+      error: err instanceof Error ? err.message : 'Health check failed.',
+    });
+  }
 });
 
 app.get(['/sitemap.xml', '/sitemap_index.xml'], (_req, res) => {
@@ -113,7 +123,7 @@ app.get('/robots.txt', (_req, res) => {
 });
 
 app.post('/api/transcribe', transcribeJsonParser, async (req, res) => {
-  const ai = getGeminiClient();
+  const ai = await getGeminiClient().catch(() => null);
   if (!ai) {
     res.status(503).json({
       error:
@@ -156,6 +166,7 @@ app.post('/api/transcribe', transcribeJsonParser, async (req, res) => {
     Number.isFinite(rawDuration) && rawDuration > 0 ? Math.min(180, rawDuration) : 10;
 
   try {
+    const { Type } = await import('@google/genai');
     const response = await ai.models.generateContent({
       model: 'gemini-3.5-transcribe',
       contents: {
@@ -249,7 +260,7 @@ app.post('/api/transcribe', transcribeJsonParser, async (req, res) => {
 });
 
 app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
-  const ai = getGeminiClient();
+  const ai = await getGeminiClient().catch(() => null);
   if (!ai) {
     res.status(503).json({
       error: 'AI vision rigging key is not configured on this server. Using local canvas auto-rigging.',
@@ -492,4 +503,19 @@ app.use((err, _req, res, _next) => {
   }
 });
 
-export default app;
+export function createVercelApp() {
+  return app;
+}
+
+export default function handler(req, res) {
+  try {
+    return app(req, res);
+  } catch (err) {
+    console.error('[api/index] Fatal handler error:', err instanceof Error ? err.message : String(err));
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ ok: false, error: 'Serverless API handler error.' }));
+    }
+  }
+}

@@ -3,7 +3,6 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "cleanUrls": true,
   "trailingSlash": false,
   "functions": {
     "api/index.mjs": {
@@ -13,22 +12,22 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "/api/index.mjs"
+      "destination": "/api"
     },
     {
       "source": "/sitemap.xml",
-      "destination": "/api/index.mjs"
+      "destination": "/api"
     },
     {
       "source": "/sitemap_index.xml",
-      "destination": "/api/index.mjs"
+      "destination": "/api"
     },
     {
       "source": "/robots.txt",
-      "destination": "/api/index.mjs"
+      "destination": "/api"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api(?:/|$)).*)",
       "destination": "/index.html"
     }
   ]

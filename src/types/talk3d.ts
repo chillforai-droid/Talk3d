@@ -581,10 +581,12 @@ export interface BillingPlanInfo {
 export interface PublicPlansResponse {
   razorpayConfigured: boolean;
   razorpayMode: 'test' | 'live' | 'unconfigured';
+  webhookConfigured?: boolean;
   keyId: string | null;
   currency: 'INR';
-  storageMode?: 'upstash-redis' | 'ephemeral-tmp' | 'local-file';
+  storageMode?: 'upstash-redis' | 'unconfigured' | 'ephemeral-tmp' | 'local-file';
   storagePersistent?: boolean;
+  storageError?: string | null;
   isServerless?: boolean;
   costs: {
     videoGeneration: number;

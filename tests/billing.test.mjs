@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
@@ -1135,6 +1136,7 @@ async function startMockUpstashRestServer(expectedToken = 'upstash_test_token') 
   const store = new Map();
   const expiries = new Map();
   const stats = { requests: 0 };
+  const state = { forceHttp500: false };
 
   function purgeIfExpired(key) {
     const exp = expiries.get(key);
@@ -1146,10 +1148,14 @@ async function startMockUpstashRestServer(expectedToken = 'upstash_test_token') 
 
   function runCommand(cmd) {
     const op = String(cmd[0] || '').toUpperCase();
+    if (op === 'PING') {
+      return 'PONG';
+    }
     if (op === 'GET') {
       const key = String(cmd[1]);
       purgeIfExpired(key);
-      return store.has(key) ? store.get(key) : null;
+      const val = store.get(key);
+      return val !== undefined ? val : null;
     }
     if (op === 'SET') {
       const key = String(cmd[1]);
@@ -1157,6 +1163,7 @@ async function startMockUpstashRestServer(expectedToken = 'upstash_test_token') 
       const rest = cmd.slice(3).map((x) => String(x).toUpperCase());
       const hasNx = rest.includes('NX');
       const pxIdx = rest.indexOf('PX');
+      const exIdx = rest.indexOf('EX');
       purgeIfExpired(key);
       if (hasNx && store.has(key)) {
         return null;
@@ -1164,10 +1171,49 @@ async function startMockUpstashRestServer(expectedToken = 'upstash_test_token') 
       store.set(key, val);
       if (pxIdx >= 0 && cmd[3 + pxIdx + 1]) {
         expiries.set(key, Date.now() + Number(cmd[3 + pxIdx + 1]));
+      } else if (exIdx >= 0 && cmd[3 + exIdx + 1]) {
+        expiries.set(key, Date.now() + Number(cmd[3 + exIdx + 1]) * 1000);
       } else {
         expiries.delete(key);
       }
       return 'OK';
+    }
+    if (op === 'DEL') {
+      let deleted = 0;
+      for (const k of cmd.slice(1)) {
+        const key = String(k);
+        if (store.delete(key)) deleted += 1;
+        expiries.delete(key);
+      }
+      return deleted;
+    }
+    if (op === 'LPUSH') {
+      const key = String(cmd[1]);
+      purgeIfExpired(key);
+      const existing = Array.isArray(store.get(key)) ? store.get(key) : [];
+      const values = cmd.slice(2).map((x) => String(x));
+      const next = [...values.reverse(), ...existing];
+      store.set(key, next);
+      return next.length;
+    }
+    if (op === 'LTRIM') {
+      const key = String(cmd[1]);
+      purgeIfExpired(key);
+      const existing = Array.isArray(store.get(key)) ? store.get(key) : [];
+      const start = Number(cmd[2]) || 0;
+      const stop = Number(cmd[3]);
+      const end = stop < 0 ? existing.length + stop + 1 : stop + 1;
+      store.set(key, existing.slice(Math.max(0, start), end));
+      return 'OK';
+    }
+    if (op === 'LRANGE') {
+      const key = String(cmd[1]);
+      purgeIfExpired(key);
+      const existing = Array.isArray(store.get(key)) ? store.get(key) : [];
+      const start = Number(cmd[2]) || 0;
+      const stop = Number(cmd[3]);
+      const end = stop < 0 ? existing.length + stop + 1 : stop + 1;
+      return existing.slice(Math.max(0, start), end);
     }
     if (op === 'INCR') {
       const key = String(cmd[1]);
@@ -1204,6 +1250,10 @@ async function startMockUpstashRestServer(expectedToken = 'upstash_test_token') 
   app.use(express.json());
   app.post('/', (req, res) => {
     stats.requests += 1;
+    if (state.forceHttp500) {
+      res.status(500).json({ error: 'Simulated Redis outage' });
+      return;
+    }
     if (req.headers.authorization !== `Bearer ${expectedToken}`) {
       res.status(401).json({ error: 'Unauthorized mock Upstash token' });
       return;
@@ -1224,13 +1274,14 @@ async function startMockUpstashRestServer(expectedToken = 'upstash_test_token') 
     token: expectedToken,
     store,
     stats,
+    state,
     async close() {
       await new Promise((r) => server.close(r));
     },
   };
 }
 
-test('Vercel Upstash Redis Mode: Cross-instance Razorpay checkout, webhook deduplication, cold guest secret & distributed race lock', async () => {
+test('Vercel Upstash Redis Mode: Partitioned keys, cross-instance Razorpay checkout, webhook deduplication, cold guest secret & distributed race lock', async () => {
   const redis = await startMockUpstashRestServer();
   const mockOrders = new Map();
   const mockPayments = new Map();
@@ -1295,11 +1346,12 @@ test('Vercel Upstash Redis Mode: Cross-instance Razorpay checkout, webhook dedup
   const lambda2 = await mountLambda(makeLambdaBilling());
 
   try {
-    // 1. /api/plans reports upstash-redis + storagePersistent: true
+    // 1. /api/plans reports upstash-redis + storagePersistent: true + webhookConfigured
     const plansRes = await fetch(`${lambda1.url}/api/plans`).then((r) => r.json());
     assert.equal(plansRes.storageMode, 'upstash-redis');
     assert.equal(plansRes.storagePersistent, true);
     assert.equal(plansRes.isServerless, true);
+    assert.equal(plansRes.webhookConfigured, true);
 
     // 2. Order created on Lambda 1 -> verified on completely separate cold Lambda 2
     const userToken = 'valid-user-u_vercel_1';
@@ -1339,6 +1391,49 @@ test('Vercel Upstash Redis Mode: Cross-instance Razorpay checkout, webhook dedup
     const verJson = await verRes.json();
     assert.equal(verJson.wallet.availableCredits, 1000);
     assert.equal(verJson.wallet.planId, 'monthly');
+
+    // Verify partitioned Redis keys exist and NO monolithic ledger key is written
+    assert.equal(redis.store.has('talk3d:billing:v1:ledger'), false);
+    assert.ok(redis.store.has('talk3d:billing:v1:wallet:user:u_vercel_1'));
+    assert.ok(redis.store.has('talk3d:billing:v1:sub:user:u_vercel_1'));
+    assert.ok(redis.store.has(`talk3d:billing:v1:order:${ordJson.orderId}`));
+    assert.ok(redis.store.has(`talk3d:billing:v1:pay_order:${payId}`));
+    assert.ok(redis.store.has('talk3d:billing:v1:tx:actor:user:u_vercel_1'));
+
+    // Cross-instance duplicate webhook delivery deduplication + refund cancellation
+    const whBody = JSON.stringify({
+      event: 'order.paid',
+      payload: {
+        order: { entity: { id: ordJson.orderId, amount_paid: 29900, currency: 'INR' } },
+        payment: { entity: { id: payId, order_id: ordJson.orderId, amount: 29900, currency: 'INR' } },
+      },
+    });
+    const whSig = crypto.createHmac('sha256', TEST_WEBHOOK_SECRET).update(whBody).digest('hex');
+    const wh1 = await fetch(`${lambda1.url}/api/razorpay/webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-razorpay-signature': whSig,
+        'x-razorpay-event-id': 'evt_vercel_dup_1',
+      },
+      body: whBody,
+    });
+    assert.equal(wh1.status, 200);
+    const wh1Json = await wh1.json();
+    assert.equal(wh1Json.alreadyProcessed, true);
+
+    const wh2 = await fetch(`${lambda2.url}/api/razorpay/webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-razorpay-signature': whSig,
+        'x-razorpay-event-id': 'evt_vercel_dup_1',
+      },
+      body: whBody,
+    });
+    assert.equal(wh2.status, 200);
+    assert.equal((await wh2.json()).duplicate, true);
+    assert.ok(redis.store.has('talk3d:billing:v1:webhook:evt:evt_vercel_dup_1'));
 
     // 3. Distributed race lock across Lambda 1 & Lambda 2 on a 20-credit free user
     const raceToken = 'valid-user-u_vercel_race';
@@ -1422,10 +1517,28 @@ test('Vercel Upstash Redis Mode: Cross-instance Razorpay checkout, webhook dedup
       assert.equal(res2.status, 200);
       const res2Json = await res2.json();
       assert.equal(res2Json.wallet.availableCredits, 80);
+      assert.ok(redis.store.has('talk3d:guest_cold_test:guest_secret'));
     } finally {
       await anonSrv1.close();
       await anonSrv2.close();
     }
+
+    // 5. Outage safety: when Redis goes down, billing mutations return 503 REDIS_UNAVAILABLE without leaking secrets
+    const healthOk = await makeLambdaBilling().checkStorageHealth();
+    assert.equal(healthOk.ok, true);
+    assert.equal(healthOk.storageMode, 'upstash-redis');
+
+    redis.state.forceHttp500 = true;
+    const healthDown = await makeLambdaBilling().checkStorageHealth();
+    assert.equal(healthDown.ok, false);
+    assert.ok(!String(healthDown.error || '').includes(redis.token));
+
+    const outageWallet = await fetch(`${lambda1.url}/api/wallet`, {
+      headers: { Authorization: `Bearer ${userToken}` },
+    });
+    assert.equal(outageWallet.status, 503);
+    const outageJson = await outageWallet.json();
+    assert.equal(outageJson.code, 'REDIS_UNAVAILABLE');
   } finally {
     await lambda1.close();
     await lambda2.close();
@@ -1433,14 +1546,15 @@ test('Vercel Upstash Redis Mode: Cross-instance Razorpay checkout, webhook dedup
   }
 });
 
-test('Vercel Ephemeral Fallback: Uses /tmp safely for wallet reads and blocks create-order cleanly until Upstash Redis is set', async () => {
+test('Vercel Strict Redis Enforcement: Never falls back to /tmp and returns 503 REDIS_NOT_CONFIGURED on billing/credit mutations', async () => {
   const billing = createBillingEngine({
     env: {
       VERCEL: '1',
       RAZORPAY_KEY_ID: TEST_KEY_ID,
       RAZORPAY_KEY_SECRET: TEST_KEY_SECRET,
+      RAZORPAY_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
     },
-    verifyIdToken: async () => ({ uid: 'u_ephemeral', email: 'u@example.com', email_verified: true }),
+    verifyIdToken: async () => ({ uid: 'u_no_redis', email: 'u@example.com', email_verified: true }),
   });
 
   const app = express();
@@ -1452,44 +1566,76 @@ test('Vercel Ephemeral Fallback: Uses /tmp safely for wallet reads and blocks cr
 
   try {
     const plans = await fetch(`${baseUrl}/api/plans`).then((r) => r.json());
-    assert.equal(plans.storageMode, 'ephemeral-tmp');
+    assert.equal(plans.storageMode, 'unconfigured');
     assert.equal(plans.storagePersistent, false);
     assert.equal(plans.isServerless, true);
+    assert.ok(plans.storageError && plans.storageError.includes('UPSTASH_REDIS_REST_URL'));
+
+    const health = await billing.checkStorageHealth();
+    assert.equal(health.ok, false);
+    assert.equal(health.storageMode, 'unconfigured');
 
     const walletRes = await fetch(`${baseUrl}/api/wallet`);
-    assert.equal(walletRes.status, 200);
-    const walletJson = await walletRes.json();
-    assert.equal(walletJson.wallet.availableCredits, 100);
+    assert.equal(walletRes.status, 503);
+    assert.equal((await walletRes.json()).code, 'REDIS_NOT_CONFIGURED');
+
+    const reserveRes = await fetch(`${baseUrl}/api/credits/reserve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ operation: 'video_generation', idempotencyKey: 'no_redis_1' }),
+    });
+    assert.equal(reserveRes.status, 503);
+    assert.equal((await reserveRes.json()).code, 'REDIS_NOT_CONFIGURED');
 
     const ordRes = await fetch(`${baseUrl}/api/create-order`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: 'Bearer valid-user-u_ephemeral',
+        Authorization: 'Bearer valid-user-u_no_redis',
       },
       body: JSON.stringify({ planId: 'monthly' }),
     });
     assert.equal(ordRes.status, 503);
-    const ordJson = await ordRes.json();
-    assert.equal(ordJson.code, 'STORAGE_NOT_CONFIGURED');
+    assert.equal((await ordRes.json()).code, 'REDIS_NOT_CONFIGURED');
+
+    const whRes = await fetch(`${baseUrl}/api/razorpay/webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-razorpay-signature': 'deadbeef',
+      },
+      body: '{}',
+    });
+    assert.equal(whRes.status, 503);
+    assert.equal((await whRes.json()).code, 'REDIS_NOT_CONFIGURED');
   } finally {
     await new Promise((r) => srv.close(r));
   }
 });
 
-test('Vercel api/index.mjs entrypoint mounts health, plans, sitemap, robots, and JSON 404 cleanly', async () => {
-  const { default: vercelApp, config: vercelConfig } = await import('../api/index.mjs');
-  assert.equal(vercelConfig?.api?.bodyParser, false);
+test('Vercel api/index.mjs entrypoint mounts handler, /api/health, plans, sitemap, robots, and JSON 404 cleanly', async () => {
+  const { default: vercelHandler, createVercelApp } = await import('../api/index.mjs');
+  assert.equal(typeof vercelHandler, 'function');
+  assert.equal(typeof createVercelApp, 'function');
 
-  const srv = await new Promise((resolve) => {
-    const s = vercelApp.listen(0, '127.0.0.1', () => resolve(s));
+  const srv = http.createServer((req, res) => vercelHandler(req, res));
+  await new Promise((resolve) => {
+    srv.listen(0, '127.0.0.1', () => resolve());
   });
   const baseUrl = `http://127.0.0.1:${srv.address().port}`;
 
   try {
-    const health = await fetch(`${baseUrl}/api/health`).then((r) => r.json());
-    assert.equal(health.ok, true);
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    const health = await healthRes.json();
+    assert.equal(typeof health.ok, 'boolean');
     assert.equal(health.runtime, 'vercel-serverless');
+    assert.ok('storageMode' in health);
+    assert.ok('storagePersistent' in health);
+    assert.ok('razorpayConfigured' in health);
+    assert.ok('webhookConfigured' in health);
+
+    const apiRoot = await fetch(`${baseUrl}/api`).then((r) => r.json());
+    assert.equal(apiRoot.runtime, 'vercel-serverless');
 
     const plans = await fetch(`${baseUrl}/api/plans`).then((r) => r.json());
     assert.equal(plans.plans.length, 2);

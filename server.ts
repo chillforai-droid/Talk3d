@@ -96,16 +96,30 @@ function isFrontendReady(): boolean {
 }
 
 // Diagnostic health check (never exposes secrets)
-app.get('/api/health', (_req, res) => {
-  res.json({
-    ok: true,
+app.get('/api/health', async (_req, res) => {
+  const planConfig = billingEngine.getPublicPlanConfig() as {
+    storageMode: string;
+    storagePersistent: boolean;
+    razorpayConfigured: boolean;
+    razorpayMode: string;
+    webhookConfigured: boolean;
+  };
+  const storageHealth = await (billingEngine as { checkStorageHealth: () => Promise<{ ok: boolean; latencyMs?: number; error?: string | null }> }).checkStorageHealth();
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(storageHealth.ok ? 200 : 503).json({
+    ok: Boolean(storageHealth.ok),
+    runtime: 'node-express',
     environment: ENVIRONMENT,
     frontendReady: isFrontendReady(),
+    storageMode: planConfig.storageMode,
+    storagePersistent: planConfig.storagePersistent,
+    storageHealthy: Boolean(storageHealth.ok),
+    storageLatencyMs: typeof storageHealth.latencyMs === 'number' ? storageHealth.latencyMs : null,
+    storageError: storageHealth.error || null,
     transcriptionConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
-    razorpayConfigured: Boolean(
-      (process.env.RAZORPAY_KEY_ID || '').trim() &&
-        (process.env.RAZORPAY_KEY_SECRET || '').trim()
-    ),
+    razorpayConfigured: Boolean(planConfig.razorpayConfigured),
+    razorpayMode: planConfig.razorpayMode,
+    webhookConfigured: Boolean(planConfig.webhookConfigured),
     port: PORT,
     uptimeSec: Math.round(process.uptime()),
   });

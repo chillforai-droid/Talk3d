@@ -85,6 +85,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
   onStartCreating,
 }) => {
   const [localPlans, setLocalPlans] = useState<PublicPlansResponse | null>(plansConfig);
+  const [plansLoadError, setPlansLoadError] = useState<string | null>(null);
   const [selectedCycle, setSelectedCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [busyPlanId, setBusyPlanId] = useState<'monthly' | 'yearly' | null>(null);
   const [checkoutStage, setCheckoutStage] = useState<string | null>(null);
@@ -96,14 +97,26 @@ export const PlansView: React.FC<PlansViewProps> = ({
   );
 
   useEffect(() => {
-    setLocalPlans(plansConfig);
+    if (plansConfig) {
+      setLocalPlans(plansConfig);
+      setPlansLoadError(null);
+    }
   }, [plansConfig]);
 
   useEffect(() => {
     if (!localPlans) {
       void fetchPublicPlans()
-        .then(setLocalPlans)
-        .catch(() => {});
+        .then((res) => {
+          setLocalPlans(res);
+          setPlansLoadError(null);
+        })
+        .catch((err) => {
+          const msg =
+            err instanceof BillingApiError || err instanceof Error
+              ? err.message
+              : 'Could not load billing configuration from backend API.';
+          setPlansLoadError(msg);
+        });
     }
   }, [localPlans]);
 
@@ -123,6 +136,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
 
   const paidPlans = localPlans?.plans?.length ? localPlans.plans : DEFAULT_PLANS;
   const activePaidPlan = paidPlans.find((p) => p.id === selectedCycle) ?? paidPlans[0];
+  const plansLoaded = Boolean(localPlans);
   const razorpayConfigured = localPlans?.razorpayConfigured ?? false;
   const razorpayMode = localPlans?.razorpayMode ?? 'unconfigured';
   const storagePersistent = localPlans?.storagePersistent !== false;
@@ -410,25 +424,37 @@ export const PlansView: React.FC<PlansViewProps> = ({
               </div>
             )}
 
-            {!storagePersistent && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
-                Serverless persistent storage is not connected yet. Add{' '}
-                <code className="font-mono font-semibold">UPSTASH_REDIS_REST_URL</code> and{' '}
-                <code className="font-mono font-semibold">UPSTASH_REDIS_REST_TOKEN</code> in Vercel
-                Environment Variables to enable persistent credits and payments.
+            {!plansLoaded && plansLoadError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900">
+                Could not connect to the billing backend (<code>/api/plans</code>): {plansLoadError}
               </div>
             )}
 
-            {!razorpayConfigured && (
+            {plansLoaded && !storagePersistent && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
-                Razorpay Test Mode keys are not configured on this server yet. Add your Razorpay
-                Test Mode keys in the server environment to enable checkout.
+                {localPlans?.storageError || (
+                  <>
+                    Serverless persistent storage is not connected yet. Add{' '}
+                    <code className="font-mono font-semibold">UPSTASH_REDIS_REST_URL</code> and{' '}
+                    <code className="font-mono font-semibold">UPSTASH_REDIS_REST_TOKEN</code> in
+                    Vercel Environment Variables to enable persistent credits and payments.
+                  </>
+                )}
+              </div>
+            )}
+
+            {plansLoaded && !razorpayConfigured && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+                Razorpay keys are not configured on this server yet. Add{' '}
+                <code className="font-mono font-semibold">RAZORPAY_KEY_ID</code> and{' '}
+                <code className="font-mono font-semibold">RAZORPAY_KEY_SECRET</code> in your server
+                environment variables to enable checkout.
               </div>
             )}
 
             <button
               type="button"
-              disabled={busyPlanId !== null || !razorpayConfigured || !storagePersistent}
+              disabled={!plansLoaded || busyPlanId !== null || !razorpayConfigured || !storagePersistent}
               onClick={() => void handleSubscribe(activePaidPlan)}
               className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-4 text-sm font-bold text-white transition-colors hover:bg-[#EA3E2E] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
             >

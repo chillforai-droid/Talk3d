@@ -32,7 +32,17 @@ export function createBillingEngine(options?: {
   verifyIdToken?: (token: string) => Promise<{ uid: string; email?: string; email_verified?: boolean }>;
   razorpayClient?: Record<string, unknown>;
   redisCmd?: (args: string[]) => Promise<unknown>;
-}): Record<string, unknown>;
+}): {
+  getPublicPlanConfig: () => Record<string, unknown>;
+  checkStorageHealth: () => Promise<{
+    ok: boolean;
+    storageMode: string;
+    storagePersistent: boolean;
+    latencyMs?: number;
+    error?: string | null;
+  }>;
+  [key: string]: unknown;
+};
 export function registerBillingRoutes(
   app: Express,
   billing: Record<string, unknown>,
