@@ -1727,3 +1727,312 @@ test('Razorpay Live Mode detection, quoted env trimming, and diagnostic order er
   }
 });
 
+test('HostStack TTS Premium Gate: Shared Upstash Redis partitioned key lookup, UID verification, expiry blocking, and zero wallet/credit mutation', async () => {
+  process.env.TALK3D_TTS_NO_AUTOSTART = '1';
+  const { createTtsApp } = await import('../deploy/hoststack-tts-server.mjs');
+  const redis = await startMockUpstashRestServer();
+  const mockOrders = new Map();
+  const mockPayments = new Map();
+  let orderCounter = 0;
+  let currentNowMs = Date.UTC(2026, 11, 18, 9, 0, 0); // 18 Dec 2026
+
+  const sharedMockRazorpay = {
+    orders: {
+      async create(params) {
+        orderCounter += 1;
+        const id = `order_live_tts_${orderCounter}`;
+        const ord = { id, ...params, status: 'created' };
+        mockOrders.set(id, ord);
+        return ord;
+      },
+    },
+    payments: {
+      async fetch(paymentId) {
+        return { ...mockPayments.get(paymentId) };
+      },
+      async capture(paymentId, amount, currency) {
+        const found = mockPayments.get(paymentId);
+        found.status = 'captured';
+        found.amount = amount;
+        found.currency = currency;
+        return { ...found };
+      },
+    },
+  };
+
+  const vercelBilling = createBillingEngine({
+    env: {
+      VERCEL: '1',
+      UPSTASH_REDIS_REST_URL: redis.url,
+      UPSTASH_REDIS_REST_TOKEN: redis.token,
+      TALK3D_REDIS_PREFIX: 'talk3d:billing:v1',
+      RAZORPAY_KEY_ID: TEST_KEY_ID,
+      RAZORPAY_KEY_SECRET: TEST_KEY_SECRET,
+      RAZORPAY_WEBHOOK_SECRET: TEST_WEBHOOK_SECRET,
+    },
+    razorpayClient: sharedMockRazorpay,
+    now: () => currentNowMs,
+    verifyIdToken: async (token) => {
+      if (!token.startsWith('valid-user-')) {
+        throw new Error('Invalid token');
+      }
+      return {
+        uid: token.slice('valid-user-'.length),
+        email: 'creator@talk3d.online',
+        email_verified: true,
+      };
+    },
+  });
+
+  const vercelApp = express();
+  registerBillingRoutes(vercelApp, vercelBilling, express);
+  const vercelSrv = await new Promise((resolve) => {
+    const s = vercelApp.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const vercelUrl = `http://127.0.0.1:${vercelSrv.address().port}`;
+
+  // HostStack TTS billing + server (NO Razorpay keys, reads shared Upstash Redis)
+  const redisWriteOpsDuringTts = [];
+  const hoststackBilling = createBillingEngine({
+    env: {
+      UPSTASH_REDIS_REST_URL: redis.url,
+      UPSTASH_REDIS_REST_TOKEN: redis.token,
+      TALK3D_REDIS_PREFIX: 'talk3d:billing:v1',
+      TALK3D_REQUIRE_REDIS: '1',
+      FIREBASE_PROJECT_ID: 'gen-lang-client-0570200099',
+    },
+    now: () => currentNowMs,
+    redisCmd: async (cmdArgs) => {
+      const op = String(cmdArgs?.[0] || '').toUpperCase();
+      if (op !== 'GET' && op !== 'PING') {
+        redisWriteOpsDuringTts.push(op);
+      }
+      const res = await fetch(redis.url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${redis.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(cmdArgs),
+      });
+      const json = await res.json();
+      if (!res.ok || json.error) throw new Error(json.error || 'Redis error');
+      return json.result;
+    },
+    verifyIdToken: async (token) => {
+      if (!token.startsWith('valid-user-')) {
+        throw new Error('Invalid token');
+      }
+      return {
+        uid: token.slice('valid-user-'.length),
+        email: 'creator@talk3d.online',
+        email_verified: true,
+      };
+    },
+  });
+
+  const fakeMp3Bytes = Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0xff, 0xfb]);
+  const { app: ttsApp } = createTtsApp({
+    billingEngine: hoststackBilling,
+    env: {
+      TALK3D_REDIS_PREFIX: 'talk3d:billing:v1',
+      TTS_ALLOWED_ORIGINS: 'https://talk3d.online,https://www.talk3d.online',
+    },
+    synthesizeToFile: async ({ audioPath }) => {
+      await fs.promises.writeFile(audioPath, fakeMp3Bytes);
+    },
+  });
+  const ttsSrv = await new Promise((resolve) => {
+    const s = ttsApp.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const ttsUrl = `http://127.0.0.1:${ttsSrv.address().port}`;
+
+  try {
+    // 1. Activate Monthly ₹299 plan on Vercel (writes partitioned key talk3d:billing:v1:sub:user:u_paid_monthly)
+    const monthlyToken = 'valid-user-u_paid_monthly';
+    const ordRes = await fetch(`${vercelUrl}/api/create-order`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${monthlyToken}` },
+      body: JSON.stringify({ planId: 'monthly' }),
+    });
+    assert.equal(ordRes.status, 200);
+    const ordJson = await ordRes.json();
+    const payId = 'pay_live_monthly_1';
+    mockPayments.set(payId, {
+      id: payId,
+      order_id: ordJson.orderId,
+      amount: 29900,
+      currency: 'INR',
+      status: 'captured',
+    });
+    const verRes = await fetch(`${vercelUrl}/api/verify-payment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${monthlyToken}` },
+      body: JSON.stringify({
+        razorpay_order_id: ordJson.orderId,
+        razorpay_payment_id: payId,
+        razorpay_signature: signPayment({ orderId: ordJson.orderId, paymentId: payId }),
+      }),
+    });
+    assert.equal(verRes.status, 200);
+
+    // Spend 60 credits (3 jobs x 20 cr) -> wallet balance becomes 940 credits
+    for (let i = 1; i <= 3; i++) {
+      const r = await fetch(`${vercelUrl}/api/credits/reserve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${monthlyToken}` },
+        body: JSON.stringify({ operation: 'video_generation', idempotencyKey: `tts_pre_${i}` }),
+      }).then((x) => x.json());
+      await fetch(`${vercelUrl}/api/credits/commit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${monthlyToken}` },
+        body: JSON.stringify({ jobId: r.job.jobId }),
+      });
+    }
+
+    assert.equal(redis.store.has('talk3d:billing:v1:ledger'), false);
+    const walletBeforeTts = JSON.parse(redis.store.get('talk3d:billing:v1:wallet:user:u_paid_monthly'));
+    assert.equal(walletBeforeTts.availableCredits, 940);
+
+    // 2. HostStack /api/tts/health check
+    const healthRes = await fetch(`${ttsUrl}/api/tts/health`);
+    assert.equal(healthRes.status, 200);
+    const healthJson = await healthRes.json();
+    assert.equal(healthJson.ok, true);
+    assert.equal(healthJson.storageConfigured, true);
+
+    // 3. Unauthenticated & invalid Bearer tokens rejected with 401
+    const noAuthRes = await fetch(`${ttsUrl}/api/tts/voices`);
+    assert.equal(noAuthRes.status, 401);
+    const badAuthRes = await fetch(`${ttsUrl}/api/tts/voices`, {
+      headers: { Authorization: 'Bearer bad-token' },
+    });
+    assert.equal(badAuthRes.status, 401);
+
+    // 4. Active Monthly subscriber allowed on /api/tts/voices and /api/tts/synthesize (0 credits deducted!)
+    const voicesRes = await fetch(`${ttsUrl}/api/tts/voices`, {
+      headers: {
+        Origin: 'https://talk3d.online',
+        Authorization: `Bearer ${monthlyToken}`,
+      },
+    });
+    assert.equal(voicesRes.status, 200);
+    assert.equal(voicesRes.headers.get('access-control-allow-origin'), 'https://talk3d.online');
+    const voicesJson = await voicesRes.json();
+    assert.ok(Array.isArray(voicesJson.voices) && voicesJson.voices.length >= 20);
+
+    const synthRes = await fetch(`${ttsUrl}/api/tts/synthesize`, {
+      method: 'POST',
+      headers: {
+        Origin: 'https://talk3d.online',
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${monthlyToken}`,
+      },
+      body: JSON.stringify({
+        text: 'नमस्कार, TALK3D में आपका स्वागत है।',
+        voice: 'hi-IN-MadhurNeural',
+        rate: 0,
+        pitch: 0,
+        volume: 0,
+      }),
+    });
+    assert.equal(synthRes.status, 200);
+    assert.equal(synthRes.headers.get('content-type'), 'audio/mpeg');
+    const audioOut = Buffer.from(await synthRes.arrayBuffer());
+    assert.deepEqual(audioOut, fakeMp3Bytes);
+
+    // Confirm ZERO credits deducted and ZERO Redis writes made by HostStack TTS!
+    const walletAfterTts = JSON.parse(redis.store.get('talk3d:billing:v1:wallet:user:u_paid_monthly'));
+    assert.equal(walletAfterTts.availableCredits, 940);
+    assert.deepEqual(redisWriteOpsDuringTts, []);
+
+    // 5. Yearly active subscriber allowed
+    const yearlyToken = 'valid-user-u_paid_yearly';
+    const yOrd = await fetch(`${vercelUrl}/api/create-order`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${yearlyToken}` },
+      body: JSON.stringify({ planId: 'yearly' }),
+    }).then((r) => r.json());
+    const yPayId = 'pay_live_yearly_1';
+    mockPayments.set(yPayId, {
+      id: yPayId,
+      order_id: yOrd.orderId,
+      amount: 299900,
+      currency: 'INR',
+      status: 'captured',
+    });
+    await fetch(`${vercelUrl}/api/verify-payment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${yearlyToken}` },
+      body: JSON.stringify({
+        razorpay_order_id: yOrd.orderId,
+        razorpay_payment_id: yPayId,
+        razorpay_signature: signPayment({ orderId: yOrd.orderId, paymentId: yPayId }),
+      }),
+    });
+    const yearlyVoices = await fetch(`${ttsUrl}/api/tts/voices`, {
+      headers: { Authorization: `Bearer ${yearlyToken}` },
+    });
+    assert.equal(yearlyVoices.status, 200);
+
+    // 6. Free user blocked with 403 PREMIUM_REQUIRED
+    const freeToken = 'valid-user-u_free_only';
+    await fetch(`${vercelUrl}/api/wallet`, {
+      headers: { Authorization: `Bearer ${freeToken}` },
+    });
+    const freeVoices = await fetch(`${ttsUrl}/api/tts/voices`, {
+      headers: { Authorization: `Bearer ${freeToken}` },
+    });
+    assert.equal(freeVoices.status, 403);
+    assert.equal((await freeVoices.json()).code, 'PREMIUM_REQUIRED');
+
+    // 7. Forged/mismatched sub.uid blocked with 403 PREMIUM_REQUIRED
+    const stolenSub = JSON.parse(redis.store.get('talk3d:billing:v1:sub:user:u_paid_monthly'));
+    redis.store.set(
+      'talk3d:billing:v1:sub:user:u_imposter',
+      JSON.stringify({ ...stolenSub, uid: 'u_paid_monthly' })
+    );
+    const imposterVoices = await fetch(`${ttsUrl}/api/tts/voices`, {
+      headers: { Authorization: 'Bearer valid-user-u_imposter' },
+    });
+    assert.equal(imposterVoices.status, 403);
+    assert.equal((await imposterVoices.json()).code, 'PREMIUM_REQUIRED');
+
+    // 8. Expired subscription blocked with 403 SUBSCRIPTION_EXPIRED (and Redis sub untouched)
+    const subBeforeExpiry = redis.store.get('talk3d:billing:v1:sub:user:u_paid_monthly');
+    currentNowMs += 31 * 24 * 60 * 60 * 1000; // advance past 30-day Monthly expiry
+    const expiredVoices = await fetch(`${ttsUrl}/api/tts/voices`, {
+      headers: { Authorization: `Bearer ${monthlyToken}` },
+    });
+    assert.equal(expiredVoices.status, 403);
+    assert.equal((await expiredVoices.json()).code, 'SUBSCRIPTION_EXPIRED');
+    const expiredSynth = await fetch(`${ttsUrl}/api/tts/synthesize`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${monthlyToken}`,
+      },
+      body: JSON.stringify({ text: 'Hello', voice: 'hi-IN-MadhurNeural' }),
+    });
+    assert.equal(expiredSynth.status, 403);
+    assert.equal(redis.store.get('talk3d:billing:v1:sub:user:u_paid_monthly'), subBeforeExpiry);
+    assert.deepEqual(redisWriteOpsDuringTts, []);
+
+    // 9. Missing Redis config under TALK3D_REQUIRE_REDIS returns 503 instead of empty local fallback
+    const misconfiguredBilling = createBillingEngine({
+      env: { TALK3D_REQUIRE_REDIS: '1', FIREBASE_PROJECT_ID: 'gen-lang-client-0570200099' },
+      verifyIdToken: async () => ({ uid: 'u_paid_monthly', email: 'a@b.com', email_verified: true }),
+    });
+    await assert.rejects(
+      () => misconfiguredBilling.verifyActiveSubscription({ headers: { authorization: 'Bearer x' } }),
+      (err) => err && err.status === 503 && err.code === 'REDIS_NOT_CONFIGURED'
+    );
+  } finally {
+    delete process.env.TALK3D_TTS_NO_AUTOSTART;
+    await new Promise((r) => vercelSrv.close(r));
+    await new Promise((r) => ttsSrv.close(r));
+    await redis.close();
+  }
+});
+
+

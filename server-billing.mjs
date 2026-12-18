@@ -24,7 +24,11 @@ const MAX_REDIS_ORDERS_PER_USER = 50;
 const GOOGLE_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 
-function loadFirebaseProjectId() {
+function loadFirebaseProjectId(env = process.env) {
+  const explicitEnvId = (env?.FIREBASE_PROJECT_ID || '').trim();
+  if (explicitEnvId) {
+    return explicitEnvId;
+  }
   const candidates = [
     path.resolve(process.cwd(), 'firebase-applet-config.json'),
     path.resolve(__billingDirname, 'firebase-applet-config.json'),
@@ -44,24 +48,26 @@ function loadFirebaseProjectId() {
   return (process.env.FIREBASE_PROJECT_ID || '').trim();
 }
 
-let cachedAuthInstance = null;
+const cachedAuthInstances = new Map();
 let firebaseAdminUnavailable = false;
 
-async function getFirebaseAdminAuth() {
+async function getFirebaseAdminAuth(projectId) {
   if (firebaseAdminUnavailable) return null;
-  if (cachedAuthInstance) return cachedAuthInstance;
-  const projectId = loadFirebaseProjectId();
   if (!projectId) return null;
+  if (cachedAuthInstances.has(projectId)) {
+    return cachedAuthInstances.get(projectId);
+  }
   try {
     const [{ getApps, initializeApp }, { getAuth }] = await Promise.all([
       import('firebase-admin/app'),
       import('firebase-admin/auth'),
     ]);
-    const appName = 'talk3d-billing';
+    const appName = `talk3d-billing-${projectId}`;
     const existing = getApps().find((a) => a.name === appName);
     const app = existing || initializeApp({ projectId }, appName);
-    cachedAuthInstance = getAuth(app);
-    return cachedAuthInstance;
+    const authInstance = getAuth(app);
+    cachedAuthInstances.set(projectId, authInstance);
+    return authInstance;
   } catch (err) {
     firebaseAdminUnavailable = true;
     console.warn(
@@ -347,28 +353,31 @@ export function createBillingEngine(options = {}) {
   const customRedisCmd = typeof options.redisCmd === 'function' ? options.redisCmd : null;
   const hasRedis = Boolean(customRedisCmd || (redisUrl && redisToken));
   const isVercel = Boolean((env.VERCEL || '').trim() || (env.VERCEL_ENV || '').trim());
-  const requirePersistentRedis = isVercel && !hasRedis;
+  const requireRedisFlag = String(env.TALK3D_REQUIRE_REDIS || '').trim() === '1';
+  const requirePersistentRedis = (isVercel || requireRedisFlag) && !hasRedis;
   const redisPrefix =
     (env.TALK3D_REDIS_PREFIX || 'talk3d:billing:v1').trim() || 'talk3d:billing:v1';
   const storageMode = hasRedis
     ? 'upstash-redis'
-    : isVercel
+    : isVercel || requireRedisFlag
       ? 'unconfigured'
       : 'local-file';
-  const storagePersistent = hasRedis || !isVercel;
+  const storagePersistent = hasRedis || (!isVercel && !requireRedisFlag);
   const storageErrorReason = requirePersistentRedis
-    ? 'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are not configured on this Vercel deployment.'
+    ? 'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are not configured on this server.'
     : null;
 
   const dataDir =
     options.dataDir ||
-    (!isVercel ? path.resolve(process.cwd(), env.TALK3D_DATA_DIR || 'data') : null);
+    (!isVercel && !requireRedisFlag
+      ? path.resolve(process.cwd(), env.TALK3D_DATA_DIR || 'data')
+      : null);
   const ledgerPath = dataDir ? path.join(dataDir, 'billing-ledger.json') : null;
   const nowFn = typeof options.now === 'function' ? options.now : () => Date.now();
   const verifyIdTokenFn =
     options.verifyIdToken ||
     (async (token) => {
-      const projectId = loadFirebaseProjectId();
+      const projectId = loadFirebaseProjectId(env);
       if (!projectId) {
         throw new BillingError(
           503,
@@ -376,7 +385,7 @@ export function createBillingEngine(options = {}) {
           'Firebase authentication project ID is not configured on this server.'
         );
       }
-      const auth = await getFirebaseAdminAuth();
+      const auth = await getFirebaseAdminAuth(projectId);
       if (auth) {
         return auth.verifyIdToken(token);
       }
@@ -1394,6 +1403,41 @@ export function createBillingEngine(options = {}) {
     if (mig.guestDirty && mig.guest) ledger.guestSessions[guestId] = mig.guest;
     appendLocalTransactions(ledger, mig.txs);
     return mig;
+  }
+
+  async function verifyFirebaseBearerRequest(req) {
+    const authHeader = String(req?.headers?.authorization || '');
+    const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+    const token = match ? match[1].trim() : '';
+    if (!token) {
+      throw new BillingError(
+        401,
+        'UNAUTHORIZED',
+        'Sign in to use Premium Text-to-Speech.'
+      );
+    }
+    try {
+      const decoded = await verifyIdTokenFn(token);
+      if (!decoded || !decoded.uid || !VALID_ID_RE.test(decoded.uid)) {
+        throw new BillingError(401, 'UNAUTHORIZED', 'Invalid Firebase user token.');
+      }
+      return {
+        uid: decoded.uid,
+        email: decoded.email || '',
+        emailVerified: Boolean(decoded.email_verified),
+      };
+    } catch (err) {
+      if (err instanceof BillingError) throw err;
+      console.warn(
+        '[billing] Firebase ID token verification failed:',
+        err && typeof err === 'object' && 'code' in err ? err.code : String(err)
+      );
+      throw new BillingError(
+        401,
+        'UNAUTHORIZED',
+        'Authentication session expired. Please sign in again.'
+      );
+    }
   }
 
   async function resolveActor(req, { mintGuestIfMissing = false } = {}) {
@@ -2967,6 +3011,93 @@ export function createBillingEngine(options = {}) {
           orders,
         };
       });
+    },
+
+    /**
+     * Read-only Premium subscription verification for external microservices (e.g. HostStack TTS).
+     * Never mints guest sessions, never acquires wallet locks, never deducts credits,
+     * and never mutates Redis wallet or subscription records.
+     */
+    async verifyActiveSubscription(req) {
+      const user = await verifyFirebaseBearerRequest(req);
+      assertStorageReady();
+      const nowMs = nowFn();
+
+      let sub = null;
+      if (hasRedis) {
+        const rawSub = await execRedis(['GET', keys.userSub(user.uid)]);
+        sub = safeJsonParse(rawSub);
+      } else {
+        const diskLedger = ensureLocalLedgerLoaded();
+        sub =
+          (diskLedger.subscriptions && diskLedger.subscriptions[user.uid]) ||
+          (localLedgerCache.subscriptions && localLedgerCache.subscriptions[user.uid]) ||
+          null;
+      }
+
+      if (!sub || typeof sub !== 'object') {
+        return {
+          active: false,
+          found: false,
+          uid: user.uid,
+          planId: null,
+          status: 'none',
+          expiresAtMs: null,
+          expiresAtIso: null,
+          reason: 'no_subscription',
+        };
+      }
+
+      const subUid = typeof sub.uid === 'string' ? sub.uid.trim() : '';
+      if (!subUid || subUid !== user.uid) {
+        return {
+          active: false,
+          found: false,
+          uid: user.uid,
+          planId: null,
+          status: 'uid_mismatch',
+          expiresAtMs: null,
+          expiresAtIso: null,
+          reason: 'uid_mismatch',
+        };
+      }
+
+      const planId = typeof sub.planId === 'string' ? sub.planId : '';
+      const isSupportedPaidPlan = planId === 'monthly' || planId === 'yearly';
+      const expiresAtMs = Number(sub.expiresAtMs);
+      const hasValidExpiry = Number.isFinite(expiresAtMs) && expiresAtMs > 0;
+      const rawStatus = typeof sub.status === 'string' ? sub.status : 'none';
+
+      let status = rawStatus;
+      let active = false;
+      let reason = 'inactive_status';
+
+      if (rawStatus === 'cancelled') {
+        status = 'cancelled';
+        reason = 'cancelled';
+      } else if (rawStatus === 'expired' || !hasValidExpiry || expiresAtMs <= nowMs) {
+        status = 'expired';
+        reason = 'expired';
+      } else if (rawStatus !== 'active') {
+        reason = 'inactive_status';
+      } else if (!isSupportedPaidPlan) {
+        reason = 'unsupported_plan';
+      } else {
+        status = 'active';
+        active = true;
+        reason = 'active';
+      }
+
+      return {
+        active,
+        found: true,
+        uid: user.uid,
+        planId: isSupportedPaidPlan ? planId : null,
+        status,
+        expiresAtMs: hasValidExpiry ? expiresAtMs : null,
+        expiresAtIso: hasValidExpiry ? new Date(expiresAtMs).toISOString() : null,
+        reason,
+      };
     },
   };
 }
