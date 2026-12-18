@@ -86,6 +86,96 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAppearanceOverride(ov) {
+      return ov is map
+        && ov.keys().hasOnly([
+          'outfitColor', 'outfitAccent', 'hairColor', 'skinColor', 'eyeColor',
+          'gender', 'outfitType', 'hairPreset', 'hasGlasses'
+        ])
+        && (!('outfitColor' in ov) || (ov.outfitColor is string && ov.outfitColor.size() <= 24))
+        && (!('outfitAccent' in ov) || (ov.outfitAccent is string && ov.outfitAccent.size() <= 24))
+        && (!('hairColor' in ov) || (ov.hairColor is string && ov.hairColor.size() <= 24))
+        && (!('skinColor' in ov) || (ov.skinColor is string && ov.skinColor.size() <= 24))
+        && (!('eyeColor' in ov) || (ov.eyeColor is string && ov.eyeColor.size() <= 24))
+        && (!('gender' in ov) || (ov.gender is string && ov.gender in ['female', 'male']))
+        && (!('outfitType' in ov) || (ov.outfitType is string && ov.outfitType.size() <= 32))
+        && (!('hairPreset' in ov) || (ov.hairPreset is string && ov.hairPreset.size() <= 32))
+        && (!('hasGlasses' in ov) || ov.hasGlasses is bool);
+    }
+
+    // Pillar 2: Validation Blueprint for UserScenePreset
+    function isValidUserScenePreset(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'characterId', 'reaction', 'action', 'prop',
+          'cameraShot', 'backgroundId', 'musicMood', 'voiceEffect',
+          'colorFilter', 'particleEffect', 'cameraShake', 'punchZoom',
+          'overlayMode', 'overlayHeadline', 'duetEnabled', 'partnerCharacterId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'characterId', 'reaction', 'action', 'prop',
+          'cameraShot', 'backgroundId', 'musicMood', 'voiceEffect',
+          'colorFilter', 'particleEffect', 'cameraShake', 'punchZoom',
+          'overlayMode', 'overlayHeadline', 'duetEnabled', 'partnerCharacterId',
+          'appearanceOverride', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.characterId is string && data.characterId.size() >= 1 && data.characterId.size() <= 64 && data.characterId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.reaction is string && data.reaction in ['funny', 'sad', 'laughing', 'crying', 'angry', 'love', 'shocked', 'scared', 'party', 'sleepy']
+        && data.action is string && data.action in ['stand', 'sit', 'standup', 'walk', 'run', 'dance', 'wave', 'jump']
+        && data.prop is string && data.prop in ['none', 'sunglasses', 'crown', 'cap', 'news-mic', 'chai-cup']
+        && data.cameraShot is string && data.cameraShot in ['medium', 'closeup', 'fullbody', 'dynamic']
+        && data.backgroundId is string && data.backgroundId.size() >= 1 && data.backgroundId.size() <= 64 && data.backgroundId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.musicMood is string && data.musicMood in ['none', 'comedy', 'sad', 'romantic', 'dramatic']
+        && data.voiceEffect is string && data.voiceEffect in ['original', 'cartoon', 'cute', 'deep', 'chipmunk']
+        && data.colorFilter is string && data.colorFilter in ['none', 'cinematic', 'vibrant', 'warm-podcast', 'moody-dark', 'vintage']
+        && data.particleEffect is string && data.particleEffect in ['none', 'sparkles', 'hearts', 'confetti', 'snow', 'gold-dust']
+        && data.cameraShake is bool
+        && data.punchZoom is bool
+        && data.overlayMode is string && data.overlayMode in ['none', 'breaking-news', 'shayari-card', 'sad-status']
+        && data.overlayHeadline is string && data.overlayHeadline.size() <= 140
+        && data.duetEnabled is bool
+        && data.partnerCharacterId is string && data.partnerCharacterId.size() <= 64
+        && (!('appearanceOverride' in data) || isValidAppearanceOverride(data.appearanceOverride))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Pillar 2: Validation Blueprint for UserCustomModel
+    function isValidUserCustomModel(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'mode', 'species', 'cutoutImageDataUrl',
+          'bgRemovalEnabled', 'bgTolerance', 'analysisSource', 'analysisSummary',
+          'createdAtMs', 'rigSpec', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'mode', 'species', 'cutoutImageDataUrl', 'faceCropDataUrl',
+          'bgRemovalEnabled', 'bgTolerance', 'analysisSource', 'analysisSummary',
+          'createdAtMs', 'rigSpec', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.mode is string && data.mode in ['photo-3d', 'stylized-3d']
+        && data.species is string && data.species in ['human', 'animal']
+        && data.cutoutImageDataUrl is string && data.cutoutImageDataUrl.size() >= 1 && data.cutoutImageDataUrl.size() <= 300000
+        && (!('faceCropDataUrl' in data) || (data.faceCropDataUrl is string && data.faceCropDataUrl.size() <= 180000))
+        && data.bgRemovalEnabled is bool
+        && data.bgTolerance is number && data.bgTolerance >= 0 && data.bgTolerance <= 255
+        && data.analysisSource is string && data.analysisSource in ['ai-vision', 'local-canvas']
+        && data.analysisSummary is string && data.analysisSummary.size() <= 300
+        && data.createdAtMs is number && data.createdAtMs > 0
+        && data.rigSpec is map
+        && data.rigSpec.keys().hasAll([
+          'subjectBox', 'headBox', 'mouthSplitY', 'eyeY', 'proportions', 'palette', 'traits'
+        ])
+        && data.rigSpec.keys().hasOnly([
+          'subjectBox', 'headBox', 'mouthSplitY', 'eyeY', 'proportions', 'palette', 'traits'
+        ])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Pillar 2: Validation Blueprint for UserFeedback
     function isValidUserFeedback(data, userId) {
       return data.keys().hasAll([
@@ -197,6 +287,88 @@ service cloud.firestore {
 
         allow delete: if isValidId(userId)
           && isValidId(projectId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Subcollection: /users/{userId}/scenePresets/{presetId}
+      match /scenePresets/{presetId} {
+        allow get: if isValidId(userId)
+          && isValidId(presetId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(presetId)
+          && isOwner(userId)
+          && isValidUserScenePreset(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(presetId)
+          && isOwner(userId)
+          && isValidUserScenePreset(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'characterId', 'reaction', 'action', 'prop',
+              'cameraShot', 'backgroundId', 'musicMood', 'voiceEffect',
+              'colorFilter', 'particleEffect', 'cameraShake', 'punchZoom',
+              'overlayMode', 'overlayHeadline', 'duetEnabled', 'partnerCharacterId',
+              'appearanceOverride', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId)
+          && isValidId(presetId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Subcollection: /users/{userId}/customModels/{modelId}
+      match /customModels/{modelId} {
+        allow get: if isValidId(userId)
+          && isValidId(modelId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(modelId)
+          && isOwner(userId)
+          && isValidUserCustomModel(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidId(modelId)
+          && isOwner(userId)
+          && isValidUserCustomModel(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'rigSpec', 'analysisSummary', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId)
+          && isValidId(modelId)
           && isOwner(userId)
           && existing().ownerId == request.auth.uid;
       }

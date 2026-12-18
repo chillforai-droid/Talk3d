@@ -1,6 +1,7 @@
 import type {
   AnimalArchetype,
   CustomBeardStyle,
+  CustomCharacterGender,
   CustomFaceShape,
   CustomHairPreset,
   CustomHeadwearType,
@@ -348,6 +349,7 @@ interface LocalVisionEstimate {
   eyeY: number;
   mouthSplitY: number;
   palette: CustomRigPalette;
+  gender: CustomCharacterGender;
   outfitType: CustomOutfitType;
   outfitPattern: CustomOutfitPattern;
   sleeveStyle: 'short' | 'long' | 'sleeveless';
@@ -780,26 +782,107 @@ function analyzePortraitAndOutfitLocally(
     h: clamp(Math.max(0.42, fallbackSubjectBox.h), 0.25, 0.98),
   };
 
-  // Local facial-hair & long-hair cue detection for accurate on-device fallback
+  // Local flanking-hair detection beside cheeks/jaw/shoulders (prevents women's long hair from being missed or triggering false beard)
+  let flankHairPixels = 0;
+  let flankTotalPixels = 0;
+  const flankY0 = Math.floor(Math.max(0, (faceBox.y + faceBox.h * 0.25) * h));
+  const flankY1 = Math.floor(Math.min(h - 1, (chinY + faceBox.h * 0.55) * h));
+  for (const side of [-1, 1] as const) {
+    const fx0 = Math.floor(clamp(faceCx + side * faceBox.w * 0.72 - faceBox.w * 0.18, 0, 0.96) * w);
+    const fx1 = Math.floor(clamp(faceCx + side * faceBox.w * 0.72 + faceBox.w * 0.18, 0.04, 1) * w);
+    for (let py = flankY0; py < flankY1; py += 2) {
+      for (let px = fx0; px < fx1; px += 2) {
+        const p4 = (py * w + px) * 4;
+        if (imgData[p4 + 3] < 80) continue;
+        const r = imgData[p4];
+        const g = imgData[p4 + 1];
+        const b = imgData[p4 + 2];
+        if (isLikeBorder(r, g, b)) continue;
+        flankTotalPixels++;
+        if (!isHumanSkinRgb(r, g, b) && colorDist(r, g, b, ...hexToRgbTuple(hairColor)) < 85) {
+          flankHairPixels++;
+        }
+      }
+    }
+  }
+  const flankHairRatio = flankTotalPixels > 12 ? flankHairPixels / flankTotalPixels : 0;
+
+  // Lip redness & central chin facial-hair check (avoid neck shadows, lipstick & side hair false-positives!)
+  let lipR = 0;
+  let lipG = 0;
+  let lipB = 0;
+  let lipCount = 0;
+  let lipWarmthCount = 0;
+  const mouthY0 = Math.floor(Math.max(0, (faceBox.y + faceBox.h * (mouthSplitY - 0.06)) * h));
+  const mouthY1 = Math.floor(Math.min(h - 1, (faceBox.y + faceBox.h * (mouthSplitY + 0.08)) * h));
+  const mouthX0 = Math.floor(Math.max(0, (faceCx - faceBox.w * 0.18) * w));
+  const mouthX1 = Math.floor(Math.min(w - 1, (faceCx + faceBox.w * 0.18) * w));
+  for (let py = mouthY0; py <= mouthY1; py++) {
+    for (let px = mouthX0; px <= mouthX1; px++) {
+      const p4 = (py * w + px) * 4;
+      const r = imgData[p4];
+      const g = imgData[p4 + 1];
+      const b = imgData[p4 + 2];
+      const redness = r - (g + b) * 0.5;
+      if (redness > 24 && r > 90) {
+        lipR += r;
+        lipG += g;
+        lipB += b;
+        lipCount++;
+        if (redness > 36) lipWarmthCount++;
+      }
+    }
+  }
+  const detectedLipColor = lipCount > 6 ? rgbToHex(lipR / lipCount, lipG / lipCount, lipB / lipCount) : '#C4686B';
+  const hasLipstickCue = lipWarmthCount >= 6;
+
+  // Centered lower-chin dark hair check (low-chroma dark hair strictly in center chin, excluding red lipstick)
   let jawDark = 0;
   let jawTotal = 0;
-  const jawY0 = Math.floor((faceBox.y + faceBox.h * 0.68) * h);
-  const jawY1 = Math.floor(Math.min(h - 1, (faceBox.y + faceBox.h * 0.98) * h));
-  const jawX0 = Math.floor(Math.max(0, (faceCx - faceBox.w * 0.34) * w));
-  const jawX1 = Math.floor(Math.min(w - 1, (faceCx + faceBox.w * 0.34) * w));
+  const jawY0 = Math.floor((faceBox.y + faceBox.h * 0.78) * h);
+  const jawY1 = Math.floor(Math.min(h - 1, (faceBox.y + faceBox.h * 0.96) * h));
+  const jawX0 = Math.floor(Math.max(0, (faceCx - faceBox.w * 0.2) * w));
+  const jawX1 = Math.floor(Math.min(w - 1, (faceCx + faceBox.w * 0.2) * w));
   for (let py = jawY0; py < jawY1; py += 2) {
     for (let px = jawX0; px < jawX1; px += 2) {
       const p4 = (py * w + px) * 4;
-      const lum = (imgData[p4] + imgData[p4 + 1] + imgData[p4 + 2]) / 3;
-      if (lum < 95 && !isHumanSkinRgb(imgData[p4], imgData[p4 + 1], imgData[p4 + 2])) jawDark++;
+      const r = imgData[p4];
+      const g = imgData[p4 + 1];
+      const b = imgData[p4 + 2];
+      const lum = (r + g + b) / 3;
+      const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+      if (lum < 78 && chroma < 32 && !isHumanSkinRgb(r, g, b)) jawDark++;
       jawTotal++;
     }
   }
   const jawDarkRatio = jawDark / Math.max(1, jawTotal);
+
+  const hasLongFlankHair = headwear === 'none' && flankHairRatio > 0.26;
+  const localGender: CustomCharacterGender =
+    hasLongFlankHair || (hasLipstickCue && jawDarkRatio < 0.34)
+      ? 'female'
+      : 'male';
+
   const localBeardStyle: CustomBeardStyle =
-    jawDarkRatio > 0.32 ? 'short_beard' : jawDarkRatio > 0.16 ? 'stubble' : 'none';
+    localGender === 'female'
+      ? 'none'
+      : jawDarkRatio > 0.38
+        ? 'short_beard'
+        : jawDarkRatio > 0.22
+          ? 'stubble'
+          : 'none';
   const localHasBeard = localBeardStyle === 'short_beard';
-  const localHasMoustache = jawDarkRatio > 0.22;
+  const localHasMoustache = localGender === 'male' && jawDarkRatio > 0.26;
+
+  // Check if lower garment color matches top outfit (common for dresses/sarees/kurtis)
+  if (localGender === 'female' && pCnt > 12 && outfitSamples.length >= 12) {
+    const topRgb = hexToRgbTuple(outfitColor);
+    const botRgb = hexToRgbTuple(pantsColor);
+    const sameDressColor = colorDist(topRgb[0], topRgb[1], topRgb[2], botRgb[0], botRgb[1], botRgb[2]) < 65;
+    if (sameDressColor && outfitType !== 'hoodie') {
+      outfitType = 'dress';
+    }
+  }
 
   return {
     faceBox,
@@ -819,17 +902,26 @@ function analyzePortraitAndOutfitLocally(
       cheekColor: '#FB7185',
       shoeColor: '#181C24',
       headwearColor: headwear === 'cap' ? hairColor : '#1E293B',
-      lipColor: '#C4686B',
+      lipColor: detectedLipColor,
     },
+    gender: localGender,
     outfitType,
     outfitPattern,
     sleeveStyle,
     headwear,
-    hairStyle: headwear === 'cap' ? 'short' : 'short',
+    hairStyle: hasLongFlankHair ? 'long' : 'short',
     beardStyle: localBeardStyle,
     hasBeard: localHasBeard,
     hasMoustache: localHasMoustache,
   };
+}
+
+function hexToRgbTuple(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return [37, 99, 235];
+  const n = parseInt(clean, 16);
+  if (!Number.isFinite(n)) return [37, 99, 235];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
 const VALID_FACE_SHAPES = new Set<CustomFaceShape>(['oval', 'round', 'square', 'heart', 'long']);
@@ -1035,6 +1127,11 @@ export async function convertImageToRigged3DModel(
     ? (rawReaction as ReactionType)
     : 'funny';
 
+  const rawOutfitType = typeof aiSpec?.outfitType === 'string' ? aiSpec.outfitType : localEst.outfitType;
+  const outfitType: CustomOutfitType = VALID_OUTFIT_TYPES.has(rawOutfitType as CustomOutfitType)
+    ? (rawOutfitType as CustomOutfitType)
+    : localEst.outfitType;
+
   const rawHair = typeof aiSpec?.hairStyle === 'string' ? aiSpec.hairStyle : localEst.hairStyle;
   const hairStyle: CustomRigTraits['hairStyle'] =
     rawHair === 'long' || rawHair === 'bun' || rawHair === 'spiky' || rawHair === 'bald'
@@ -1057,23 +1154,49 @@ export async function convertImageToRigged3DModel(
           : hairStyle === 'bald'
             ? 'bald'
             : 'short_side_part';
-  const hairPreset: CustomHairPreset = VALID_HAIR_PRESETS.has(rawHairPreset as CustomHairPreset)
+  let hairPreset: CustomHairPreset = VALID_HAIR_PRESETS.has(rawHairPreset as CustomHairPreset)
     ? (rawHairPreset as CustomHairPreset)
     : defaultHairPreset;
 
+  const rawAiGender = typeof aiSpec?.gender === 'string' ? aiSpec.gender.toLowerCase().trim() : '';
+  const hasFeminineHairPreset =
+    hairPreset === 'long_wavy' ||
+    hairPreset === 'long_straight' ||
+    hairPreset === 'bob' ||
+    hairPreset === 'bun' ||
+    hairPreset === 'ponytail';
+  const aiExplicitBeard = Boolean(aiSpec && (aiSpec.hasBeard || aiSpec.hasMoustache || (typeof aiSpec.beardStyle === 'string' && aiSpec.beardStyle !== 'none')));
+
+  const gender: CustomCharacterGender =
+    rawAiGender === 'female'
+      ? 'female'
+      : rawAiGender === 'male'
+        ? 'male'
+        : hasFeminineHairPreset || outfitType === 'dress'
+          ? 'female'
+          : aiExplicitBeard
+            ? 'male'
+            : localEst.gender;
+
+  // Enforce clean female traits when gender is female (prevents accidental male beard/hair defaults)
+  if (gender === 'female' && !rawHairPreset && hairPreset === 'short_side_part' && localEst.hairStyle === 'long') {
+    hairPreset = 'long_wavy';
+  }
+
   const rawBeardStyle = typeof aiSpec?.beardStyle === 'string' ? aiSpec.beardStyle : '';
-  const hasBeardFlag = aiSpec ? Boolean(aiSpec.hasBeard) : localEst.hasBeard;
-  const hasMoustacheFlag = aiSpec ? Boolean(aiSpec.hasMoustache) : localEst.hasMoustache;
-  const beardStyle: CustomBeardStyle = VALID_BEARD_STYLES.has(rawBeardStyle as CustomBeardStyle)
+  let hasBeardFlag = aiSpec ? Boolean(aiSpec.hasBeard) : localEst.hasBeard;
+  let hasMoustacheFlag = aiSpec ? Boolean(aiSpec.hasMoustache) : localEst.hasMoustache;
+  let beardStyle: CustomBeardStyle = VALID_BEARD_STYLES.has(rawBeardStyle as CustomBeardStyle)
     ? (rawBeardStyle as CustomBeardStyle)
     : hasBeardFlag
       ? 'short_beard'
       : localEst.beardStyle;
 
-  const rawOutfitType = typeof aiSpec?.outfitType === 'string' ? aiSpec.outfitType : localEst.outfitType;
-  const outfitType: CustomOutfitType = VALID_OUTFIT_TYPES.has(rawOutfitType as CustomOutfitType)
-    ? (rawOutfitType as CustomOutfitType)
-    : localEst.outfitType;
+  if (species === 'human' && gender === 'female' && !(aiSpec && aiSpec.gender === 'female' && aiSpec.hasBeard === true)) {
+    beardStyle = 'none';
+    hasBeardFlag = false;
+    hasMoustacheFlag = false;
+  }
 
   const rawPattern = typeof aiSpec?.outfitPattern === 'string' ? aiSpec.outfitPattern : localEst.outfitPattern;
   const outfitPattern: CustomOutfitPattern = VALID_OUTFIT_PATTERNS.has(rawPattern as CustomOutfitPattern)
@@ -1091,7 +1214,7 @@ export async function convertImageToRigged3DModel(
     ? (rawHeadwear as CustomHeadwearType)
     : localEst.headwear;
 
-  const rawBuild = typeof aiSpec?.bodyBuild === 'string' ? aiSpec.bodyBuild : 'average';
+  const rawBuild = typeof aiSpec?.bodyBuild === 'string' ? aiSpec.bodyBuild : gender === 'female' ? 'slim' : 'average';
   const bodyBuild: CustomRigTraits['bodyBuild'] =
     rawBuild === 'slim' || rawBuild === 'athletic' || rawBuild === 'broad' ? rawBuild : 'average';
 
@@ -1113,27 +1236,36 @@ export async function convertImageToRigged3DModel(
     cheekColor: normalizeHex(aiSpec?.cheekColor, localEst.palette.cheekColor),
     shoeColor: normalizeHex(aiSpec?.shoeColor, localEst.palette.shoeColor),
     headwearColor: normalizeHex(aiSpec?.headwearColor, localEst.palette.headwearColor || '#1E293B'),
-    lipColor: normalizeHex(aiSpec?.lipColor, localEst.palette.lipColor || '#C4686B'),
+    lipColor: normalizeHex(
+      aiSpec?.lipColor,
+      localEst.palette.lipColor || (gender === 'female' ? '#D95B72' : '#C4686B')
+    ),
   };
 
+  const defaultTorsoWidth = gender === 'female' ? 0.92 : 1.0;
   const proportions: CustomRigProportions = {
     headScale: clamp(Number(aiSpec?.headScale ?? 0.94), 0.78, 1.18),
-    torsoWidth: clamp(Number(aiSpec?.torsoWidth ?? 1.0), 0.78, 1.32),
+    torsoWidth: clamp(Number(aiSpec?.torsoWidth ?? defaultTorsoWidth), 0.78, 1.32),
     torsoHeight: clamp(Number(aiSpec?.torsoHeight ?? 1.02), 0.85, 1.25),
-    limbThickness: clamp(Number(aiSpec?.limbThickness ?? 1.0), 0.78, 1.3),
+    limbThickness: clamp(Number(aiSpec?.limbThickness ?? (gender === 'female' ? 0.9 : 1.0)), 0.78, 1.3),
   };
 
   const traits: CustomRigTraits = {
+    gender,
     hairStyle,
     hairPreset,
     faceShape,
     beardStyle,
-    jawSquareness: clamp(Number(aiSpec?.jawSquareness ?? (faceShape === 'square' ? 0.75 : 0.35)), 0, 1),
-    browThickness: clamp(Number(aiSpec?.browThickness ?? 1.0), 0.65, 1.45),
-    noseWidth: clamp(Number(aiSpec?.noseWidth ?? 1.0), 0.78, 1.32),
+    jawSquareness: clamp(
+      Number(aiSpec?.jawSquareness ?? (gender === 'female' ? 0.22 : faceShape === 'square' ? 0.75 : 0.38)),
+      0,
+      1
+    ),
+    browThickness: clamp(Number(aiSpec?.browThickness ?? (gender === 'female' ? 0.78 : 1.0)), 0.65, 1.45),
+    noseWidth: clamp(Number(aiSpec?.noseWidth ?? (gender === 'female' ? 0.9 : 1.0)), 0.78, 1.32),
     noseLength: clamp(Number(aiSpec?.noseLength ?? 1.0), 0.8, 1.25),
-    lipFullness: clamp(Number(aiSpec?.lipFullness ?? 1.0), 0.75, 1.42),
-    eyeScale: clamp(Number(aiSpec?.eyeScale ?? 1.0), 0.82, 1.24),
+    lipFullness: clamp(Number(aiSpec?.lipFullness ?? (gender === 'female' ? 1.12 : 0.96)), 0.75, 1.42),
+    eyeScale: clamp(Number(aiSpec?.eyeScale ?? (gender === 'female' ? 1.06 : 1.0)), 0.82, 1.24),
     eyeTilt: clamp(Number(aiSpec?.eyeTilt ?? 0.04), -0.22, 0.24),
     hasGlasses: Boolean(aiSpec?.hasGlasses),
     hasMoustache: hasMoustacheFlag || beardStyle !== 'none',

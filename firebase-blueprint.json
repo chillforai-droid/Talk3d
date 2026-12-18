@@ -332,6 +332,67 @@
         "migratedToUid": { "type": "string", "maxLength": 128 }
       },
       "required": ["guestId", "availableCredits", "periodKey"]
+    },
+    "UserScenePreset": {
+      "title": "UserScenePreset",
+      "description": "Owner-only saved Studio scene preset synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "characterId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reaction": { "type": "string", "enum": ["funny", "sad", "laughing", "crying", "angry", "love", "shocked", "scared", "party", "sleepy"] },
+        "action": { "type": "string", "enum": ["stand", "sit", "standup", "walk", "run", "dance", "wave", "jump"] },
+        "prop": { "type": "string", "enum": ["none", "sunglasses", "crown", "cap", "news-mic", "chai-cup"] },
+        "cameraShot": { "type": "string", "enum": ["medium", "closeup", "fullbody", "dynamic"] },
+        "backgroundId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "musicMood": { "type": "string", "enum": ["none", "comedy", "sad", "romantic", "dramatic"] },
+        "voiceEffect": { "type": "string", "enum": ["original", "cartoon", "cute", "deep", "chipmunk"] },
+        "colorFilter": { "type": "string", "enum": ["none", "cinematic", "vibrant", "warm-podcast", "moody-dark", "vintage"] },
+        "particleEffect": { "type": "string", "enum": ["none", "sparkles", "hearts", "confetti", "snow", "gold-dust"] },
+        "cameraShake": { "type": "boolean" },
+        "punchZoom": { "type": "boolean" },
+        "overlayMode": { "type": "string", "enum": ["none", "breaking-news", "shayari-card", "sad-status"] },
+        "overlayHeadline": { "type": "string", "maxLength": 140 },
+        "duetEnabled": { "type": "boolean" },
+        "partnerCharacterId": { "type": "string", "maxLength": 64 },
+        "appearanceOverride": { "type": "object", "properties": {} },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "name", "characterId", "reaction", "action", "prop",
+        "cameraShot", "backgroundId", "musicMood", "voiceEffect",
+        "colorFilter", "particleEffect", "cameraShake", "punchZoom",
+        "overlayMode", "overlayHeadline", "duetEnabled", "partnerCharacterId",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "UserCustomModel": {
+      "title": "UserCustomModel",
+      "description": "Owner-only custom Image-to-3D character rig synced across devices with compact image data.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "mode": { "type": "string", "enum": ["photo-3d", "stylized-3d"] },
+        "species": { "type": "string", "enum": ["human", "animal"] },
+        "cutoutImageDataUrl": { "type": "string", "maxLength": 300000 },
+        "faceCropDataUrl": { "type": "string", "maxLength": 180000 },
+        "bgRemovalEnabled": { "type": "boolean" },
+        "bgTolerance": { "type": "number" },
+        "analysisSource": { "type": "string", "enum": ["ai-vision", "local-canvas"] },
+        "analysisSummary": { "type": "string", "maxLength": 300 },
+        "createdAtMs": { "type": "number" },
+        "rigSpec": { "type": "object", "properties": {} },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "name", "mode", "species", "cutoutImageDataUrl",
+        "bgRemovalEnabled", "bgTolerance", "analysisSource", "analysisSummary",
+        "createdAtMs", "rigSpec", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -342,6 +403,14 @@
     "/users/{userId}/projects/{projectId}": {
       "schema": { "$ref": "#/entities/UserProject" },
       "description": "Owner-only saved recordings, exported videos, and download history."
+    },
+    "/users/{userId}/scenePresets/{presetId}": {
+      "schema": { "$ref": "#/entities/UserScenePreset" },
+      "description": "Owner-only saved Studio scene presets synced across devices."
+    },
+    "/users/{userId}/customModels/{modelId}": {
+      "schema": { "$ref": "#/entities/UserCustomModel" },
+      "description": "Owner-only saved Image-to-3D character rigs synced across devices."
     },
     "/users/{userId}/feedback/{feedbackId}": {
       "schema": { "$ref": "#/entities/UserFeedback" },

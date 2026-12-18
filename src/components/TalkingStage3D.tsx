@@ -7,20 +7,28 @@ import type {
   ActionType,
   AspectRatio,
   BackgroundPreset,
+  CameraFxConfig,
   CameraShotType,
+  ChannelBrandingConfig,
+  CharacterAppearanceOverride,
   CharacterConfig,
   CustomBackgroundConfig,
   DuetConfig,
   PropType,
   ReactionType,
   RenderQualityMode,
+  SfxEvent,
   SubtitleSegment,
   SubtitleSettings,
   TimelineCue,
   ViralOverlayConfig,
   VisemeFrame,
 } from '../types/talk3d';
-import { getCharacterById } from '../config/appConfig';
+import {
+  applyAppearanceOverride,
+  getCharacterAppearanceKey,
+  getCharacterById,
+} from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from '../engine/characterRig';
 import { loadCustomGlbCharacter } from '../engine/gltfCharacterAdapter';
 import { preloadCutoutImage } from '../engine/imageTo3dAnalyzer';
@@ -29,8 +37,12 @@ import { createRestVisemes, sampleVisemeTimeline } from '../engine/lipSyncEngine
 import { detectSoftwareWebGL, isWebGlAvailable, scheduleAfterDraw } from '../engine/webglDetect';
 import { computeCameraShotPose, resolveDirectorStateAtTime } from '../engine/actionAnimator';
 import {
+  computeProCameraFxTransform,
+  drawChannelBrandingOnCanvas,
+  drawParticlesOnCanvas,
   drawViralOverlayOnCanvas,
   drawViralSubtitlesOnCanvas,
+  getVideoColorFilterCss,
   resolveDuetActiveSpeaker,
 } from '../engine/viralOverlayRenderer';
 
@@ -40,9 +52,14 @@ export interface TalkingStage3DProps {
   action?: ActionType;
   prop?: PropType;
   duet?: DuetConfig;
+  partnerAppearanceOverride?: CharacterAppearanceOverride | null;
   viralOverlay?: ViralOverlayConfig;
   cameraShot?: CameraShotType;
   timelineCues?: TimelineCue[];
+  cameraFx?: CameraFxConfig;
+  channelBranding?: ChannelBrandingConfig;
+  isPaidUser?: boolean;
+  sfxEvents?: SfxEvent[];
   customBackground?: CustomBackgroundConfig | null;
   customGlbUrl?: string;
   background: BackgroundPreset;
@@ -67,9 +84,14 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   action = 'stand',
   prop = 'none',
   duet,
+  partnerAppearanceOverride = null,
   viralOverlay,
   cameraShot = 'medium',
   timelineCues,
+  cameraFx,
+  channelBranding,
+  isPaidUser = false,
+  sfxEvents,
   customBackground = null,
   customGlbUrl,
   background,
@@ -88,13 +110,32 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   onRigReady,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const stageTransformRef = useRef<HTMLDivElement | null>(null);
   const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const webglMountRef = useRef<HTMLDivElement | null>(null);
+  const brandLogoImgRef = useRef<HTMLImageElement | null>(null);
 
   const [webglError, setWebglError] = useState<string | null>(null);
   const [modelNotice, setModelNotice] = useState<string | null>(null);
   const [activeVisemeLabel, setActiveVisemeLabel] = useState<string>('rest');
+
+  // Preload custom channel logo image cleanly whenever logoDataUrl changes
+  useEffect(() => {
+    const src = channelBranding?.logoDataUrl;
+    if (!src) {
+      brandLogoImgRef.current = null;
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      brandLogoImgRef.current = img;
+    };
+    img.onerror = () => {
+      brandLogoImgRef.current = null;
+    };
+    img.src = src;
+  }, [channelBranding?.logoDataUrl]);
 
   // Mutable refs so the WebGL loop never tears down on prop/state changes
   const stateRef = useRef({
@@ -105,6 +146,10 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     viralOverlay,
     cameraShot,
     timelineCues,
+    cameraFx,
+    channelBranding,
+    isPaidUser,
+    sfxEvents,
     customBackground,
     aspectRatio,
     paused,
@@ -126,6 +171,10 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     viralOverlay,
     cameraShot,
     timelineCues,
+    cameraFx,
+    channelBranding,
+    isPaidUser,
+    sfxEvents,
     customBackground,
     aspectRatio,
     paused,
@@ -474,13 +523,43 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       controls.update();
       renderer.render(scene, camera);
 
-      // Paint Viral Overlays (Breaking News Ticker / Shayari / Sad Vignette) + Bouncing Karaoke Subtitles!
+      // Apply Live Pro Camera Shake / Punch Zoom + Color Filter directly via DOM style (zero React overhead)
+      const stageWrap = stageTransformRef.current;
+      if (stageWrap) {
+        const fx = computeProCameraFxTransform(
+          st.cameraFx,
+          timeSec,
+          energy,
+          onsetStrength,
+          st.sfxEvents
+        );
+        const cw = stageWrap.clientWidth || 1;
+        const ch = stageWrap.clientHeight || 1;
+        const tx = fx.shakeXRatio * cw;
+        const ty = fx.shakeYRatio * ch;
+        const hasTransform = fx.zoomMul !== 1 || tx !== 0 || ty !== 0 || fx.shakeRad !== 0;
+        stageWrap.style.transform = hasTransform
+          ? `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${fx.zoomMul.toFixed(4)}) rotate(${fx.shakeRad.toFixed(4)}rad)`
+          : 'none';
+        const cssFilter = getVideoColorFilterCss(st.cameraFx?.colorFilter);
+        stageWrap.style.filter = cssFilter;
+      }
+
+      // Paint Particles VFX + Viral Overlays + Bouncing Karaoke Subtitles + Channel Branding!
       const ovCanvas = overlayCanvasRef.current;
       if (ovCanvas) {
         const ovCtx = ovCanvas.getContext('2d');
         if (ovCtx) {
           ovCtx.clearRect(0, 0, ovCanvas.width, ovCanvas.height);
+          drawParticlesOnCanvas(
+            ovCtx,
+            ovCanvas.width,
+            ovCanvas.height,
+            timeSec,
+            st.cameraFx?.particleEffect
+          );
           drawViralOverlayOnCanvas(ovCtx, ovCanvas.width, ovCanvas.height, timeSec, st.viralOverlay);
+          const hasBottomTicker = st.viralOverlay?.mode === 'breaking-news';
           if (st.subtitleSettings?.enabled && st.subtitles.length > 0 && st.isPlaying) {
             drawViralSubtitlesOnCanvas(
               ovCtx,
@@ -489,7 +568,18 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
               timeSec,
               st.subtitles,
               st.subtitleSettings,
-              st.viralOverlay?.mode === 'breaking-news'
+              hasBottomTicker
+            );
+          }
+          if (!compact) {
+            drawChannelBrandingOnCanvas(
+              ovCtx,
+              ovCanvas.width,
+              ovCanvas.height,
+              st.channelBranding,
+              Boolean(st.isPaidUser),
+              brandLogoImgRef.current,
+              hasBottomTicker
             );
           }
         }
@@ -539,7 +629,12 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     };
   }, [qualityMode]);
 
-  // Swap 3D character cleanly whenever selected character or custom GLB URL changes
+  const characterAppearanceKey = getCharacterAppearanceKey(character);
+  const partnerAppearanceKey = partnerAppearanceOverride
+    ? JSON.stringify(partnerAppearanceOverride)
+    : '';
+
+  // Swap 3D character cleanly whenever selected character, wardrobe appearance, or custom GLB URL changes
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
@@ -590,9 +685,9 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [character, customGlbUrl]);
+  }, [characterAppearanceKey, customGlbUrl]);
 
-  // Mount / dispose Partner 3D Character whenever 2-Character Duet Mode toggles or partner changes!
+  // Mount / dispose Partner 3D Character whenever 2-Character Duet Mode toggles, partner changes, or partner wardrobe edits!
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
@@ -607,7 +702,8 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
 
     let cancelled = false;
     const isSoftware = detectSoftwareWebGL();
-    const partnerChar = getCharacterById(duet.partnerCharacterId);
+    const basePartner = getCharacterById(duet.partnerCharacterId);
+    const partnerChar = applyAppearanceOverride(basePartner, partnerAppearanceOverride);
 
     const mountPartner = async () => {
       if (partnerChar.customRig?.cutoutImageDataUrl) {
@@ -634,7 +730,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         partnerRigRef.current = null;
       }
     };
-  }, [duet?.enabled, duet?.partnerCharacterId, qualityMode]);
+  }, [duet?.enabled, duet?.partnerCharacterId, partnerAppearanceKey, qualityMode]);
 
   // Re-engage smooth camera framing when user picks a new Aspect Ratio, Camera Shot, Action, or Duet mode
   useEffect(() => {
@@ -659,19 +755,22 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
           : { backgroundColor: '#0F172A' }
       }
     >
-      {/* Procedural Background Canvas */}
-      <canvas
-        ref={bgCanvasRef}
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-      />
+      {/* Background & WebGL Wrapper for synchronized Color Filter + Camera Shake/Punch Zoom */}
+      <div ref={stageTransformRef} className="absolute inset-0 h-full w-full will-change-transform">
+        {/* Procedural Background Canvas */}
+        <canvas
+          ref={bgCanvasRef}
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        />
 
-      {/* Dedicated Isolated WebGL Mount Container */}
-      <div
-        ref={webglMountRef}
-        className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
-      />
+        {/* Dedicated Isolated WebGL Mount Container */}
+        <div
+          ref={webglMountRef}
+          className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
+        />
+      </div>
 
-      {/* Synchronized Viral Overlay (Breaking News Ticker / Shayari) + Bouncing Karaoke Subtitles Canvas */}
+      {/* Synchronized Particle VFX + Viral Overlay + Subtitles + Channel Branding Canvas */}
       <canvas
         ref={overlayCanvasRef}
         className="pointer-events-none absolute inset-0 z-10 h-full w-full"

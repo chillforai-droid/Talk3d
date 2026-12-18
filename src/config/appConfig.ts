@@ -934,6 +934,116 @@ export const BACKGROUND_PRESETS: BackgroundPreset[] = [
     previewCss: 'linear-gradient(180deg, #0F172A 0%, #1E3A5F 100%)',
   },
   {
+    id: 'neon-stage',
+    name: 'Neon Cyber Stage',
+    type: 'neon-stage',
+    planTier: 'free',
+    primaryColor: '#0B061E',
+    secondaryColor: '#3B0764',
+    accentColor: '#22D3EE',
+    previewCss:
+      'radial-gradient(circle at 50% 30%, #7E22CE 0%, #1E1B4B 52%, #090514 100%)',
+  },
+  {
+    id: 'podcast-lounge',
+    name: 'Podcast Luxury',
+    type: 'podcast-lounge',
+    planTier: 'free',
+    primaryColor: '#29170B',
+    secondaryColor: '#451A03',
+    accentColor: '#F59E0B',
+    previewCss:
+      'radial-gradient(circle at 50% 35%, #78350F 0%, #29170B 65%, #120904 100%)',
+  },
+  {
+    id: 'newsroom-live',
+    name: 'TV Newsroom',
+    type: 'newsroom-live',
+    planTier: 'free',
+    primaryColor: '#0A192F',
+    secondaryColor: '#1D4ED8',
+    accentColor: '#EF4444',
+    previewCss:
+      'linear-gradient(160deg, #0A192F 0%, #1E3A8A 58%, #0F172A 100%)',
+  },
+  {
+    id: 'diwali-lights',
+    name: 'Festive Lights',
+    type: 'diwali-lights',
+    planTier: 'free',
+    primaryColor: '#2E1065',
+    secondaryColor: '#701A75',
+    accentColor: '#FBBF24',
+    previewCss:
+      'radial-gradient(circle at 50% 25%, #9D174D 0%, #3B0764 55%, #170B2B 100%)',
+  },
+  {
+    id: 'golden-beach',
+    name: 'Sunset Beach',
+    type: 'golden-beach',
+    planTier: 'free',
+    primaryColor: '#FB7185',
+    secondaryColor: '#FDBA74',
+    accentColor: '#0EA5E9',
+    previewCss:
+      'linear-gradient(180deg, #FB7185 0%, #FDBA74 52%, #0284C7 74%, #E7C697 100%)',
+  },
+  {
+    id: 'sakura-garden',
+    name: 'Sakura Blossom',
+    type: 'sakura-garden',
+    planTier: 'free',
+    primaryColor: '#FCE7F3',
+    secondaryColor: '#FBCFE8',
+    accentColor: '#EC4899',
+    previewCss:
+      'linear-gradient(170deg, #BAE6FD 0%, #FCE7F3 45%, #FBCFE8 100%)',
+  },
+  {
+    id: 'royal-palace',
+    name: 'Royal Palace',
+    type: 'royal-palace',
+    planTier: 'free',
+    primaryColor: '#064E3B',
+    secondaryColor: '#022C22',
+    accentColor: '#FBBF24',
+    previewCss:
+      'radial-gradient(circle at 50% 35%, #047857 0%, #064E3B 50%, #022C22 100%)',
+  },
+  {
+    id: 'aurora-night',
+    name: 'Aurora Borealis',
+    type: 'aurora-night',
+    planTier: 'free',
+    primaryColor: '#040B1C',
+    secondaryColor: '#0D9488',
+    accentColor: '#A855F7',
+    previewCss:
+      'linear-gradient(165deg, #040B1C 0%, #0F766E 45%, #6D28D9 78%, #020617 100%)',
+  },
+  {
+    id: 'street-urban',
+    name: 'Urban Spotlight',
+    type: 'street-urban',
+    planTier: 'free',
+    primaryColor: '#18181B',
+    secondaryColor: '#27272A',
+    accentColor: '#FF4D3D',
+    previewCss:
+      'linear-gradient(115deg, #3F1D2B 0%, #18181B 48%, #1E293B 100%)',
+  },
+  {
+    id: 'pastel-creator',
+    name: 'Pastel Creator',
+    type: 'pastel-creator',
+    planTier: 'free',
+    primaryColor: '#E0E7FF',
+    secondaryColor: '#FCE7F3',
+    accentColor: '#99F6E4',
+    previewCss:
+      'radial-gradient(circle at 25% 25%, #CCFBF1 0%, #E0E7FF 48%, #FCE7F3 100%)',
+  },
+  {
     id: 'transparent-alpha',
     name: 'Transparent',
     type: 'transparent',
@@ -1038,3 +1148,153 @@ export function getCharacterById(id: string): CharacterConfig {
 export function getBackgroundById(id: string): BackgroundPreset {
   return BACKGROUND_PRESETS.find((b) => b.id === id) ?? BACKGROUND_PRESETS[0];
 }
+
+export const VIDEO_COLOR_FILTERS: Array<{
+  id: import('../types/talk3d').VideoColorFilter;
+  label: string;
+  hindiLabel: string;
+  swatch: string;
+}> = [
+  { id: 'none', label: 'Natural', hindiLabel: 'सादा', swatch: 'linear-gradient(135deg,#E2E8F0,#94A3B8)' },
+  { id: 'cinematic', label: 'Cinematic', hindiLabel: 'सिनेमा', swatch: 'linear-gradient(135deg,#0F172A,#F59E0B)' },
+  { id: 'vibrant', label: 'Vibrant Pop', hindiLabel: 'रंगीन', swatch: 'linear-gradient(135deg,#EC4899,#38BDF8)' },
+  { id: 'warm-podcast', label: 'Warm Studio', hindiLabel: 'गोल्डन', swatch: 'linear-gradient(135deg,#B45309,#FDE68A)' },
+  { id: 'moody-dark', label: 'Moody Dark', hindiLabel: 'डार्क', swatch: 'linear-gradient(135deg,#020617,#475569)' },
+  { id: 'vintage', label: 'Retro Film', hindiLabel: 'विंटेज', swatch: 'linear-gradient(135deg,#78350F,#D6D3D1)' },
+];
+
+export const PARTICLE_EFFECTS: Array<{
+  id: import('../types/talk3d').ParticleEffectType;
+  label: string;
+  hindiLabel: string;
+}> = [
+  { id: 'none', label: 'No VFX', hindiLabel: 'सादा' },
+  { id: 'sparkles', label: 'Sparkles', hindiLabel: 'चमक' },
+  { id: 'hearts', label: 'Hearts', hindiLabel: 'दिल' },
+  { id: 'confetti', label: 'Confetti', hindiLabel: 'जश्न' },
+  { id: 'snow', label: 'Snow', hindiLabel: 'बर्फ़' },
+  { id: 'gold-dust', label: 'Gold Dust', hindiLabel: 'गोल्ड' },
+];
+
+export const WARDROBE_OUTFIT_SWATCHES = [
+  '#FF4D3D',
+  '#2563EB',
+  '#0F766E',
+  '#7C3AED',
+  '#DB2777',
+  '#D97706',
+  '#111827',
+  '#F8FAFC',
+];
+
+export const WARDROBE_HAIR_SWATCHES = [
+  '#18181B',
+  '#451A03',
+  '#92400E',
+  '#D97706',
+  '#D6D9E0',
+  '#DC2626',
+  '#7C3AED',
+  '#0284C7',
+];
+
+export const WARDROBE_SKIN_SWATCHES = [
+  '#FBE0D0',
+  '#F4C7A1',
+  '#E5AD84',
+  '#C6865A',
+  '#8D5524',
+  '#4ADE80',
+  '#38BDF8',
+  '#F9A8D4',
+];
+
+export function applyAppearanceOverride(
+  char: CharacterConfig,
+  override?: import('../types/talk3d').CharacterAppearanceOverride | null
+): CharacterConfig {
+  if (!override) return char;
+  const hasAny =
+    override.outfitColor ||
+    override.outfitAccent ||
+    override.hairColor ||
+    override.skinColor ||
+    override.eyeColor ||
+    override.gender !== undefined ||
+    override.outfitType !== undefined ||
+    override.hairPreset !== undefined ||
+    override.hasGlasses !== undefined;
+  if (!hasAny) return char;
+
+  const outfitColor = override.outfitColor || char.outfitColor;
+  const outfitAccent = override.outfitAccent || char.outfitAccent;
+  const hairColor = override.hairColor || char.hairColor;
+  const skinColor = override.skinColor || char.skinColor;
+  const eyeColor = override.eyeColor || char.eyeColor;
+
+  let nextCustomRig = char.customRig;
+  if (char.customRig) {
+    const mappedHairStyle =
+      override.hairPreset === 'bald'
+        ? 'bald'
+        : override.hairPreset === 'bun' || override.hairPreset === 'ponytail'
+          ? 'bun'
+          : override.hairPreset === 'long_straight' ||
+              override.hairPreset === 'long_wavy' ||
+              override.hairPreset === 'bob'
+            ? 'long'
+            : override.hairPreset === 'quiff' || override.hairPreset === 'curly'
+              ? 'spiky'
+              : override.hairPreset
+                ? 'short'
+                : char.customRig.traits.hairStyle;
+
+    nextCustomRig = {
+      ...char.customRig,
+      palette: {
+        ...char.customRig.palette,
+        skinColor,
+        hairColor,
+        outfitColor,
+        outfitAccent,
+        eyeColor,
+      },
+      traits: {
+        ...char.customRig.traits,
+        ...(override.gender ? { gender: override.gender } : {}),
+        ...(override.outfitType ? { outfitType: override.outfitType } : {}),
+        ...(override.hairPreset
+          ? { hairPreset: override.hairPreset, hairStyle: mappedHairStyle }
+          : {}),
+        ...(override.hasGlasses !== undefined ? { hasGlasses: override.hasGlasses } : {}),
+      },
+    };
+  }
+
+  return {
+    ...char,
+    skinColor,
+    outfitColor,
+    outfitAccent,
+    hairColor,
+    eyeColor,
+    customRig: nextCustomRig,
+  };
+}
+
+export function getCharacterAppearanceKey(char: CharacterConfig): string {
+  const rigTraits = char.customRig?.traits;
+  return [
+    char.id,
+    char.skinColor,
+    char.outfitColor,
+    char.outfitAccent,
+    char.hairColor,
+    char.eyeColor,
+    rigTraits?.gender ?? '',
+    rigTraits?.outfitType ?? '',
+    rigTraits?.hairPreset ?? '',
+    rigTraits?.hasGlasses ? '1' : '0',
+  ].join('|');
+}
+

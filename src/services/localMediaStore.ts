@@ -239,3 +239,70 @@ export function saveLocalFeedback(entries: FeedbackEntry[]): void {
   }
 }
 
+const LS_SCENE_PRESETS_KEY = 'talk3d_scene_presets_v1';
+const LS_CHANNEL_BRANDING_KEY = 'talk3d_channel_branding_v1';
+
+export function loadLocalScenePresets(): import('../types/talk3d').ScenePresetRecord[] {
+  try {
+    const raw = localStorage.getItem(LS_SCENE_PRESETS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalScenePresets(
+  presets: import('../types/talk3d').ScenePresetRecord[]
+): void {
+  try {
+    localStorage.setItem(LS_SCENE_PRESETS_KEY, JSON.stringify(presets.slice(0, 30)));
+  } catch {
+    // Quota guard
+  }
+}
+
+export function loadChannelBranding(): import('../types/talk3d').ChannelBrandingConfig {
+  try {
+    const raw = localStorage.getItem(LS_CHANNEL_BRANDING_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        removeWatermark: Boolean(parsed.removeWatermark ?? true),
+        handleText: typeof parsed.handleText === 'string' ? parsed.handleText.slice(0, 32) : '',
+        logoDataUrl: typeof parsed.logoDataUrl === 'string' ? parsed.logoDataUrl : null,
+        corner:
+          parsed.corner === 'top-left' ||
+          parsed.corner === 'top-right' ||
+          parsed.corner === 'bottom-left' ||
+          parsed.corner === 'bottom-right'
+            ? parsed.corner
+            : 'bottom-right',
+        opacity:
+          typeof parsed.opacity === 'number'
+            ? Math.max(0.35, Math.min(1, parsed.opacity))
+            : 0.92,
+      };
+    }
+  } catch {
+    // Fallback
+  }
+  return {
+    removeWatermark: true,
+    handleText: '',
+    logoDataUrl: null,
+    corner: 'bottom-right',
+    opacity: 0.92,
+  };
+}
+
+export function saveChannelBranding(
+  branding: import('../types/talk3d').ChannelBrandingConfig
+): void {
+  try {
+    localStorage.setItem(LS_CHANNEL_BRANDING_KEY, JSON.stringify(branding));
+  } catch {
+    // Quota guard
+  }
+}

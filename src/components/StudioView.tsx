@@ -39,10 +39,15 @@ import {
   ChevronUp,
   ChevronDown,
   MessageSquare,
+  Palette,
+  Bookmark,
+  BadgeCheck,
+  Lock,
 } from 'lucide-react';
 import {
   ACTION_PRESETS,
   APP_CONFIG,
+  applyAppearanceOverride,
   BACKGROUND_PRESETS,
   CAMERA_SHOT_PRESETS,
   CHARACTERS,
@@ -53,18 +58,29 @@ import {
   getMemeSfxPreset,
   getReactionPreset,
   MEME_SFX_PRESETS,
+  PARTICLE_EFFECTS,
   PROP_PRESETS,
   REACTION_PRESETS,
+  VIDEO_COLOR_FILTERS,
   VIRAL_TEMPLATES,
   VOICE_EFFECT_PRESETS,
+  WARDROBE_HAIR_SWATCHES,
+  WARDROBE_OUTFIT_SWATCHES,
+  WARDROBE_SKIN_SWATCHES,
 } from '../config/appConfig';
 import type {
   ActionType,
   AspectRatio,
+  CameraFxConfig,
   CameraShotType,
+  ChannelBrandingConfig,
+  CharacterAppearanceOverride,
   CharacterConfig,
   CreditWalletState,
   CustomBackgroundConfig,
+  CustomCharacterGender,
+  CustomHairPreset,
+  CustomOutfitType,
   CustomRigModel,
   DuetConfig,
   DuetDialogueTurn,
@@ -75,20 +91,25 @@ import type {
   MemeSfxType,
   MusicMood,
   OverlayMode,
+  ParticleEffectType,
   ProjectRecord,
   PropType,
   ReactionType,
   RenderQualityMode,
+  ScenePresetRecord,
   SfxEvent,
   SubtitleLanguage,
   SubtitleSegment,
   SubtitleSettings,
   SubtitleStyle,
+  ThumbnailOverlayConfig,
   TimelineCue,
+  VideoColorFilter,
   ViralOverlayConfig,
   ViralTemplatePreset,
   VisemeFrame,
   VoiceEffectType,
+  WatermarkCorner,
 } from '../types/talk3d';
 import { customRigToCharacterConfig } from '../config/appConfig';
 import { TalkingStage3D } from './TalkingStage3D';
@@ -113,6 +134,7 @@ import {
   VideoExportCancelledError,
   type VideoExportResult,
 } from '../engine/videoExporter';
+import { exportHdThumbnailPoster } from '../engine/thumbnailPosterExporter';
 import {
   applyVoiceEffectToBuffer,
   audioBufferToWavBlob,
@@ -124,7 +146,12 @@ import {
   buildSegmentsFromLiveTranscript,
   transcribeRecordedAudio,
 } from '../services/subtitleService';
-import { loadMediaBlob, saveMediaBlob } from '../services/localMediaStore';
+import {
+  loadChannelBranding,
+  loadMediaBlob,
+  saveChannelBranding,
+  saveMediaBlob,
+} from '../services/localMediaStore';
 import { getCachedCharacterSnapshot } from '../engine/thumbnailRenderer';
 import { stitchDuetDialogueTurns } from '../engine/duetDialogueEngine';
 
@@ -153,6 +180,11 @@ interface StudioViewProps {
   customModels?: CustomRigModel[];
   onSaveCustomModel?: (model: CustomRigModel) => Promise<void> | void;
   onDeleteCustomModel?: (modelId: string) => void;
+  scenePresets?: ScenePresetRecord[];
+  initialPresetToLoad?: ScenePresetRecord | null;
+  onClearInitialPreset?: () => void;
+  onSaveScenePreset?: (preset: ScenePresetRecord) => Promise<void> | void;
+  onDeleteScenePreset?: (presetId: string) => void;
 }
 
 function formatTimer(sec: number): string {
@@ -187,7 +219,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
   customModels = [],
   onSaveCustomModel,
   onDeleteCustomModel,
+  scenePresets = [],
+  initialPresetToLoad = null,
+  onClearInitialPreset,
+  onSaveScenePreset,
+  onDeleteScenePreset,
 }) => {
+  const isPaidUser = wallet?.accountTier === 'paid';
   const [studioSpeciesFilter, setStudioSpeciesFilter] = useState<'all' | 'animal' | 'human'>('all');
   const [modelPickerSlot, setModelPickerSlot] = useState<'primary' | 'partner' | null>(null);
   const [imageTo3dSlot, setImageTo3dSlot] = useState<'primary' | 'partner' | null>(null);
@@ -233,8 +271,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
 
-  // Customization, Action Director, Camera Shots, 3D Props, 2-Character Duet, Viral Overlays & Meme SFX state
-  const [activeTab, setActiveTab] = useState<'export' | 'director' | 'background' | 'subtitles' | 'audio'>('export');
+  // Customization, Action Director, Camera Shots, 3D Props, 2-Character Duet, Viral Overlays, Wardrobe, Pro VFX, Channel Branding & Scene Presets
+  const [activeTab, setActiveTab] = useState<
+    'export' | 'look' | 'director' | 'background' | 'subtitles' | 'audio'
+  >('export');
   const [action, setAction] = useState<ActionType>('stand');
   const [prop, setProp] = useState<PropType>('none');
   const [cameraShot, setCameraShot] = useState<CameraShotType>('medium');
@@ -265,6 +305,42 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const firedSfxIdsRef = useRef<Set<string>>(new Set());
   const sfxEventsRef = useRef<SfxEvent[]>([]);
   sfxEventsRef.current = sfxEvents;
+
+  // #2 Custom Channel Branding & Free/Paid Watermark
+  const [channelBranding, setChannelBranding] = useState<ChannelBrandingConfig>(() =>
+    loadChannelBranding()
+  );
+  useEffect(() => {
+    saveChannelBranding(channelBranding);
+  }, [channelBranding]);
+
+  // #3 Pro Video Effects (Color Filter, Particle VFX, Camera Shake, Punch Zoom)
+  const [cameraFx, setCameraFx] = useState<CameraFxConfig>({
+    colorFilter: 'none',
+    particleEffect: 'none',
+    cameraShake: false,
+    punchZoom: false,
+  });
+
+  // #4 1-Click HD Thumbnail / Poster Maker
+  const [posterConfig, setPosterConfig] = useState<ThumbnailOverlayConfig>({
+    aspectRatio: '16:9',
+    headline: '',
+    badgeText: '',
+    showCharacterName: true,
+  });
+  const [isGeneratingPoster, setIsGeneratingPoster] = useState(false);
+  const [posterNotice, setPosterNotice] = useState<string | null>(null);
+
+  // #5 Live Wardrobe & Appearance Customizer per character
+  const [appearanceByCharId, setAppearanceByCharId] = useState<
+    Record<string, CharacterAppearanceOverride>
+  >({});
+
+  // #6 Cloud Save & "My Scene Presets"
+  const [presetNameInput, setPresetNameInput] = useState('');
+  const [savingPreset, setSavingPreset] = useState(false);
+  const [presetNotice, setPresetNotice] = useState<string | null>(null);
 
   const [backgroundId, setBackgroundId] = useState<string>('cartoon-studio');
   const [customBackground, setCustomBackground] = useState<CustomBackgroundConfig | null>(null);
@@ -303,11 +379,21 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   const selectedBackground = getBackgroundById(backgroundId);
+  const primaryAppearanceOverride = appearanceByCharId[character.id] ?? null;
+  const effectivePrimaryCharacter = React.useMemo(
+    () => applyAppearanceOverride(character, primaryAppearanceOverride),
+    [character, primaryAppearanceOverride]
+  );
+  const partnerAppearanceOverride = appearanceByCharId[duet.partnerCharacterId] ?? null;
   const partnerCharacter = getCharacterById(duet.partnerCharacterId);
   const isEditingPartner = duet.enabled && editingSlot === 'partner';
   const controlledAction = isEditingPartner ? duet.partnerAction : action;
   const controlledProp = isEditingPartner ? duet.partnerProp : prop;
   const controlledReaction = isEditingPartner ? duet.partnerReaction : reaction;
+  const wardrobeTargetChar = isEditingPartner
+    ? applyAppearanceOverride(partnerCharacter, partnerAppearanceOverride)
+    : effectivePrimaryCharacter;
+  const wardrobeTargetOverride = appearanceByCharId[wardrobeTargetChar.id] ?? {};
 
   // Keep refs of active object URLs so unmount cleanup never leaks blobs due to stale closures
   const audioUrlRef = useRef<string | null>(null);
@@ -413,6 +499,49 @@ export const StudioView: React.FC<StudioViewProps> = ({
     setEditingSlot('partner');
     onClearInitialPartner?.();
   }, [initialPartnerCharacter]);
+
+  const applyScenePresetRecord = useCallback(
+    (preset: ScenePresetRecord) => {
+      const char = getCharacterById(preset.characterId);
+      setCustomGlbUrl(undefined);
+      onSelectCharacter(char);
+      onSelectReaction(preset.reaction);
+      setAction(preset.action);
+      setProp(preset.prop);
+      setCameraShot(preset.cameraShot);
+      setBackgroundId(preset.backgroundId || 'cartoon-studio');
+      setMusicMood(preset.musicMood || 'none');
+      if (preset.cameraFx) {
+        setCameraFx(preset.cameraFx);
+      }
+      if (preset.viralOverlay) {
+        setViralOverlay((prev) => ({ ...prev, ...preset.viralOverlay }));
+      }
+      if (preset.appearanceOverride) {
+        setAppearanceByCharId((prev) => ({
+          ...prev,
+          [char.id]: preset.appearanceOverride!,
+        }));
+      }
+      setDuet((prev) => ({
+        ...prev,
+        enabled: Boolean(preset.duetEnabled),
+        partnerCharacterId: preset.partnerCharacterId || prev.partnerCharacterId,
+      }));
+      if (preset.voiceEffect && preset.voiceEffect !== voiceEffect) {
+        void handleSelectVoiceEffect(preset.voiceEffect);
+      }
+      setPresetNotice(`Loaded preset "${preset.name}".`);
+    },
+    [onSelectCharacter, onSelectReaction, voiceEffect]
+  );
+
+  // Load saved Scene Preset when opened from Dashboard
+  useEffect(() => {
+    if (!initialPresetToLoad) return;
+    applyScenePresetRecord(initialPresetToLoad);
+    onClearInitialPreset?.();
+  }, [initialPresetToLoad, applyScenePresetRecord, onClearInitialPreset]);
 
   // Automatically start synchronized lip-sync playback right after audio upload finishes decoding
   useEffect(() => {
@@ -1293,6 +1422,134 @@ export const StudioView: React.FC<StudioViewProps> = ({
     setSubtitleSettings((s) => ({ ...s, enabled: true }));
   };
 
+  // Live Wardrobe Customizer (#5)
+  const updateWardrobeOverride = (patch: Partial<CharacterAppearanceOverride>) => {
+    const targetId = wardrobeTargetChar.id;
+    setAppearanceByCharId((prev) => ({
+      ...prev,
+      [targetId]: { ...(prev[targetId] ?? {}), ...patch },
+    }));
+  };
+
+  const resetWardrobeOverride = () => {
+    const targetId = wardrobeTargetChar.id;
+    setAppearanceByCharId((prev) => {
+      const next = { ...prev };
+      delete next[targetId];
+      return next;
+    });
+  };
+
+  // Channel Logo Upload (#2) — resizes cleanly to <= 160px PNG for fast canvas draw & tiny localStorage footprint
+  const handleUploadBrandLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 160;
+      const scale = Math.min(1, maxDim / Math.max(1, img.width, img.height));
+      const w = Math.max(24, Math.round(img.width * scale));
+      const h = Math.max(24, Math.round(img.height * scale));
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = c.toDataURL('image/png');
+        setChannelBranding((prev) => ({ ...prev, logoDataUrl: dataUrl }));
+      }
+      c.width = 0;
+      c.height = 0;
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  };
+
+  // 1-Click HD Thumbnail / Poster Maker (#4) — 0 credits instant PNG export
+  const handleDownloadPoster = async () => {
+    if (isGeneratingPoster || isExporting) return;
+    setIsGeneratingPoster(true);
+    setPosterNotice(null);
+    try {
+      const res = await exportHdThumbnailPoster({
+        character: effectivePrimaryCharacter,
+        reaction,
+        action,
+        prop,
+        duet,
+        partnerAppearanceOverride,
+        cameraShot,
+        cameraFx,
+        viralOverlay,
+        channelBranding,
+        isPaidUser,
+        background: selectedBackground,
+        customBackground,
+        customGlbUrl,
+        poster: posterConfig,
+      });
+      const url = URL.createObjectURL(res.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = res.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+      setPosterNotice(`Downloaded ${res.width}×${res.height} HD PNG thumbnail!`);
+    } catch (err) {
+      setPosterNotice(err instanceof Error ? err.message : 'Could not render thumbnail.');
+    } finally {
+      setIsGeneratingPoster(false);
+    }
+  };
+
+  // Cloud Save Scene Preset (#6)
+  const handleSaveCurrentPreset = async () => {
+    if (!onSaveScenePreset || savingPreset) return;
+    setSavingPreset(true);
+    setPresetNotice(null);
+    try {
+      const fallbackName = `${effectivePrimaryCharacter.name} · ${getActionPreset(action).label}`;
+      const cleanName = (presetNameInput.trim() || fallbackName).slice(0, 80);
+      const record: ScenePresetRecord = {
+        id: `preset-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        ownerId: userUid || 'guest',
+        name: cleanName,
+        characterId: character.id,
+        reaction,
+        action,
+        prop,
+        cameraShot,
+        backgroundId,
+        musicMood,
+        voiceEffect,
+        cameraFx,
+        viralOverlay,
+        appearanceOverride: primaryAppearanceOverride ?? undefined,
+        duetEnabled: duet.enabled,
+        partnerCharacterId: duet.partnerCharacterId,
+        createdAtMs: Date.now(),
+        updatedAtMs: Date.now(),
+      };
+      await onSaveScenePreset(record);
+      setPresetNameInput('');
+      setPresetNotice(
+        userUid
+          ? `Saved "${cleanName}" to your Cloud Presets!`
+          : `Saved "${cleanName}" on this device (Sign in to sync across devices).`
+      );
+    } catch (err) {
+      setPresetNotice(err instanceof Error ? err.message : 'Could not save scene preset.');
+    } finally {
+      setSavingPreset(false);
+    }
+  };
+
   const handleCancelExport = () => {
     exportAbortRef.current?.abort();
   };
@@ -1330,15 +1587,19 @@ export const StudioView: React.FC<StudioViewProps> = ({
       await new Promise((r) => window.setTimeout(r, 60));
 
       const result = await exportTalkingAvatarVideo({
-        character,
+        character: effectivePrimaryCharacter,
         reaction,
         action,
         prop,
         duet,
+        partnerAppearanceOverride,
         viralOverlay,
         sfxEvents,
         cameraShot,
         timelineCues,
+        cameraFx,
+        channelBranding,
+        isPaidUser,
         customGlbUrl,
         background: selectedBackground,
         customBackground,
@@ -1902,20 +2163,25 @@ export const StudioView: React.FC<StudioViewProps> = ({
         {/* Left Column: Live 3D Stage + Action/Props Bar + Reaction Bar + Playback Bar */}
         <div className="min-w-0 lg:col-span-7">
           <TalkingStage3D
-            character={character}
+            character={effectivePrimaryCharacter}
             reaction={reaction}
             action={action}
             prop={prop}
             duet={duet}
+            partnerAppearanceOverride={partnerAppearanceOverride}
             viralOverlay={viralOverlay}
             cameraShot={cameraShot}
             timelineCues={timelineCues}
+            cameraFx={cameraFx}
+            channelBranding={channelBranding}
+            isPaidUser={isPaidUser}
+            sfxEvents={sfxEvents}
             customGlbUrl={customGlbUrl}
             background={selectedBackground}
             customBackground={customBackground}
             aspectRatio={aspectRatio}
             qualityMode={renderQuality}
-            paused={isExporting}
+            paused={isExporting || isGeneratingPoster}
             isPlaying={isPlaying}
             isRecording={recState === 'recording'}
             recordingSpeaker={recordingForSpeaker ?? 'left'}
@@ -2723,10 +2989,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
         {/* Right Column: Studio Controls (Export, Backgrounds, Subtitles, Audio/3D) */}
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white lg:col-span-5">
           {/* Segmented Studio Panel Tabs */}
-          <div className="grid grid-cols-5 gap-1 border-b border-slate-200 p-1.5 sm:p-2">
+          <div className="grid grid-cols-3 gap-1 border-b border-slate-200 p-1.5 sm:grid-cols-6 sm:p-2">
             {(
               [
                 { id: 'export', label: 'Export', icon: Film },
+                { id: 'look', label: 'Look · FX', icon: Palette },
                 { id: 'director', label: 'Director', icon: Clapperboard },
                 { id: 'background', label: 'Scene', icon: ImageIcon },
                 { id: 'subtitles', label: 'Captions', icon: Subtitles },
@@ -2955,6 +3222,596 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     )}
                   </div>
                 )}
+
+                {/* #2 CHANNEL BRANDING & WATERMARK SYSTEM */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {isPaidUser ? (
+                        <BadgeCheck className="h-4 w-4 text-emerald-600" />
+                      ) : (
+                        <Lock className="h-4 w-4 text-amber-600" />
+                      )}
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">
+                          Channel Branding &amp; Watermark
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {isPaidUser
+                            ? 'Watermark-free unlocked — optionally stamp your own @Handle & PNG logo'
+                            : 'Free plan exports include talk3d.online badge'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {!isPaidUser ? (
+                    <div className="mt-3 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="text-[11px] font-medium text-amber-950">
+                        Upgrade to remove <strong>talk3d.online</strong> &amp; add your own channel logo/handle.
+                      </span>
+                      {onOpenPlans && (
+                        <button
+                          type="button"
+                          onClick={onOpenPlans}
+                          className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800"
+                        >
+                          Unlock Pro
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+                      <input
+                        type="text"
+                        value={channelBranding.handleText}
+                        onChange={(e) =>
+                          setChannelBranding((prev) => ({
+                            ...prev,
+                            handleText: e.target.value.slice(0, 32),
+                          }))
+                        }
+                        placeholder="@YourChannelHandle (leave blank for clean export)"
+                        className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-slate-900 focus:outline-none"
+                      />
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+                          <Upload className="h-3.5 w-3.5" />
+                          {channelBranding.logoDataUrl ? 'Change PNG Logo' : 'Upload Channel Logo'}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={handleUploadBrandLogo}
+                            className="hidden"
+                          />
+                        </label>
+                        {channelBranding.logoDataUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setChannelBranding((prev) => ({ ...prev, logoDataUrl: null }))
+                            }
+                            className="min-h-[38px] rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
+                          >
+                            Remove Logo
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {(
+                          [
+                            { id: 'top-left', label: 'Top L' },
+                            { id: 'top-right', label: 'Top R' },
+                            { id: 'bottom-left', label: 'Bot L' },
+                            { id: 'bottom-right', label: 'Bot R' },
+                          ] as Array<{ id: WatermarkCorner; label: string }>
+                        ).map((pos) => (
+                          <button
+                            key={pos.id}
+                            type="button"
+                            onClick={() =>
+                              setChannelBranding((prev) => ({ ...prev, corner: pos.id }))
+                            }
+                            className={`min-h-[34px] rounded-lg border text-[11px] font-semibold ${
+                              channelBranding.corner === pos.id
+                                ? 'border-slate-900 bg-slate-900 text-white'
+                                : 'border-slate-200 bg-white text-slate-700'
+                            }`}
+                          >
+                            {pos.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div>
+                        <div className="flex justify-between text-[11px] font-semibold text-slate-600">
+                          <span>Badge Opacity</span>
+                          <span>{Math.round(channelBranding.opacity * 100)}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.35}
+                          max={1}
+                          step={0.05}
+                          value={channelBranding.opacity}
+                          onChange={(e) =>
+                            setChannelBranding((prev) => ({
+                              ...prev,
+                              opacity: Number(e.target.value),
+                            }))
+                          }
+                          className="mt-1 h-1.5 w-full cursor-pointer accent-slate-900"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* #4 1-CLICK HD THUMBNAIL / POSTER MAKER (0 CREDITS) */}
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Camera className="h-4 w-4 text-[#FF4D3D]" />
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">
+                          HD Thumbnail &amp; Poster Maker
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Instant PNG poster export (0 credits · uses current 3D pose &amp; VFX)
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 space-y-2.5">
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: '16:9', label: 'YouTube 16:9' },
+                          { id: '9:16', label: 'Reels 9:16' },
+                          { id: '1:1', label: 'Post 1:1' },
+                        ] as Array<{ id: AspectRatio; label: string }>
+                      ).map((ar) => (
+                        <button
+                          key={ar.id}
+                          type="button"
+                          onClick={() =>
+                            setPosterConfig((prev) => ({ ...prev, aspectRatio: ar.id }))
+                          }
+                          className={`min-h-[36px] rounded-lg border px-2 text-[11px] font-bold ${
+                            posterConfig.aspectRatio === ar.id
+                              ? 'border-slate-900 bg-slate-900 text-white'
+                              : 'border-slate-200 bg-slate-50 text-slate-700'
+                          }`}
+                        >
+                          {ar.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <input
+                        type="text"
+                        value={posterConfig.headline}
+                        onChange={(e) =>
+                          setPosterConfig((prev) => ({
+                            ...prev,
+                            headline: e.target.value.slice(0, 60),
+                          }))
+                        }
+                        placeholder="Poster headline (e.g. बड़ा खुलासा!)"
+                        className="min-h-[38px] rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={posterConfig.badgeText}
+                        onChange={(e) =>
+                          setPosterConfig((prev) => ({
+                            ...prev,
+                            badgeText: e.target.value.slice(0, 20),
+                          }))
+                        }
+                        placeholder="Corner badge (e.g. NEW / EP 01)"
+                        className="min-h-[38px] rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                      />
+                    </div>
+
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={posterConfig.showCharacterName}
+                        onChange={(e) =>
+                          setPosterConfig((prev) => ({
+                            ...prev,
+                            showCharacterName: e.target.checked,
+                          }))
+                        }
+                        className="h-4 w-4 accent-[#FF4D3D]"
+                      />
+                      Show character name tag on poster
+                    </label>
+
+                    <button
+                      type="button"
+                      disabled={isGeneratingPoster || isExporting}
+                      onClick={() => void handleDownloadPoster()}
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      {isGeneratingPoster ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Rendering HD PNG...
+                        </>
+                      ) : (
+                        <>
+                          <Download className="h-4 w-4" />
+                          Download HD Thumbnail PNG (Free · 0 cr)
+                        </>
+                      )}
+                    </button>
+
+                    {posterNotice && (
+                      <p className="text-[11px] font-medium text-emerald-700">{posterNotice}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 2: LOOK & PRO VIDEO EFFECTS (#5 Wardrobe + #3 Filters, Particles, Shake & Punch Zoom) */}
+            {activeTab === 'look' && (
+              <div className="space-y-5">
+                {/* #5 Live Wardrobe & Appearance Customizer */}
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Palette className="h-4 w-4 text-[#FF4D3D]" />
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">
+                          Wardrobe &amp; Look ({wardrobeTargetChar.name})
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Change outfit, hair, skin &amp; style live in 3D
+                        </p>
+                      </div>
+                    </div>
+                    {Object.keys(wardrobeTargetOverride).length > 0 && (
+                      <button
+                        type="button"
+                        onClick={resetWardrobeOverride}
+                        className="text-[11px] font-semibold text-red-600 hover:underline"
+                      >
+                        Reset Look
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                        <span>Outfit / Body Color</span>
+                        <input
+                          type="color"
+                          value={wardrobeTargetChar.outfitColor}
+                          onChange={(e) =>
+                            updateWardrobeOverride({ outfitColor: e.target.value })
+                          }
+                          aria-label="Custom outfit color"
+                          className="h-6 w-8 cursor-pointer rounded border border-slate-200"
+                        />
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {WARDROBE_OUTFIT_SWATCHES.map((hex) => (
+                          <button
+                            key={hex}
+                            type="button"
+                            onClick={() => updateWardrobeOverride({ outfitColor: hex })}
+                            aria-label={`Outfit color ${hex}`}
+                            className={`h-7 w-7 rounded-full border-2 ${
+                              wardrobeTargetChar.outfitColor.toUpperCase() === hex.toUpperCase()
+                                ? 'border-slate-900 scale-110'
+                                : 'border-white shadow-xs'
+                            }`}
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                        <span>Accent / Trim Color</span>
+                        <input
+                          type="color"
+                          value={wardrobeTargetChar.outfitAccent}
+                          onChange={(e) =>
+                            updateWardrobeOverride({ outfitAccent: e.target.value })
+                          }
+                          aria-label="Custom accent color"
+                          className="h-6 w-8 cursor-pointer rounded border border-slate-200"
+                        />
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {WARDROBE_OUTFIT_SWATCHES.map((hex) => (
+                          <button
+                            key={hex}
+                            type="button"
+                            onClick={() => updateWardrobeOverride({ outfitAccent: hex })}
+                            aria-label={`Accent color ${hex}`}
+                            className={`h-7 w-7 rounded-full border-2 ${
+                              wardrobeTargetChar.outfitAccent.toUpperCase() === hex.toUpperCase()
+                                ? 'border-slate-900 scale-110'
+                                : 'border-white shadow-xs'
+                            }`}
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                        <span>Hair / Crest Color</span>
+                        <input
+                          type="color"
+                          value={wardrobeTargetChar.hairColor}
+                          onChange={(e) =>
+                            updateWardrobeOverride({ hairColor: e.target.value })
+                          }
+                          aria-label="Custom hair color"
+                          className="h-6 w-8 cursor-pointer rounded border border-slate-200"
+                        />
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {WARDROBE_HAIR_SWATCHES.map((hex) => (
+                          <button
+                            key={hex}
+                            type="button"
+                            onClick={() => updateWardrobeOverride({ hairColor: hex })}
+                            aria-label={`Hair color ${hex}`}
+                            className={`h-7 w-7 rounded-full border-2 ${
+                              wardrobeTargetChar.hairColor.toUpperCase() === hex.toUpperCase()
+                                ? 'border-slate-900 scale-110'
+                                : 'border-white shadow-xs'
+                            }`}
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                        <span>Skin / Fur Tone</span>
+                        <input
+                          type="color"
+                          value={wardrobeTargetChar.skinColor}
+                          onChange={(e) =>
+                            updateWardrobeOverride({ skinColor: e.target.value })
+                          }
+                          aria-label="Custom skin tone"
+                          className="h-6 w-8 cursor-pointer rounded border border-slate-200"
+                        />
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {WARDROBE_SKIN_SWATCHES.map((hex) => (
+                          <button
+                            key={hex}
+                            type="button"
+                            onClick={() => updateWardrobeOverride({ skinColor: hex })}
+                            aria-label={`Skin tone ${hex}`}
+                            className={`h-7 w-7 rounded-full border-2 ${
+                              wardrobeTargetChar.skinColor.toUpperCase() === hex.toUpperCase()
+                                ? 'border-slate-900 scale-110'
+                                : 'border-white shadow-xs'
+                            }`}
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {wardrobeTargetChar.customRig && wardrobeTargetChar.speciesGroup === 'human' && (
+                      <div className="space-y-2 border-t border-slate-200 pt-2.5">
+                        <p className="text-[11px] font-bold text-slate-700">
+                          Custom 3D Model Style Controls
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <select
+                            aria-label="Model gender"
+                            value={
+                              wardrobeTargetOverride.gender ??
+                              wardrobeTargetChar.customRig.traits.gender ??
+                              'male'
+                            }
+                            onChange={(e) =>
+                              updateWardrobeOverride({
+                                gender: e.target.value as CustomCharacterGender,
+                              })
+                            }
+                            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800"
+                          >
+                            <option value="female">Female Style</option>
+                            <option value="male">Male Style</option>
+                          </select>
+                          <select
+                            aria-label="Model outfit style"
+                            value={
+                              wardrobeTargetOverride.outfitType ??
+                              wardrobeTargetChar.customRig.traits.outfitType ??
+                              'tshirt'
+                            }
+                            onChange={(e) =>
+                              updateWardrobeOverride({
+                                outfitType: e.target.value as CustomOutfitType,
+                              })
+                            }
+                            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800"
+                          >
+                            <option value="tshirt">T-Shirt</option>
+                            <option value="hoodie">Hoodie</option>
+                            <option value="shirt">Formal Shirt</option>
+                            <option value="jacket">Jacket</option>
+                            <option value="dress">Dress / Gown</option>
+                            <option value="kurta">Kurta</option>
+                            <option value="suit">Suit</option>
+                            <option value="sportswear">Sportswear</option>
+                          </select>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <select
+                            aria-label="Model hairstyle"
+                            value={
+                              wardrobeTargetOverride.hairPreset ??
+                              wardrobeTargetChar.customRig.traits.hairPreset ??
+                              'short_side_part'
+                            }
+                            onChange={(e) =>
+                              updateWardrobeOverride({
+                                hairPreset: e.target.value as CustomHairPreset,
+                              })
+                            }
+                            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800"
+                          >
+                            <option value="short_side_part">Short Side Part</option>
+                            <option value="quiff">Quiff</option>
+                            <option value="curly">Curly</option>
+                            <option value="long_wavy">Long Wavy</option>
+                            <option value="long_straight">Long Straight</option>
+                            <option value="bob">Bob Cut</option>
+                            <option value="ponytail">Ponytail</option>
+                            <option value="bun">Bun</option>
+                            <option value="bald">Bald</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateWardrobeOverride({
+                                hasGlasses: !(
+                                  wardrobeTargetOverride.hasGlasses ??
+                                  wardrobeTargetChar.customRig?.traits.hasGlasses ??
+                                  false
+                                ),
+                              })
+                            }
+                            className={`min-h-[36px] rounded-lg border px-2 text-xs font-semibold ${
+                              wardrobeTargetOverride.hasGlasses ??
+                              wardrobeTargetChar.customRig.traits.hasGlasses
+                                ? 'border-slate-900 bg-slate-900 text-white'
+                                : 'border-slate-200 bg-white text-slate-700'
+                            }`}
+                          >
+                            Glasses:{' '}
+                            {wardrobeTargetOverride.hasGlasses ??
+                            wardrobeTargetChar.customRig.traits.hasGlasses
+                              ? 'ON'
+                              : 'OFF'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* #3 Pro Video Effects (Color Filters, Particle VFX & Camera Shake / Punch Zoom) */}
+                <div className="border-t border-slate-100 pt-4">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-[#FF4D3D]" />
+                    <p className="text-xs font-bold text-slate-900">
+                      Pro Color Grading &amp; VFX
+                    </p>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Applied live on 3D stage and baked into video &amp; HD posters.
+                  </p>
+
+                  <div className="mt-2.5 grid grid-cols-3 gap-2">
+                    {VIDEO_COLOR_FILTERS.map((flt) => {
+                      const active = cameraFx.colorFilter === flt.id;
+                      return (
+                        <button
+                          key={flt.id}
+                          type="button"
+                          onClick={() =>
+                            setCameraFx((prev) => ({
+                              ...prev,
+                              colorFilter: flt.id as VideoColorFilter,
+                            }))
+                          }
+                          className={`overflow-hidden rounded-xl border text-left transition-all ${
+                            active
+                              ? 'border-slate-900 ring-2 ring-slate-900/15'
+                              : 'border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="h-6 w-full" style={{ background: flt.swatch }} />
+                          <div className="bg-white px-2 py-1.5 text-[11px] font-bold text-slate-800 truncate">
+                            {flt.label}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="mt-3 text-[11px] font-semibold text-slate-700">
+                    Particle VFX Overlay
+                  </p>
+                  <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                    {PARTICLE_EFFECTS.map((pt) => {
+                      const active = cameraFx.particleEffect === pt.id;
+                      return (
+                        <button
+                          key={pt.id}
+                          type="button"
+                          onClick={() =>
+                            setCameraFx((prev) => ({
+                              ...prev,
+                              particleEffect: pt.id as ParticleEffectType,
+                            }))
+                          }
+                          className={`min-h-[36px] rounded-lg border px-2 text-[11px] font-semibold ${
+                            active
+                              ? 'border-[#FF4D3D] bg-[#FF4D3D] text-white'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          {pt.label} · {pt.hindiLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCameraFx((prev) => ({ ...prev, cameraShake: !prev.cameraShake }))
+                      }
+                      className={`min-h-[42px] rounded-xl border px-3 text-xs font-bold transition-colors ${
+                        cameraFx.cameraShake
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Camera Shake: {cameraFx.cameraShake ? 'ON' : 'OFF'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCameraFx((prev) => ({ ...prev, punchZoom: !prev.punchZoom }))
+                      }
+                      className={`min-h-[42px] rounded-xl border px-3 text-xs font-bold transition-colors ${
+                        cameraFx.punchZoom
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Punch Zoom: {cameraFx.punchZoom ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -3472,6 +4329,78 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       );
                     })}
                   </div>
+                </div>
+
+                {/* #6 Cloud Save & "My Scene Presets" */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                  <div className="flex items-center gap-2">
+                    <Bookmark className="h-4 w-4 text-[#FF4D3D]" />
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">
+                        My Scene Presets · सीन सेव करें
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Save character, outfit, background, VFX &amp; camera to reuse in 1 tap.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5 flex gap-2">
+                    <input
+                      type="text"
+                      value={presetNameInput}
+                      onChange={(e) => setPresetNameInput(e.target.value.slice(0, 80))}
+                      placeholder="Preset name (e.g. Comedy Show Setup)..."
+                      className="min-h-[40px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingPreset}
+                      onClick={() => void handleSaveCurrentPreset()}
+                      className="min-h-[40px] shrink-0 rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      {savingPreset ? 'Saving...' : 'Save Preset'}
+                    </button>
+                  </div>
+
+                  {presetNotice && (
+                    <p className="mt-2 text-[11px] font-medium text-emerald-700">{presetNotice}</p>
+                  )}
+
+                  {scenePresets.length > 0 && (
+                    <div className="mt-3 max-h-48 space-y-2 overflow-y-auto border-t border-slate-200 pt-2.5">
+                      {scenePresets.map((preset) => (
+                        <div
+                          key={preset.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => applyScenePresetRecord(preset)}
+                            className="min-w-0 flex-1 text-left"
+                          >
+                            <p className="truncate text-xs font-bold text-slate-900">
+                              {preset.name}
+                            </p>
+                            <p className="truncate text-[10px] text-slate-500">
+                              {getCharacterById(preset.characterId).name} · {preset.action} ·{' '}
+                              {getBackgroundById(preset.backgroundId).name}
+                            </p>
+                          </button>
+                          {onDeleteScenePreset && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteScenePreset(preset.id)}
+                              aria-label="Delete scene preset"
+                              className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}

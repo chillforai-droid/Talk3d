@@ -23,8 +23,10 @@ import type {
   CharacterConfig,
   CreditWalletState,
   CustomBeardStyle,
+  CustomCharacterGender,
   CustomFaceShape,
   CustomHairPreset,
+  CustomOutfitType,
   CustomRigModel,
   ImageTo3DRigMode,
   ReactionType,
@@ -606,7 +608,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                   )}
                 </div>
 
-                {/* Species & Traits */}
+                {/* Species & Female / Male Model Switch */}
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -632,6 +634,88 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     <Cat className="h-3.5 w-3.5" />
                     Animal (Ears &amp; Tail)
                   </button>
+                  {draft.species === 'human' && (() => {
+                    const effectiveGender: CustomCharacterGender =
+                      draft.traits.gender ??
+                      (draft.traits.hairPreset === 'long_wavy' ||
+                      draft.traits.hairPreset === 'long_straight' ||
+                      draft.traits.hairPreset === 'bob' ||
+                      draft.traits.hairPreset === 'bun' ||
+                      draft.traits.hairPreset === 'ponytail' ||
+                      draft.traits.outfitType === 'dress'
+                        ? 'female'
+                        : 'male');
+                    return (
+                      <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+                        {(['female', 'male'] as CustomCharacterGender[]).map((g) => (
+                          <button
+                            key={g}
+                            type="button"
+                            onClick={() =>
+                              updateDraftRig((p) => {
+                                const isSwitchingFemale = g === 'female';
+                                const currHair = p.traits.hairPreset ?? 'short_side_part';
+                                const nextHair: CustomHairPreset = isSwitchingFemale
+                                  ? currHair === 'short_side_part' || currHair === 'quiff' || currHair === 'buzz'
+                                    ? 'long_wavy'
+                                    : currHair
+                                  : currHair === 'long_wavy' || currHair === 'long_straight' || currHair === 'bob' || currHair === 'ponytail'
+                                    ? 'short_side_part'
+                                    : currHair;
+                                const nextHairStyle: typeof p.traits.hairStyle =
+                                  nextHair === 'bun'
+                                    ? 'bun'
+                                    : nextHair === 'long_wavy' || nextHair === 'long_straight' || nextHair === 'bob' || nextHair === 'ponytail'
+                                      ? 'long'
+                                      : nextHair === 'quiff'
+                                        ? 'spiky'
+                                        : nextHair === 'bald'
+                                          ? 'bald'
+                                          : 'short';
+                                const nextOutfit: CustomOutfitType =
+                                  !isSwitchingFemale && p.traits.outfitType === 'dress'
+                                    ? 'tshirt'
+                                    : p.traits.outfitType ?? 'tshirt';
+                                return {
+                                  ...p,
+                                  proportions: {
+                                    ...p.proportions,
+                                    torsoWidth: isSwitchingFemale
+                                      ? Math.min(p.proportions.torsoWidth, 0.92)
+                                      : Math.max(p.proportions.torsoWidth, 1.0),
+                                  },
+                                  palette: {
+                                    ...p.palette,
+                                    lipColor: isSwitchingFemale ? '#D95B72' : '#C4686B',
+                                  },
+                                  traits: {
+                                    ...p.traits,
+                                    gender: g,
+                                    hairPreset: nextHair,
+                                    hairStyle: nextHairStyle,
+                                    outfitType: nextOutfit,
+                                    beardStyle: isSwitchingFemale ? 'none' : p.traits.beardStyle,
+                                    hasBeard: isSwitchingFemale ? false : p.traits.hasBeard,
+                                    hasMoustache: isSwitchingFemale ? false : p.traits.hasMoustache,
+                                    jawSquareness: isSwitchingFemale ? 0.22 : 0.42,
+                                    browThickness: isSwitchingFemale ? 0.78 : 1.0,
+                                    lipFullness: isSwitchingFemale ? 1.12 : 0.96,
+                                  },
+                                };
+                              })
+                            }
+                            className={`rounded-md px-2.5 py-1 text-xs font-bold transition-colors ${
+                              effectiveGender === g
+                                ? 'bg-[#FF4D3D] text-white shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {g === 'female' ? 'Female · महिला' : 'Male · पुरुष'}
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   <button
                     type="button"
                     onClick={() =>
@@ -685,13 +769,39 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      const order: CustomOutfitType[] = [
+                        'tshirt',
+                        'dress',
+                        'kurta',
+                        'shirt',
+                        'hoodie',
+                        'jacket',
+                        'suit',
+                      ];
+                      updateDraftRig((p) => {
+                        const curr = p.traits.outfitType ?? 'tshirt';
+                        const nextOutfit = order[(order.indexOf(curr) + 1) % order.length];
+                        return {
+                          ...p,
+                          traits: { ...p.traits, outfitType: nextOutfit },
+                        };
+                      });
+                    }}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    Outfit: {(draft.traits.outfitType ?? 'tshirt').replace(/_/g, ' ')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       const order: CustomHairPreset[] = [
                         'short_side_part',
                         'quiff',
                         'curly',
-                        'bun',
                         'long_wavy',
+                        'long_straight',
                         'bob',
+                        'bun',
                         'ponytail',
                         'buzz',
                         'bald',
@@ -702,7 +812,10 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                         const nextHairStyle =
                           nextPreset === 'bun'
                             ? 'bun'
-                            : nextPreset === 'long_wavy' || nextPreset === 'bob' || nextPreset === 'ponytail'
+                            : nextPreset === 'long_wavy' ||
+                                nextPreset === 'long_straight' ||
+                                nextPreset === 'bob' ||
+                                nextPreset === 'ponytail'
                               ? 'long'
                               : nextPreset === 'quiff'
                                 ? 'spiky'

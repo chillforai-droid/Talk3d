@@ -1,7 +1,12 @@
 import type {
+  CameraFxConfig,
+  ChannelBrandingConfig,
   DuetConfig,
+  ParticleEffectType,
+  SfxEvent,
   SubtitleSegment,
   SubtitleSettings,
+  VideoColorFilter,
   ViralOverlayConfig,
 } from '../types/talk3d';
 
@@ -352,3 +357,286 @@ export function drawViralOverlayOnCanvas(
 
   ctx.restore();
 }
+
+export function getVideoColorFilterCss(filter?: VideoColorFilter): string {
+  switch (filter) {
+    case 'cinematic':
+      return 'contrast(1.12) saturate(1.16) brightness(0.97) sepia(0.08)';
+    case 'vibrant':
+      return 'contrast(1.08) saturate(1.38) brightness(1.04)';
+    case 'warm-podcast':
+      return 'contrast(1.06) saturate(1.18) sepia(0.18) brightness(1.02)';
+    case 'moody-dark':
+      return 'contrast(1.2) saturate(0.84) brightness(0.9)';
+    case 'vintage':
+      return 'contrast(0.96) saturate(0.82) sepia(0.32) brightness(1.03)';
+    default:
+      return 'none';
+  }
+}
+
+export interface ProCameraFxTransform {
+  zoomMul: number;
+  shakeXRatio: number;
+  shakeYRatio: number;
+  shakeRad: number;
+}
+
+export function computeProCameraFxTransform(
+  cameraFx: CameraFxConfig | undefined,
+  timeSec: number,
+  energy: number,
+  onsetStrength: number,
+  sfxEvents?: SfxEvent[]
+): ProCameraFxTransform {
+  if (!cameraFx || (!cameraFx.cameraShake && !cameraFx.punchZoom)) {
+    return { zoomMul: 1, shakeXRatio: 0, shakeYRatio: 0, shakeRad: 0 };
+  }
+
+  let sfxImpact = 0;
+  if (sfxEvents && sfxEvents.length > 0) {
+    for (let i = 0; i < sfxEvents.length; i++) {
+      const ev = sfxEvents[i];
+      const dt = timeSec - ev.timeSec;
+      if (dt >= 0 && dt <= 0.45) {
+        const decay = 1 - dt / 0.45;
+        const mult =
+          ev.sfx === 'vine-boom' || ev.sfx === 'airhorn'
+            ? 1.0
+            : ev.sfx === 'drum-roll' || ev.sfx === 'scratch'
+              ? 0.72
+              : 0.45;
+        sfxImpact = Math.max(sfxImpact, decay * mult);
+      }
+    }
+  }
+
+  const speechKick = Math.max(0, onsetStrength * 0.75 + Math.max(0, energy - 0.35) * 0.55);
+  const combinedImpact = Math.min(1, Math.max(sfxImpact, speechKick));
+
+  let zoomMul = 1;
+  if (cameraFx.punchZoom) {
+    const breathZoom = 0.012 * Math.sin(timeSec * 1.4);
+    zoomMul = 1 + Math.max(0, breathZoom) + combinedImpact * 0.085;
+  }
+
+  let shakeXRatio = 0;
+  let shakeYRatio = 0;
+  let shakeRad = 0;
+  if (cameraFx.cameraShake) {
+    const shakeAmp = sfxImpact > 0.1 ? sfxImpact : Math.max(0.08, combinedImpact * 0.55);
+    const t = timeSec * 28;
+    shakeXRatio = (Math.sin(t * 1.7) * 0.65 + Math.cos(t * 2.9) * 0.35) * 0.012 * shakeAmp;
+    shakeYRatio = (Math.cos(t * 2.1) * 0.65 + Math.sin(t * 3.3) * 0.35) * 0.012 * shakeAmp;
+    shakeRad = Math.sin(t * 2.4) * 0.014 * shakeAmp;
+    if (zoomMul < 1.035) {
+      zoomMul = 1.035;
+    }
+  }
+
+  return { zoomMul, shakeXRatio, shakeYRatio, shakeRad };
+}
+
+function hash01(seed: number): number {
+  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+function drawHeartPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number): void {
+  const r = size * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + r * 0.72);
+  ctx.bezierCurveTo(cx - r * 1.25, cy - r * 0.08, cx - r * 0.7, cy - r * 0.95, cx, cy - r * 0.32);
+  ctx.bezierCurveTo(cx + r * 0.7, cy - r * 0.95, cx + r * 1.25, cy - r * 0.08, cx, cy + r * 0.72);
+  ctx.closePath();
+}
+
+function drawFourPointStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const rad = i % 2 === 0 ? r : r * 0.28;
+    const ang = (i * Math.PI) / 4;
+    const px = cx + Math.cos(ang) * rad;
+    const py = cy + Math.sin(ang) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+export function drawParticlesOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  timeSec: number,
+  effect?: ParticleEffectType
+): void {
+  if (!effect || effect === 'none') return;
+
+  const unit = Math.min(width, height);
+  const count = effect === 'confetti' ? 36 : 26;
+  const confettiColors = ['#FF4D3D', '#FACC15', '#38BDF8', '#4ADE80', '#EC4899', '#A855F7'];
+
+  ctx.save();
+  for (let i = 0; i < count; i++) {
+    const r1 = hash01(i + 1);
+    const r2 = hash01(i + 101);
+    const r3 = hash01(i + 203);
+    const r4 = hash01(i + 307);
+
+    if (effect === 'confetti') {
+      const speed = 0.22 + r2 * 0.28;
+      const progress = (r1 + timeSec * speed) % 1;
+      const x = ((r3 + Math.sin(timeSec * 2.2 + i) * 0.035 + 1) % 1) * width;
+      const y = -height * 0.06 + progress * height * 1.12;
+      const size = unit * (0.014 + r4 * 0.014);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(timeSec * (2 + r2 * 4) + i);
+      ctx.fillStyle = confettiColors[i % confettiColors.length];
+      ctx.globalAlpha = 0.88;
+      ctx.fillRect(-size * 0.65, -size * 0.3, size * 1.3, size * 0.6);
+      ctx.restore();
+    } else if (effect === 'snow') {
+      const speed = 0.14 + r2 * 0.18;
+      const progress = (r1 + timeSec * speed) % 1;
+      const x = ((r3 + Math.sin(timeSec * 1.4 + i * 0.8) * 0.03 + 1) % 1) * width;
+      const y = -height * 0.04 + progress * height * 1.08;
+      const radius = unit * (0.005 + r4 * 0.009);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (effect === 'hearts') {
+      const speed = 0.16 + r2 * 0.16;
+      const progress = (r1 + timeSec * speed) % 1;
+      const x = ((r3 + Math.sin(timeSec * 1.9 + i) * 0.03 + 1) % 1) * width;
+      const y = height * 1.06 - progress * height * 1.12;
+      const size = unit * (0.024 + r4 * 0.022);
+      const fade = Math.sin(progress * Math.PI);
+      ctx.fillStyle = i % 2 === 0 ? '#FB7185' : '#F43F5E';
+      ctx.globalAlpha = Math.max(0, fade * 0.85);
+      drawHeartPath(ctx, x, y, size);
+      ctx.fill();
+    } else if (effect === 'gold-dust') {
+      const speed = 0.09 + r2 * 0.12;
+      const progress = (r1 + timeSec * speed) % 1;
+      const x = ((r3 + Math.sin(timeSec * 1.2 + i) * 0.025 + 1) % 1) * width;
+      const y = height * 1.04 - progress * height * 1.08;
+      const radius = unit * (0.006 + r4 * 0.012);
+      const shimmer = 0.35 + 0.55 * Math.abs(Math.sin(timeSec * 2.8 + i * 1.3));
+      ctx.fillStyle = i % 3 === 0 ? '#FDE047' : '#F59E0B';
+      ctx.globalAlpha = shimmer * Math.sin(progress * Math.PI);
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (effect === 'sparkles') {
+      const speed = 0.12 + r2 * 0.15;
+      const progress = (r1 + timeSec * speed) % 1;
+      const x = ((r3 + Math.cos(timeSec * 1.6 + i) * 0.02 + 1) % 1) * width;
+      const y = height * 1.02 - progress * height * 1.04;
+      const pulse = 0.4 + 0.6 * Math.abs(Math.sin(timeSec * 3.8 + i * 1.7));
+      const size = unit * (0.016 + r4 * 0.018) * pulse;
+      ctx.fillStyle = i % 2 === 0 ? '#FEF08A' : '#BAE6FD';
+      ctx.globalAlpha = Math.max(0.1, pulse * Math.sin(progress * Math.PI));
+      drawFourPointStar(ctx, x, y, size);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+export function drawChannelBrandingOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  branding: ChannelBrandingConfig | undefined,
+  isPaidUser: boolean,
+  logoImg?: HTMLImageElement | null,
+  hasBottomTicker = false
+): void {
+  const unit = Math.min(width, height);
+  const padX = Math.round(unit * 0.036);
+  const padY = Math.round(unit * 0.034);
+  const bottomOffset = hasBottomTicker ? Math.round(unit * 0.155) : padY;
+
+  // Free / Guest creators always include a subtle talk3d.online corner mark
+  if (!isPaidUser) {
+    ctx.save();
+    const fontSize = Math.max(12, Math.round(unit * 0.026));
+    ctx.font = `700 ${fontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    const label = 'talk3d.online';
+    const textW = ctx.measureText(label).width;
+    const pillH = Math.round(fontSize * 1.9);
+    const pillW = Math.round(textW + fontSize * 1.5);
+    const px = width - padX - pillW;
+    const py = height - bottomOffset - pillH;
+
+    ctx.globalAlpha = 0.86;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    drawRoundedRect(ctx, px, py, pillW, pillH, pillH * 0.5);
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, unit * 0.0025);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, px + pillW / 2, py + pillH * 0.52);
+    ctx.restore();
+    return;
+  }
+
+  // Paid Creators: Watermark-free by default; optionally draw custom Handle / PNG Logo!
+  const handle = (branding?.handleText || '').trim().slice(0, 32);
+  const hasLogo = Boolean(logoImg && logoImg.complete && logoImg.naturalWidth > 0);
+  if (!handle && !hasLogo) return;
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.35, Math.min(1, branding?.opacity ?? 0.92));
+
+  const fontSize = Math.max(13, Math.round(unit * 0.029));
+  ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif`;
+  const logoSize = hasLogo ? Math.round(fontSize * 1.7) : 0;
+  const textW = handle ? ctx.measureText(handle).width : 0;
+  const gap = hasLogo && handle ? Math.round(fontSize * 0.5) : 0;
+  const innerPadX = Math.round(fontSize * 0.65);
+  const pillH = Math.max(logoSize + Math.round(fontSize * 0.45), Math.round(fontSize * 2.05));
+  const pillW = Math.round(innerPadX * 2 + logoSize + gap + textW);
+
+  const corner = branding?.corner || 'bottom-right';
+  const px =
+    corner === 'top-left' || corner === 'bottom-left' ? padX : width - padX - pillW;
+  const py =
+    corner === 'top-left' || corner === 'top-right'
+      ? padY
+      : height - bottomOffset - pillH;
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.74)';
+  drawRoundedRect(ctx, px, py, pillW, pillH, Math.min(16, pillH * 0.42));
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, unit * 0.0025);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.stroke();
+
+  let cursorX = px + innerPadX;
+  if (hasLogo && logoImg) {
+    const ly = py + (pillH - logoSize) / 2;
+    ctx.save();
+    drawRoundedRect(ctx, cursorX, ly, logoSize, logoSize, logoSize * 0.28);
+    ctx.clip();
+    ctx.drawImage(logoImg, cursorX, ly, logoSize, logoSize);
+    ctx.restore();
+    cursorX += logoSize + gap;
+  }
+
+  if (handle) {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(handle, cursorX, py + pillH * 0.52);
+  }
+  ctx.restore();
+}
+

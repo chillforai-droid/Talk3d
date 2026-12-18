@@ -217,7 +217,17 @@ export type BackgroundStyleType =
   | 'funny'
   | 'romantic'
   | 'sad'
-  | 'transparent';
+  | 'transparent'
+  | 'neon-stage'
+  | 'podcast-lounge'
+  | 'newsroom-live'
+  | 'diwali-lights'
+  | 'golden-beach'
+  | 'sakura-garden'
+  | 'royal-palace'
+  | 'aurora-night'
+  | 'street-urban'
+  | 'pastel-creator';
 
 export type ImageTo3DRigMode = 'photo-3d' | 'stylized-3d';
 
@@ -271,7 +281,10 @@ export type CustomHairPreset =
   | 'ponytail'
   | 'bald';
 
+export type CustomCharacterGender = 'female' | 'male';
+
 export interface CustomRigTraits {
+  gender?: CustomCharacterGender;
   hairStyle: 'short' | 'long' | 'bun' | 'spiky' | 'bald';
   hairPreset?: CustomHairPreset;
   faceShape?: CustomFaceShape;
@@ -643,4 +656,80 @@ export interface ReserveCreditsResult {
   guestToken?: string | null;
 }
 
+// #2 Custom Channel Branding & Watermark System
+export type WatermarkCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
+export interface ChannelBrandingConfig {
+  removeWatermark: boolean;
+  handleText: string;
+  logoDataUrl: string | null;
+  corner: WatermarkCorner;
+  opacity: number;
+}
+
+// #3 Pro Video Effects (Color Filters, Particle VFX Overlays & Dynamic Camera FX)
+export type VideoColorFilter =
+  | 'none'
+  | 'cinematic'
+  | 'vibrant'
+  | 'warm-podcast'
+  | 'moody-dark'
+  | 'vintage';
+
+export type ParticleEffectType =
+  | 'none'
+  | 'sparkles'
+  | 'hearts'
+  | 'confetti'
+  | 'snow'
+  | 'gold-dust';
+
+export interface CameraFxConfig {
+  colorFilter: VideoColorFilter;
+  particleEffect: ParticleEffectType;
+  cameraShake: boolean;
+  punchZoom: boolean;
+}
+
+// #4 1-Click HD Thumbnail / Poster Maker
+export interface ThumbnailOverlayConfig {
+  aspectRatio: AspectRatio;
+  headline: string;
+  badgeText: string;
+  showCharacterName: boolean;
+}
+
+// #5 Live Wardrobe & Appearance Customizer
+export interface CharacterAppearanceOverride {
+  outfitColor?: string;
+  outfitAccent?: string;
+  hairColor?: string;
+  skinColor?: string;
+  eyeColor?: string;
+  gender?: CustomCharacterGender;
+  outfitType?: CustomOutfitType;
+  hairPreset?: CustomHairPreset;
+  hasGlasses?: boolean;
+}
+
+// #6 Cloud Save & "My Scene Presets"
+export interface ScenePresetRecord {
+  id: string;
+  ownerId: string;
+  name: string;
+  characterId: string;
+  reaction: ReactionType;
+  action: ActionType;
+  prop: PropType;
+  cameraShot: CameraShotType;
+  backgroundId: string;
+  musicMood: MusicMood;
+  voiceEffect: VoiceEffectType;
+  cameraFx: CameraFxConfig;
+  viralOverlay: ViralOverlayConfig;
+  appearanceOverride?: CharacterAppearanceOverride;
+  partnerCharacterId?: string;
+  duetEnabled?: boolean;
+  createdAtMs: number;
+  updatedAtMs: number;
+}

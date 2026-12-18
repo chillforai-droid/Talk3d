@@ -28,7 +28,13 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
-import type { FeedbackEntry, ProjectRecord, UserProfileData } from './types/talk3d';
+import type {
+  CustomRigModel,
+  FeedbackEntry,
+  ProjectRecord,
+  ScenePresetRecord,
+  UserProfileData,
+} from './types/talk3d';
 
 let app: FirebaseApp | null = null;
 let dbInstance: Firestore | null = null;
@@ -516,4 +522,268 @@ export async function savePublicFeedback(uid: string, entry: FeedbackEntry): Pro
   }
 }
 
+async function compactDataUrlForCloud(
+  dataUrl: string,
+  maxBytes: number,
+  maxDim = 420
+): Promise<string> {
+  if (!dataUrl || dataUrl.length <= maxBytes) return dataUrl;
+  if (typeof document === 'undefined') return dataUrl.slice(0, maxBytes);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Image load failed'));
+      el.src = dataUrl;
+    });
+    const scale = Math.min(1, maxDim / Math.max(1, img.width, img.height));
+    const w = Math.max(32, Math.round(img.width * scale));
+    const h = Math.max(32, Math.round(img.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return dataUrl.slice(0, maxBytes);
+    ctx.drawImage(img, 0, 0, w, h);
+
+    // Prefer transparent PNG first if small enough, else compact JPEG
+    const png = canvas.toDataURL('image/png');
+    if (png.length <= maxBytes) {
+      canvas.width = 0;
+      canvas.height = 0;
+      return png;
+    }
+    const jpg = canvas.toDataURL('image/jpeg', 0.78);
+    canvas.width = 0;
+    canvas.height = 0;
+    if (jpg.length <= maxBytes) return jpg;
+    return jpg.slice(0, maxBytes);
+  } catch {
+    return dataUrl.slice(0, maxBytes);
+  }
+}
+
+export async function listUserScenePresets(uid: string): Promise<ScenePresetRecord[]> {
+  if (!db) return [];
+  const path = `users/${uid}/scenePresets`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'scenePresets'),
+      where('ownerId', '==', uid),
+      orderBy('updatedAt', 'desc'),
+      limit(30)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      const createdTs = data.createdAt as Timestamp | undefined;
+      const updatedTs = data.updatedAt as Timestamp | undefined;
+      return {
+        id: d.id,
+        ownerId: String(data.ownerId || uid),
+        name: String(data.name || 'Saved Scene'),
+        characterId: String(data.characterId || 'raja-rooster'),
+        reaction: data.reaction || 'funny',
+        action: data.action || 'stand',
+        prop: data.prop || 'none',
+        cameraShot: data.cameraShot || 'medium',
+        backgroundId: String(data.backgroundId || 'cartoon-studio'),
+        musicMood: data.musicMood || 'none',
+        voiceEffect: data.voiceEffect || 'original',
+        cameraFx: {
+          colorFilter: data.colorFilter || 'none',
+          particleEffect: data.particleEffect || 'none',
+          cameraShake: Boolean(data.cameraShake),
+          punchZoom: Boolean(data.punchZoom),
+        },
+        viralOverlay: {
+          mode: data.overlayMode || 'none',
+          headline: String(data.overlayHeadline || ''),
+        },
+        appearanceOverride: data.appearanceOverride || undefined,
+        duetEnabled: Boolean(data.duetEnabled),
+        partnerCharacterId: String(data.partnerCharacterId || 'kitty-cat'),
+        createdAtMs: createdTs?.toMillis ? createdTs.toMillis() : Date.now(),
+        updatedAtMs: updatedTs?.toMillis ? updatedTs.toMillis() : Date.now(),
+      } as ScenePresetRecord;
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveUserScenePreset(
+  uid: string,
+  preset: ScenePresetRecord
+): Promise<void> {
+  if (!db) return;
+  const safeId = sanitizeId(preset.id);
+  const path = `users/${uid}/scenePresets/${safeId}`;
+  const ref = doc(db, 'users', uid, 'scenePresets', safeId);
+  try {
+    const existingSnap = await getDoc(ref);
+    const cleanOverride = preset.appearanceOverride
+      ? Object.fromEntries(
+          Object.entries(preset.appearanceOverride).filter(
+            ([, v]) => v !== undefined && v !== ''
+          )
+        )
+      : undefined;
+
+    const baseFields: Record<string, unknown> = {
+      name: clampString(preset.name, 80) || 'My Scene',
+      characterId: sanitizeId(preset.characterId),
+      reaction: preset.reaction,
+      action: preset.action,
+      prop: preset.prop,
+      cameraShot: preset.cameraShot,
+      backgroundId: sanitizeId(preset.backgroundId),
+      musicMood: preset.musicMood,
+      voiceEffect: preset.voiceEffect,
+      colorFilter: preset.cameraFx?.colorFilter || 'none',
+      particleEffect: preset.cameraFx?.particleEffect || 'none',
+      cameraShake: Boolean(preset.cameraFx?.cameraShake),
+      punchZoom: Boolean(preset.cameraFx?.punchZoom),
+      overlayMode: preset.viralOverlay?.mode || 'none',
+      overlayHeadline: clampString(preset.viralOverlay?.headline || '', 140),
+      duetEnabled: Boolean(preset.duetEnabled),
+      partnerCharacterId: preset.partnerCharacterId
+        ? sanitizeId(preset.partnerCharacterId)
+        : 'kitty-cat',
+      updatedAt: serverTimestamp(),
+    };
+    if (cleanOverride && Object.keys(cleanOverride).length > 0) {
+      baseFields.appearanceOverride = cleanOverride;
+    }
+
+    if (!existingSnap.exists()) {
+      await setDoc(ref, {
+        ownerId: uid,
+        ...baseFields,
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, baseFields);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteUserScenePreset(uid: string, presetId: string): Promise<void> {
+  if (!db) return;
+  const safeId = sanitizeId(presetId);
+  const path = `users/${uid}/scenePresets/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'scenePresets', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function listUserCustomModels(uid: string): Promise<CustomRigModel[]> {
+  if (!db) return [];
+  const path = `users/${uid}/customModels`;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'customModels'),
+      where('ownerId', '==', uid),
+      orderBy('createdAt', 'desc'),
+      limit(24)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data();
+      const spec = (data.rigSpec || {}) as Record<string, unknown>;
+      const cutout = String(data.cutoutImageDataUrl || '');
+      return {
+        id: d.id,
+        name: String(data.name || 'My 3D Model'),
+        createdAtMs: Number(data.createdAtMs || Date.now()),
+        mode: data.mode === 'photo-3d' ? 'photo-3d' : 'stylized-3d',
+        species: data.species === 'animal' ? 'animal' : 'human',
+        cutoutImageDataUrl: cutout,
+        originalImageDataUrl: cutout,
+        faceCropDataUrl: data.faceCropDataUrl ? String(data.faceCropDataUrl) : undefined,
+        bgRemovalEnabled: Boolean(data.bgRemovalEnabled),
+        bgTolerance: Number(data.bgTolerance ?? 42),
+        subjectBox: spec.subjectBox as CustomRigModel['subjectBox'],
+        headBox: spec.headBox as CustomRigModel['headBox'],
+        mouthSplitY: Number(spec.mouthSplitY ?? 0.65),
+        eyeY: Number(spec.eyeY ?? 0.42),
+        proportions: spec.proportions as CustomRigModel['proportions'],
+        palette: spec.palette as CustomRigModel['palette'],
+        traits: spec.traits as CustomRigModel['traits'],
+        analysisSource: data.analysisSource === 'ai-vision' ? 'ai-vision' : 'local-canvas',
+        analysisSummary: String(data.analysisSummary || ''),
+      } as CustomRigModel;
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveUserCustomModel(uid: string, model: CustomRigModel): Promise<void> {
+  if (!db) return;
+  const safeId = sanitizeId(model.id);
+  const path = `users/${uid}/customModels/${safeId}`;
+  const ref = doc(db, 'users', uid, 'customModels', safeId);
+  try {
+    const compactCutout = await compactDataUrlForCloud(model.cutoutImageDataUrl, 260000, 420);
+    const compactFace = model.faceCropDataUrl
+      ? await compactDataUrlForCloud(model.faceCropDataUrl, 150000, 280)
+      : undefined;
+
+    const rigSpec = {
+      subjectBox: model.subjectBox,
+      headBox: model.headBox,
+      mouthSplitY: model.mouthSplitY,
+      eyeY: model.eyeY,
+      proportions: model.proportions,
+      palette: model.palette,
+      traits: model.traits,
+    };
+
+    const existingSnap = await getDoc(ref);
+    if (!existingSnap.exists()) {
+      const payload: Record<string, unknown> = {
+        ownerId: uid,
+        name: clampString(model.name, 80) || 'My 3D Model',
+        mode: model.mode === 'photo-3d' ? 'photo-3d' : 'stylized-3d',
+        species: model.species === 'animal' ? 'animal' : 'human',
+        cutoutImageDataUrl: compactCutout,
+        bgRemovalEnabled: Boolean(model.bgRemovalEnabled),
+        bgTolerance: Math.max(0, Math.min(255, Number(model.bgTolerance ?? 42))),
+        analysisSource: model.analysisSource === 'ai-vision' ? 'ai-vision' : 'local-canvas',
+        analysisSummary: clampString(model.analysisSummary || '', 300),
+        createdAtMs: Number(model.createdAtMs || Date.now()),
+        rigSpec,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (compactFace) payload.faceCropDataUrl = compactFace;
+      await setDoc(ref, payload);
+    } else {
+      await updateDoc(ref, {
+        name: clampString(model.name, 80) || 'My 3D Model',
+        rigSpec,
+        analysisSummary: clampString(model.analysisSummary || '', 300),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteUserCustomModel(uid: string, modelId: string): Promise<void> {
+  if (!db) return;
+  const safeId = sanitizeId(modelId);
+  const path = `users/${uid}/customModels/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'customModels', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
 

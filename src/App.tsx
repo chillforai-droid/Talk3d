@@ -27,6 +27,7 @@ import type {
   ProjectRecord,
   PublicPlansResponse,
   ReactionType,
+  ScenePresetRecord,
   UserProfileData,
 } from './types/talk3d';
 import {
@@ -37,15 +38,21 @@ import {
 } from './services/billingService';
 import { CreditWalletChip } from './components/CreditWallet';
 import {
+  deleteUserCustomModel,
   deleteUserProject,
+  deleteUserScenePreset,
   ensureUserProfile,
   firebaseInitError,
   incrementUserExports,
   listPublicFeedback,
+  listUserCustomModels,
   listUserProjects,
+  listUserScenePresets,
   savePublicFeedback,
+  saveUserCustomModel,
   saveUserFeedback,
   saveUserProject,
+  saveUserScenePreset,
   signInWithGoogle,
   signOutUser,
   subscribeToAuth,
@@ -62,12 +69,14 @@ import {
   loadLocalFeedback,
   loadLocalProjects,
   loadLocalRecents,
+  loadLocalScenePresets,
   saveCustomRigModel,
   saveLocalExportCount,
   saveLocalFavorites,
   saveLocalFeedback,
   saveLocalProjects,
   saveLocalRecents,
+  saveLocalScenePresets,
 } from './services/localMediaStore';
 import { preloadCutoutImage } from './engine/imageTo3dAnalyzer';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -133,6 +142,7 @@ export default function App() {
     CHARACTERS[0].defaultReaction ?? CHARACTERS[0].emotion
   );
   const [projectToLoad, setProjectToLoad] = useState<ProjectRecord | null>(null);
+  const [presetToLoad, setPresetToLoad] = useState<ScenePresetRecord | null>(null);
   const [pendingAudioFile, setPendingAudioFile] = useState<File | null>(null);
   const [pendingPartnerCharacter, setPendingPartnerCharacter] = useState<CharacterConfig | null>(null);
 
@@ -181,6 +191,7 @@ export default function App() {
 
   // Local + Cloud synchronized workspace state
   const [projects, setProjects] = useState<ProjectRecord[]>(() => loadLocalProjects());
+  const [scenePresets, setScenePresets] = useState<ScenePresetRecord[]>(() => loadLocalScenePresets());
   const [feedbackList, setFeedbackList] = useState<FeedbackEntry[]>(() => loadLocalFeedback());
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadLocalFavorites());
   const [recentIds, setRecentIds] = useState<string[]>(() => loadLocalRecents());
@@ -233,6 +244,7 @@ export default function App() {
       if (!user) {
         setUserProfile(null);
         setProjects(loadLocalProjects());
+        setScenePresets(loadLocalScenePresets());
         setFavoriteIds(loadLocalFavorites());
         setRecentIds(loadLocalRecents());
         setExportCount(loadLocalExportCount());
@@ -255,14 +267,49 @@ export default function App() {
           setRecentIds(profile.recentCharacterIds);
         }
 
-        const cloudProjects = await listUserProjects(user.uid);
-        // Merge cloud metadata with any local-only guest items
+        const [cloudProjects, cloudPresets, cloudModels, localModels] = await Promise.all([
+          listUserProjects(user.uid).catch(() => [] as ProjectRecord[]),
+          listUserScenePresets(user.uid).catch(() => [] as ScenePresetRecord[]),
+          listUserCustomModels(user.uid).catch(() => [] as CustomRigModel[]),
+          loadCustomRigModels(),
+        ]);
+
+        // Merge cloud project metadata with any local-only guest items
         const local = loadLocalProjects();
         const byId = new Map<string, ProjectRecord>();
         for (const p of local) byId.set(p.id, p);
         for (const p of cloudProjects) byId.set(p.id, p);
         const merged = Array.from(byId.values()).sort((a, b) => b.createdAtMs - a.createdAtMs);
         setProjects(merged);
+
+        // Merge cloud scene presets with local presets
+        const localPresets = loadLocalScenePresets();
+        const presetMap = new Map<string, ScenePresetRecord>();
+        for (const sp of localPresets) presetMap.set(sp.id, sp);
+        for (const sp of cloudPresets) presetMap.set(sp.id, sp);
+        const mergedPresets = Array.from(presetMap.values())
+          .sort((a, b) => b.updatedAtMs - a.updatedAtMs)
+          .slice(0, 30);
+        setScenePresets(mergedPresets);
+        saveLocalScenePresets(mergedPresets);
+
+        // Merge cross-device custom Image-to-3D models (prefer local IndexedDB full-res when present)
+        if (cloudModels.length > 0 || localModels.length > 0) {
+          const modelMap = new Map<string, CustomRigModel>();
+          for (const cm of cloudModels) modelMap.set(cm.id, cm);
+          for (const lm of localModels) modelMap.set(lm.id, lm);
+          const mergedModels = Array.from(modelMap.values())
+            .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))
+            .slice(0, 24);
+          await Promise.all(
+            mergedModels.flatMap((m) => [
+              preloadCutoutImage(m.cutoutImageDataUrl).catch(() => {}),
+              m.faceCropDataUrl ? preloadCutoutImage(m.faceCropDataUrl).catch(() => {}) : Promise.resolve(),
+            ])
+          );
+          setRegisteredCustomCharacters(mergedModels);
+          setCustomModels(mergedModels);
+        }
       } catch (err) {
         console.error('Failed to sync cloud profile:', err);
       }
@@ -434,10 +481,16 @@ export default function App() {
     });
     const nextChar = customRigToCharacterConfig(model);
     setSelectedCharacter((prev) => (prev.id === model.id ? nextChar : prev));
+    if (authUser) {
+      void saveUserCustomModel(authUser.uid, model).catch(() => {});
+    }
   };
 
   const handleDeleteCustomModel = (modelId: string) => {
     void deleteCustomRigModel(modelId);
+    if (authUser) {
+      void deleteUserCustomModel(authUser.uid, modelId).catch(() => {});
+    }
     setCustomModels((prev) => {
       const next = prev.filter((m) => m.id !== modelId);
       setRegisteredCustomCharacters(next);
@@ -447,6 +500,41 @@ export default function App() {
       setSelectedCharacter(CHARACTERS[0]);
       setSelectedReaction(CHARACTERS[0].defaultReaction ?? CHARACTERS[0].emotion);
     }
+  };
+
+  const handleSaveScenePreset = async (preset: ScenePresetRecord) => {
+    const owned: ScenePresetRecord = {
+      ...preset,
+      ownerId: authUser?.uid || preset.ownerId || 'guest',
+      updatedAtMs: Date.now(),
+    };
+    setScenePresets((prev) => {
+      const next = [owned, ...prev.filter((p) => p.id !== owned.id)].slice(0, 30);
+      saveLocalScenePresets(next);
+      return next;
+    });
+    if (authUser) {
+      await saveUserScenePreset(authUser.uid, owned).catch(() => {});
+    }
+  };
+
+  const handleDeleteScenePreset = (presetId: string) => {
+    setScenePresets((prev) => {
+      const next = prev.filter((p) => p.id !== presetId);
+      saveLocalScenePresets(next);
+      return next;
+    });
+    if (authUser) {
+      void deleteUserScenePreset(authUser.uid, presetId).catch(() => {});
+    }
+  };
+
+  const handleOpenScenePresetInStudio = (preset: ScenePresetRecord) => {
+    const char = getCharacterById(preset.characterId);
+    setSelectedCharacter(char);
+    setSelectedReaction(preset.reaction);
+    setPresetToLoad(preset);
+    navigateTo('studio');
   };
 
   const currentPlanId = wallet?.accountTier === 'paid' ? 'premium' : userProfile?.plan ?? 'free';
@@ -645,6 +733,11 @@ export default function App() {
               customModels={customModels}
               onSaveCustomModel={handleSaveCustomModel}
               onDeleteCustomModel={handleDeleteCustomModel}
+              scenePresets={scenePresets}
+              initialPresetToLoad={presetToLoad}
+              onClearInitialPreset={() => setPresetToLoad(null)}
+              onSaveScenePreset={handleSaveScenePreset}
+              onDeleteScenePreset={handleDeleteScenePreset}
             />
           )}
 
@@ -657,6 +750,7 @@ export default function App() {
               walletError={walletError}
               walletTransactions={walletTransactions}
               projects={projects}
+              scenePresets={scenePresets}
               favoriteIds={favoriteIds}
               recentIds={recentIds}
               exportCount={exportCount}
@@ -671,6 +765,8 @@ export default function App() {
               }}
               onOpenProjectInStudio={handleOpenProjectInStudio}
               onDeleteProject={handleDeleteProject}
+              onOpenScenePresetInStudio={handleOpenScenePresetInStudio}
+              onDeleteScenePreset={handleDeleteScenePreset}
               onSelectCharacterForStudio={handleStartRecordingForCharacter}
               onToggleFavorite={handleToggleFavorite}
             />

@@ -366,7 +366,8 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
               `- mouthSplitY: vertical position INSIDE headBox (0.58 to 0.85) right between upper & lower lips.\n` +
               `- eyeY: vertical position INSIDE headBox (0.28 to 0.52) at eye pupils.\n` +
               `- Extract accurate #RRGGBB hex colors ONLY from the person's skin, hair, beard, outfit, secondary outfit stripe/trim, accent, pants, eyes, lips, headwear, and shoes.\n` +
-              `- Extract 3D FACIAL LIKENESS: faceShape (oval/round/square/heart/long), hairPreset (short_side_part/quiff/buzz/curly/long_straight/long_wavy/bob/bun/ponytail/bald), beardStyle (none/stubble/short_beard/full_beard/goatee), jawSquareness (0.0-1.0), browThickness (0.65-1.45), noseWidth (0.8-1.3), noseLength (0.8-1.25), lipFullness (0.75-1.4), eyeScale (0.85-1.22), eyeTilt (-0.2 to 0.25), hasGlasses, hasMoustache, hasBeard.\n` +
+              `- GENDER & LIKENESS ACCURACY (CRITICAL): Detect gender ("female" or "male") accurately from facial structure, hairstyle, makeup, lipstick, bindi, jewelry, or attire (saree, kurti, dress, lehenga, blouse -> "female"). If gender is "female" and no unmistakable beard/moustache is present, ALWAYS set beardStyle: "none", hasBeard: false, hasMoustache: false, select an accurate feminine hairPreset (long_wavy, long_straight, bob, bun, ponytail, curly), soft jawSquareness (0.12-0.30), browThickness (0.68-0.92), and appropriate outfitType (dress, kurta, tshirt, shirt, jacket, suit).\n` +
+              `- Extract 3D FACIAL LIKENESS: gender (female/male), faceShape (oval/round/square/heart/long), hairPreset (short_side_part/quiff/buzz/curly/long_straight/long_wavy/bob/bun/ponytail/bald), beardStyle (none/stubble/short_beard/full_beard/goatee), jawSquareness (0.0-1.0), browThickness (0.65-1.45), noseWidth (0.8-1.3), noseLength (0.8-1.25), lipFullness (0.75-1.4), eyeScale (0.85-1.22), eyeTilt (-0.2 to 0.25), hasGlasses, hasMoustache, hasBeard.\n` +
               `- Identify outfitType, outfitPattern, sleeveStyle, headwear, bodyBuild, proportions (headScale 0.84-1.08, torsoWidth, torsoHeight, limbThickness), species, animalArchetype, hairStyle, defaultReaction, clean character name, and 1-sentence summary.`,
           },
         ],
@@ -381,6 +382,7 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
             properties: {
               name: { type: 'string' },
               species: { type: 'string', enum: ['human', 'animal'] },
+              gender: { type: 'string', enum: ['female', 'male'] },
               animalArchetype: { type: 'string' },
               subjectX: { type: 'number' },
               subjectY: { type: 'number' },
@@ -465,6 +467,7 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
             required: [
               'name',
               'species',
+              'gender',
               'subjectX',
               'subjectY',
               'subjectW',

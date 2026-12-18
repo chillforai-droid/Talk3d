@@ -238,6 +238,395 @@ export function drawBackgroundTo2DContext(
       ctx.stroke();
     }
     ctx.restore();
+  } else if (preset.type === 'neon-stage') {
+    const sky = ctx.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, '#070312');
+    sky.addColorStop(0.55, '#1E1046');
+    sky.addColorStop(0.7, '#3B0764');
+    sky.addColorStop(1, '#090418');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
+
+    // Dual neon spotlight halos behind character
+    for (const [cx, col] of [
+      [width * 0.25, 'rgba(34, 211, 238, 0.26)'],
+      [width * 0.75, 'rgba(236, 72, 153, 0.26)'],
+    ] as Array<[number, string]>) {
+      const halo = ctx.createRadialGradient(cx, height * 0.34, 0, cx, height * 0.34, width * 0.45);
+      halo.addColorStop(0, col);
+      halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    // Horizon neon glow bar
+    const horY = height * 0.68;
+    const horGlow = ctx.createLinearGradient(0, horY - height * 0.06, 0, horY + height * 0.08);
+    horGlow.addColorStop(0, 'rgba(34, 211, 238, 0)');
+    horGlow.addColorStop(0.5, 'rgba(34, 211, 238, 0.55)');
+    horGlow.addColorStop(1, 'rgba(236, 72, 153, 0)');
+    ctx.fillStyle = horGlow;
+    ctx.fillRect(0, horY - height * 0.06, width, height * 0.14);
+
+    // Synthwave perspective floor grid
+    ctx.save();
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.32)';
+    ctx.lineWidth = Math.max(1, width * 0.0022);
+    for (let i = -8; i <= 8; i++) {
+      ctx.beginPath();
+      ctx.moveTo(width * 0.5 + i * width * 0.04, horY);
+      ctx.lineTo(width * 0.5 + i * width * 0.24, height);
+      ctx.stroke();
+    }
+    const pulse = (timeSec * 0.4) % 1;
+    for (let r = 0; r < 7; r++) {
+      const p = ((r + pulse) / 7);
+      const y = horY + p * p * (height - horY);
+      ctx.globalAlpha = 0.2 + p * 0.45;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (preset.type === 'podcast-lounge') {
+    const base = ctx.createLinearGradient(0, 0, 0, height);
+    base.addColorStop(0, '#140B06');
+    base.addColorStop(0.65, '#29170B');
+    base.addColorStop(1, '#0F0704');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, width, height);
+
+    // Vertical acoustic walnut wood slats
+    const slatW = Math.max(12, Math.round(width / 26));
+    for (let x = 0; x < width; x += slatW) {
+      ctx.fillStyle = (Math.floor(x / slatW) % 2 === 0) ? 'rgba(120, 53, 15, 0.28)' : 'rgba(15, 7, 4, 0.45)';
+      ctx.fillRect(x, 0, slatW * 0.68, height * 0.72);
+    }
+
+    // Warm studio overhead key light + amber LED strip glow
+    const spot = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.3,
+      width * 0.04,
+      width * 0.5,
+      height * 0.4,
+      Math.max(width, height) * 0.68
+    );
+    spot.addColorStop(0, 'rgba(251, 191, 36, 0.32)');
+    spot.addColorStop(0.5, 'rgba(217, 119, 6, 0.14)');
+    spot.addColorStop(1, 'rgba(10, 5, 2, 0.72)');
+    ctx.fillStyle = spot;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle warm studio bookshelf accent light bars on flanks
+    ctx.save();
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.45)';
+    ctx.fillRect(width * 0.08, height * 0.18, width * 0.012, height * 0.42);
+    ctx.fillRect(width * 0.908, height * 0.18, width * 0.012, height * 0.42);
+    ctx.restore();
+  } else if (preset.type === 'newsroom-live') {
+    const bg = ctx.createLinearGradient(0, 0, width, height);
+    bg.addColorStop(0, '#061124');
+    bg.addColorStop(0.5, '#0F295C');
+    bg.addColorStop(1, '#071329');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // Broadcast globe arcs & studio tech grid
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+    ctx.lineWidth = Math.max(1, width * 0.002);
+    for (let i = 1; i <= 4; i++) {
+      ctx.beginPath();
+      ctx.arc(width * 0.5, height * 0.42, width * (0.14 * i), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let y = height * 0.12; y < height * 0.72; y += height * 0.09) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+
+    // Sleek crimson & cyan broadcast studio light bars
+    const sweep = Math.sin(timeSec * 0.8) * width * 0.06;
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.65)';
+    ctx.fillRect(0, height * 0.67, width * 0.38 + sweep, height * 0.012);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.72)';
+    ctx.fillRect(width * 0.62 - sweep, height * 0.67, width * 0.38 + sweep, height * 0.012);
+
+    const floorShade = ctx.createLinearGradient(0, height * 0.68, 0, height);
+    floorShade.addColorStop(0, 'rgba(30, 58, 138, 0.38)');
+    floorShade.addColorStop(1, 'rgba(2, 6, 23, 0.85)');
+    ctx.fillStyle = floorShade;
+    ctx.fillRect(0, height * 0.68, width, height * 0.32);
+    ctx.restore();
+  } else if (preset.type === 'diwali-lights') {
+    const night = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.35,
+      width * 0.04,
+      width * 0.5,
+      height * 0.48,
+      Math.max(width, height) * 0.8
+    );
+    night.addColorStop(0, '#701A75');
+    night.addColorStop(0.55, '#3B0764');
+    night.addColorStop(1, '#140826');
+    ctx.fillStyle = night;
+    ctx.fillRect(0, 0, width, height);
+
+    // Golden festive bokeh orbs & string lights
+    ctx.save();
+    for (let i = 0; i < 22; i++) {
+      const gx = ((i * 0.173 + 0.07) % 0.92 + 0.04) * width;
+      const gy = ((i * 0.237 + 0.05) % 0.68 + 0.04) * height;
+      const twinkle = 0.55 + 0.45 * Math.sin(timeSec * 2.4 + i * 1.3);
+      const r = (0.018 + (i % 4) * 0.012) * width;
+      const orb = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
+      orb.addColorStop(0, `rgba(254, 240, 138, ${0.85 * twinkle})`);
+      orb.addColorStop(0.45, `rgba(251, 191, 36, ${0.42 * twinkle})`);
+      orb.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = orb;
+      ctx.beginPath();
+      ctx.arc(gx, gy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Hanging vertical fairy light strings along upper backdrop
+    for (let s = 0; s < 9; s++) {
+      const sx = ((s + 0.5) / 9) * width;
+      const len = height * (0.22 + (s % 3) * 0.12);
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.22)';
+      ctx.lineWidth = Math.max(1, width * 0.0018);
+      ctx.beginPath();
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx, len);
+      ctx.stroke();
+
+      for (let b = 1; b <= 4; b++) {
+        const by = (b / 4) * len;
+        const glow = 0.5 + 0.5 * Math.sin(timeSec * 3.1 + s + b);
+        ctx.fillStyle = `rgba(253, 224, 71, ${0.5 + 0.45 * glow})`;
+        ctx.beginPath();
+        ctx.arc(sx, by, width * 0.008, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  } else if (preset.type === 'golden-beach') {
+    // Sunset sky
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.64);
+    sky.addColorStop(0, '#F43F5E');
+    sky.addColorStop(0.45, '#FB923C');
+    sky.addColorStop(1, '#FDE68A');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height * 0.64);
+
+    // Glowing golden sun near horizon
+    const sun = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.56,
+      width * 0.02,
+      width * 0.5,
+      height * 0.56,
+      width * 0.28
+    );
+    sun.addColorStop(0, 'rgba(255, 251, 235, 0.96)');
+    sun.addColorStop(0.35, 'rgba(253, 224, 71, 0.7)');
+    sun.addColorStop(1, 'rgba(251, 146, 60, 0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, height * 0.2, width, height * 0.5);
+
+    // Ocean band with shimmering ripples
+    const sea = ctx.createLinearGradient(0, height * 0.63, 0, height * 0.78);
+    sea.addColorStop(0, '#0284C7');
+    sea.addColorStop(1, '#0EA5E9');
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, height * 0.63, width, height * 0.16);
+
+    ctx.save();
+    for (let i = 0; i < 8; i++) {
+      const y = height * (0.645 + i * 0.017);
+      const wSpan = width * (0.28 - i * 0.02) + Math.sin(timeSec * 2 + i) * width * 0.025;
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.45)';
+      ctx.fillRect(width * 0.5 - wSpan * 0.5, y, wSpan, Math.max(1.5, height * 0.004));
+    }
+    ctx.restore();
+
+    // Warm sandy beach foreground
+    const sand = ctx.createLinearGradient(0, height * 0.77, 0, height);
+    sand.addColorStop(0, '#FDE68A');
+    sand.addColorStop(0.35, '#E7C697');
+    sand.addColorStop(1, '#C29B61');
+    ctx.fillStyle = sand;
+    ctx.fillRect(0, height * 0.77, width, height * 0.23);
+  } else if (preset.type === 'sakura-garden') {
+    const sky = ctx.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, '#BAE6FD');
+    sky.addColorStop(0.45, '#FCE7F3');
+    sky.addColorStop(1, '#FBCFE8');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
+
+    // Soft sunlit bloom + drifting cherry blossom petals
+    const bloom = ctx.createRadialGradient(width * 0.5, height * 0.25, 0, width * 0.5, height * 0.35, width * 0.65);
+    bloom.addColorStop(0, 'rgba(255, 255, 255, 0.6)');
+    bloom.addColorStop(1, 'rgba(244, 114, 182, 0.12)');
+    ctx.fillStyle = bloom;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    for (let i = 0; i < 24; i++) {
+      const px = ((i * 0.19 + timeSec * 0.035 + Math.sin(timeSec + i) * 0.03) % 1.1 - 0.05) * width;
+      const py = ((i * 0.13 + timeSec * 0.055) % 1.1 - 0.05) * height;
+      const size = (0.009 + (i % 3) * 0.004) * width;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(timeSec * 0.8 + i);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(244, 114, 182, 0.72)' : 'rgba(251, 207, 232, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size, size * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  } else if (preset.type === 'royal-palace') {
+    const emerald = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.38,
+      width * 0.05,
+      width * 0.5,
+      height * 0.48,
+      Math.max(width, height) * 0.8
+    );
+    emerald.addColorStop(0, '#047857');
+    emerald.addColorStop(0.52, '#064E3B');
+    emerald.addColorStop(1, '#022C22');
+    ctx.fillStyle = emerald;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle ornate Mughal/Royal gold arch silhouette & shimmer
+    ctx.save();
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.38)';
+    ctx.lineWidth = Math.max(2, width * 0.0045);
+    ctx.beginPath();
+    ctx.moveTo(width * 0.14, height * 0.85);
+    ctx.lineTo(width * 0.14, height * 0.34);
+    ctx.quadraticCurveTo(width * 0.16, height * 0.14, width * 0.5, height * 0.08);
+    ctx.quadraticCurveTo(width * 0.84, height * 0.14, width * 0.86, height * 0.34);
+    ctx.lineTo(width * 0.86, height * 0.85);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.2)';
+    ctx.lineWidth = Math.max(1, width * 0.002);
+    ctx.strokeRect(width * 0.06, height * 0.04, width * 0.88, height * 0.92);
+    ctx.restore();
+  } else if (preset.type === 'aurora-night') {
+    const sky = ctx.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, '#020617');
+    sky.addColorStop(0.65, '#0B132B');
+    sky.addColorStop(1, '#0F172A');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle twinkling arctic stars
+    ctx.save();
+    for (let i = 0; i < 32; i++) {
+      const sx = ((i * 83.7) % 97) * 0.01 * width;
+      const sy = ((i * 41.3) % 64) * 0.01 * height;
+      const alpha = 0.35 + 0.55 * Math.abs(Math.sin(timeSec * 1.4 + i));
+      ctx.fillStyle = `rgba(248, 250, 252, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, Math.max(1, width * 0.0022), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Sweeping emerald & violet aurora ribbons
+    for (let band = 0; band < 2; band++) {
+      const grad = ctx.createLinearGradient(0, height * 0.12, width, height * 0.52);
+      if (band === 0) {
+        grad.addColorStop(0, 'rgba(45, 212, 191, 0.04)');
+        grad.addColorStop(0.5, 'rgba(20, 184, 166, 0.36)');
+        grad.addColorStop(1, 'rgba(168, 85, 247, 0.16)');
+      } else {
+        grad.addColorStop(0, 'rgba(168, 85, 247, 0.12)');
+        grad.addColorStop(0.5, 'rgba(56, 189, 248, 0.28)');
+        grad.addColorStop(1, 'rgba(16, 185, 129, 0.06)');
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      const baseH = height * (0.24 + band * 0.1);
+      ctx.moveTo(0, baseH);
+      for (let x = 0; x <= width; x += width / 8) {
+        const wave = Math.sin((x / width) * Math.PI * 2 + timeSec * 0.45 + band) * height * 0.055;
+        ctx.lineTo(x, baseH + wave);
+      }
+      ctx.lineTo(width, baseH + height * 0.22);
+      ctx.lineTo(0, baseH + height * 0.22);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (preset.type === 'street-urban') {
+    ctx.fillStyle = '#18181B';
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle urban concrete / brick texture
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+    ctx.lineWidth = 1;
+    const rowH = Math.max(18, Math.round(height / 18));
+    const brickW = rowH * 2.2;
+    for (let y = 0, r = 0; y < height * 0.74; y += rowH, r++) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+      const offset = (r % 2) * (brickW * 0.5);
+      for (let x = offset; x < width; x += brickW) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + rowH);
+        ctx.stroke();
+      }
+    }
+
+    // Coral & electric blue rim floodlights
+    const leftRim = ctx.createRadialGradient(0, height * 0.42, 0, 0, height * 0.42, width * 0.65);
+    leftRim.addColorStop(0, 'rgba(255, 77, 61, 0.36)');
+    leftRim.addColorStop(1, 'rgba(255, 77, 61, 0)');
+    ctx.fillStyle = leftRim;
+    ctx.fillRect(0, 0, width, height);
+
+    const rightRim = ctx.createRadialGradient(width, height * 0.42, 0, width, height * 0.42, width * 0.65);
+    rightRim.addColorStop(0, 'rgba(56, 189, 248, 0.32)');
+    rightRim.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = rightRim;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  } else if (preset.type === 'pastel-creator') {
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(0, 0, width, height);
+
+    const mint = ctx.createRadialGradient(width * 0.22, height * 0.25, 0, width * 0.22, height * 0.25, width * 0.75);
+    mint.addColorStop(0, 'rgba(153, 246, 228, 0.68)');
+    mint.addColorStop(1, 'rgba(153, 246, 228, 0)');
+    ctx.fillStyle = mint;
+    ctx.fillRect(0, 0, width, height);
+
+    const peach = ctx.createRadialGradient(width * 0.82, height * 0.35, 0, width * 0.82, height * 0.35, width * 0.72);
+    peach.addColorStop(0, 'rgba(253, 186, 116, 0.46)');
+    peach.addColorStop(1, 'rgba(253, 186, 116, 0)');
+    ctx.fillStyle = peach;
+    ctx.fillRect(0, 0, width, height);
+
+    const lav = ctx.createRadialGradient(width * 0.5, height * 0.85, 0, width * 0.5, height * 0.85, width * 0.7);
+    lav.addColorStop(0, 'rgba(199, 210, 254, 0.65)');
+    lav.addColorStop(1, 'rgba(199, 210, 254, 0)');
+    ctx.fillStyle = lav;
+    ctx.fillRect(0, 0, width, height);
   }
 
   if (activeAction === 'walk' || activeAction === 'run') {

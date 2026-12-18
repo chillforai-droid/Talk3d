@@ -5,7 +5,10 @@ import type {
   ActionType,
   AspectRatio,
   BackgroundPreset,
+  CameraFxConfig,
   CameraShotType,
+  ChannelBrandingConfig,
+  CharacterAppearanceOverride,
   CharacterConfig,
   CustomBackgroundConfig,
   DuetConfig,
@@ -20,7 +23,7 @@ import type {
   ViralOverlayConfig,
   VisemeFrame,
 } from '../types/talk3d';
-import { getCharacterById } from '../config/appConfig';
+import { applyAppearanceOverride, getCharacterById } from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from './characterRig';
 import { loadCustomGlbCharacter } from './gltfCharacterAdapter';
 import { preloadCutoutImage } from './imageTo3dAnalyzer';
@@ -32,8 +35,12 @@ import { detectSoftwareWebGL } from './webglDetect';
 import { disposeThumbnailRenderer } from './thumbnailRenderer';
 import { computeCameraShotPose, resolveDirectorStateAtTime } from './actionAnimator';
 import {
+  computeProCameraFxTransform,
+  drawChannelBrandingOnCanvas,
+  drawParticlesOnCanvas,
   drawViralOverlayOnCanvas,
   drawViralSubtitlesOnCanvas,
+  getVideoColorFilterCss,
   resolveDuetActiveSpeaker,
 } from './viralOverlayRenderer';
 
@@ -43,10 +50,14 @@ export interface VideoExportOptions {
   action?: ActionType;
   prop?: PropType;
   duet?: DuetConfig;
+  partnerAppearanceOverride?: CharacterAppearanceOverride | null;
   viralOverlay?: ViralOverlayConfig;
   sfxEvents?: SfxEvent[];
   cameraShot?: CameraShotType;
   timelineCues?: TimelineCue[];
+  cameraFx?: CameraFxConfig;
+  channelBranding?: ChannelBrandingConfig;
+  isPaidUser?: boolean;
   customBackground?: CustomBackgroundConfig | null;
   customGlbUrl?: string;
   background: BackgroundPreset;
@@ -139,6 +150,7 @@ async function waitForEncoderQueue(
 async function createExportScene(
   character: CharacterConfig,
   duet: DuetConfig | undefined,
+  partnerAppearanceOverride: CharacterAppearanceOverride | null | undefined,
   customGlbUrl: string | undefined,
   width: number,
   height: number,
@@ -217,7 +229,10 @@ async function createExportScene(
   if (character.customRig?.faceCropDataUrl) {
     await preloadCutoutImage(character.customRig.faceCropDataUrl).catch(() => {});
   }
-  const partnerChar = duet?.enabled ? getCharacterById(duet.partnerCharacterId) : null;
+  const basePartnerChar = duet?.enabled ? getCharacterById(duet.partnerCharacterId) : null;
+  const partnerChar = basePartnerChar
+    ? applyAppearanceOverride(basePartnerChar, partnerAppearanceOverride)
+    : null;
   if (partnerChar?.customRig?.cutoutImageDataUrl) {
     await preloadCutoutImage(partnerChar.customRig.cutoutImageDataUrl).catch(() => {});
   }
@@ -365,10 +380,14 @@ export async function exportTalkingAvatarVideo(
     action = 'stand',
     prop = 'none',
     duet,
+    partnerAppearanceOverride,
     viralOverlay,
     sfxEvents,
     cameraShot = 'medium',
     timelineCues,
+    cameraFx,
+    channelBranding,
+    isPaidUser = false,
     customBackground = null,
     customGlbUrl,
     background,
@@ -387,6 +406,17 @@ export async function exportTalkingAvatarVideo(
 
   // Release any cached thumbnail WebGL context first so GPU memory & context slots stay clear
   disposeThumbnailRenderer();
+
+  // Preload custom channel logo if configured
+  let brandLogoImg: HTMLImageElement | null = null;
+  if (isPaidUser && channelBranding?.logoDataUrl) {
+    brandLogoImg = await new Promise<HTMLImageElement | null>((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = channelBranding.logoDataUrl!;
+    });
+  }
 
   const isSoftwareGl = detectSoftwareWebGL();
   const isLowMemory = isMobileOrLowMemoryDevice();
@@ -411,6 +441,7 @@ export async function exportTalkingAvatarVideo(
   const exportScene = await createExportScene(
     character,
     duet,
+    partnerAppearanceOverride,
     customGlbUrl,
     width,
     height,
@@ -509,6 +540,36 @@ export async function exportTalkingAvatarVideo(
 
     exportScene.renderer.render(exportScene.scene, exportScene.camera);
 
+    const fxTransform = computeProCameraFxTransform(
+      cameraFx,
+      timeSec,
+      frameSample.energy,
+      frameSample.onsetStrength,
+      sfxEvents
+    );
+    const filterCss = getVideoColorFilterCss(cameraFx?.colorFilter);
+    const hasFxTransform =
+      fxTransform.zoomMul !== 1 ||
+      fxTransform.shakeXRatio !== 0 ||
+      fxTransform.shakeYRatio !== 0 ||
+      fxTransform.shakeRad !== 0;
+
+    ctx.save();
+    if (filterCss !== 'none') {
+      ctx.filter = filterCss;
+    }
+    if (hasFxTransform) {
+      ctx.translate(
+        width / 2 + fxTransform.shakeXRatio * width,
+        height / 2 + fxTransform.shakeYRatio * height
+      );
+      if (fxTransform.shakeRad !== 0) {
+        ctx.rotate(fxTransform.shakeRad);
+      }
+      ctx.scale(fxTransform.zoomMul, fxTransform.zoomMul);
+      ctx.translate(-width / 2, -height / 2);
+    }
+
     // Paint custom uploaded image or procedural background (dark matte behind transparent preset)
     if (!customBackground && background.type === 'transparent') {
       ctx.fillStyle = '#0F172A';
@@ -517,7 +578,12 @@ export async function exportTalkingAvatarVideo(
       drawBackgroundTo2DContext(ctx, width, height, background, timeSec, customBackground, director.action);
     }
     ctx.drawImage(exportScene.webglCanvas, 0, 0, width, height);
+    ctx.restore();
+
+    // Draw crisp Particles VFX, Broadcast Overlays, Karaoke Subtitles & Channel Branding without blur/filter distortion
+    drawParticlesOnCanvas(ctx, width, height, timeSec, cameraFx?.particleEffect);
     drawViralOverlayOnCanvas(ctx, width, height, timeSec, viralOverlay);
+    const hasBottomTicker = viralOverlay?.mode === 'breaking-news';
     drawViralSubtitlesOnCanvas(
       ctx,
       width,
@@ -525,7 +591,16 @@ export async function exportTalkingAvatarVideo(
       timeSec,
       subtitles,
       subtitleSettings,
-      viralOverlay?.mode === 'breaking-news'
+      hasBottomTicker
+    );
+    drawChannelBrandingOnCanvas(
+      ctx,
+      width,
+      height,
+      channelBranding,
+      isPaidUser,
+      brandLogoImg,
+      hasBottomTicker
     );
   };
 

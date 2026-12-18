@@ -11,6 +11,7 @@ import {
   LogIn,
   LogOut,
   Share2,
+  Bookmark,
   Check,
 } from 'lucide-react';
 import type {
@@ -18,9 +19,10 @@ import type {
   CreditTransactionItem,
   CreditWalletState,
   ProjectRecord,
+  ScenePresetRecord,
   UserProfileData,
 } from '../types/talk3d';
-import { CHARACTERS, getCharacterById } from '../config/appConfig';
+import { CHARACTERS, getBackgroundById, getCharacterById } from '../config/appConfig';
 import { loadMediaBlob } from '../services/localMediaStore';
 import { CreditWalletCard } from './CreditWallet';
 
@@ -32,6 +34,7 @@ interface DashboardViewProps {
   walletError?: string | null;
   walletTransactions: CreditTransactionItem[];
   projects: ProjectRecord[];
+  scenePresets?: ScenePresetRecord[];
   favoriteIds: string[];
   recentIds: string[];
   exportCount: number;
@@ -42,11 +45,13 @@ interface DashboardViewProps {
   onUpdateDisplayName: (name: string) => Promise<void>;
   onOpenProjectInStudio: (project: ProjectRecord) => void;
   onDeleteProject: (projectId: string) => void;
+  onOpenScenePresetInStudio?: (preset: ScenePresetRecord) => void;
+  onDeleteScenePreset?: (presetId: string) => void;
   onSelectCharacterForStudio: (char: CharacterConfig) => void;
   onToggleFavorite: (charId: string) => void;
 }
 
-type DashTab = 'videos' | 'recordings' | 'downloads' | 'characters' | 'settings';
+type DashTab = 'videos' | 'recordings' | 'presets' | 'downloads' | 'characters' | 'settings';
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   userProfile,
@@ -56,6 +61,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   walletError = null,
   walletTransactions,
   projects,
+  scenePresets = [],
   favoriteIds,
   recentIds,
   exportCount,
@@ -66,6 +72,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onUpdateDisplayName,
   onOpenProjectInStudio,
   onDeleteProject,
+  onOpenScenePresetInStudio,
+  onDeleteScenePreset,
   onSelectCharacterForStudio,
   onToggleFavorite,
 }) => {
@@ -284,6 +292,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           [
             { id: 'videos', label: `My Videos (${exportedVideos.length})`, icon: Film },
             { id: 'recordings', label: `Saved Recordings (${projects.length})`, icon: Mic },
+            { id: 'presets', label: `Scene Presets (${scenePresets.length})`, icon: Bookmark },
             { id: 'downloads', label: `Downloads (${downloadedItems.length})`, icon: Download },
             { id: 'characters', label: 'Favorites & Recent', icon: Heart },
             { id: 'settings', label: 'Account Settings', icon: Settings },
@@ -371,6 +380,62 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             ) : (
               projects.map((p) => renderProjectRow(p, 'recording'))
+            )}
+          </div>
+        )}
+
+        {tab === 'presets' && (
+          <div className="space-y-3">
+            {scenePresets.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
+                <Bookmark className="mx-auto h-8 w-8 text-slate-300" />
+                <p className="mt-3 text-sm font-semibold text-slate-900">No saved scene presets yet</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Save your favorite character + wardrobe + VFX + background setup in Studio → Scene tab to reuse anytime across devices.
+                </p>
+              </div>
+            ) : (
+              scenePresets.map((preset) => {
+                const presetChar = getCharacterById(preset.characterId);
+                const bg = getBackgroundById(preset.backgroundId);
+                return (
+                  <div
+                    key={preset.id}
+                    className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-slate-900">{preset.name}</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {presetChar.name} · {preset.action} · {preset.reaction} · {bg.name}
+                        {preset.cameraFx?.colorFilter && preset.cameraFx.colorFilter !== 'none'
+                          ? ` · ${preset.cameraFx.colorFilter}`
+                          : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {onOpenScenePresetInStudio && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenScenePresetInStudio(preset)}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800"
+                        >
+                          Open in Studio
+                        </button>
+                      )}
+                      {onDeleteScenePreset && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteScenePreset(preset.id)}
+                          aria-label="Delete scene preset"
+                          className="flex h-[40px] w-[40px] items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
         )}
