@@ -11,6 +11,7 @@ import { isAnimalArchetype } from '../config/appConfig';
 import { buildAnimalCharacter } from './animalRig';
 import { buildImageTo3dRig } from './imageTo3dRig';
 import { buildIronDoomCharacter } from './ironDoomRig';
+import { buildFiveStarsCharacter, isFiveStarArchetype } from './fiveStarsRig';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
 import {
@@ -546,6 +547,9 @@ export function buildTalkingCharacter(
   }
   if (archetype === 'doom') {
     return buildIronDoomCharacter(config, isSoftwareGl);
+  }
+  if (isFiveStarArchetype(archetype)) {
+    return buildFiveStarsCharacter(config, isSoftwareGl);
   }
   const isElder = archetype === 'grandma' || archetype === 'grandpa';
   const isFemale = archetype === 'girl' || archetype === 'grandma' || archetype === 'love';

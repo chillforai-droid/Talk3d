@@ -241,9 +241,16 @@ async function createExportScene(
   }
 
   let rig: TalkingRigHandle;
+  const effectiveGlbUrl = customGlbUrl ?? character.glbUrl;
   try {
-    if (customGlbUrl) {
-      rig = await loadCustomGlbCharacter(customGlbUrl);
+    if (effectiveGlbUrl) {
+      try {
+        rig = await loadCustomGlbCharacter(effectiveGlbUrl);
+      } catch (glbErr) {
+        if (customGlbUrl) throw glbErr;
+        console.warn('Built-in GLB export load failed, falling back to procedural rig:', glbErr);
+        rig = buildTalkingCharacter(character, isSoftwareGl || useLowMemoryGl);
+      }
     } else {
       rig = buildTalkingCharacter(character, isSoftwareGl || useLowMemoryGl);
     }
@@ -260,7 +267,15 @@ async function createExportScene(
 
   let partnerRig: TalkingRigHandle | null = null;
   if (duet?.enabled && partnerChar) {
-    partnerRig = buildTalkingCharacter(partnerChar, isSoftwareGl || useLowMemoryGl);
+    if (partnerChar.glbUrl) {
+      try {
+        partnerRig = await loadCustomGlbCharacter(partnerChar.glbUrl);
+      } catch {
+        partnerRig = buildTalkingCharacter(partnerChar, isSoftwareGl || useLowMemoryGl);
+      }
+    } else {
+      partnerRig = buildTalkingCharacter(partnerChar, isSoftwareGl || useLowMemoryGl);
+    }
     rig.root.position.set(-0.68, 0, 0);
     rig.root.rotation.y = 0.24;
     partnerRig.root.position.set(0.68, 0, 0);

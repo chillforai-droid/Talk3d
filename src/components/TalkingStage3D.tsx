@@ -651,12 +651,15 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
 
       let nextRig: TalkingRigHandle;
       setModelNotice(null);
-      if (customGlbUrl) {
+      const glbSource = customGlbUrl ?? character.glbUrl;
+      if (glbSource) {
         try {
-          nextRig = await loadCustomGlbCharacter(customGlbUrl);
+          nextRig = await loadCustomGlbCharacter(glbSource);
         } catch (err) {
-          console.error('Failed to load custom GLB, falling back to procedural rig:', err);
-          setModelNotice('Custom 3D GLB model could not be loaded — using built-in 3D character.');
+          console.error('Failed to load GLB model, falling back to procedural rig:', err);
+          if (customGlbUrl) {
+            setModelNotice('Custom 3D GLB model could not be loaded — using built-in 3D character.');
+          }
           nextRig = buildTalkingCharacter(character, isSoftware);
         }
       } else {
@@ -713,7 +716,21 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         await preloadCutoutImage(partnerChar.customRig.faceCropDataUrl).catch(() => {});
       }
       if (cancelled) return;
-      const partnerRig = buildTalkingCharacter(partnerChar, isSoftware);
+      let partnerRig: TalkingRigHandle;
+      if (partnerChar.glbUrl) {
+        try {
+          partnerRig = await loadCustomGlbCharacter(partnerChar.glbUrl);
+        } catch (err) {
+          console.error('Failed to load duet partner GLB model, using built-in rig:', err);
+          partnerRig = buildTalkingCharacter(partnerChar, isSoftware);
+        }
+      } else {
+        partnerRig = buildTalkingCharacter(partnerChar, isSoftware);
+      }
+      if (cancelled) {
+        partnerRig.dispose();
+        return;
+      }
       partnerRig.root.position.set(0.68, 0, 0);
       partnerRig.root.rotation.y = -0.24;
       partnerRigRef.current = partnerRig;

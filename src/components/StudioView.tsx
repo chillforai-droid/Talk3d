@@ -2047,7 +2047,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
           <div className="flex shrink-0 items-center rounded-xl border border-slate-200 bg-slate-50 p-1">
             {(
               [
-                { id: 'all', label: 'All (20)' },
+                { id: 'all', label: 'All (26)' },
                 { id: 'animal', label: 'Animals' },
                 { id: 'human', label: 'Humans' },
               ] as const
@@ -4983,9 +4983,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
               <div className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white p-1">
                 {(
                   [
-                    { id: 'all', label: 'All (20)' },
+                    { id: 'all', label: 'All (26)' },
                     { id: 'animal', label: 'Animals (12)' },
-                    { id: 'human', label: 'Humans (8)' },
+                    { id: 'human', label: 'Humans (14)' },
                   ] as const
                 ).map((f) => (
                   <button

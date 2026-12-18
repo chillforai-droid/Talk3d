@@ -369,7 +369,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
               {[
                 '100 free credits daily when signed in (Asia/Kolkata midnight reset)',
                 '100 free credits/month in Guest mode without sign-in',
-                'All 21 built-in 3D human & animal characters + 10 live reactions',
+                'All 26 built-in 3D human & animal characters + 10 live reactions',
                 'Solo voice recording, MP3 upload & 2-model duet dialogue studio',
                 'Image-to-3D auto-rigging & 720p/1080p browser MP4/WebM export',
               ].map((feat) => (

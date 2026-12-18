@@ -27,6 +27,11 @@ export type AnimalArchetype =
   | 'frog';
 
 export type HumanArchetype =
+  | 'aarav'
+  | 'siya'
+  | 'bablu'
+  | 'dadaji'
+  | 'rudra'
   | 'sad'
   | 'funny'
   | 'angry'

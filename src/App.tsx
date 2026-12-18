@@ -927,7 +927,7 @@ export default function App() {
                 <ul className="mt-2.5 space-y-2 text-xs text-slate-600">
                   {(
                     [
-                      { id: 'home', label: '3D Characters (20)' },
+                      { id: 'home', label: '3D Characters (26)' },
                       { id: 'studio', label: 'Voice & Duet Studio' },
                       { id: 'guide', label: 'How to Use · पूरा गाइड' },
                       { id: 'plans', label: 'Creator Plans' },

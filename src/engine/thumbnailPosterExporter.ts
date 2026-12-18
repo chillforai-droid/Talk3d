@@ -174,14 +174,30 @@ export async function exportHdThumbnailPoster(
       await preloadCutoutImage(partnerChar.customRig.faceCropDataUrl).catch(() => {});
     }
 
-    rig = customGlbUrl
-      ? await loadCustomGlbCharacter(customGlbUrl)
-      : buildTalkingCharacter(character, isSoftwareGl);
+    const effectiveGlbUrl = customGlbUrl ?? character.glbUrl;
+    if (effectiveGlbUrl) {
+      try {
+        rig = await loadCustomGlbCharacter(effectiveGlbUrl);
+      } catch (glbErr) {
+        if (customGlbUrl) throw glbErr;
+        rig = buildTalkingCharacter(character, isSoftwareGl);
+      }
+    } else {
+      rig = buildTalkingCharacter(character, isSoftwareGl);
+    }
     scene.add(rig.root);
 
     const isDuet = Boolean(duet?.enabled && partnerChar);
     if (isDuet && partnerChar) {
-      partnerRig = buildTalkingCharacter(partnerChar, isSoftwareGl);
+      if (partnerChar.glbUrl) {
+        try {
+          partnerRig = await loadCustomGlbCharacter(partnerChar.glbUrl);
+        } catch {
+          partnerRig = buildTalkingCharacter(partnerChar, isSoftwareGl);
+        }
+      } else {
+        partnerRig = buildTalkingCharacter(partnerChar, isSoftwareGl);
+      }
       rig.root.position.set(-0.68, 0, 0);
       rig.root.rotation.y = 0.24;
       partnerRig.root.position.set(0.68, 0, 0);
