@@ -116,6 +116,7 @@ import { TalkingStage3D } from './TalkingStage3D';
 import { PostExportFeedbackModal } from './FeedbackView';
 import { ImageTo3DWorkspace } from './ImageTo3DWorkspace';
 import { InsufficientCreditsNotice } from './CreditWallet';
+import { TextToSpeechAvatarPanel } from './TextToSpeechAvatarPanel';
 import {
   BillingApiError,
   buildIdempotencyKey,
@@ -247,6 +248,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [micError, setMicError] = useState<string | null>(null);
   const [isAnalyzingAudio, setIsAnalyzingAudio] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const [activeAudioSource, setActiveAudioSource] = useState<'tts' | 'recording' | 'upload' | null>(null);
   const [isDraggingAudio, setIsDraggingAudio] = useState(false);
   const pendingAutoPlayRef = useRef(false);
 
@@ -1011,6 +1013,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         return;
       }
 
+      setActiveAudioSource('recording');
       await ingestAudioBlob(result.blob, result.durationSec, result.liveTranscript, true);
     } catch (err) {
       setIsStitchingDialogue(false);
@@ -1042,6 +1045,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
     setExportedVideo(null);
     setExportedVideoUrl(null);
     setUploadedFileName(null);
+    setActiveAudioSource(null);
     setRecState('idle');
     setMicError(null);
   };
@@ -1299,6 +1303,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
     recorderRef.current?.discard();
     recorderRef.current = null;
     try {
+      setActiveAudioSource('upload');
       await ingestAudioBlob(file, 5, '', true, {
         autoPlayLipSync: true,
         sourceFileName: file.name,
@@ -1790,6 +1795,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
           setIsPlaying(false);
           stopMusicPreview();
           setPlaybackTime(durationSec);
+        }}
+        onError={() => {
+          setIsPlaying(false);
+          stopMusicPreview();
+          setMicError('Audio playback failed in this browser. Try regenerating or uploading another file.');
         }}
         preload="auto"
       />
@@ -2984,6 +2994,54 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             )}
           </div>
+
+          {/* Premium HostStack TTS: Text to Talking 3D Avatar */}
+          <TextToSpeechAvatarPanel
+            isSignedIn={Boolean(userUid)}
+            wallet={wallet}
+            characters={allAvailableCharacters}
+            selectedCharacter={character}
+            reaction={reaction}
+            onSelectCharacter={(chosen) => {
+              setCustomGlbUrl(undefined);
+              onSelectCharacter(chosen);
+              setEditingSlot('primary');
+            }}
+            onOpenModelPicker={() => openModelPicker('primary')}
+            onOpenPlans={onOpenPlans}
+            onAudioGenerated={async (mp3Blob, meta) => {
+              handleStopPlayback();
+              recorderRef.current?.discard();
+              recorderRef.current = null;
+              if (duet.enabled && duetAudioMode === 'separate') {
+                setDuetAudioMode('single');
+                setDuet((prev) => ({ ...prev, dialogueSpans: undefined }));
+              }
+              setActiveAudioSource('tts');
+              await ingestAudioBlob(mp3Blob, 0, '', true, {
+                autoPlayLipSync: true,
+              });
+              setProjectTitle(`${character.name} · ${meta.voiceName}`);
+            }}
+            hasAudioReady={Boolean(audioBuffer && audioUrl)}
+            activeAudioSource={activeAudioSource}
+            isPlaying={isPlaying}
+            playbackTime={playbackTime}
+            durationSec={durationSec}
+            playbackError={micError}
+            onPlay={() => void handlePlay()}
+            onPause={handlePausePlayback}
+            onRestart={() => void handleRestartPlayback()}
+            onSeek={handleSeek}
+            isExporting={isExporting}
+            exportProgress={exportProgress}
+            hasEnoughVideoCredits={hasEnoughVideoCredits}
+            videoCreditCost={videoCreditCost}
+            onExportVideo={() => void handleGenerateVideo()}
+            exportedVideoUrl={exportedVideoUrl}
+            exportedExtension={exportedVideo?.extension}
+            onDownloadVideo={handleDownloadVideo}
+          />
         </div>
 
         {/* Right Column: Studio Controls (Export, Backgrounds, Subtitles, Audio/3D) */}

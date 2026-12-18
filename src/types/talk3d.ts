@@ -733,3 +733,31 @@ export interface ScenePresetRecord {
   createdAtMs: number;
   updatedAtMs: number;
 }
+
+export interface TtsVoiceItem {
+  id: string;
+  name: string;
+  language: string;
+  languageCode: string;
+  gender: string;
+}
+
+export interface TtsHealthResponse {
+  ok: boolean;
+  service: string;
+  runtime: string;
+  ttsProvider: string;
+  premiumGate: boolean;
+  maxTextChars: number;
+  activeJobs: number;
+  maxConcurrent: number;
+}
+
+export interface TtsSynthesizeRequest {
+  text: string;
+  voice: string;
+  rate: number;
+  pitch: number;
+  volume: number;
+}
+
