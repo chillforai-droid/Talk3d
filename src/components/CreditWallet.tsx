@@ -213,14 +213,14 @@ export const InsufficientCreditsNotice: React.FC<InsufficientCreditsNoticeProps>
         </p>
         <p className="mt-1 text-amber-900">
           {resetDescription ||
-            'Each video generation or Image-to-3D conversion uses 20 credits.'}
+            'Each HD Video export or Image-to-3D conversion uses 20 credits under an active Creator Subscription.'}
         </p>
         <button
           type="button"
           onClick={onUpgrade}
           className="mt-2.5 inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#FF4D3D] px-3 text-xs font-bold text-white hover:bg-[#EA3E2E]"
         >
-          Upgrade Plan (from ₹299)
+          Manage Subscription (from ₹299)
           <ArrowUpRight className="h-3.5 w-3.5" />
         </button>
       </div>

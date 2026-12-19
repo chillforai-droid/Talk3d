@@ -26,39 +26,37 @@ const GUIDE_STEPS = [
   {
     num: '01',
     icon: Sparkles,
-    title: 'अपना 3D मॉडल चुनें · Choose Your 3D Character',
+    title: 'अपना 3D मॉडल और असली 3D कपड़े चुनें · Character & Real 3D Outfits',
     summary:
-      '20 तैयार 3D मॉडल्स (12 जानवर जैसे मुर्गा, मुर्गी, बकरी, तोता, चूहा, बिल्ली, गाय, कुत्ता, बंदर, शेर, हाथी, मेंढक + 8 इंसान) में से कोई भी चुनें।',
+      '26 तैयार 3D मॉडल्स (12 जानवर जैसे मुर्गा, मुर्गी, बकरी, तोता, चूहा, बिल्ली, गाय + 14 इंसान व कार्टून) और 10 असली लेयर्ड 3D कपड़े चुनें।',
     points: [
-      'Characters पेज या Studio के ऊपर वाले बार से किसी भी मॉडल पर टैप करें।',
-      '10 लाइव रिएक्शन (Funny, Sad, Laughing, Crying, Angry, Love, Shocked, Scared, Party, Sleepy) तुरंत 3D में बदलते हैं।',
-      'आप सर्च बॉक्स में हिंदी या इंग्लिश में नाम लिखकर (जैसे "मुर्गा", "बिल्ली", "गाय") तुरंत मॉडल ढूँढ सकते हैं।',
+      'Characters पेज या Studio से मॉडल चुनें—10 लाइव रिएक्शन (Funny, Sad, Laughing, Crying, Angry, Love आदि) तुरंत प्रीव्यू करें।',
+      'सब्सक्रिप्शन से Look टैब में 10 असली 3D कपड़े (Kurta-Pajama, Saree, Lehenga, Sherwani, Denim Hoodie, Suit, Police, Doctor, Sports, Farmer Dhoti) पहनाएं।',
+      'सर्च बॉक्स में हिंदी या इंग्लिश में नाम लिखकर (जैसे "मुर्गा", "बिल्ली", "Aarav", "Siya") तुरंत मॉडल ढूँढें।',
     ],
   },
   {
     num: '02',
     icon: Users,
-    title: '2-मॉडल Duet और अलग-अलग डायलॉग · Two Characters & Separate Dialogues',
+    title: '2-मॉडल Duet और AI Text-to-Speech वॉयस · Duet & AI Voice',
     summary:
-      'किसी भी मॉडल को किसी दूसरे मॉडल के साथ जोड़ें और दोनों के अलग-अलग डायलॉग रिकॉर्ड करें।',
+      'किसी भी दो मॉडल्स को जोड़ें, अपनी आवाज़ रिकॉर्ड करें या Subscriber AI Text-to-Talking Avatar से हिंदी/इंग्लिश में बुलवाएं।',
     points: [
-      'Studio में "+ Choose 2nd Model · दूसरा मॉडल चुनें" बटन दबाएं (या Home कार्ड पर "+ Duet" दबाएं) और अपना मनपसंद 2nd मॉडल चुनें।',
-      'Voice सेक्शन में "अलग-अलग डायलॉग" चुनकर पहले "Record Left 1" से पहले मॉडल का डायलॉग रिकॉर्ड करें, फिर "Record Right 2" से दूसरे मॉडल का जवाब रिकॉर्ड करें।',
-      'अकेले ही दोनों आवाज़ें अलग बनाने के लिए हर डायलॉग पर Voice FX (Normal / Cute / Cartoon / Deep / Chipmunk) चुनें—आप क्रम ऊपर-नीचे भी कर सकते हैं।',
-      'वीडियो में बिल्कुल उसी मॉडल के होंठ हिलेंगे जिसका डायलॉग चल रहा होगा, जबकि दूसरा मॉडल उसकी तरफ देखकर रिएक्ट करेगा!',
+      'Studio में "+ Choose 2nd Model · दूसरा मॉडल चुनें" दबाकर 2-मॉडल कॉमेडी या बहस बनाएं।',
+      'Voice में अपनी आवाज़ रिकॉर्ड करें, MP3/WAV अपलोड करें, या Active Subscription में Text to Talking 3D Avatar से सीधे लिखकर बुलवाएं (0 अतिरिक्त क्रेडिट)।',
+      'हर डायलॉग पर Voice FX (Normal / Cute / Cartoon / Deep / Chipmunk) चुनें—सही मॉडल के होंठ हिलते हैं और दूसरा रिएक्ट करता है!',
     ],
   },
   {
     num: '03',
     icon: Footprints,
-    title: 'बॉडी एक्शन, कैमरा शॉट और 3D प्रॉप्स · Actions, Camera & Props',
+    title: 'गाँव-घर के 3D सीन, चारपाई/पलंग, औजार व एक्शन · 3D Scenes, Tools & Work',
     summary:
-      'अपने मॉडल को बैठाएं, उठाएं, चलाएं, दौड़ाएं, नचाएं और मज़ेदार 3D प्रॉप्स पहनाएं।',
+      'चबूतरा, खेत, चारपाई, पलंग, चाय की दुकान जैसे 10 रियल 3D बैकग्राउंड में मॉडल को बैठाएं, लेटाएं और हाथ में औजार पकड़ाएं।',
     points: [
-      'Body Action से Stand, Sit (3D स्टूल पर बैठना), Sit & Rise (बैठना-उठना), Walk, Run, Dance, Wave और Jump चुनें।',
-      'Duet Mode में आप Left 1 और Right 2 दोनों के एक्शन, रिएक्शन और 3D प्रॉप्स अलग-अलग सेट कर सकते हैं।',
-      '3D Props में Thug Life चश्मा, राजा का ताज, कैप, Breaking News माइक और चाय का कप किसी भी मॉडल पर 1 क्लिक में लगाएं।',
-      'Camera Shot में Medium, Close-Up, Full Body या Dynamic Auto-Zoom चुनें।',
+      'Scene टैब में गाँव का चबूतरा, खेत, घर का कमरा, चारपाई, बेडरूम पलंग, क्लासरूम, मंदिर और जंगल नदी जैसे 10 3D सीन चुनें (3D फर्नीचर के साथ)।',
+      '14 बॉडी एक्शन में Stand, Sit, Sit & Rise, Walk, Run, Dance, Wave, Jump के साथ Dig (खुदाई), Chop (कटाई), Sweep (झाड़ू), Cook (खाना), Bat Swing व Lie/Relax (चारपाई पर लेटना) चुनें।',
+      'हाथ में फावड़ा, हँसिया, कुल्हाड़ी, हथौड़ा, झाड़ू, करछुल, क्रिकेट बैट, लाठी, डॉक्टर बैग, पाना, न्यूज़ माइक या चाय कप पकड़ाएं।',
     ],
   },
   {
@@ -68,32 +66,30 @@ const GUIDE_STEPS = [
     summary:
       'इंस्टाग्राम रील्स, यूट्यूब शॉर्ट्स और व्हाट्सएप स्टेटस के लिए तुरंत वायरल लुक पाएं।',
     points: [
-      'Breaking News (ताज़ा ख़बर LIVE टिकर + माइक), 2-मॉडल कॉमेडी फाइट, Thug Life Swag, Chai Pe Shayari और Viral Sad Status—ये सभी आपके चुने हुए किसी भी मॉडल पर काम करते हैं।',
-      'Audio टैब में जाकर Meme SFX (हंसी, Vine Boom, Sad Violin, Drum Roll, Airhorn) लाइव बजाएं और टाइमलाइन में जोड़ें।',
-      'Director टैब में 1-Tap Auto-Director Presets (Walk → Sit → Rise, Comedy Zoom, Dance Party) से पूरा सीन अपने आप एनिमेट कराएं।',
+      'Breaking News (ताज़ा ख़बर LIVE टिकर + माइक), 2-मॉडल कॉमेडी फाइट, Thug Life Swag, Chai Pe Shayari और Viral Sad Status 1 क्लिक में लगाएं।',
+      'Audio टैब में Meme SFX (हंसी, Vine Boom, Sad Violin, Drum Roll, Airhorn) जोड़ें और Director टैब से ऑटो कहानी टाइमलाइन बनाएं।',
     ],
   },
   {
     num: '05',
     icon: ImageIcon,
-    title: 'अपना खुद का बैकग्राउंड और कैप्शन लगाएं · Custom Photo & Karaoke Subtitles',
+    title: 'अपना खुद का बैकग्राउंड, Photo → 3D और कैप्शन · Photo-to-3D & Captions',
     summary:
-      'अपने कमरे, गाँव, न्यूज़ स्टूडियो या किसी भी फोटो को 3D मॉडल के पीछे बैकग्राउंड बनाएं।',
+      'अपनी फोटो से चलता-बोलता 3D अवतार बनाएं, कस्टम बैकग्राउंड जोड़ें और हिंदी/इंग्लिश कैप्शन लगाएं।',
     points: [
-      'Scene टैब में "Upload Background Image" से अपनी कोई भी PNG/JPG/WEBP फोटो अपलोड करें और Fill Screen, Fit Full Photo, Depth Blur व Dimness एडजस्ट करें।',
-      'Captions टैब में "Auto-Generate Subtitles" से हिंदी/इंग्लिश सबटाइटल बनाएं या खुद लिखें—Bouncing Karaoke और Bold Reel स्टाइल वीडियो में सीधे जुड़ते हैं।',
+      'Image → 3D टूल (Subscription) में किसी भी इंसान, कार्टून या जानवर की फोटो से Full-Body एनिमेटेड 3D मॉडल बनाएं।',
+      'Captions टैब में "Auto-Generate Subtitles" से Bouncing Karaoke सबटाइटल सीधे वीडियो में जोड़ें।',
     ],
   },
   {
     num: '06',
     icon: Film,
-    title: 'HD वीडियो एक्सपोर्ट और शेयर करें · Export & Share Video',
+    title: 'Subscription प्लान से HD वीडियो एक्सपोर्ट व शेयर करें · Subscribe & Export HD',
     summary:
-      '9:16 (Reels/Shorts/Status), 1:1 (Square) या 16:9 (YouTube) में MP4/WebM वीडियो डाउनलोड करें।',
+      'Monthly (₹299/30 दिन) या Yearly (₹2,999/365 दिन) सब्सक्रिप्शन लेकर 9:16, 1:1 या 16:9 HD MP4 डाउनलोड करें।',
     points: [
-      'Export टैब में Aspect Ratio (9:16, 1:1 या 16:9) और Quality (720p या 1080p Full HD) चुनें।',
-      '"Generate Video" दबाएं—पूरा 3D वीडियो, लिप-सिंक, बैकग्राउंड, म्यूज़िक, Meme SFX, टिकर और सबटाइटल एक साथ आपके डिवाइस पर सेव होने के लिए तैयार हो जाएंगे।',
-      'तैयार होने के बाद "Download" या "Share Video" दबाकर सीधे WhatsApp, Instagram Reels या YouTube Shorts पर पोस्ट करें।',
+      'Live 3D प्रीव्यू हमेशा खुला है; HD Video Export, 10 Real 3D Outfits, 10 Scenic Worlds, Hand Tools, AI Voice TTS व Image-to-3D प्लान से अनलॉक होते हैं।',
+      'तैयार वीडियो को सीधे WhatsApp, Instagram Reels और YouTube Shorts पर बिना वॉटरमार्क शेयर करें।',
     ],
   },
 ];
@@ -155,7 +151,7 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
             onClick={onBrowseCharacters}
             className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-900 hover:bg-slate-50 sm:w-auto"
           >
-            Browse All 20 Models
+            Browse All 26 Models
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>

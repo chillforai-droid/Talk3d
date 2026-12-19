@@ -13,7 +13,9 @@ import type {
   ReactionType,
 } from '../types/talk3d';
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
+import { getRealOutfitPreset, hasCustomSeatFurniture } from '../config/appConfig';
 import { getCachedCutoutImage } from './imageTo3dAnalyzer';
+import { attachRealOutfit3D } from './outfitBuilder';
 import {
   createActionSmoother,
   createStudioStool,
@@ -1153,7 +1155,11 @@ export function buildImageTo3dRig(
   pelvis.position.set(0, 0.04, 0);
   bodyPivot.add(pelvis);
 
-  if (isDress || isKurta) {
+  const realOutfitId = config.realOutfitId ?? 'default';
+  const hasRealOutfit = realOutfitId !== 'default';
+  const realOutfitPreset = hasRealOutfit ? getRealOutfitPreset(realOutfitId) : null;
+
+  if (!hasRealOutfit && (isDress || isKurta)) {
     // Flowing flared 3D A-Line Dress / Kurti skirt
     const skirtBottomY = isDress ? -0.26 : -0.1;
     const skirtProfile = [
@@ -1176,7 +1182,7 @@ export function buildImageTo3dRig(
     waistSash.scale.set(1.0, 0.75, 1.0);
     waistSash.position.set(0, 0.24 * torsoH, 0);
     bodyPivot.add(waistSash);
-  } else if (!isFemale) {
+  } else if (!hasRealOutfit && !isFemale) {
     const belt = new THREE.Mesh(
       track(new THREE.CylinderGeometry(0.365 * torsoW, 0.365 * torsoW, 0.055, 24)),
       beltMat
@@ -1219,46 +1225,61 @@ export function buildImageTo3dRig(
   torsoMesh.receiveShadow = !isSoftwareGl;
   bodyPivot.add(torsoMesh);
 
-  // Ribbed hem waistband on casual tops (omit when wearing a dress/kurti)
-  if (!isDress && !isKurta) {
-    const hemBand = new THREE.Mesh(
-      track(new THREE.CylinderGeometry((isFemale ? 0.355 : 0.375) * torsoW, (isFemale ? 0.352 : 0.372) * torsoW, 0.06, 26)),
-      outfitType === 'hoodie' ? solidOutfitMat : accentMat
-    );
-    hemBand.scale.set(1.0, 1.0, 0.72);
-    hemBand.position.set(0, 0.12 * torsoH, 0);
-    bodyPivot.add(hemBand);
-  }
-
-  // Neckline Collar / Hoodie Cowl + Drawstrings / Feminine Scoop Collar
-  if (outfitType === 'hoodie') {
-    const hoodCollar = new THREE.Mesh(
-      track(new THREE.TorusGeometry(0.21, 0.058, 12, 26)),
-      solidOutfitMat
-    );
-    hoodCollar.rotation.x = Math.PI / 2 + 0.16;
-    hoodCollar.position.set(0, 0.97 * torsoH, -0.02);
-    hoodCollar.scale.set(1.08, 0.95, 1.0);
-    bodyPivot.add(hoodCollar);
-
-    for (const side of [-1, 1]) {
-      const cord = new THREE.Mesh(
-        track(new THREE.CylinderGeometry(0.01, 0.01, 0.19, 8)),
-        soleMat
-      );
-      cord.position.set(side * 0.065, 0.82 * torsoH, 0.275);
-      cord.rotation.set(-0.18, 0, side * 0.04);
-      bodyPivot.add(cord);
-    }
+  if (hasRealOutfit && realOutfitPreset) {
+    attachRealOutfit3D({
+      outfitId: realOutfitId,
+      bodyPivot,
+      torsoScaleX: torsoW * 0.92,
+      torsoScaleY: torsoH,
+      torsoScaleZ: isFemale ? 0.68 : 0.72,
+      primaryColor: config.outfitColor || realOutfitPreset.primaryColor,
+      secondaryColor: config.outfitAccent || realOutfitPreset.secondaryColor,
+      accentColor: realOutfitPreset.accentColor,
+      castShadow: !isSoftwareGl,
+      track,
+    });
   } else {
-    const collar = new THREE.Mesh(
-      track(new THREE.TorusGeometry(isFemale ? 0.17 : 0.19, isFemale ? 0.032 : 0.042, 10, 24)),
-      outfitType === 'shirt' || outfitType === 'suit' ? soleMat : accentMat
-    );
-    collar.rotation.x = Math.PI / 2 + 0.14;
-    collar.position.set(0, 0.98 * torsoH, 0.015);
-    collar.scale.set(1.04, 0.88, 1.0);
-    bodyPivot.add(collar);
+    // Ribbed hem waistband on casual tops (omit when wearing a dress/kurti)
+    if (!isDress && !isKurta) {
+      const hemBand = new THREE.Mesh(
+        track(new THREE.CylinderGeometry((isFemale ? 0.355 : 0.375) * torsoW, (isFemale ? 0.352 : 0.372) * torsoW, 0.06, 26)),
+        outfitType === 'hoodie' ? solidOutfitMat : accentMat
+      );
+      hemBand.scale.set(1.0, 1.0, 0.72);
+      hemBand.position.set(0, 0.12 * torsoH, 0);
+      bodyPivot.add(hemBand);
+    }
+
+    // Neckline Collar / Hoodie Cowl + Drawstrings / Feminine Scoop Collar
+    if (outfitType === 'hoodie') {
+      const hoodCollar = new THREE.Mesh(
+        track(new THREE.TorusGeometry(0.21, 0.058, 12, 26)),
+        solidOutfitMat
+      );
+      hoodCollar.rotation.x = Math.PI / 2 + 0.16;
+      hoodCollar.position.set(0, 0.97 * torsoH, -0.02);
+      hoodCollar.scale.set(1.08, 0.95, 1.0);
+      bodyPivot.add(hoodCollar);
+
+      for (const side of [-1, 1]) {
+        const cord = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.01, 0.01, 0.19, 8)),
+          soleMat
+        );
+        cord.position.set(side * 0.065, 0.82 * torsoH, 0.275);
+        cord.rotation.set(-0.18, 0, side * 0.04);
+        bodyPivot.add(cord);
+      }
+    } else {
+      const collar = new THREE.Mesh(
+        track(new THREE.TorusGeometry(isFemale ? 0.17 : 0.19, isFemale ? 0.032 : 0.042, 10, 24)),
+        outfitType === 'shirt' || outfitType === 'suit' ? soleMat : accentMat
+      );
+      collar.rotation.x = Math.PI / 2 + 0.14;
+      collar.position.set(0, 0.98 * torsoH, 0.015);
+      collar.scale.set(1.04, 0.88, 1.0);
+      bodyPivot.add(collar);
+    }
   }
 
   // --- Articulated Shoulders, Patterned Sleeves, Elbows & 5-Finger Sculpted Hands ---
@@ -1814,11 +1835,14 @@ export function buildImageTo3dRig(
   const propRig = createCharacterProps({
     headPivot,
     bodyPivot,
+    rightHandPivot: rightArm.handGroup,
+    leftHandPivot: leftArm.handGroup,
     isAnimal,
     eyeY: 0.078,
     eyeZ: noseZ + 0.02,
     crownY: 0.44,
     headScale: 0.84,
+    handScale: limbT,
   });
 
   const mixer = new THREE.AnimationMixer(root);
@@ -1981,8 +2005,11 @@ export function buildImageTo3dRig(
     universalVfx.group.visible = true;
     universalVfx.update(activeReaction, t, smoothedEnergy, state.onsetStrength);
 
-    // 5. Full-Body Action & Locomotion Kinematics (Walk, Run, Dance, Jump, Wave, Sit, Sit & Rise, Stand)
-    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt);
+    // 5. Full-Body Action & Locomotion Kinematics
+    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt, {
+      hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
+      backgroundId: state.backgroundId,
+    });
     const bodyDeltaY = bodyPivot.position.y - 0.02;
     bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY;
     bodyPivot.position.z = ap.bodyZ;

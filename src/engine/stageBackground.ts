@@ -627,6 +627,202 @@ export function drawBackgroundTo2DContext(
     lav.addColorStop(1, 'rgba(199, 210, 254, 0)');
     ctx.fillStyle = lav;
     ctx.fillRect(0, 0, width, height);
+  } else if (preset.type === 'village-chabutra') {
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.62);
+    sky.addColorStop(0, '#38BDF8');
+    sky.addColorStop(0.55, '#BAE6FD');
+    sky.addColorStop(1, '#FEF3C7');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height * 0.62);
+
+    // Distant village huts & trees silhouette
+    ctx.fillStyle = '#65A30D';
+    ctx.fillRect(0, height * 0.6, width, height * 0.14);
+    ctx.fillStyle = '#78350F';
+    ctx.beginPath();
+    ctx.moveTo(width * 0.1, height * 0.6);
+    ctx.lineTo(width * 0.18, height * 0.49);
+    ctx.lineTo(width * 0.26, height * 0.6);
+    ctx.fill();
+    ctx.fillStyle = '#E7D4B5';
+    ctx.fillRect(width * 0.12, height * 0.6, width * 0.12, height * 0.08);
+
+    // Warm brick courtyard ground
+    const ground = ctx.createLinearGradient(0, height * 0.7, 0, height);
+    ground.addColorStop(0, '#D97706');
+    ground.addColorStop(0.4, '#B45309');
+    ground.addColorStop(1, '#78350F');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, height * 0.7, width, height * 0.3);
+  } else if (preset.type === 'village-farm') {
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.56);
+    sky.addColorStop(0, '#0EA5E9');
+    sky.addColorStop(0.6, '#7DD3FC');
+    sky.addColorStop(1, '#FEF9C3');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height * 0.56);
+
+    // Distant green hills
+    ctx.fillStyle = '#15803D';
+    ctx.beginPath();
+    ctx.moveTo(0, height * 0.58);
+    ctx.quadraticCurveTo(width * 0.28, height * 0.48, width * 0.55, height * 0.57);
+    ctx.quadraticCurveTo(width * 0.82, height * 0.47, width, height * 0.56);
+    ctx.lineTo(width, height * 0.66);
+    ctx.lineTo(0, height * 0.66);
+    ctx.fill();
+
+    // Lush farm crops & soil rows
+    const field = ctx.createLinearGradient(0, height * 0.58, 0, height);
+    field.addColorStop(0, '#22C55E');
+    field.addColorStop(0.45, '#166534');
+    field.addColorStop(0.75, '#78350F');
+    field.addColorStop(1, '#451A03');
+    ctx.fillStyle = field;
+    ctx.fillRect(0, height * 0.58, width, height * 0.42);
+  } else if (preset.type === 'home-interior') {
+    const wall = ctx.createLinearGradient(0, 0, 0, height * 0.7);
+    wall.addColorStop(0, '#FEF3C7');
+    wall.addColorStop(1, '#FDE68A');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, width, height * 0.7);
+
+    // Framed wall painting & sunlit window
+    ctx.fillStyle = '#78350F';
+    ctx.fillRect(width * 0.66, height * 0.14, width * 0.22, height * 0.22);
+    ctx.fillStyle = '#BAE6FD';
+    ctx.fillRect(width * 0.68, height * 0.16, width * 0.18, height * 0.18);
+    ctx.fillStyle = '#92400E';
+    ctx.fillRect(width * 0.14, height * 0.18, width * 0.16, height * 0.14);
+    ctx.fillStyle = '#FDE047';
+    ctx.fillRect(width * 0.155, height * 0.195, width * 0.13, height * 0.11);
+
+    // Polished wooden floor
+    const floor = ctx.createLinearGradient(0, height * 0.69, 0, height);
+    floor.addColorStop(0, '#92400E');
+    floor.addColorStop(1, '#451A03');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, height * 0.69, width, height * 0.31);
+  } else if (preset.type === 'village-charpai') {
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.58);
+    sky.addColorStop(0, '#38BDF8');
+    sky.addColorStop(0.55, '#FDE68A');
+    sky.addColorStop(1, '#FDBA74');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height * 0.58);
+
+    // Mud wall courtyard wall behind charpai
+    ctx.fillStyle = '#D6C09E';
+    ctx.fillRect(0, height * 0.5, width, height * 0.22);
+    ctx.fillStyle = '#A16207';
+    ctx.fillRect(0, height * 0.49, width, height * 0.02);
+
+    // Courtyard mud floor
+    const floor = ctx.createLinearGradient(0, height * 0.71, 0, height);
+    floor.addColorStop(0, '#B47B44');
+    floor.addColorStop(1, '#78350F');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, height * 0.71, width, height * 0.29);
+  } else if (preset.type === 'bedroom-palang') {
+    const wall = ctx.createLinearGradient(0, 0, 0, height * 0.7);
+    wall.addColorStop(0, '#E2E8F0');
+    wall.addColorStop(0.65, '#CBD5E1');
+    wall.addColorStop(1, '#94A3B8');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, width, height * 0.7);
+
+    // Soft bedside curtain drape + warm window
+    ctx.fillStyle = '#BE185D';
+    ctx.fillRect(width * 0.05, 0, width * 0.14, height * 0.68);
+    ctx.fillRect(width * 0.81, 0, width * 0.14, height * 0.68);
+
+    const floor = ctx.createLinearGradient(0, height * 0.69, 0, height);
+    floor.addColorStop(0, '#7C2D12');
+    floor.addColorStop(1, '#451A03');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, height * 0.69, width, height * 0.31);
+  } else if (preset.type === 'tea-stall') {
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.65);
+    sky.addColorStop(0, '#FB923C');
+    sky.addColorStop(0.6, '#FDE68A');
+    sky.addColorStop(1, '#B45309');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height * 0.65);
+
+    // Roadside wooden tapri shed roof
+    ctx.fillStyle = '#78350F';
+    ctx.fillRect(0, 0, width, height * 0.16);
+    ctx.fillStyle = '#16A34A';
+    ctx.fillRect(width * 0.08, height * 0.22, width * 0.84, height * 0.44);
+
+    const floor = ctx.createLinearGradient(0, height * 0.68, 0, height);
+    floor.addColorStop(0, '#78350F');
+    floor.addColorStop(1, '#29170B');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, height * 0.68, width, height * 0.32);
+  } else if (preset.type === 'school-classroom') {
+    ctx.fillStyle = '#FEF9C3';
+    ctx.fillRect(0, 0, width, height * 0.7);
+    ctx.fillStyle = '#14532D';
+    ctx.fillRect(width * 0.16, height * 0.14, width * 0.68, height * 0.42);
+    ctx.strokeStyle = '#92400E';
+    ctx.lineWidth = Math.max(4, width * 0.015);
+    ctx.strokeRect(width * 0.16, height * 0.14, width * 0.68, height * 0.42);
+
+    ctx.fillStyle = '#B45309';
+    ctx.fillRect(0, height * 0.7, width, height * 0.3);
+  } else if (preset.type === 'temple-courtyard') {
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.62);
+    sky.addColorStop(0, '#C2410C');
+    sky.addColorStop(0.5, '#FB923C');
+    sky.addColorStop(1, '#FDE047');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height * 0.62);
+
+    // Temple Shikhara silhouette
+    ctx.fillStyle = '#9A3412';
+    ctx.beginPath();
+    ctx.moveTo(width * 0.26, height * 0.66);
+    ctx.lineTo(width * 0.5, height * 0.18);
+    ctx.lineTo(width * 0.74, height * 0.66);
+    ctx.fill();
+
+    ctx.fillStyle = '#7C2D12';
+    ctx.fillRect(0, height * 0.68, width, height * 0.32);
+  } else if (preset.type === 'jungle-river') {
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.54);
+    sky.addColorStop(0, '#0284C7');
+    sky.addColorStop(1, '#BAE6FD');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height * 0.54);
+
+    // Dense jungle foliage band
+    ctx.fillStyle = '#14532D';
+    ctx.fillRect(0, height * 0.42, width, height * 0.24);
+    // Shimmering blue river water
+    const river = ctx.createLinearGradient(0, height * 0.64, 0, height * 0.78);
+    river.addColorStop(0, '#0284C7');
+    river.addColorStop(1, '#38BDF8');
+    ctx.fillStyle = river;
+    ctx.fillRect(0, height * 0.64, width, height * 0.15);
+
+    ctx.fillStyle = '#78350F';
+    ctx.fillRect(0, height * 0.78, width, height * 0.22);
+  } else if (preset.type === 'market-street') {
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.6);
+    sky.addColorStop(0, '#0EA5E9');
+    sky.addColorStop(1, '#FEF08A');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height * 0.6);
+
+    // Striped festive bazaar stalls
+    const stripeW = width / 10;
+    for (let i = 0; i < 10; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#DC2626' : '#FACC15';
+      ctx.fillRect(i * stripeW, height * 0.22, stripeW, height * 0.12);
+    }
+    ctx.fillStyle = '#57534E';
+    ctx.fillRect(0, height * 0.68, width, height * 0.32);
   }
 
   if (activeAction === 'walk' || activeAction === 'run') {

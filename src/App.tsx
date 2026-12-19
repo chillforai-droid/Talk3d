@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Home,
   Mic,
   BookOpen,
   Mail,
   LogIn,
+  LogOut,
   User as UserIcon,
   MessageSquareHeart,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import {
   CHARACTERS,
   customRigToCharacterConfig,
   getCharacterById,
+  isSubscriptionActive,
   setRegisteredCustomCharacters,
   SUBSCRIPTION_PLANS,
 } from './config/appConfig';
@@ -81,26 +83,58 @@ import {
 import { preloadCutoutImage } from './engine/imageTo3dAnalyzer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomeView } from './components/HomeView';
-import { StudioView } from './components/StudioView';
-import { DashboardView } from './components/DashboardView';
-import { PlansView } from './components/PlansView';
-import { HowToUseView } from './components/HowToUseView';
-import { ContactView, SUPPORT_EMAIL } from './components/ContactView';
-import { FeedbackView } from './components/FeedbackView';
-import { ImageTo3DWorkspace } from './components/ImageTo3DWorkspace';
-import {
-  AboutView,
-  FaqView,
-  PrivacyPolicyView,
-  TermsOfServiceView,
-} from './components/InfoPagesView';
-import {
-  AiLipSyncSeoView,
-  AiTalkingAvatarView,
-  CharacterStudioSeoView,
-  NotFoundView,
-  TalkingAnimalCharactersView,
-} from './components/SeoLandingPagesView';
+import { SUPPORT_EMAIL } from './components/ContactView';
+
+const StudioView = lazy(() =>
+  import('./components/StudioView').then((m) => ({ default: m.StudioView }))
+);
+const DashboardView = lazy(() =>
+  import('./components/DashboardView').then((m) => ({ default: m.DashboardView }))
+);
+const PlansView = lazy(() =>
+  import('./components/PlansView').then((m) => ({ default: m.PlansView }))
+);
+const HowToUseView = lazy(() =>
+  import('./components/HowToUseView').then((m) => ({ default: m.HowToUseView }))
+);
+const ContactView = lazy(() =>
+  import('./components/ContactView').then((m) => ({ default: m.ContactView }))
+);
+const FeedbackView = lazy(() =>
+  import('./components/FeedbackView').then((m) => ({ default: m.FeedbackView }))
+);
+const ImageTo3DWorkspace = lazy(() =>
+  import('./components/ImageTo3DWorkspace').then((m) => ({ default: m.ImageTo3DWorkspace }))
+);
+const AboutView = lazy(() =>
+  import('./components/InfoPagesView').then((m) => ({ default: m.AboutView }))
+);
+const FaqView = lazy(() =>
+  import('./components/InfoPagesView').then((m) => ({ default: m.FaqView }))
+);
+const PrivacyPolicyView = lazy(() =>
+  import('./components/InfoPagesView').then((m) => ({ default: m.PrivacyPolicyView }))
+);
+const TermsOfServiceView = lazy(() =>
+  import('./components/InfoPagesView').then((m) => ({ default: m.TermsOfServiceView }))
+);
+const AiTalkingAvatarView = lazy(() =>
+  import('./components/SeoLandingPagesView').then((m) => ({ default: m.AiTalkingAvatarView }))
+);
+const CharacterStudioSeoView = lazy(() =>
+  import('./components/SeoLandingPagesView').then((m) => ({ default: m.CharacterStudioSeoView }))
+);
+const TalkingAnimalCharactersView = lazy(() =>
+  import('./components/SeoLandingPagesView').then((m) => ({
+    default: m.TalkingAnimalCharactersView,
+  }))
+);
+const AiLipSyncSeoView = lazy(() =>
+  import('./components/SeoLandingPagesView').then((m) => ({ default: m.AiLipSyncSeoView }))
+);
+const NotFoundView = lazy(() =>
+  import('./components/SeoLandingPagesView').then((m) => ({ default: m.NotFoundView }))
+);
 import {
   getPathForPage,
   resolvePageFromPath,
@@ -621,16 +655,28 @@ export default function App() {
                 onClick={() => navigateTo('plans')}
               />
               {authUser ? (
-                <button
-                  type="button"
-                  onClick={() => navigateTo('dashboard')}
-                  className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0"
-                >
-                  <UserIcon className="h-3.5 w-3.5 text-[#FF4D3D]" />
-                  <span className="max-w-[110px] truncate">
-                    {userProfile?.displayName || authUser.displayName || 'Account'}
-                  </span>
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('dashboard')}
+                    className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                  >
+                    <UserIcon className="h-3.5 w-3.5 text-[#FF4D3D]" />
+                    <span className="max-w-[96px] truncate">
+                      {userProfile?.displayName || authUser.displayName || 'Account'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    title="Logout"
+                    aria-label="Logout"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 whitespace-nowrap shrink-0"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Logout</span>
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"
@@ -662,6 +708,16 @@ export default function App() {
 
         {/* Main Active Screen */}
         <main className="flex-1">
+          <Suspense
+            fallback={
+              <div className="mx-auto flex min-h-[50vh] max-w-7xl items-center justify-center px-4 py-16">
+                <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-xs">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#FF4D3D] border-t-transparent" />
+                  Loading TALK3D workspace...
+                </div>
+              </div>
+            }
+          >
           {page === 'home' && (
             <HomeView
               selectedCharacter={selectedCharacter}
@@ -669,6 +725,8 @@ export default function App() {
               favoriteIds={favoriteIds}
               recentIds={recentIds}
               customModels={customModels}
+              isSubscribed={isSubscriptionActive(wallet)}
+              onOpenPlans={() => navigateTo('plans')}
               onSelectCharacter={(c) => {
                 setSelectedCharacter(c);
                 setSelectedReaction(c.defaultReaction ?? c.emotion);
@@ -868,6 +926,7 @@ export default function App() {
           {page === 'not-found' && (
             <NotFoundView missingPath={currentPath} onNavigate={navigateTo} />
           )}
+          </Suspense>
         </main>
 
         {/* Clean Responsive Footer (Accessible on both Mobile & Desktop) */}
@@ -927,10 +986,10 @@ export default function App() {
                 <ul className="mt-2.5 space-y-2 text-xs text-slate-600">
                   {(
                     [
-                      { id: 'home', label: '3D Characters (26)' },
+                      { id: 'home', label: `3D Characters (${CHARACTERS.length})` },
                       { id: 'studio', label: 'Voice & Duet Studio' },
                       { id: 'guide', label: 'How to Use · पूरा गाइड' },
-                      { id: 'plans', label: 'Creator Plans' },
+                      { id: 'plans', label: 'Subscription Plans' },
                       { id: 'dashboard', label: 'My Dashboard' },
                     ] as const
                   ).map((link) => (

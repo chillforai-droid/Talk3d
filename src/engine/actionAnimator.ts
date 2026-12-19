@@ -61,18 +61,26 @@ export function createActionSmoother(): ActionSmootherState {
   };
 }
 
+export interface ActionPoseOptions {
+  hideStool?: boolean;
+  backgroundId?: string;
+}
+
 /**
- * Computes silky-smooth full-body kinematics for all 8 actions (Stand, Sit, Sit & Rise,
- * Walk, Run, Dance, Wave, Jump) with zero per-frame allocations.
+ * Computes silky-smooth full-body kinematics for all 14 actions (Stand, Sit, Sit & Rise,
+ * Walk, Run, Dance, Wave, Jump, Work-Dig, Work-Chop, Work-Sweep, Work-Cook, Work-Swing, Lie-Relax)
+ * with zero per-frame allocations.
  */
 export function updateActionPose(
   smoother: ActionSmootherState,
   action: ActionType,
   t: number,
   energy: number,
-  dt: number
+  dt: number,
+  options?: ActionPoseOptions
 ): ActionPoseOutput {
   const safeDt = Math.min(0.08, Math.max(0.001, dt));
+  const hideStool = Boolean(options?.hideStool);
 
   let bodyY = 0;
   let bodyZ = 0;
@@ -96,20 +104,38 @@ export function updateActionPose(
   let stoolScale = 0;
 
   if (action === 'sit') {
-    // Comfortably seated on the 3D studio stool!
-    bodyY = -0.22;
-    bodyZ = -0.06;
+    // Comfortably seated on 3D stool OR on Charpai / Palang / Chabutra / Bench when hideStool=true
+    bodyY = hideStool ? -0.15 : -0.22;
+    bodyZ = hideStool ? -0.1 : -0.06;
     bodyRotX = 0.04;
     bodyRotZ = Math.sin(t * 1.4) * 0.025;
     leftHipX = -1.32;
     rightHipX = -1.32;
     leftKneeX = 1.32 + Math.sin(t * 2.2) * 0.05;
     rightKneeX = 1.32 - Math.sin(t * 2.2) * 0.05;
-    stoolScale = 1.0;
+    stoolScale = hideStool ? 0 : 1.0;
+  } else if (action === 'lie-relax') {
+    // Reclined comfort pose designed for Charpai & Bedroom Palang!
+    const breath = Math.sin(t * 1.6);
+    bodyY = -0.14;
+    bodyZ = -0.18;
+    bodyRotX = -0.32 + breath * 0.02;
+    bodyRotZ = Math.sin(t * 0.9) * 0.03;
+    leftHipX = -1.08 + breath * 0.03;
+    rightHipX = -1.02 - breath * 0.03;
+    leftKneeX = 0.36;
+    rightKneeX = 0.28;
+    armOverrideBlend = 0.72;
+    leftArmAddX = -0.22;
+    leftArmAddZ = -0.25;
+    rightArmAddX = -0.32;
+    rightArmAddZ = 0.22;
+    leftElbowAddX = -0.5;
+    rightElbowAddX = -0.55;
+    headAddX = 0.24;
+    stoolScale = 0;
   } else if (action === 'standup') {
-    // Smooth rhythmic sit-down -> push-off -> stand-tall cycle (period ~3.6s)
     const phase = (t * 0.28) % 1;
-    // 0..0.38 sitting, 0.38..0.55 rising with forward lean, 0.55..0.85 standing tall, 0.85..1.0 sitting back down
     let sitFactor = 0;
     let leanBoost = 0;
     if (phase < 0.35) {
@@ -126,8 +152,8 @@ export function updateActionPose(
       leanBoost = Math.sin(u * Math.PI) * 0.2;
     }
 
-    bodyY = -0.22 * sitFactor;
-    bodyZ = -0.06 * sitFactor + leanBoost * 0.12;
+    bodyY = (hideStool ? -0.15 : -0.22) * sitFactor;
+    bodyZ = (hideStool ? -0.1 : -0.06) * sitFactor + leanBoost * 0.12;
     bodyRotX = 0.04 * sitFactor + leanBoost;
     leftHipX = -1.32 * sitFactor - leanBoost * 0.5;
     rightHipX = -1.32 * sitFactor - leanBoost * 0.5;
@@ -135,9 +161,8 @@ export function updateActionPose(
     rightKneeX = 1.32 * sitFactor + leanBoost * 0.5;
     leftArmAddX = -0.35 * leanBoost;
     rightArmAddX = -0.35 * leanBoost;
-    stoolScale = 1.0;
+    stoolScale = hideStool ? 0 : 1.0;
   } else if (action === 'walk') {
-    // Authentic bipedal walk cycle (opposite arms & legs, knee lift on swing, double-freq bounce)
     const freq = 5.4;
     const stride = Math.sin(t * freq);
     const bounce = Math.abs(Math.cos(t * freq));
@@ -150,11 +175,9 @@ export function updateActionPose(
 
     leftHipX = stride * 0.68;
     rightHipX = -stride * 0.68;
-    // Knee bends cleanly when leg swings forward
     leftKneeX = Math.max(0, Math.cos(t * freq)) * 0.72 + 0.08;
     rightKneeX = Math.max(0, -Math.cos(t * freq)) * 0.72 + 0.08;
 
-    // Natural opposite arm swing blended smoothly with talking gestures
     armOverrideBlend = 0.68;
     leftArmAddX = -stride * 0.62 - 0.12;
     rightArmAddX = stride * 0.62 - 0.12;
@@ -164,7 +187,6 @@ export function updateActionPose(
     rightElbowAddX = -0.38 - Math.max(0, stride) * 0.35;
     headAddY = -stride * 0.08;
   } else if (action === 'run') {
-    // Energetic athletic run stride
     const freq = 9.2;
     const stride = Math.sin(t * freq);
     const bounce = Math.abs(Math.cos(t * freq));
@@ -188,7 +210,6 @@ export function updateActionPose(
     rightElbowAddX = -1.25;
     headAddX = -0.12;
   } else if (action === 'dance') {
-    // Joyful full-body rhythmic groove (hip sway, knee bounce, raised waving arms!)
     const beat = Math.sin(t * 6.8);
     const halfBeat = Math.sin(t * 3.4);
     const bounce = Math.abs(Math.sin(t * 6.8));
@@ -214,7 +235,6 @@ export function updateActionPose(
     headAddZ = -beat * 0.14;
     headAddY = halfBeat * 0.16;
   } else if (action === 'wave') {
-    // Friendly high waving greeting!
     const waveOsc = Math.sin(t * 9.5);
     bodyRotZ = -0.06;
     bodyY = Math.abs(Math.sin(t * 3.0)) * 0.025;
@@ -228,7 +248,6 @@ export function updateActionPose(
     headAddZ = 0.1 + waveOsc * 0.04;
     headAddY = Math.sin(t * 2.2) * 0.08;
   } else if (action === 'jump') {
-    // Joyful springy crouch -> leap -> airborne knee tuck -> soft landing!
     const cycle = (t * 0.85) % 1;
     let jumpY = 0;
     let crouch = 0;
@@ -260,9 +279,100 @@ export function updateActionPose(
     rightArmAddZ = 0.25 + airborne * 0.55;
     leftElbowAddX = -0.45;
     rightElbowAddX = -0.45;
+  } else if (action === 'work-dig') {
+    // Rhythmic farming / spade digging motion
+    const phase = (t * 0.75) % 1;
+    const stroke = Math.sin(phase * Math.PI * 2);
+    const lean = 0.34 + stroke * 0.18;
+    bodyY = -0.06 - Math.max(0, stroke) * 0.06;
+    bodyRotX = lean;
+    bodyRotY = -0.14 + stroke * 0.08;
+    leftHipX = -0.35 - stroke * 0.12;
+    rightHipX = -0.22 - stroke * 0.1;
+    leftKneeX = 0.45 + stroke * 0.14;
+    rightKneeX = 0.32 + stroke * 0.12;
+    armOverrideBlend = 0.94;
+    leftArmAddX = -0.88 + stroke * 0.55;
+    leftArmAddZ = -0.16;
+    rightArmAddX = -1.12 + stroke * 0.72;
+    rightArmAddZ = 0.1;
+    leftElbowAddX = -0.52 - stroke * 0.18;
+    rightElbowAddX = -0.48 - stroke * 0.22;
+    headAddX = -0.18;
+  } else if (action === 'work-chop') {
+    // Overhead raise + downward strike for Axe / Hammer / Wrench
+    const cycle = (t * 0.95) % 1;
+    const strike = cycle < 0.55 ? THREE.MathUtils.smoothstep(cycle / 0.55, 0, 1) : 1 - THREE.MathUtils.smoothstep((cycle - 0.55) / 0.45, 0, 1);
+    const downWhip = Math.pow(strike, 2.2);
+    bodyY = -downWhip * 0.08;
+    bodyRotX = -0.06 + downWhip * 0.32;
+    bodyRotY = 0.12 - downWhip * 0.22;
+    leftHipX = -0.18 - downWhip * 0.2;
+    rightHipX = -0.14 - downWhip * 0.18;
+    leftKneeX = 0.26 + downWhip * 0.26;
+    rightKneeX = 0.2 + downWhip * 0.22;
+    armOverrideBlend = 0.96;
+    leftArmAddX = -0.35;
+    leftArmAddZ = -0.22;
+    rightArmAddX = -2.25 + downWhip * 1.78;
+    rightArmAddZ = 0.24 - downWhip * 0.16;
+    leftElbowAddX = -0.55;
+    rightElbowAddX = -0.35 - downWhip * 0.55;
+    headAddX = downWhip * 0.12;
+  } else if (action === 'work-sweep') {
+    // Side-to-side floor sweeping motion for Broom / Jhadu
+    const sweep = Math.sin(t * 5.2);
+    bodyY = -0.05;
+    bodyRotX = 0.28;
+    bodyRotY = sweep * 0.22;
+    leftHipX = -0.2;
+    rightHipX = -0.18;
+    leftKneeX = 0.26;
+    rightKneeX = 0.24;
+    armOverrideBlend = 0.94;
+    leftArmAddX = -0.45;
+    leftArmAddZ = -0.2;
+    rightArmAddX = -0.82 + Math.abs(sweep) * 0.18;
+    rightArmAddZ = 0.25 + sweep * 0.52;
+    leftElbowAddX = -0.5;
+    rightElbowAddX = -0.38;
+    headAddX = -0.12;
+  } else if (action === 'work-cook') {
+    // Circular ladle stirring motion
+    const stirX = Math.cos(t * 5.8);
+    const stirZ = Math.sin(t * 5.8);
+    bodyRotX = 0.1;
+    bodyRotY = stirZ * 0.06;
+    armOverrideBlend = 0.92;
+    leftArmAddX = -0.55;
+    leftArmAddZ = -0.18;
+    rightArmAddX = -0.96 + stirX * 0.16;
+    rightArmAddZ = 0.22 + stirZ * 0.26;
+    leftElbowAddX = -0.7;
+    rightElbowAddX = -0.82 + stirX * 0.15;
+    headAddX = 0.08;
+  } else if (action === 'work-swing') {
+    // Energetic Cricket Bat / Stick swing!
+    const cycle = (t * 0.72) % 1;
+    const hit = cycle < 0.35 ? Math.sin((cycle / 0.35) * Math.PI * 0.5) : 1 - THREE.MathUtils.smoothstep((cycle - 0.35) / 0.65, 0, 1);
+    bodyY = -0.05;
+    bodyRotX = 0.16;
+    bodyRotY = -0.38 + hit * 0.96;
+    leftHipX = -0.24;
+    rightHipX = -0.18;
+    leftKneeX = 0.34;
+    rightKneeX = 0.24;
+    armOverrideBlend = 0.95;
+    leftArmAddX = -0.95 + hit * 0.45;
+    leftArmAddZ = -0.2 + hit * 0.3;
+    rightArmAddX = -1.35 + hit * 0.95;
+    rightArmAddZ = 0.55 - hit * 0.78;
+    leftElbowAddX = -0.55;
+    rightElbowAddX = -0.45;
+    headAddY = 0.22 - hit * 0.4;
   }
 
-  // Smoothly damp every channel so transitions (e.g. Stand -> Sit -> Walk -> Dance) feel natural!
+  // Smoothly damp every channel so transitions feel natural!
   const p = smoother.pose;
   const lambda = 11;
   p.bodyY = THREE.MathUtils.damp(p.bodyY, bodyY, lambda, safeDt);
@@ -411,8 +521,23 @@ export function computeCameraShotPose(
 ): { posX: number; posY: number; posZ: number; targetY: number } {
   const aspectZMult = aspectRatio === '9:16' ? 1.18 : aspectRatio === '1:1' ? 1.0 : 0.92;
 
+  const fullBodyActions = new Set<ActionType>([
+    'walk',
+    'run',
+    'dance',
+    'jump',
+    'sit',
+    'standup',
+    'work-dig',
+    'work-chop',
+    'work-sweep',
+    'work-cook',
+    'work-swing',
+    'lie-relax',
+  ]);
+
   if (shot === 'closeup') {
-    const sitDrop = action === 'sit' ? -0.18 : 0;
+    const sitDrop = action === 'sit' || action === 'lie-relax' ? -0.18 : 0;
     return {
       posX: 0,
       posY: 1.54 + sitDrop,
@@ -431,8 +556,7 @@ export function computeCameraShotPose(
   }
 
   if (shot === 'dynamic') {
-    const isFullAction =
-      action === 'walk' || action === 'run' || action === 'dance' || action === 'jump' || action === 'sit' || action === 'standup';
+    const isFullAction = fullBodyActions.has(action);
     const baseZ = (isFullAction ? 4.25 : 2.95) * aspectZMult;
     const baseTargetY = isFullAction ? 1.08 : 1.42;
     const orbitX = Math.sin(timeSec * 0.55) * 0.52;
@@ -445,9 +569,8 @@ export function computeCameraShotPose(
     };
   }
 
-  // Default: Medium shot (auto-pulls slightly back if character is walking/sitting/dancing/jumping!)
-  const needsRoom =
-    action === 'walk' || action === 'run' || action === 'dance' || action === 'jump' || action === 'sit' || action === 'standup';
+  // Default: Medium shot (auto-pulls slightly back if character is walking/sitting/working/dancing/jumping!)
+  const needsRoom = fullBodyActions.has(action);
   if (needsRoom) {
     return {
       posX: 0,

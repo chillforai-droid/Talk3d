@@ -262,7 +262,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </p>
         </div>
 
-        {!isSignedIn && (
+        {isSignedIn ? (
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 text-xs font-bold text-red-700 hover:bg-red-100 whitespace-nowrap shrink-0"
+          >
+            <LogOut className="h-4 w-4" />
+            Logout
+          </button>
+        ) : (
           <button
             type="button"
             onClick={onSignIn}
@@ -582,9 +591,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ) : (
               <div className="mt-3 space-y-4">
                 <p className="text-sm text-slate-600">
-                  You are currently using TALK3D in Guest Mode. All core 3D character recording and
-                  video export features work without an account. Sign in with Google to sync your
-                  favorites, recent characters, and project history to your cloud profile.
+                  You are currently browsing TALK3D in Preview Mode. Live character preview is
+                  available; sign in with Google and activate a Creator Subscription (₹299/month or
+                  ₹2,999/year) to unlock HD Video Export, 10 Real 3D Outfits, Scenic 3D Worlds,
+                  Hand Tools, AI Text-to-Speech, and Image-to-3D across devices.
                 </p>
                 <button
                   type="button"

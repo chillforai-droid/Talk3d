@@ -77,12 +77,12 @@ const RelatedPagesStrip: React.FC<{
     {
       page: 'ai-talking-avatar',
       title: 'AI Talking Avatar',
-      desc: 'Animate 20 3D avatars with voice or uploaded audio',
+      desc: `Animate ${CHARACTERS.length} 3D avatars with voice, AI TTS or uploaded audio`,
     },
     {
       page: '3d-character-studio',
       title: '3D Character Studio',
-      desc: '8 actions, 10 reactions, 4 camera shots & 2-model duets',
+      desc: `${ACTION_PRESETS.length} actions, 10 outfits, 10 3D worlds & hand tools`,
     },
     {
       page: 'talking-animal-characters',
@@ -150,10 +150,10 @@ export const AiTalkingAvatarView: React.FC<SeoPageCommonProps> = ({
           Create Expressive 3D Talking Avatars With Your Voice in Any Browser
         </h1>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
-          {APP_CONFIG.APP_NAME} lets creators turn live microphone recordings or uploaded MP3, WAV,
-          M4A, and WebM audio into lip-synced 3D talking avatar videos directly inside Chrome,
-          Safari, or desktop browsers. Start immediately in Guest Mode—no software installation
-          required.
+          {APP_CONFIG.APP_NAME} lets creators turn microphone voice, uploaded audio, or AI
+          Text-to-Speech into lip-synced 3D talking avatar videos with 10 real outfits and 10
+          scenic 3D worlds. Preview any model right away and subscribe (₹299/month or
+          ₹2,999/year) to unlock full Studio tools and HD exports.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -184,8 +184,8 @@ export const AiTalkingAvatarView: React.FC<SeoPageCommonProps> = ({
             {CHARACTERS.length} Built-In 3D Avatars
           </h2>
           <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-            Pick from 12 animated animals and 8 human characters—or pair any two models on one stage
-            using 2-Model Duet mode with separate dialogue recordings.
+            Pick from 12 animated animals and 14 human &amp; cartoon characters—dress them in 10
+            layered 3D outfits or pair any two models on one stage in 2-Model Duet mode.
           </p>
         </article>
 
@@ -276,8 +276,8 @@ export const AiTalkingAvatarView: React.FC<SeoPageCommonProps> = ({
           <li className="rounded-xl border border-slate-100 bg-slate-50 p-4">
             <h3 className="text-sm font-bold text-slate-900">2. Record or Upload Audio</h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Speak into your microphone (up to 60 seconds in Free Creator) or upload an MP3, WAV,
-              M4A, or WebM track for automatic 60fps lip synchronization.
+              Speak into your microphone, type text for AI Text-to-Talking Avatar TTS, or upload an
+              MP3, WAV, M4A, or WebM track for automatic 60fps lip synchronization.
             </p>
           </li>
           <li className="rounded-xl border border-slate-100 bg-slate-50 p-4">
@@ -357,9 +357,9 @@ export const CharacterStudioSeoView: React.FC<SeoPageCommonProps> = ({ onNavigat
             </h2>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-slate-600">
-            Animate any character across standing, sitting on a 3D studio stool, rising, walking,
-            running, dancing, waving, and jumping—or schedule timeline cues to switch actions
-            mid-clip.
+            Animate any character across standing, sitting on 3D Charpai/Palang/Chabutra, walking,
+            running, dancing, waving, jumping, and 6 hand-tool work &amp; relax actions—or schedule
+            timeline cues mid-clip.
           </p>
           <ul className="mt-3 grid grid-cols-2 gap-2 text-xs">
             {ACTION_PRESETS.map((act) => (
@@ -404,9 +404,9 @@ export const CharacterStudioSeoView: React.FC<SeoPageCommonProps> = ({ onNavigat
                 Backgrounds ({BACKGROUND_PRESETS.length} Presets + Custom Image Upload)
               </h3>
               <p className="mt-0.5 text-slate-600">
-                Includes Cartoon Studio, Clean Slate, Coral Sunset, Funny Stage, Romantic Glow, Sad
-                Rainy Night, Transparent Alpha, plus PNG/JPG/WEBP photo uploads with blur and dim
-                controls.
+                Includes 10 scenic 3D worlds with grounded furniture (Village Chabutra, Farm, Home
+                Interior, Charpai, Bedroom Palang, Tea Stall, Classroom, Temple, Jungle River,
+                Market Street), studio backdrops, plus PNG/JPG/WEBP photo uploads.
               </p>
             </div>
           </div>
@@ -450,7 +450,7 @@ export const CharacterStudioSeoView: React.FC<SeoPageCommonProps> = ({ onNavigat
             onNavigate={onNavigate}
             className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-800 hover:bg-slate-50"
           >
-            Compare Free &amp; Studio Pro Plans
+            Compare Preview &amp; Paid Subscription Plans
           </SpaLink>
         </div>
       </section>
@@ -485,8 +485,9 @@ export const TalkingAnimalCharactersView: React.FC<SeoPageCommonProps> = ({
         </h1>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
           Choose from {animals.length} custom-built procedural 3D animals—each with articulated
-          beaks or jaws, expressive eyes, 10 live reactions, 8 full-body actions, and 60fps
-          audio-synced lip movement. Tap any animal to open it straight inside the TALK3D Studio.
+          beaks or jaws, expressive eyes, 10 live reactions, {ACTION_PRESETS.length} full-body &amp;
+          work actions, and 60fps audio-synced lip movement. Tap any animal to open it straight
+          inside the TALK3D Studio.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <SpaLink

@@ -5,6 +5,7 @@ import type {
   ReactionType,
   VisemeWeights,
 } from '../types/talk3d';
+import { hasCustomSeatFurniture } from '../config/appConfig';
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
@@ -1297,6 +1298,8 @@ export function buildIronDoomCharacter(
   const propRig = createCharacterProps({
     headPivot,
     bodyPivot,
+    rightHandPivot: rightArm.handGroup,
+    leftHandPivot: leftArm.handGroup,
     isAnimal: false,
     eyeY: 0.092,
     eyeZ: 0.56,
@@ -1500,7 +1503,10 @@ export function buildIronDoomCharacter(
       universalVfx.group.visible = false;
     }
 
-    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt);
+    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt, {
+      hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
+      backgroundId: state.backgroundId,
+    });
     const bodyDeltaY = bodyPivot.position.y - 0.02;
     bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY;
     bodyPivot.position.z = ap.bodyZ;

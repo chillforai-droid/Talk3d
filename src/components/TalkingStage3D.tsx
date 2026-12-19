@@ -36,6 +36,7 @@ import { drawBackgroundTo2DContext } from '../engine/stageBackground';
 import { createRestVisemes, sampleVisemeTimeline } from '../engine/lipSyncEngine';
 import { detectSoftwareWebGL, isWebGlAvailable, scheduleAfterDraw } from '../engine/webglDetect';
 import { computeCameraShotPose, resolveDirectorStateAtTime } from '../engine/actionAnimator';
+import { createSceneEnvironment3D } from '../engine/sceneEnvironment3D';
 import {
   computeProCameraFxTransform,
   drawChannelBrandingOnCanvas,
@@ -45,6 +46,18 @@ import {
   getVideoColorFilterCss,
   resolveDuetActiveSpeaker,
 } from '../engine/viralOverlayRenderer';
+
+const ANIMATED_BG_TYPES = new Set([
+  'funny',
+  'romantic',
+  'sad',
+  'neon-stage',
+  'newsroom-live',
+  'diwali-lights',
+  'golden-beach',
+  'sakura-garden',
+  'aurora-night',
+]);
 
 export interface TalkingStage3DProps {
   character: CharacterConfig;
@@ -259,6 +272,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
 
     const scene = new THREE.Scene();
     sceneRef.current = scene;
+    const sceneEnv = createSceneEnvironment3D(scene);
 
     // Procedural Studio RoomEnvironment reflections
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -354,6 +368,8 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     let lastPerf = performance.now();
     let idleClock = 0;
     let lastUiSync = 0;
+    const cachedBgCanvas = document.createElement('canvas');
+    let cachedBgKey = '';
 
     const tick = () => {
       if (disposed) return;
@@ -425,22 +441,53 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
           : 'left'
         : resolveDuetActiveSpeaker(st.duet, timeSec);
 
-      // Paint procedural or user-uploaded custom 2D stage background
+      // Paint procedural or user-uploaded custom 2D stage background (cached offscreen when static)
       const bgCanvas = bgCanvasRef.current;
       if (bgCanvas) {
         const bgCtx = bgCanvas.getContext('2d');
         if (bgCtx) {
-          drawBackgroundTo2DContext(
-            bgCtx,
-            bgCanvas.width,
-            bgCanvas.height,
-            st.background,
-            timeSec,
-            st.customBackground,
-            resolved.action
-          );
+          const isAnimatedBg =
+            !st.customBackground &&
+            (ANIMATED_BG_TYPES.has(st.background.type) ||
+              resolved.action === 'walk' ||
+              resolved.action === 'run');
+          if (isAnimatedBg) {
+            drawBackgroundTo2DContext(
+              bgCtx,
+              bgCanvas.width,
+              bgCanvas.height,
+              st.background,
+              timeSec,
+              st.customBackground,
+              resolved.action
+            );
+          } else {
+            const bgKey = `${bgCanvas.width}x${bgCanvas.height}:${st.background.id}:${st.background.type}:${st.customBackground?.url?.slice(0, 64) ?? ''}:${st.customBackground?.fit ?? ''}`;
+            if (bgKey !== cachedBgKey) {
+              cachedBgCanvas.width = bgCanvas.width;
+              cachedBgCanvas.height = bgCanvas.height;
+              const cCtx = cachedBgCanvas.getContext('2d');
+              if (cCtx) {
+                drawBackgroundTo2DContext(
+                  cCtx,
+                  cachedBgCanvas.width,
+                  cachedBgCanvas.height,
+                  st.background,
+                  0,
+                  st.customBackground,
+                  resolved.action
+                );
+                cachedBgKey = bgKey;
+              }
+            }
+            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+            bgCtx.drawImage(cachedBgCanvas, 0, 0);
+          }
         }
       }
+
+      // Sync grounded 3D furniture & scenic props with active background preset
+      sceneEnv.update(st.background.id, timeSec, st.background.type === 'transparent');
 
       // Smoothly damp camera to chosen Camera Shot / Dynamic Auto-Camera (+ auto zoom-out for 2-Character Duet!)
       if (!userOrbitingRef.current || resolved.cameraShot === 'dynamic') {
@@ -483,6 +530,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
             reaction: resolved.reaction,
             action: resolved.action,
             prop: st.prop,
+            backgroundId: st.background.id,
             lookAtYaw: isDuet ? (leftSpeaking ? 0.08 : 0.24) : 0,
           },
           dt
@@ -514,6 +562,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
             reaction: st.duet.partnerReaction,
             action: st.duet.partnerAction,
             prop: st.duet.partnerProp,
+            backgroundId: st.background.id,
             lookAtYaw: rightSpeaking ? -0.08 : -0.24,
           },
           dt
@@ -620,6 +669,9 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         partnerRigRef.current.dispose();
         partnerRigRef.current = null;
       }
+      sceneEnv.dispose();
+      cachedBgCanvas.width = 0;
+      cachedBgCanvas.height = 0;
       envTex.dispose();
       renderer.dispose();
       rendererRef.current = null;

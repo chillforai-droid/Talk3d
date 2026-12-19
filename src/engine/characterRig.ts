@@ -7,11 +7,12 @@ import type {
   ReactionType,
   VisemeWeights,
 } from '../types/talk3d';
-import { isAnimalArchetype } from '../config/appConfig';
+import { getRealOutfitPreset, hasCustomSeatFurniture, isAnimalArchetype } from '../config/appConfig';
 import { buildAnimalCharacter } from './animalRig';
 import { buildImageTo3dRig } from './imageTo3dRig';
 import { buildIronDoomCharacter } from './ironDoomRig';
 import { buildFiveStarsCharacter, isFiveStarArchetype } from './fiveStarsRig';
+import { attachRealOutfit3D } from './outfitBuilder';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
 import {
@@ -31,6 +32,8 @@ export interface TalkingAnimationState {
   action?: ActionType;
   prop?: PropType;
   lookAtYaw?: number;
+  backgroundId?: string;
+  hideStool?: boolean;
 }
 
 export interface TalkingRigHandle {
@@ -738,9 +741,14 @@ export function buildTalkingCharacter(
   bodyPivot.position.set(0, BASE_BODY_Y, 0);
   actorRoot.add(bodyPivot);
 
+  const realOutfitId = config.realOutfitId ?? 'default';
+  const hasRealOutfit = realOutfitId !== 'default';
+  const realOutfitPreset = hasRealOutfit ? getRealOutfitPreset(realOutfitId) : null;
+
   // Articulated 3D Lower Body (Hips + Thighs + Knees + Shins + Shoes/Sandals) for Sit/Walk/Run/Dance/Jump!
-  const pantsColorHex =
-    archetype === 'girl'
+  const pantsColorHex = realOutfitPreset
+    ? realOutfitPreset.pantsColor
+    : archetype === 'girl'
       ? 0xfef3c7
       : archetype === 'grandma'
         ? 0x9d174d
@@ -838,18 +846,33 @@ export function buildTalkingCharacter(
   torsoMesh.receiveShadow = !isSoftwareGl;
   bodyPivot.add(torsoMesh);
 
-  // Outfit Collar / Neckline Trim
-  const collarRing = new THREE.Mesh(
-    track(new THREE.TorusGeometry(archetype === 'girl' ? 0.21 : 0.24, 0.056, 14, 30)),
-    archetype === 'girl' || archetype === 'grandma' ? goldMat : accentMat
-  );
-  collarRing.rotation.x = Math.PI / 2;
-  collarRing.position.set(0, 0.98, 0.02);
-  collarRing.scale.set(1.06, 0.9, 1.0);
-  bodyPivot.add(collarRing);
+  // Outfit Collar / Neckline Trim (skip when Real Layered 3D Outfit supplies its own collar/drapes)
+  if (hasRealOutfit && realOutfitPreset) {
+    attachRealOutfit3D({
+      outfitId: realOutfitId,
+      bodyPivot,
+      torsoScaleX: torsoWidth,
+      torsoScaleY: 1.0,
+      torsoScaleZ: 0.78,
+      primaryColor: config.outfitColor || realOutfitPreset.primaryColor,
+      secondaryColor: config.outfitAccent || realOutfitPreset.secondaryColor,
+      accentColor: realOutfitPreset.accentColor,
+      castShadow: !isSoftwareGl,
+      track,
+    });
+  } else {
+    const collarRing = new THREE.Mesh(
+      track(new THREE.TorusGeometry(archetype === 'girl' ? 0.21 : 0.24, 0.056, 14, 30)),
+      archetype === 'girl' || archetype === 'grandma' ? goldMat : accentMat
+    );
+    collarRing.rotation.x = Math.PI / 2;
+    collarRing.position.set(0, 0.98, 0.02);
+    collarRing.scale.set(1.06, 0.9, 1.0);
+    bodyPivot.add(collarRing);
+  }
 
   // --- Rich Archetype-Specific Layered Clothing & Micro-Accents ---
-  if (archetype === 'girl') {
+  if (!hasRealOutfit && archetype === 'girl') {
     // Embroidered kurti placket + 3 delicate pearl buttons
     const placket = new THREE.Mesh(track(new THREE.BoxGeometry(0.075, 0.34, 0.03)), accentMat);
     placket.position.set(0, 0.78, 0.31);
@@ -898,7 +921,7 @@ export function buildTalkingCharacter(
     const pendant = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.026, 0)), goldMat);
     pendant.position.set(0, 0.94, 0.245);
     bodyPivot.add(pendant);
-  } else if (archetype === 'grandma') {
+  } else if (!hasRealOutfit && archetype === 'grandma') {
     // Traditional Saree pallu draped warmly across chest & left shoulder with golden zari border
     const palluMat = track(
       new THREE.MeshPhysicalMaterial({
@@ -944,7 +967,7 @@ export function buildTalkingCharacter(
       bead.position.set(Math.sin(a) * 0.19, 0.98 - Math.cos(a) * 0.055, Math.cos(a) * 0.21);
       bodyPivot.add(bead);
     }
-  } else if (archetype === 'grandpa') {
+  } else if (!hasRealOutfit && archetype === 'grandpa') {
     // Crisp ivory kurta inner collar peeking above Nehru vest
     const kurtaMat = track(
       new THREE.MeshStandardMaterial({ color: 0xfaf5eb, roughness: 0.72, metalness: 0.02 })
@@ -985,7 +1008,7 @@ export function buildTalkingCharacter(
     pocketSquare.rotation.set(0.1, 0.4, -0.15);
     pocketSquare.scale.set(1.1, 0.9, 0.35);
     bodyPivot.add(pocketSquare);
-  } else if (archetype === 'sad') {
+  } else if (!hasRealOutfit && archetype === 'sad') {
     // Folded 3D hoodie hood resting behind neck + drawstring cords with metallic aglets
     const hoodBack = new THREE.Mesh(
       track(new THREE.TorusGeometry(0.29, 0.095, 14, 24, Math.PI * 1.15)),
@@ -1007,7 +1030,7 @@ export function buildTalkingCharacter(
       tip.position.set(side * 0.12, 0.6, 0.365);
       bodyPivot.add(tip);
     }
-  } else if (archetype === 'funny') {
+  } else if (!hasRealOutfit && archetype === 'funny') {
     // Crisp white shirt collar tabs + oversized layered comic bowtie
     const shirtMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 }));
     for (const side of [-1, 1]) {
@@ -1040,7 +1063,7 @@ export function buildTalkingCharacter(
       btn.position.set(0, 0.68 - b * 0.22, 0.39);
       bodyPivot.add(btn);
     }
-  } else if (archetype === 'angry') {
+  } else if (!hasRealOutfit && archetype === 'angry') {
     // Varsity jacket metallic zipper track, slider pull & gold chest badge
     const zipMat = track(
       new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.2, metalness: 0.88 })
@@ -1057,7 +1080,7 @@ export function buildTalkingCharacter(
     badge.rotation.x = Math.PI / 2;
     badge.position.set(0.21, 0.74, 0.355);
     bodyPivot.add(badge);
-  } else if (archetype === 'love') {
+  } else if (!hasRealOutfit && archetype === 'love') {
     // Pastel cardigan pearl buttons + glowing heart brooch
     const broochMat = track(
       new THREE.MeshStandardMaterial({
@@ -1078,7 +1101,7 @@ export function buildTalkingCharacter(
       btn.position.set(0, 0.82 - b * 0.16, 0.38);
       bodyPivot.add(btn);
     }
-  } else if (archetype === 'shocked') {
+  } else if (!hasRealOutfit && archetype === 'shocked') {
     // Hood back + crackling lightning chest emblem
     const hoodBack = new THREE.Mesh(
       track(new THREE.TorusGeometry(0.28, 0.09, 12, 22, Math.PI * 1.15)),
@@ -2101,10 +2124,12 @@ export function buildTalkingCharacter(
     veinPos: [0.24, 0.34, 0.54],
   });
 
-  // 3D Viral Props & Accessories (Thug Shades, Crown, Cap, News Mic, Chai Cup)
+  // 3D Viral Props, Wearables & Hand-Held Tools (anchored inside right hand!)
   const propRig = createCharacterProps({
     headPivot,
     bodyPivot,
+    rightHandPivot: rightArm.handGroup,
+    leftHandPivot: leftArm.handGroup,
     isAnimal: false,
     eyeY: 0.11,
     eyeZ: 0.58,
@@ -2668,7 +2693,10 @@ export function buildTalkingCharacter(
 
     // 8. Layer Full-Body Action & Locomotion Kinematics (Stand, Sit, Sit & Rise, Walk, Run, Dance, Wave, Jump)
     // + Speech Syllable Micro-Accents so the whole character speaks & moves naturally!
-    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt);
+    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt, {
+      hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
+      backgroundId: state.backgroundId,
+    });
     const bodyDeltaY = bodyPivot.position.y - 0.02;
     bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY;
     bodyPivot.position.z = ap.bodyZ;

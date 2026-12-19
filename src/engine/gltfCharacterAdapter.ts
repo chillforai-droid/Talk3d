@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { hasCustomSeatFurniture } from '../config/appConfig';
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
 import type { ActionType, ReactionType, VisemeName, VisemeWeights } from '../types/talk3d';
 import { createActionSmoother, createStudioStool, updateActionPose } from './actionAnimator';
+import { createCharacterProps } from './propBuilder';
 
 const VISEME_MORPH_ALIASES: Record<VisemeName, string[]> = {
   rest: [],
@@ -199,13 +201,28 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
     rightEye: findBoneByNames(model, [/^righteye$/i, /eye_r/i]),
     leftArm: findBoneByNames(model, [/^leftupperarm$/i, /upperarm_l/i, /mixamorigLeftArm/i]),
     leftForearm: findBoneByNames(model, [/^leftforearm$/i, /forearm_l/i, /mixamorigLeftForeArm/i]),
+    leftHand: findBoneByNames(model, [/^lefthand$/i, /hand_l/i, /mixamorigLeftHand/i]),
     rightArm: findBoneByNames(model, [/^rightupperarm$/i, /upperarm_r/i, /mixamorigRightArm/i]),
     rightForearm: findBoneByNames(model, [/^rightforearm$/i, /forearm_r/i, /mixamorigRightForeArm/i]),
+    rightHand: findBoneByNames(model, [/^righthand$/i, /hand_r/i, /mixamorigRightHand/i]),
     leftUpLeg: findBoneByNames(model, [/^leftupperleg$/i, /upleg_l/i, /mixamorigLeftUpLeg/i]),
     leftLowLeg: findBoneByNames(model, [/^leftlowerleg$/i, /leg_l/i, /mixamorigLeftLeg/i]),
     rightUpLeg: findBoneByNames(model, [/^rightupperleg$/i, /upleg_r/i, /mixamorigRightUpLeg/i]),
     rightLowLeg: findBoneByNames(model, [/^rightlowerleg$/i, /leg_r/i, /mixamorigRightLeg/i]),
   };
+
+  const propRig = createCharacterProps({
+    headPivot: (bones.head?.node as THREE.Group) ?? model,
+    bodyPivot: (bones.hips?.node as THREE.Group) ?? model,
+    rightHandPivot: bones.rightHand?.node ?? bones.rightForearm?.node ?? null,
+    leftHandPivot: bones.leftHand?.node ?? bones.leftForearm?.node ?? null,
+    isAnimal: false,
+    handScale: 0.78 / Math.max(0.25, scale),
+    headScale: 0.24 / Math.max(0.25, scale),
+    eyeY: 0.05,
+    eyeZ: 0.14,
+    crownY: 0.18,
+  });
 
   const mixer = new THREE.AnimationMixer(model);
   const idleClip =
@@ -313,7 +330,10 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
 
     // 4. Drive Full-Body Skeletal Locomotion & Gestures
     const activeAction: ActionType = state.action ?? 'stand';
-    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt);
+    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt, {
+      hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
+      backgroundId: state.backgroundId,
+    });
 
     if (bones.hips) {
       bones.hips.node.position.y = bones.hips.restPos.y + ap.bodyY * 0.85;
@@ -350,8 +370,20 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
 
     applyBoneAdditiveRot(bones.leftArm, lArmX, 0, lArmZ);
     applyBoneAdditiveRot(bones.rightArm, rArmX, 0, rArmZ);
-    applyBoneAdditiveRot(bones.leftForearm, ap.leftElbowAddX - 0.18, 0, 0);
-    applyBoneAdditiveRot(bones.rightForearm, ap.rightElbowAddX - 0.18, 0, 0);
+    applyBoneAdditiveRot(
+      bones.leftForearm,
+      ap.armOverrideBlend > 0.01 ? ap.leftElbowAddX * ap.armOverrideBlend : ap.leftElbowAddX - 0.18,
+      0,
+      0
+    );
+    applyBoneAdditiveRot(
+      bones.rightForearm,
+      ap.armOverrideBlend > 0.01 ? ap.rightElbowAddX * ap.armOverrideBlend : ap.rightElbowAddX - 0.18,
+      0,
+      0
+    );
+
+    propRig.update(state.prop ?? 'none', t, smoothedEnergy);
 
     if (ap.stoolScale > 0.02) {
       stoolProp.visible = true;
@@ -363,6 +395,7 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
 
   function dispose() {
     mixer.stopAllAction();
+    propRig.dispose();
     disposables.forEach((d) => d.dispose());
     model.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {

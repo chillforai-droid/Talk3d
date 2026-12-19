@@ -143,32 +143,31 @@ export function buildClientJsonLdGraph(page: AppPage): Record<string, unknown> |
       operatingSystem: 'Web Browser (Android, iOS, Windows, macOS)',
       url: `${origin}/`,
       description:
-        'Browser-based 3D talking avatar and 2-model duet video creator featuring 20 procedural 3D characters, 60fps real-time formant lip sync, 10 reactions, 8 actions, custom backgrounds, and on-device MP4/WebM export.',
+        'Browser-based 3D talking avatar, AI voice, and 2-model duet video creator featuring 26 3D characters, 10 real layered 3D outfits, 10 scenic 3D worlds with furniture, 12 hand-held work tools, 60fps lip sync, and HD MP4 export.',
       publisher: { '@id': `${origin}/#organization` },
       featureList: [
-        '20 procedural 3D characters (12 animals and 8 humans)',
-        'Real-time 60fps audio-to-3D formant lip synchronization',
-        '2-model duet mode with separate Left and Right dialogue recording',
-        '10 live facial reactions and 8 full-body character actions',
-        'Custom image background upload and preset 3D studio scenes',
-        '9:16, 1:1, and 16:9 video export directly in the browser',
+        '26 3D characters (12 animals, 5 cartoon stars, and 9 everyday humans)',
+        '10 real layered 3D outfits and 10 scenic 3D worlds with grounded furniture',
+        '12 hand-held 3D work tools paired with 14 body & work actions',
+        'Text-to-Talking 3D Avatar AI Voice & 60fps audio lip synchronization',
+        'Image-to-3D auto-rigging, 2-model duet dialogues & HD MP4 video export',
       ],
       offers: [
-        {
-          '@type': 'Offer',
-          name: 'Free Creator',
-          price: '0',
-          priceCurrency: 'INR',
-          description:
-            'Includes 100 free daily credits when signed in (100 monthly credits in Guest mode), 20 credits per generation, and up to 1080p browser video exports.',
-        },
         {
           '@type': 'Offer',
           name: 'Monthly Plan',
           price: '299',
           priceCurrency: 'INR',
           description:
-            '30-day paid plan with 1,000 credits granted at activation and renewal (no rollover).',
+            '30-day Creator Subscription with 1,000 credits, full Studio & HD Video Export access, 10 3D outfits, 10 scenic worlds, hand tools, Image-to-3D, and AI Text-to-Speech.',
+        },
+        {
+          '@type': 'Offer',
+          name: 'Yearly Plan',
+          price: '2999',
+          priceCurrency: 'INR',
+          description:
+            '365-day Creator Subscription with 1,000 credits every 30 days and full access to all Pro 3D Studio, Outfits, Environments, Tools, Image-to-3D, and AI Voice TTS features.',
         },
       ],
     });

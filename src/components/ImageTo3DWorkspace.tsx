@@ -17,6 +17,8 @@ import {
   Wand2,
   AlertCircle,
   Mic,
+  Lock,
+  Crown,
 } from 'lucide-react';
 import type {
   ActionType,
@@ -37,7 +39,9 @@ import {
   ACTION_PRESETS,
   customRigToCharacterConfig,
   getBackgroundById,
+  isSubscriptionActive,
   REACTION_PRESETS,
+  REAL_OUTFIT_PRESETS,
 } from '../config/appConfig';
 import {
   convertImageToRigged3DModel,
@@ -152,10 +156,17 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
     return customRigToCharacterConfig(draft);
   }, [draft]);
 
+  const isSubscribed = isSubscriptionActive(wallet);
   const imageTo3dCost = wallet?.costs?.imageTo3d ?? 20;
   const hasEnoughCredits = !wallet || wallet.availableCredits >= imageTo3dCost;
+  const canGenerate = isSubscribed && hasEnoughCredits;
 
   const handleImageFile = async (file: File) => {
+    if (!isSubscribed) {
+      setErrorMsg('Subscription required for Photo-to-3D conversion.');
+      onOpenPlans?.();
+      return;
+    }
     if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp)$/i.test(file.name)) {
       setErrorMsg('Please upload a PNG, JPG, or WEBP image.');
       return;
@@ -263,6 +274,11 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
   };
 
   const handleDownloadGlb = async () => {
+    if (!isSubscribed) {
+      setErrorMsg('Active subscription required to download .GLB 3D model.');
+      onOpenPlans?.();
+      return;
+    }
     if (!rigRootRef.current || !draft || isExportingGlb) return;
     setIsExportingGlb(true);
     try {
@@ -350,7 +366,31 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
             </div>
           )}
 
-          {!hasEnoughCredits && wallet && onOpenPlans && (
+          {!isSubscribed && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+              <div className="flex items-start gap-2.5">
+                <Crown className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <div className="flex-1">
+                  <p className="font-extrabold">Creator Subscription Required for Photo → 3D</p>
+                  <p className="mt-1 text-[11px] text-amber-900">
+                    Activate Monthly (₹299) or Yearly (₹2,999) subscription to turn your photos
+                    into rigged 3D avatars, apply 10 real outfits, and export HD videos.
+                  </p>
+                  {onOpenPlans && (
+                    <button
+                      type="button"
+                      onClick={onOpenPlans}
+                      className="mt-2.5 inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#FF4D3D] px-3.5 text-xs font-bold text-white hover:bg-[#EA3E2E]"
+                    >
+                      Unlock Subscription Plans
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {isSubscribed && !hasEnoughCredits && wallet && onOpenPlans && (
             <InsufficientCreditsNotice
               availableCredits={wallet.availableCredits}
               requiredCredits={imageTo3dCost}
@@ -370,11 +410,11 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
               e.preventDefault();
               setIsDragging(false);
               const f = e.dataTransfer.files?.[0];
-              if (f && hasEnoughCredits) void handleImageFile(f);
+              if (f) void handleImageFile(f);
             }}
             className={`rounded-2xl border-2 border-dashed p-4 text-center transition-colors ${
-              !hasEnoughCredits
-                ? 'border-slate-200 bg-slate-100 opacity-70'
+              !canGenerate
+                ? 'border-slate-200 bg-slate-100 opacity-85'
                 : isDragging
                   ? 'border-[#FF4D3D] bg-[#FF4D3D]/5'
                   : 'border-slate-300 bg-slate-50 hover:border-slate-400'
@@ -382,11 +422,15 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
           >
             <label
               className={`flex flex-col items-center gap-2 py-2 ${
-                hasEnoughCredits ? 'cursor-pointer' : 'cursor-not-allowed'
+                canGenerate ? 'cursor-pointer' : 'cursor-pointer'
               }`}
             >
               {isProcessing ? (
                 <Loader2 className="h-8 w-8 animate-spin text-[#FF4D3D]" />
+              ) : !isSubscribed ? (
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                  <Lock className="h-6 w-6" />
+                </div>
               ) : (
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FF4D3D]/10 text-[#FF4D3D]">
                   <Upload className="h-6 w-6" />
@@ -395,9 +439,11 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
               <span className="text-sm font-extrabold text-slate-900">
                 {isProcessing
                   ? processingStage
-                  : hasEnoughCredits
-                    ? 'Upload Photo / Character Image'
-                    : 'Not Enough Credits for New 3D Conversion'}
+                  : !isSubscribed
+                    ? 'Subscription Required for Photo → 3D'
+                    : hasEnoughCredits
+                      ? 'Upload Photo / Character Image'
+                      : 'Not Enough Credits for New 3D Conversion'}
               </span>
               <span className="text-xs text-slate-500">
                 PNG, JPG, WEBP · Photo, Cartoon, Animal या Mascot अपलोड करें (20 credits)
@@ -1022,23 +1068,63 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                   </button>
                 </div>
 
-                {/* All 8 Full-Body Actions */}
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {ACTION_PRESETS.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => setPreviewAction(a.id)}
-                      className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
-                        previewAction === a.id
-                          ? 'bg-slate-900 text-white'
-                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      {a.label} · {a.hindiLabel}
-                    </button>
-                  ))}
-                </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {ACTION_PRESETS.filter((a) => !a.requiresSubscription || isSubscribed).map((a) => (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => setPreviewAction(a.id)}
+                          className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
+                            previewAction === a.id
+                              ? 'bg-slate-900 text-white'
+                              : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          {a.label} · {a.hindiLabel}
+                        </button>
+                      ))}
+                    </div>
+
+                    {draft && draft.species === 'human' && (
+                      <div className="mt-3 border-t border-slate-100 pt-2.5">
+                        <p className="text-[11px] font-bold text-slate-700">
+                          Try 10 Real 3D Outfits · असली 3D कपड़े पहनाकर देखें
+                        </p>
+                        <div className="mt-1.5 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                          {REAL_OUTFIT_PRESETS.map((o) => (
+                            <button
+                              key={o.id}
+                              type="button"
+                              onClick={() => {
+                                if (o.requiresSubscription && !isSubscribed) {
+                                  onOpenPlans?.();
+                                  return;
+                                }
+                                updateDraftRig((p) => ({
+                                  ...p,
+                                  realOutfitId: o.id,
+                                  palette:
+                                    o.id !== 'default'
+                                      ? {
+                                          ...p.palette,
+                                          outfitColor: o.primaryColor,
+                                          outfitAccent: o.secondaryColor,
+                                        }
+                                      : p.palette,
+                                }));
+                              }}
+                              className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ${
+                                (draft.realOutfitId ?? 'default') === o.id
+                                  ? 'bg-slate-900 text-white'
+                                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              {o.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                 {/* Expressive Reactions */}
                 <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">

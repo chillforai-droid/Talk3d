@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Heart, Mic, Search, Check, Upload, Users, Wand2, Trash2 } from 'lucide-react';
+import { Heart, Mic, Search, Check, Upload, Users, Wand2, Trash2, Crown } from 'lucide-react';
 import {
   APP_CONFIG,
   CHARACTERS,
   customRigToCharacterConfig,
   EMOTION_CATEGORIES,
   getBackgroundById,
+  getCharacterAppearanceKey,
   getReactionPreset,
   REACTION_PRESETS,
 } from '../config/appConfig';
@@ -13,12 +14,16 @@ import type { CharacterConfig, CharacterFilterId, CustomRigModel, ReactionType }
 import { disposeThumbnailRenderer, renderCharacter3DSnapshot } from '../engine/thumbnailRenderer';
 import { TalkingStage3D } from './TalkingStage3D';
 
+const THUMBNAIL_SNAPSHOT_CACHE = new Map<string, string>();
+
 interface HomeViewProps {
   selectedCharacter: CharacterConfig;
   selectedReaction: ReactionType;
   favoriteIds: string[];
   recentIds: string[];
   customModels?: CustomRigModel[];
+  isSubscribed?: boolean;
+  onOpenPlans?: () => void;
   onSelectCharacter: (char: CharacterConfig) => void;
   onSelectReaction: (reaction: ReactionType) => void;
   onStartRecordingForCharacter: (char: CharacterConfig) => void;
@@ -35,6 +40,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   favoriteIds,
   recentIds,
   customModels = [],
+  isSubscribed = false,
+  onOpenPlans,
   onSelectCharacter,
   onSelectReaction,
   onStartRecordingForCharacter,
@@ -46,22 +53,73 @@ export const HomeView: React.FC<HomeViewProps> = ({
 }) => {
   const [activeCategory, setActiveCategory] = useState<CharacterFilterId>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [snapshots, setSnapshots] = useState<Record<string, string>>({});
+  const [snapshots, setSnapshots] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    for (const c of CHARACTERS) {
+      const cached = THUMBNAIL_SNAPSHOT_CACHE.get(getCharacterAppearanceKey(c));
+      if (cached) initial[c.id] = cached;
+    }
+    return initial;
+  });
 
   const customCharacters = useMemo(
     () => customModels.map(customRigToCharacterConfig),
     [customModels]
   );
 
-  // Render genuine 3D WebGL snapshots for built-in + custom characters via shared offscreen renderer
+  // Staggered non-blocking 3D WebGL snapshot queue with persistent module-level cache
   useEffect(() => {
-    const generated: Record<string, string> = {};
-    for (const c of [...customCharacters, ...CHARACTERS]) {
-      const url = renderCharacter3DSnapshot(c);
-      if (url) generated[c.id] = url;
+    const allChars = [...customCharacters, ...CHARACTERS];
+    const cachedBatch: Record<string, string> = {};
+    const queue: CharacterConfig[] = [];
+
+    for (const c of allChars) {
+      const cacheKey = getCharacterAppearanceKey(c);
+      const hit = THUMBNAIL_SNAPSHOT_CACHE.get(cacheKey);
+      if (hit) {
+        cachedBatch[c.id] = hit;
+      } else {
+        queue.push(c);
+      }
     }
-    disposeThumbnailRenderer();
-    setSnapshots(generated);
+
+    if (Object.keys(cachedBatch).length > 0) {
+      setSnapshots((prev) => ({ ...prev, ...cachedBatch }));
+    }
+    if (queue.length === 0) return;
+
+    let cancelled = false;
+    let rafId = 0;
+    let idx = 0;
+
+    const processBatch = () => {
+      if (cancelled) return;
+      const chunk: Record<string, string> = {};
+      const limit = Math.min(idx + 2, queue.length);
+      for (; idx < limit; idx++) {
+        const c = queue[idx];
+        const url = renderCharacter3DSnapshot(c);
+        if (url) {
+          THUMBNAIL_SNAPSHOT_CACHE.set(getCharacterAppearanceKey(c), url);
+          chunk[c.id] = url;
+        }
+      }
+      if (Object.keys(chunk).length > 0) {
+        setSnapshots((prev) => ({ ...prev, ...chunk }));
+      }
+      if (idx < queue.length) {
+        rafId = requestAnimationFrame(processBatch);
+      } else {
+        disposeThumbnailRenderer();
+      }
+    };
+
+    rafId = requestAnimationFrame(processBatch);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      disposeThumbnailRenderer();
+    };
   }, [customCharacters]);
 
   const filteredCharacters = useMemo(() => {
@@ -120,9 +178,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
             Turn your voice into a 3D talking reaction video in seconds.
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
-            Pick an expressive 3D character, tap the mic to record in Hindi, English, or any
-            language, watch synchronized lip movement and facial emotions come alive, and export a
-            ready-to-share video.
+            Pick an expressive 3D character, dress them in 10 layered 3D outfits, set real 3D scenes
+            (Chabutra, Farm, Charpai, Bed, Home &amp; more) with hand-held tools, sync AI Voice or
+            recorded audio, and export HD Reels videos.
           </p>
 
           {/* Primary Action */}
@@ -133,7 +191,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#FF4D3D] px-5 py-3 text-sm font-bold text-white shadow-sm transition-transform hover:bg-[#EA3E2E] active:scale-[0.98] whitespace-nowrap sm:w-auto sm:px-6"
             >
               <Mic className="h-4 w-4 shrink-0" />
-              <span className="truncate">Record with {selectedCharacter.name}</span>
+              <span className="truncate">Open Studio with {selectedCharacter.name}</span>
             </button>
             <label className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap sm:w-auto">
               <Upload className="h-4 w-4 shrink-0" />
@@ -159,29 +217,39 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 Photo → 3D Model
               </button>
             )}
+            {!isSubscribed && onOpenPlans && (
+              <button
+                type="button"
+                onClick={onOpenPlans}
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-5 py-3 text-sm font-bold text-amber-900 transition-colors hover:bg-amber-100 whitespace-nowrap sm:w-auto"
+              >
+                <Crown className="h-4 w-4 shrink-0 text-amber-600" />
+                Unlock Pro ₹299/mo
+              </button>
+            )}
           </div>
 
-          {/* Clear 3-Step Recording Instructions */}
+          {/* Clear 3-Step Creator Subscription Workflow */}
           <ol className="mt-8 grid grid-cols-1 gap-4 border-t border-slate-200 pt-6 sm:grid-cols-3">
             <li>
               <p className="font-mono-tabular text-xs font-semibold text-slate-400">01</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900">Select a 3D character</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">Character + Real 3D Outfit</p>
               <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                12 Animals (Rooster, Hen, Goat, Parrot, Mouse, Cat, Cow &amp; more) + 9 Humans.
+                12 Animals, Star Cartoon Rigs, 9 Humans + 10 real 3D outfits (Kurta, Saree, Police &amp; more).
               </p>
             </li>
             <li>
               <p className="font-mono-tabular text-xs font-semibold text-slate-400">02</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900">Pick reaction &amp; voice</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">3D Scene, Tools &amp; Voice</p>
               <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                Switch Funny, Sad, Crying, Laughing, Angry, Love &amp; Party live with auto lip sync.
+                Chabutra, Farm, Charpai &amp; Palang 3D sets, 12 hand-held tools, AI TTS &amp; lip-sync.
               </p>
             </li>
             <li>
               <p className="font-mono-tabular text-xs font-semibold text-slate-400">03</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900">Export &amp; share</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900">Subscribe &amp; Export HD</p>
               <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                Download 9:16, 1:1, or 16:9 video for WhatsApp &amp; Reels.
+                Live preview is open anytime; Creator Subscription unlocks HD MP4 export &amp; all Pro tools.
               </p>
             </li>
           </ol>

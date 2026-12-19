@@ -6,6 +6,7 @@ import type {
   ReactionType,
   VisemeWeights,
 } from '../types/talk3d';
+import { hasCustomSeatFurniture } from '../config/appConfig';
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
@@ -1698,7 +1699,10 @@ export function buildAnimalCharacter(
 
     // 5. Layer Full-Body Action & Locomotion Kinematics (Stand, Sit, Sit & Rise, Walk, Run, Dance, Wave, Jump)
     // + Speech Syllable Micro-Accents!
-    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, safeDt);
+    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, safeDt, {
+      hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
+      backgroundId: state.backgroundId,
+    });
     bodyPivot.position.y += ap.bodyY * 0.82;
     bodyPivot.position.z = ap.bodyZ;
     bodyPivot.rotation.x += ap.bodyRotX;

@@ -34,6 +34,7 @@ import { mixSfxEventsIntoAudioBuffer } from './memeSfxEngine';
 import { detectSoftwareWebGL } from './webglDetect';
 import { disposeThumbnailRenderer } from './thumbnailRenderer';
 import { computeCameraShotPose, resolveDirectorStateAtTime } from './actionAnimator';
+import { createSceneEnvironment3D } from './sceneEnvironment3D';
 import {
   computeProCameraFxTransform,
   drawChannelBrandingOnCanvas,
@@ -43,6 +44,18 @@ import {
   getVideoColorFilterCss,
   resolveDuetActiveSpeaker,
 } from './viralOverlayRenderer';
+
+const ANIMATED_EXPORT_BG_TYPES = new Set([
+  'funny',
+  'romantic',
+  'sad',
+  'neon-stage',
+  'newsroom-live',
+  'diwali-lights',
+  'golden-beach',
+  'sakura-garden',
+  'aurora-night',
+]);
 
 export interface VideoExportOptions {
   character: CharacterConfig;
@@ -199,6 +212,7 @@ async function createExportScene(
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
+  const sceneEnv = createSceneEnvironment3D(scene);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const roomEnv = new RoomEnvironment();
@@ -255,6 +269,7 @@ async function createExportScene(
       rig = buildTalkingCharacter(character, isSoftwareGl || useLowMemoryGl);
     }
   } catch (err) {
+    sceneEnv.dispose();
     envTex.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
@@ -298,6 +313,7 @@ async function createExportScene(
     webglCanvas,
     renderer,
     scene,
+    sceneEnv,
     camera,
     rig,
     partnerRig,
@@ -311,6 +327,7 @@ async function createExportScene(
           scene.remove(partnerRig.root);
           partnerRig.dispose();
         }
+        sceneEnv.dispose();
         envTex.dispose();
         renderer.dispose();
         renderer.forceContextLoss();
@@ -483,6 +500,24 @@ export async function exportTalkingAvatarVideo(
     throw new Error('Could not create 2D video compositing canvas.');
   }
 
+  let cachedStaticBgCanvas: HTMLCanvasElement | null = null;
+  if (
+    customBackground ||
+    (background.type !== 'transparent' &&
+      !ANIMATED_EXPORT_BG_TYPES.has(background.type) &&
+      action !== 'walk' &&
+      action !== 'run' &&
+      (!timelineCues || timelineCues.length === 0))
+  ) {
+    cachedStaticBgCanvas = document.createElement('canvas');
+    cachedStaticBgCanvas.width = width;
+    cachedStaticBgCanvas.height = height;
+    const bgCacheCtx = cachedStaticBgCanvas.getContext('2d', { alpha: false });
+    if (bgCacheCtx) {
+      drawBackgroundTo2DContext(bgCacheCtx, width, height, background, 0, customBackground, action);
+    }
+  }
+
   const renderCompositeFrame = (timeSec: number, dt: number) => {
     if (exportScene.isContextLost()) {
       throw new Error('3D graphics context was lost during export. Please retry in 720p mode.');
@@ -492,6 +527,7 @@ export async function exportTalkingAvatarVideo(
     const isSpeaking = timeSec < durationSec && frameSample.isSpeech;
     const director = resolveDirectorStateAtTime(timeSec, action, baseReaction, cameraShot, timelineCues);
     const activeSpeaker = resolveDuetActiveSpeaker(duet, timeSec);
+    exportScene.sceneEnv.update(background.id, timeSec, background.type === 'transparent');
 
     // Smooth cinematic camera shot transitions during export (+ duet focus pan!)
     const targetCam = computeCameraShotPose(director.cameraShot, aspectRatio, director.action, timeSec);
@@ -530,6 +566,7 @@ export async function exportTalkingAvatarVideo(
         reaction: director.reaction,
         action: director.action,
         prop,
+        backgroundId: background.id,
         lookAtYaw: isDuet ? (leftSpeaking ? 0.08 : 0.24) : 0,
       },
       dt
@@ -547,6 +584,7 @@ export async function exportTalkingAvatarVideo(
           reaction: duet.partnerReaction,
           action: duet.partnerAction,
           prop: duet.partnerProp,
+          backgroundId: background.id,
           lookAtYaw: rightSpeaking ? -0.08 : -0.24,
         },
         dt
@@ -589,6 +627,8 @@ export async function exportTalkingAvatarVideo(
     if (!customBackground && background.type === 'transparent') {
       ctx.fillStyle = '#0F172A';
       ctx.fillRect(0, 0, width, height);
+    } else if (cachedStaticBgCanvas && director.action !== 'walk' && director.action !== 'run') {
+      ctx.drawImage(cachedStaticBgCanvas, 0, 0);
     } else {
       drawBackgroundTo2DContext(ctx, width, height, background, timeSec, customBackground, director.action);
     }
@@ -972,6 +1012,10 @@ export async function exportTalkingAvatarVideo(
     }
   } finally {
     exportScene.dispose();
+    if (cachedStaticBgCanvas) {
+      cachedStaticBgCanvas.width = 0;
+      cachedStaticBgCanvas.height = 0;
+    }
     compositeCanvas.width = 0;
     compositeCanvas.height = 0;
   }

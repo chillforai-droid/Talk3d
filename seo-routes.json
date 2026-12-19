@@ -6,8 +6,8 @@
   "lastmod": "2026-12-16",
   "faqItems": [
     {
-      "q": "क्या TALK3D बिल्कुल फ्री में इस्तेमाल कर सकते हैं? (Is TALK3D free to use?)",
-      "a": "हाँ! आप बिना साइन-इन किए भी सभी 20 3D मॉडल्स, 10 रिएक्शन, 2-मॉडल डुएट, अलग-अलग डायलॉग, कस्टम बैकग्राउंड और HD वीडियो एक्सपोर्ट का पूरा इस्तेमाल कर सकते हैं।"
+      "q": "क्या TALK3D इस्तेमाल करने के लिए Subscription लेना ज़रूरी है? (Are TALK3D Studio features subscription-only?)",
+      "a": "आप सभी 26 3D मॉडल्स का लाइव प्रीव्यू देख सकते हैं। HD MP4 वीडियो एक्सपोर्ट, 10 असली 3D कपड़े, 10 गाँव/घर 3D बैकग्राउंड (चबूतरा, खेत, चारपाई, पलंग), हाथ के औजार, Image-to-3D और AI Text-to-Talking Avatar वॉयस Monthly (₹299) या Yearly (₹2,999) Creator Subscription के साथ अनलॉक होते हैं।"
     },
     {
       "q": "2-मॉडल Duet में दोनों कैरेक्टर के अलग-अलग डायलॉग कैसे बनाएं?",
@@ -38,8 +38,8 @@
     {
       "page": "home",
       "path": "/",
-      "title": "TALK3D — 3D Talking Avatar & Duet Video Creator in Your Browser",
-      "description": "Choose from 20 animated 3D animal and human characters, record or upload your voice, animate real-time 60fps lip sync, and export 9:16, 1:1, or 16:9 videos directly in your browser.",
+      "title": "TALK3D — 3D Talking Avatar, Outfits, 3D Scenes & Duet Video Creator",
+      "description": "Create 3D talking videos with 26 animated avatars, 10 layered 3D outfits, 10 scenic village and home 3D environments, hand tools, AI Voice TTS, and 60fps lip sync.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "daily",
@@ -47,47 +47,47 @@
       "breadcrumbLabel": "Home",
       "ogType": "website",
       "h1": "TALK3D — 3D Talking Avatar & Reaction Video Creator",
-      "lead": "Select from 20 procedural 3D animal and human characters, record your voice or upload audio, apply 10 live reactions and 8 full-body actions, and export MP4 or WebM videos directly in your browser.",
+      "lead": "Select from 26 procedural 3D animal, cartoon, and human characters, customize with 10 real 3D outfits, 10 scenic 3D worlds, hand tools, AI Voice or mic audio, and export HD videos.",
       "sections": [
         {
-          "heading": "20 Ready-Made 3D Animal and Human Characters",
-          "body": "Pick from 12 expressive 3D animals including Raja Rooster, Rani Hen, Chintu Goat, Mithu Parrot, Chiku Mouse, Kitty Cat, Gauri Cow, Sheru Dog, Babloo Monkey, Simba Lion, Gajju Elephant, and Tinku Frog, plus 8 human characters."
+          "heading": "26 Ready-Made 3D Animal, Cartoon & Human Characters",
+          "body": "Pick from 12 expressive 3D animals, 5 Indian cartoon stars (Aarav, Siya, Bablu, Dadaji, Rudra), and 9 everyday human characters with 10 layered 3D outfits."
         },
         {
-          "heading": "Real-Time Lip Sync, 2-Model Duets & On-Device Video Export",
-          "body": "Record directly with your microphone or upload MP3, WAV, M4A, or WebM audio. Pair any two 3D characters for separate-dialogue duets, upload custom backgrounds, add Hindi or English subtitles, and export in 9:16, 1:1, or 16:9."
+          "heading": "Scenic 3D Sets, Hand Tools, AI Voice TTS & HD Export",
+          "body": "Set scenes on Village Chabutra, Farm, Home Room, Charpai, or Palang, animate characters with 12 hand-held tools and work poses, generate Hindi/English AI speech, and export HD MP4 videos with an active Creator Subscription."
         }
       ]
     },
     {
       "page": "ai-talking-avatar",
       "path": "/ai-talking-avatar",
-      "title": "AI Talking Avatar Maker — Animate 3D Characters With Your Voice | TALK3D",
-      "description": "Turn your voice or uploaded audio into an expressive 3D talking avatar video directly in your browser. 20 3D models, real-time lip sync, custom backgrounds, and HD video export.",
+      "title": "AI Talking Avatar Maker — Voice & Text-to-3D Characters | TALK3D",
+      "description": "Turn your voice, uploaded audio, or AI Text-to-Speech into expressive 3D talking avatar videos with 26 3D models, 10 real outfits, scenic 3D worlds, and HD video export.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "weekly",
       "priority": "0.9",
       "breadcrumbLabel": "AI Talking Avatar",
       "ogType": "website",
-      "h1": "Create Expressive 3D Talking Avatars With Your Voice in Any Browser",
-      "lead": "Animate 20 procedural 3D human and animal avatars using microphone recording or uploaded audio, with 60fps formant lip synchronization, live reactions, and optional Hindi or English subtitle transcription.",
+      "h1": "Create Expressive 3D Talking Avatars With Voice or AI Text-to-Speech",
+      "lead": "Animate 26 3D human, cartoon, and animal avatars using microphone recording, uploaded audio, or AI Text-to-Speech with 60fps formant lip synchronization and real 3D scenes.",
       "sections": [
         {
           "heading": "How TALK3D Talking Avatar Creation Works",
-          "body": "Select any of the 20 built-in 3D characters, record up to 60 seconds of voice or upload an audio clip, customize facial reactions, actions, props, and backgrounds, and export a ready-to-share MP4 or WebM video on your device."
+          "body": "Select any of the 26 built-in 3D characters, dress them in 10 layered 3D outfits, speak or generate AI Hindi/English voiceovers, and export a ready-to-share HD MP4 video with your Creator Subscription."
         },
         {
           "heading": "Built for Shorts, Reels & Multilingual Creators",
-          "body": "Export vertical 9:16 Reels and Shorts, square 1:1 feed videos, or 16:9 widescreen clips in 720p or 1080p with optional timed subtitles and custom background photos."
+          "body": "Export vertical 9:16 Reels and Shorts, square 1:1 feed videos, or 16:9 widescreen clips in 720p or 1080p with timed subtitles and scenic 3D environments."
         }
       ]
     },
     {
       "page": "3d-character-studio",
       "path": "/3d-character-studio",
-      "title": "3D Character Studio Online — Actions, Reactions, Props & Duets | TALK3D",
-      "description": "Direct 3D animated characters in your browser with 8 body actions, 10 reactions, 4 camera shots, 2-model duet dialogues, custom backgrounds, and GLB export in TALK3D Studio.",
+      "title": "3D Character Studio Online — Outfits, 3D Worlds, Tools & Duets | TALK3D",
+      "description": "Direct 3D animated characters with 10 real layered outfits, 10 scenic village/home 3D worlds, 12 hand-held tools, 14 body & work actions, 2-model duets, and HD export.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "weekly",
@@ -95,15 +95,15 @@
       "breadcrumbLabel": "3D Character Studio",
       "ogType": "website",
       "h1": "Browser 3D Character Studio for Solo Clips & 2-Model Duet Videos",
-      "lead": "Control 3D character posture, camera framing, 10 facial reactions, 6 props, timeline cues, background scenes, and 2-model separate-dialogue scenes without installing heavy desktop 3D software.",
+      "lead": "Control 3D outfits, grounded furniture scenes (Chabutra, Charpai, Palang), hand-held tools, camera framing, 10 facial reactions, and 2-model separate dialogues in TALK3D Studio.",
       "sections": [
         {
-          "heading": "Full-Body Actions, Camera Shots & Timeline Direction",
-          "body": "Switch between Stand, Sit, Sit & Rise, Walk, Run, Dance, Wave, and Jump actions alongside Close-Up, Medium, Full Body, and Dynamic camera shots, or schedule timed cues across your audio track."
+          "heading": "14 Full-Body & Work Actions, Outfits & Timeline Direction",
+          "body": "Switch between Stand, Sit, Rise, Walk, Run, Dance, Wave, Jump, Dig, Chop, Sweep, Cook, Bat Swing, and Lie/Relax poses inside realistic 3D scenes."
         },
         {
           "heading": "2-Model Duet Mode & Custom Scene Controls",
-          "body": "Combine any two of the 20 3D models on stage, record separate dialogues with distinct voice effects for Left and Right characters, upload your own background image, and export straight from WebGL."
+          "body": "Combine any two of the 26 3D models on stage, equip tools in hand, record or synthesize separate dialogues, and export watermark-free HD MP4 videos with an active Subscription."
         }
       ]
     },
@@ -178,8 +178,8 @@
     {
       "page": "studio",
       "path": "/studio",
-      "title": "TALK3D Voice & Duet Studio — Record Audio & Export 3D Videos",
-      "description": "Open the interactive TALK3D browser studio to select 3D characters, record solo or 2-model duet dialogues, customize scenes and subtitles, and export MP4 or WebM videos.",
+      "title": "TALK3D Voice & Duet Studio — Outfits, 3D Scenes & HD Video Export",
+      "description": "Open TALK3D Studio to customize 3D characters with 10 real outfits, 10 scenic 3D worlds, hand tools, AI Voice TTS, 2-model duets, and HD MP4 video export.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "daily",
@@ -187,19 +187,19 @@
       "breadcrumbLabel": "Voice & Duet Studio",
       "ogType": "website",
       "h1": "TALK3D Browser Voice & Duet Studio",
-      "lead": "Record your voice or upload audio, direct one or two 3D characters with actions, reactions, props, and custom backgrounds, and export HD MP4 or WebM videos locally in your browser.",
+      "lead": "Preview 3D avatars live and unlock 10 real 3D outfits, 10 scenic 3D environments, hand tools, AI Text-to-Speech, and HD video export with an active Creator Subscription.",
       "sections": [
         {
           "heading": "Interactive Browser Recording & Real-Time 3D Preview",
-          "body": "Use Guest Mode immediately without signing in, or sign in with Google to sync project metadata and favorite characters."
+          "body": "Sign in with Google and subscribe to unlock full HD MP4 export, custom 3D worlds, outfits, tools, AI Voice TTS, and cross-device project sync."
         }
       ]
     },
     {
       "page": "guide",
       "path": "/how-to-use",
-      "title": "How to Use TALK3D — Step-by-Step 3D Avatar & Duet Video Guide",
-      "description": "Learn how to select 3D models, record separate dialogues for 2-model duets, upload custom backgrounds, add Hindi/English subtitles, and export videos smoothly on mobile and desktop.",
+      "title": "How to Use TALK3D — Step-by-Step 3D Avatar, Outfits & Duet Guide",
+      "description": "Learn how to customize 10 real 3D outfits, set village/home 3D scenes, equip hand tools, record dialogues or AI TTS, and export HD videos on mobile and desktop.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "weekly",
@@ -207,39 +207,39 @@
       "breadcrumbLabel": "How to Use",
       "ogType": "article",
       "h1": "How to Use TALK3D — Complete Step-by-Step Creator Guide",
-      "lead": "Follow clear Hindi and English steps to pick a 3D character, record voice or upload MP3 audio, set up 2-model separate dialogues, customize scenes, and export Reels or YouTube videos.",
+      "lead": "Follow clear Hindi and English steps to pick a 3D character, equip outfits and tools in scenic 3D environments, use voice or AI TTS, and export Reels or YouTube videos.",
       "sections": [
         {
           "heading": "Solo & 2-Model Duet Workflow",
-          "body": "Choose your main 3D character, optionally add a second character for a duet, record individual dialogue turns with distinct voice effects, customize actions and backgrounds, and export in 720p or 1080p."
+          "body": "Choose your 3D character, apply layered 3D outfits and scenic sets, generate voiceovers or record dialogues, and export watermark-free 720p or 1080p MP4 videos."
         }
       ]
     },
     {
       "page": "plans",
       "path": "/plans",
-      "title": "TALK3D Creator Plans — Free Credits, ₹299/30d & ₹2,999/365d Plans",
-      "description": "Start with 100 free daily credits (signed in) or 100 monthly Guest credits, or upgrade for 1,000 credits every 30 days on Monthly (₹299) or Yearly (₹2,999) plans.",
+      "title": "TALK3D Subscription Plans — ₹299/30d & ₹2,999/365d Creator Access",
+      "description": "Subscribe to TALK3D Monthly (₹299 / 30 days) or Yearly (₹2,999 / 365 days) to unlock 1,000 monthly credits, 10 real 3D outfits, 10 scenic 3D worlds, hand tools, Image-to-3D, AI TTS, and HD MP4 export.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "monthly",
       "priority": "0.7",
-      "breadcrumbLabel": "Creator Plans",
+      "breadcrumbLabel": "Subscription Plans",
       "ogType": "website",
-      "h1": "TALK3D Creator Plans & Credit Wallet",
-      "lead": "Start creating 3D talking avatar videos with 100 free credits/day (signed in) or 100 credits/month (Guest), or upgrade to Monthly (₹299 / 30 days) or Yearly (₹2,999 / 365 days) for 1,000 credits every 30 days.",
+      "h1": "TALK3D Creator Subscriptions & Credit Wallet",
+      "lead": "Unlock full Studio creation—10 Real 3D Outfits, 10 Scenic 3D Environments, Hand Tools, AI Text-to-Talking Avatar, Image-to-3D & HD MP4 Export—with Monthly (₹299) or Yearly (₹2,999) plans.",
       "sections": [
         {
-          "heading": "Free Credits vs Paid 30-Day Credit Cycles",
-          "body": "Each Video Generation or Image-to-3D model conversion costs 20 credits and refunds automatically if cancelled or failed. Paid plans grant 1,000 credits every 30 days while active with no rollover."
+          "heading": "Subscription Plans & 30-Day Credit Cycles",
+          "body": "Each Video Generation or Image-to-3D job costs 20 credits and refunds automatically if cancelled or failed. Paid plans grant 1,000 credits every 30 days while active with no rollover, plus unlimited AI Voice TTS."
         }
       ]
     },
     {
       "page": "faq",
       "path": "/faq",
-      "title": "TALK3D FAQ — Common Questions on 3D Avatars, Duets & Video Export",
-      "description": "Answers to common questions about TALK3D free usage, 2-model duet dialogues, custom backgrounds, MP3 uploads, mobile export quality, and microphone permissions.",
+      "title": "TALK3D FAQ — Common Questions on Subscriptions, 3D Avatars & Export",
+      "description": "Answers to common questions about TALK3D subscriptions, 10 real outfits, scenic 3D environments, hand tools, 2-model duet dialogues, and mobile export quality.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "weekly",
@@ -247,11 +247,11 @@
       "breadcrumbLabel": "FAQ",
       "ogType": "website",
       "h1": "Common Questions & Troubleshooting — TALK3D FAQ",
-      "lead": "Find answers about using TALK3D for free, creating 2-model duet dialogues, uploading custom photos and MP3 audio, optimizing mobile video exports, and requesting new 3D models.",
+      "lead": "Find answers about TALK3D Subscription plans, 10 real 3D outfits, scenic 3D sets, 2-model duet dialogues, uploading photos and audio, and optimizing mobile video exports.",
       "sections": [
         {
           "heading": "Frequently Asked Questions",
-          "body": "Covers Free Creator access, separate Left & Right duet recordings, PNG/JPG background uploads, MP3/WAV/M4A audio uploads, Reels/Shorts publishing, mobile 720p export settings, and browser mic permissions."
+          "body": "Covers Subscription unlocks, separate Left & Right duet recordings, PNG/JPG background uploads, MP3/WAV/M4A audio uploads, AI TTS, mobile 720p export settings, and browser mic permissions."
         }
       ]
     },
@@ -259,7 +259,7 @@
       "page": "about",
       "path": "/about",
       "title": "About TALK3D — Browser-Based 3D Talking Avatar & Duet Studio",
-      "description": "Learn about TALK3D, the browser-based 3D talking avatar studio with 20 procedural characters, 60fps formant lip sync, 2-model dialogues, and on-device video export.",
+      "description": "Learn about TALK3D, the browser-based 3D talking avatar studio with 26 characters, 10 real outfits, 10 scenic 3D worlds, hand tools, AI TTS, and HD video export.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "monthly",
@@ -267,7 +267,7 @@
       "breadcrumbLabel": "About TALK3D",
       "ogType": "website",
       "h1": "About TALK3D — Built for Everyday 3D Talking Video Creators",
-      "lead": "TALK3D brings 20 expressive procedural 3D models, 60fps lip synchronization, 2-model duet dialogues, and direct on-device MP4/WebM video export to mobile and desktop browsers.",
+      "lead": "TALK3D brings 26 expressive 3D models, 10 layered outfits, 10 scenic 3D environments, 60fps lip synchronization, AI Voice TTS, and direct HD MP4 export to mobile and desktop browsers.",
       "sections": [
         {
           "heading": "Accessible Browser 3D Creation",

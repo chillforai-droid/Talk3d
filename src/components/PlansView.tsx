@@ -222,18 +222,18 @@ export const PlansView: React.FC<PlansViewProps> = ({
   const paidFeatures =
     activePaidPlan.id === 'yearly'
       ? [
-          '1,000 credits granted immediately at verified subscription activation',
-          'Resets to 1,000 credits every 30 days while active for up to 365 days',
-          'Final credit cycle is capped at your subscription expiry date',
-          'Unused credits do not roll over into the next 30-day cycle',
-          'Use credits across Video Generation (20 cr) and Image-to-3D (20 cr)',
+          '1,000 credits at activation + automatic 1,000 credit reset every 30 days (up to 365 days)',
+          'Full access to 10 Real Layered 3D Outfits & 10 Scenic 3D Worlds (Chabutra, Farm, Charpai, Palang & more)',
+          '12 Hand-Held 3D Tools (Spade, Sickle, Axe, Hammer, Broom, Ladle, Cricket Bat & more) + Work Actions',
+          'Unlimited Text-to-Talking 3D Avatar AI Voice (Hindi, English & 6+ languages, 0 extra credit charge)',
+          'HD 720p/1080p MP4 Export, Watermark-Free Branding, Image-to-3D Rigging & HD Poster PNG Maker',
         ]
       : [
-          '1,000 credits granted immediately at verified subscription activation',
-          '30-day active subscription validity; grants another 1,000 credits on renewal',
-          'Unused credits reset each 30-day cycle with no rollover',
-          'Use credits across Video Generation (20 cr) and Image-to-3D (20 cr)',
-          'Server-verified Razorpay checkout with automatic failure refunds',
+          '1,000 credits at activation for 30 days (Video & Image-to-3D jobs use 20 credits each)',
+          'Full access to 10 Real Layered 3D Outfits & 10 Scenic 3D Worlds (Chabutra, Farm, Charpai, Palang & more)',
+          '12 Hand-Held 3D Tools & Work/Relax Actions (Dig, Chop, Sweep, Cook, Bat, Lie on Cot)',
+          'Unlimited Text-to-Talking 3D Avatar AI Voice (Hindi, English & 6+ languages, 0 extra credit charge)',
+          'HD 720p/1080p MP4 Export, Watermark-Free Branding & HD Thumbnail Poster Maker',
         ];
 
   return (
@@ -241,12 +241,12 @@ export const PlansView: React.FC<PlansViewProps> = ({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-2xl">
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            Creator Plans &amp; Credit Wallet
+            Creator Subscription &amp; Credit Wallet
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Start with free daily or monthly credits. Every Video Generation or Image-to-3D model
-            conversion costs <span className="font-semibold text-slate-900">20 credits</span> —
-            failed or cancelled jobs are refunded automatically.
+            TALK3D Studio, HD MP4 Video Export, Image-to-3D, 10 Real 3D Outfits, Scenic 3D
+            Environments, Hand Tools &amp; AI Voice TTS unlock with an active Creator Subscription
+            (Monthly ₹299 or Yearly ₹2,999). Failed/cancelled jobs are refunded automatically.
           </p>
         </div>
 
@@ -280,11 +280,11 @@ export const PlansView: React.FC<PlansViewProps> = ({
         <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
           <div className="text-xs text-slate-600">
             <p className="font-bold text-slate-900">
-              Guest Mode (100 credits/month · Asia/Kolkata reset)
+              Preview Mode · Sign in with Google to Subscribe
             </p>
             <p className="mt-0.5">
-              Sign in with Google for 100 credits every day, cloud sync, and Razorpay plan
-              upgrades.
+              Sign in with Google to unlock Monthly (₹299) or Yearly (₹2,999) Creator Subscription,
+              cloud project sync, and Razorpay checkout.
             </p>
           </div>
           <button
@@ -354,27 +354,26 @@ export const PlansView: React.FC<PlansViewProps> = ({
 
       {/* Plans Grid */}
       <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
-        {/* Free / Guest Card */}
+        {/* Preview Tier Card */}
         <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6">
           <div>
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-lg font-bold text-slate-900">Free Creator</h3>
+              <h3 className="text-lg font-bold text-slate-900">Stage Preview</h3>
               <span className="font-mono-tabular text-2xl font-extrabold text-slate-900">₹0</span>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Signed-in: 100 credits/day (IST) · Guest: 100 credits/month (IST)
+              Browse 3D models &amp; test basic live poses before subscribing
             </p>
 
             <ul className="mt-6 space-y-3 border-t border-slate-100 pt-5">
               {[
-                '100 free credits daily when signed in (Asia/Kolkata midnight reset)',
-                '100 free credits/month in Guest mode without sign-in',
-                'All 26 built-in 3D human & animal characters + 10 live reactions',
-                'Solo voice recording, MP3 upload & 2-model duet dialogue studio',
-                'Image-to-3D auto-rigging & 720p/1080p browser MP4/WebM export',
+                'Browse all built-in 3D animals, cartoon & human avatars in live 3D preview',
+                'Test 10 facial expressions and basic stage poses',
+                '10 Real Outfits, 10 Scenic Worlds, Hand Tools & Work Actions locked to Subscription',
+                'HD Video Export, HD Poster PNG, AI Text-to-Speech & Image-to-3D require Subscription',
               ].map((feat) => (
                 <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-700">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                   <span>{feat}</span>
                 </li>
               ))}
@@ -387,7 +386,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
               onClick={onStartCreating}
               className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 hover:bg-slate-50"
             >
-              {wallet?.accountTier !== 'paid' ? 'Current Tier · Open Studio' : 'Open Studio'}
+              {wallet?.accountTier !== 'paid' ? 'Current Tier · Preview Studio' : 'Open Studio'}
             </button>
           </div>
         </div>

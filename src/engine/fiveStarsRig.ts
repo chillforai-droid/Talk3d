@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { ActionType, CharacterConfig, ReactionType, VisemeWeights } from '../types/talk3d';
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
+import { getRealOutfitPreset, hasCustomSeatFurniture } from '../config/appConfig';
+import { attachRealOutfit3D } from './outfitBuilder';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
 import { createActionSmoother, createStudioStool, updateActionPose } from './actionAnimator';
@@ -403,15 +405,37 @@ export function buildFiveStarsCharacter(
           new THREE.Vector2(0.18, 1.02),
           new THREE.Vector2(0, 1.02),
         ];
+  const realOutfitId = config.realOutfitId ?? 'default';
+  const hasRealOutfit = realOutfitId !== 'default';
+  const realOutfitPreset = hasRealOutfit ? getRealOutfitPreset(realOutfitId) : null;
+  if (realOutfitPreset) {
+    pantsMat.color.set(realOutfitPreset.pantsColor);
+  }
+
   const baseTorsoMat =
-    archetype === 'aarav' || archetype === 'bablu' || archetype === 'rudra' ? innerMat : outfitMat;
+    !hasRealOutfit && (archetype === 'aarav' || archetype === 'bablu' || archetype === 'rudra')
+      ? innerMat
+      : outfitMat;
   const torso = new THREE.Mesh(track(new THREE.LatheGeometry(torsoProfile, 28)), baseTorsoMat);
   torso.scale.set(torsoW, 1.0, 0.78);
   torso.castShadow = !isSoftwareGl;
   bodyPivot.add(torso);
 
-  // Character-specific layered outfits
-  if (archetype === 'aarav') {
+  // Character-specific layered outfits (or active 10 Real Layered 3D Outfit override)
+  if (hasRealOutfit && realOutfitPreset) {
+    attachRealOutfit3D({
+      outfitId: realOutfitId,
+      bodyPivot,
+      torsoScaleX: torsoW,
+      torsoScaleY: 1.0,
+      torsoScaleZ: 0.78,
+      primaryColor: config.outfitColor || realOutfitPreset.primaryColor,
+      secondaryColor: config.outfitAccent || realOutfitPreset.secondaryColor,
+      accentColor: realOutfitPreset.accentColor,
+      castShadow: !isSoftwareGl,
+      track,
+    });
+  } else if (archetype === 'aarav') {
     for (const side of [-1, 1]) {
       const panel = new THREE.Mesh(
         track(
@@ -571,10 +595,12 @@ export function buildFiveStarsCharacter(
     fa.position.set(0, -0.14, 0.06);
     fa.rotation.x = -0.35;
     elbow.add(fa);
+    const handGroup = new THREE.Group();
+    handGroup.position.set(0, -0.32, 0.15);
     const hand = new THREE.Mesh(track(new THREE.SphereGeometry(0.095, 14, 12)), skinMat);
-    hand.position.set(0, -0.32, 0.15);
-    elbow.add(hand);
-    return { elbow };
+    handGroup.add(hand);
+    elbow.add(handGroup);
+    return { elbow, handGroup };
   }
   const leftArm = buildArm(-1, leftShoulder);
   const rightArm = buildArm(1, rightShoulder);
@@ -827,6 +853,8 @@ export function buildFiveStarsCharacter(
   const propRig = createCharacterProps({
     headPivot,
     bodyPivot,
+    rightHandPivot: rightArm.handGroup,
+    leftHandPivot: leftArm.handGroup,
     isAnimal: false,
     eyeY: 0.11,
     eyeZ: 0.58,
@@ -932,7 +960,10 @@ export function buildFiveStarsCharacter(
     headPivot.rotation.y = Math.sin(t * 1.1) * (0.09 + smoothedEnergy * 0.07) + (state.lookAtYaw ?? 0);
     headPivot.rotation.z = Math.sin(t * 1.4) * 0.04;
 
-    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt);
+    const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt, {
+      hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
+      backgroundId: state.backgroundId,
+    });
     bodyPivot.position.y = BASE_BODY_Y + ap.bodyY;
     bodyPivot.position.z = ap.bodyZ;
     bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
@@ -951,8 +982,14 @@ export function buildFiveStarsCharacter(
       0,
       ap.armOverrideBlend > 0.01 ? ap.rightArmAddZ * ap.armOverrideBlend : 0.15
     );
-    leftArm.elbow.rotation.x = ap.leftElbowAddX - 0.65;
-    rightArm.elbow.rotation.x = ap.rightElbowAddX - 0.75;
+    leftArm.elbow.rotation.x =
+      ap.armOverrideBlend > 0.01
+        ? THREE.MathUtils.lerp(-0.65, ap.leftElbowAddX, ap.armOverrideBlend)
+        : ap.leftElbowAddX - 0.65;
+    rightArm.elbow.rotation.x =
+      ap.armOverrideBlend > 0.01
+        ? THREE.MathUtils.lerp(-0.75, ap.rightElbowAddX, ap.armOverrideBlend)
+        : ap.rightElbowAddX - 0.75;
 
     if (ap.stoolScale > 0.02) {
       stoolProp.visible = true;
@@ -968,6 +1005,7 @@ export function buildFiveStarsCharacter(
 
   function dispose() {
     mixer.stopAllAction();
+    propRig.dispose();
     disposables.forEach((d) => d.dispose());
   }
 

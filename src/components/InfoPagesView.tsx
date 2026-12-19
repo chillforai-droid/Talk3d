@@ -48,7 +48,7 @@ export const AboutView: React.FC<{
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
               12 animated 3D animals (Rooster, Hen, Goat, Parrot, Mouse, Cat, Cow, Dog, Monkey,
-              Lion, Elephant, Frog) and 8 expressive human characters with 10 live reactions.
+              Lion, Elephant, Frog) and 14 human &amp; cartoon characters with 10 real 3D outfits.
             </p>
           </div>
           <div>
@@ -56,11 +56,11 @@ export const AboutView: React.FC<{
               <Mic className="h-5 w-5" />
             </div>
             <h2 className="mt-3 text-sm font-extrabold text-slate-900">
-              60fps Lip Sync &amp; 2-Model Dialogues
+              60fps Lip Sync, AI TTS &amp; Duets
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Real-time formant lip synchronization, separate dialogues for Left &amp; Right
-              characters, and built-in Voice FX so one person can perform full comedy skits.
+              Real-time formant lip synchronization, Text-to-Talking 3D Avatar AI voices, separate
+              dialogues for Left &amp; Right characters, and built-in Voice FX.
             </p>
           </div>
           <div>
@@ -68,11 +68,11 @@ export const AboutView: React.FC<{
               <Film className="h-5 w-5" />
             </div>
             <h2 className="mt-3 text-sm font-extrabold text-slate-900">
-              Direct On-Device HD Export
+              3D Sets, Tools &amp; Pro HD Export
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Export 9:16 Reels, 1:1 Feed, or 16:9 YouTube MP4/WebM videos directly inside your
-              browser with custom photo backgrounds, karaoke subtitles, and viral overlays.
+              Creator Subscriptions unlock 10 scenic 3D environments (Chabutra, Farm, Charpai,
+              Palang), 12 hand-held work tools, Image-to-3D, and watermark-free HD MP4 export.
             </p>
           </div>
         </div>
@@ -298,9 +298,9 @@ export const TermsOfServiceView: React.FC<{ onOpenContact: () => void }> = ({ on
             <h2 className="text-base font-bold text-slate-900">1. Acceptance of Terms</h2>
             <p className="mt-1.5">
               By using {APP_CONFIG.APP_NAME}, you agree to follow these Terms of Use and all
-              applicable local laws. {APP_CONFIG.APP_NAME} is provided as a creative 3D talking
-              avatar studio for personal, educational, entertainment, and social-media content
-              creation.
+              applicable local laws. {APP_CONFIG.APP_NAME} provides live 3D stage previews alongside
+              paid Monthly (₹299) and Yearly (₹2,999) Creator Subscriptions for HD video export,
+              3D outfits, scenic sets, hand tools, AI Voice TTS, and Image-to-3D rigging.
             </p>
           </section>
 

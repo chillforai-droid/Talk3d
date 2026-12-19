@@ -43,6 +43,7 @@ import {
   Bookmark,
   BadgeCheck,
   Lock,
+  Shirt,
 } from 'lucide-react';
 import {
   ACTION_PRESETS,
@@ -51,16 +52,20 @@ import {
   BACKGROUND_PRESETS,
   CAMERA_SHOT_PRESETS,
   CHARACTERS,
+  FURNITURE_SEATING_SCENE_IDS,
   getActionPreset,
   getBackgroundById,
   getBaseEmotionForReaction,
   getCharacterById,
   getMemeSfxPreset,
   getReactionPreset,
+  isSubscriptionActive,
   MEME_SFX_PRESETS,
   PARTICLE_EFFECTS,
   PROP_PRESETS,
   REACTION_PRESETS,
+  REAL_OUTFIT_PRESETS,
+  SCENIC_ENVIRONMENT_IDS,
   VIDEO_COLOR_FILTERS,
   VIRAL_TEMPLATES,
   VOICE_EFFECT_PRESETS,
@@ -95,6 +100,7 @@ import type {
   ProjectRecord,
   PropType,
   ReactionType,
+  RealOutfitId,
   RenderQualityMode,
   ScenePresetRecord,
   SfxEvent,
@@ -226,7 +232,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onSaveScenePreset,
   onDeleteScenePreset,
 }) => {
-  const isPaidUser = wallet?.accountTier === 'paid';
+  const isPaidUser = isSubscriptionActive(wallet);
+  const hasActiveSubscription = isPaidUser;
+  const [subscriptionNotice, setSubscriptionNotice] = useState<string | null>(null);
   const [studioSpeciesFilter, setStudioSpeciesFilter] = useState<'all' | 'animal' | 'human'>('all');
   const [modelPickerSlot, setModelPickerSlot] = useState<'primary' | 'partner' | null>(null);
   const [imageTo3dSlot, setImageTo3dSlot] = useState<'primary' | 'partner' | null>(null);
@@ -1474,8 +1482,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
     img.src = url;
   };
 
-  // 1-Click HD Thumbnail / Poster Maker (#4) — 0 credits instant PNG export
+  // 1-Click HD Thumbnail / Poster Maker (#4) — Unlocked with Active Subscription
   const handleDownloadPoster = async () => {
+    if (!hasActiveSubscription) {
+      setPosterNotice('Subscription required for HD Thumbnail PNG export.');
+      onOpenPlans?.();
+      return;
+    }
     if (isGeneratingPoster || isExporting) return;
     setIsGeneratingPoster(true);
     setPosterNotice(null);
@@ -1562,8 +1575,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const videoCreditCost = wallet?.costs?.videoGeneration ?? 20;
   const hasEnoughVideoCredits = !wallet || wallet.availableCredits >= videoCreditCost;
 
-  // Real Video Export Pipeline with atomic credit reservation & automatic failure/cancel refund
+  // Real Video Export Pipeline with subscription check + atomic credit reservation & automatic failure/cancel refund
   const handleGenerateVideo = async () => {
+    if (!hasActiveSubscription) {
+      setExportError('Active Creator Subscription required for HD Video Export.');
+      onOpenPlans?.();
+      return;
+    }
     if (!audioBuffer || visemeTimeline.length === 0 || isExporting) return;
     handleStopPlayback();
     exportAbortRef.current?.abort();
@@ -2274,11 +2292,20 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {ACTION_PRESETS.map((act) => {
                 const active = controlledAction === act.id;
+                const locked = Boolean(act.requiresSubscription && !hasActiveSubscription);
                 return (
                   <button
                     key={act.id}
                     type="button"
                     onClick={() => {
+                      if (locked) {
+                        setSubscriptionNotice(
+                          `${act.label} (${act.hindiLabel}) work action unlocks with a TALK3D Subscription.`
+                        );
+                        onOpenPlans?.();
+                        return;
+                      }
+                      setSubscriptionNotice(null);
                       if (isEditingPartner) {
                         setDuet((prev) => ({ ...prev, partnerAction: act.id }));
                       } else {
@@ -2289,55 +2316,110 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           act.id === 'run' ||
                           act.id === 'sit' ||
                           act.id === 'standup' ||
-                          act.id === 'jump') &&
+                          act.id === 'jump' ||
+                          act.id.startsWith('work-') ||
+                          act.id === 'lie-relax') &&
                         cameraShot === 'closeup'
                       ) {
                         setCameraShot('fullbody');
                       }
                     }}
-                    className={`min-h-[42px] truncate rounded-xl px-2 py-2 text-xs font-semibold transition-colors sm:px-2.5 ${
+                    className={`relative min-h-[42px] truncate rounded-xl px-2 py-2 text-xs font-semibold transition-colors sm:px-2.5 ${
                       active
                         ? isEditingPartner
                           ? 'bg-[#FF4D3D] text-white shadow-sm'
                           : 'bg-slate-900 text-white shadow-sm'
-                        : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        : locked
+                          ? 'border border-amber-200 bg-amber-50/60 text-slate-700 hover:bg-amber-100/70'
+                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    {act.label} · {act.hindiLabel}
+                    <span className="inline-flex items-center gap-1">
+                      {locked && <Lock className="h-3 w-3 shrink-0 text-amber-600" />}
+                      <span className="truncate">
+                        {act.label} · {act.hindiLabel}
+                      </span>
+                    </span>
                   </button>
                 );
               })}
             </div>
 
-            {/* 3D Funny Props & Accessories Row */}
+            {subscriptionNotice && (
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                <span className="font-medium">{subscriptionNotice}</span>
+                {onOpenPlans && (
+                  <button
+                    type="button"
+                    onClick={onOpenPlans}
+                    className="shrink-0 rounded-lg bg-[#FF4D3D] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#EA3E2E]"
+                  >
+                    Subscribe ₹299/mo
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* 3D Funny Props & Hand-Held Work Tools Row */}
             <div className="mt-3.5 border-t border-slate-100 pt-3">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-                <span className="truncate">
-                  3D Props ({isEditingPartner ? partnerCharacter.name : character.name}) · चश्मा / ताज / माइक / चाय
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-800">
+                <div className="flex items-center gap-1.5">
+                  <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                  <span className="truncate">
+                    3D Hand Tools &amp; Props ({isEditingPartner ? partnerCharacter.name : character.name}) · औजार व प्रॉप्स
+                  </span>
+                </div>
+                {!hasActiveSubscription && (
+                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">
+                    Tools unlock with Pro Plan
+                  </span>
+                )}
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {PROP_PRESETS.map((p) => {
                   const active = controlledProp === p.id;
+                  const locked = Boolean(p.requiresSubscription && !hasActiveSubscription);
                   return (
                     <button
                       key={p.id}
                       type="button"
                       onClick={() => {
+                        if (locked) {
+                          setSubscriptionNotice(
+                            `${p.label} (${p.hindiLabel}) hand tool unlocks with a TALK3D Subscription.`
+                          );
+                          onOpenPlans?.();
+                          return;
+                        }
+                        setSubscriptionNotice(null);
                         if (isEditingPartner) {
-                          setDuet((prev) => ({ ...prev, partnerProp: p.id }));
+                          setDuet((prev) => ({
+                            ...prev,
+                            partnerProp: p.id,
+                            partnerAction: p.recommendedAction ?? prev.partnerAction,
+                          }));
                         } else {
                           setProp(p.id);
+                          if (p.recommendedAction) {
+                            setAction(p.recommendedAction);
+                            if (cameraShot === 'closeup') setCameraShot('fullbody');
+                          }
                         }
                       }}
                       className={`min-h-[40px] truncate rounded-xl px-2 py-1.5 text-xs font-semibold transition-colors sm:px-2.5 ${
                         active
                           ? 'bg-amber-500 text-slate-950 shadow-sm'
-                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          : locked
+                            ? 'border border-amber-200 bg-amber-50/50 text-slate-700 hover:bg-amber-100/70'
+                            : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
-                      {p.label} · {p.hindiLabel}
+                      <span className="inline-flex items-center gap-1">
+                        {locked && <Lock className="h-3 w-3 shrink-0 text-amber-600" />}
+                        <span className="truncate">
+                          {p.label} · {p.hindiLabel}
+                        </span>
+                      </span>
                     </button>
                   );
                 })}
@@ -3165,7 +3247,25 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     </div>
                   )}
 
-                  {!hasEnoughVideoCredits && wallet && onOpenPlans && (
+                  {!hasActiveSubscription && onOpenPlans && (
+                    <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="font-bold">Creator Subscription Required for HD Video Export</p>
+                        <p className="mt-0.5 text-[11px] text-amber-900">
+                          Activate Monthly (₹299) or Yearly (₹2,999) plan to unlock HD MP4 export, all 10 3D outfits, 10 scenic environments, hand tools &amp; AI Voice.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onOpenPlans}
+                        className="shrink-0 rounded-xl bg-[#FF4D3D] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#EA3E2E]"
+                      >
+                        Subscribe Now
+                      </button>
+                    </div>
+                  )}
+
+                  {hasActiveSubscription && !hasEnoughVideoCredits && wallet && onOpenPlans && (
                     <InsufficientCreditsNotice
                       availableCredits={wallet.availableCredits}
                       requiredCredits={videoCreditCost}
@@ -3176,11 +3276,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
                   <button
                     type="button"
-                    disabled={!audioBuffer || isExporting || !hasEnoughVideoCredits}
+                    disabled={
+                      hasActiveSubscription
+                        ? !audioBuffer || isExporting || !hasEnoughVideoCredits
+                        : false
+                    }
                     onClick={handleGenerateVideo}
-                    className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#EA3E2E] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+                    className={`inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold shadow-sm transition-colors ${
+                      !hasActiveSubscription
+                        ? 'bg-slate-900 text-white hover:bg-slate-800'
+                        : 'bg-[#FF4D3D] text-white hover:bg-[#EA3E2E] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500'
+                    }`}
                   >
-                    {isExporting ? (
+                    {!hasActiveSubscription ? (
+                      <>
+                        <Lock className="h-4 w-4 text-amber-400" />
+                        Subscribe to Export HD Video (₹299/mo)
+                      </>
+                    ) : isExporting ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
                         Generating Video ({exportProgress}%)
@@ -3192,7 +3305,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       </>
                     )}
                   </button>
-                  {!audioBuffer && (
+                  {hasActiveSubscription && !audioBuffer && (
                     <p className="text-center text-xs text-slate-500">
                       Record your voice first to enable video export.
                     </p>
@@ -3497,7 +3610,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       onClick={() => void handleDownloadPoster()}
                       className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
                     >
-                      {isGeneratingPoster ? (
+                      {!hasActiveSubscription ? (
+                        <>
+                          <Lock className="h-4 w-4 text-amber-400" />
+                          Subscribe to Download HD Poster PNG
+                        </>
+                      ) : isGeneratingPoster ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
                           Rendering HD PNG...
@@ -3505,7 +3623,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       ) : (
                         <>
                           <Download className="h-4 w-4" />
-                          Download HD Thumbnail PNG (Free · 0 cr)
+                          Download HD Thumbnail PNG (Pro Included)
                         </>
                       )}
                     </button>
@@ -3547,6 +3665,85 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </div>
 
                   <div className="mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    {/* 10 Real Layered 3D Outfits Selector */}
+                    {wardrobeTargetChar.speciesGroup !== 'animal' && (
+                      <div className="border-b border-slate-200 pb-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-900">
+                            <Shirt className="h-3.5 w-3.5 text-[#FF4D3D]" />
+                            Real 3D Outfits · असली 3D कपड़े (10 Styles)
+                          </span>
+                          {!hasActiveSubscription && (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                              Subscription
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-2 grid grid-cols-2 gap-1.5">
+                          {REAL_OUTFIT_PRESETS.map((outfit) => {
+                            const activeOutfit: RealOutfitId =
+                              wardrobeTargetOverride.realOutfitId ??
+                              wardrobeTargetChar.realOutfitId ??
+                              'default';
+                            const isSelected = activeOutfit === outfit.id;
+                            const isLocked = Boolean(
+                              outfit.requiresSubscription && !hasActiveSubscription
+                            );
+                            return (
+                              <button
+                                key={outfit.id}
+                                type="button"
+                                onClick={() => {
+                                  if (isLocked) {
+                                    setSubscriptionNotice(
+                                      `${outfit.label} (${outfit.hindiLabel}) real 3D outfit unlocks with Subscription.`
+                                    );
+                                    onOpenPlans?.();
+                                    return;
+                                  }
+                                  setSubscriptionNotice(null);
+                                  updateWardrobeOverride({
+                                    realOutfitId: outfit.id,
+                                    ...(outfit.id !== 'default'
+                                      ? {
+                                          outfitColor: outfit.primaryColor,
+                                          outfitAccent: outfit.secondaryColor,
+                                        }
+                                      : {}),
+                                  });
+                                }}
+                                className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors ${
+                                  isSelected
+                                    ? 'border-slate-900 bg-slate-900 text-white'
+                                    : isLocked
+                                      ? 'border-amber-200 bg-amber-50/60 text-slate-800 hover:bg-amber-100/60'
+                                      : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-100'
+                                }`}
+                              >
+                                <span
+                                  className="h-4 w-4 shrink-0 rounded-full border border-white/60 shadow-xs"
+                                  style={{ backgroundColor: outfit.primaryColor }}
+                                />
+                                <span className="min-w-0 flex-1 truncate text-[11px] font-semibold">
+                                  {outfit.label}
+                                  <span
+                                    className={`block truncate text-[10px] font-normal ${
+                                      isSelected ? 'text-slate-300' : 'text-slate-500'
+                                    }`}
+                                  >
+                                    {outfit.hindiLabel}
+                                  </span>
+                                </span>
+                                {isLocked && (
+                                  <Lock className="h-3 w-3 shrink-0 text-amber-600" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     <div>
                       <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
                         <span>Outfit / Body Color</span>
@@ -4347,11 +4544,99 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
 
                 <div>
-                  <p className="text-xs font-semibold text-slate-700">
-                    Built-in Studio Backgrounds
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-slate-900">
+                      10 Scenic 3D Environments · गाँव, खेत, घर, चारपाई व पलंग (With 3D Props)
+                    </p>
+                    {!hasActiveSubscription && (
+                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                        Subscription
+                      </span>
+                    )}
+                  </div>
+                  {FURNITURE_SEATING_SCENE_IDS.has(backgroundId) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950">
+                      <span className="font-semibold">3D Furniture Active!</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAction('sit');
+                          setCameraShot('fullbody');
+                        }}
+                        className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white"
+                      >
+                        Sit on Furniture
+                      </button>
+                      {(backgroundId === 'village-charpai' || backgroundId === 'bedroom-palang') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!hasActiveSubscription) {
+                              onOpenPlans?.();
+                              return;
+                            }
+                            setAction('lie-relax');
+                            setCameraShot('fullbody');
+                          }}
+                          className="rounded-lg bg-[#FF4D3D] px-2.5 py-1 text-[11px] font-bold text-white"
+                        >
+                          Lie / Relax · लेटें
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    {BACKGROUND_PRESETS.filter((bg) => SCENIC_ENVIRONMENT_IDS.has(bg.id)).map((bg) => {
+                      const active = !customBackground && bg.id === backgroundId;
+                      const locked = bg.planTier === 'premium' && !hasActiveSubscription;
+                      return (
+                        <button
+                          key={bg.id}
+                          type="button"
+                          onClick={() => {
+                            if (locked) {
+                              setSubscriptionNotice(
+                                `${bg.name} (3D Scene) unlocks with a TALK3D Subscription.`
+                              );
+                              onOpenPlans?.();
+                              return;
+                            }
+                            handleClearCustomBackground();
+                            setBackgroundId(bg.id);
+                            if (bg.id === 'village-charpai' || bg.id === 'bedroom-palang' || bg.id === 'village-chabutra') {
+                              if (cameraShot === 'closeup') setCameraShot('fullbody');
+                            }
+                          }}
+                          className={`relative overflow-hidden rounded-xl border text-left transition-all ${
+                            active
+                              ? 'border-slate-900 ring-2 ring-slate-900/15'
+                              : locked
+                                ? 'border-amber-200 hover:border-amber-300'
+                                : 'border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="relative h-14 w-full" style={{ background: bg.previewCss }}>
+                            {locked && (
+                              <span className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-md bg-slate-950/70 text-amber-300">
+                                <Lock className="h-3 w-3" />
+                              </span>
+                            )}
+                          </div>
+                          <div className="bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 truncate">
+                            {bg.name}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="mt-4 text-xs font-semibold text-slate-700">
+                    Studio &amp; Stage Backdrops
                   </p>
                   <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {BACKGROUND_PRESETS.map((bg) => {
+                    {BACKGROUND_PRESETS.filter(
+                      (bg) => !SCENIC_ENVIRONMENT_IDS.has(bg.id)
+                    ).map((bg) => {
                       const active = !customBackground && bg.id === backgroundId;
                       return (
                         <button

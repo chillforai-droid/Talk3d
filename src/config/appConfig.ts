@@ -7,6 +7,7 @@ import type {
   CharacterArchetype,
   CharacterConfig,
   CharacterFilterId,
+  CreditWalletState,
   CustomRigModel,
   EmotionCategory,
   MemeSfxPreset,
@@ -16,6 +17,8 @@ import type {
   PropType,
   ReactionPreset,
   ReactionType,
+  RealOutfitId,
+  RealOutfitPreset,
   ViralTemplatePreset,
   VoiceEffectPreset,
   VoiceEffectType,
@@ -191,6 +194,48 @@ export const ACTION_PRESETS: ActionPreset[] = [
     hindiLabel: 'कूदना',
     shortDesc: 'Joyful springy jumps with arms thrown skyward',
   },
+  {
+    id: 'work-dig',
+    label: 'Dig / Farm',
+    hindiLabel: 'खुदाई / खेती',
+    shortDesc: 'Two-hand or grip downward digging motion for Spade/Sickle scenes',
+    requiresSubscription: true,
+  },
+  {
+    id: 'work-chop',
+    label: 'Chop / Hammer',
+    hindiLabel: 'काटना / ठोकना',
+    shortDesc: 'Overhead strike swing built for Axe, Hammer & Wrench tools',
+    requiresSubscription: true,
+  },
+  {
+    id: 'work-sweep',
+    label: 'Sweep Floor',
+    hindiLabel: 'झाड़ू लगाना',
+    shortDesc: 'Side-to-side sweeping action matched for Broom tool scenes',
+    requiresSubscription: true,
+  },
+  {
+    id: 'work-cook',
+    label: 'Cook / Stir',
+    hindiLabel: 'खाना पकाना',
+    shortDesc: 'Circular ladle stirring gesture for home kitchen & chai stall',
+    requiresSubscription: true,
+  },
+  {
+    id: 'work-swing',
+    label: 'Cricket / Hit',
+    hindiLabel: 'बल्ला / शॉट',
+    shortDesc: 'Energetic bat swing & follow-through pose while talking',
+    requiresSubscription: true,
+  },
+  {
+    id: 'lie-relax',
+    label: 'Charpai Relax',
+    hindiLabel: 'चारपाई/पलंग आराम',
+    shortDesc: 'Reclined relaxed sit/rest pose tailored for 3D Charpai & Palang scenes',
+    requiresSubscription: true,
+  },
 ];
 
 export function getActionPreset(action: ActionType): ActionPreset {
@@ -217,12 +262,22 @@ export function getVoiceEffectPreset(effect: VoiceEffectType): VoiceEffectPreset
 }
 
 export const PROP_PRESETS: PropPreset[] = [
-  { id: 'none', label: 'None', hindiLabel: 'कोई नहीं' },
-  { id: 'sunglasses', label: 'Thug Shades', hindiLabel: 'काला चश्मा' },
-  { id: 'crown', label: 'Royal Crown', hindiLabel: 'ताज' },
-  { id: 'cap', label: 'Swag Cap', hindiLabel: 'टोपी' },
-  { id: 'news-mic', label: 'News Mic', hindiLabel: 'न्यूज़ माइक' },
-  { id: 'chai-cup', label: 'Chai Cup', hindiLabel: 'चाय का कप' },
+  { id: 'none', label: 'None', hindiLabel: 'कोई नहीं', category: 'wearable' },
+  { id: 'sunglasses', label: 'Thug Shades', hindiLabel: 'काला चश्मा', category: 'wearable' },
+  { id: 'crown', label: 'Royal Crown', hindiLabel: 'ताज', category: 'wearable', requiresSubscription: true },
+  { id: 'cap', label: 'Swag Cap', hindiLabel: 'टोपी', category: 'wearable' },
+  { id: 'news-mic', label: 'News Mic', hindiLabel: 'न्यूज़ माइक', category: 'hand-tool' },
+  { id: 'chai-cup', label: 'Chai Cup', hindiLabel: 'चाय का कप', category: 'hand-tool' },
+  { id: 'spade-fawda', label: 'Spade · Fawda', hindiLabel: 'फावड़ा', category: 'hand-tool', recommendedAction: 'work-dig', requiresSubscription: true },
+  { id: 'sickle-hasia', label: 'Sickle · Hasia', hindiLabel: 'हँसिया', category: 'hand-tool', recommendedAction: 'work-dig', requiresSubscription: true },
+  { id: 'wood-axe', label: 'Wood Axe', hindiLabel: 'कुल्हाड़ी', category: 'hand-tool', recommendedAction: 'work-chop', requiresSubscription: true },
+  { id: 'hammer', label: 'Hammer', hindiLabel: 'हथौड़ा', category: 'hand-tool', recommendedAction: 'work-chop', requiresSubscription: true },
+  { id: 'broom-jhadu', label: 'Broom · Jhadu', hindiLabel: 'झाड़ू', category: 'hand-tool', recommendedAction: 'work-sweep', requiresSubscription: true },
+  { id: 'cooking-ladle', label: 'Cooking Ladle', hindiLabel: 'करछुल', category: 'hand-tool', recommendedAction: 'work-cook', requiresSubscription: true },
+  { id: 'cricket-bat', label: 'Cricket Bat', hindiLabel: 'क्रिकेट बल्ला', category: 'hand-tool', recommendedAction: 'work-swing', requiresSubscription: true },
+  { id: 'walking-stick', label: 'Desi Lathi', hindiLabel: 'लाठी', category: 'hand-tool', recommendedAction: 'walk', requiresSubscription: true },
+  { id: 'doctor-kit', label: 'Doctor Case', hindiLabel: 'डॉक्टर बैग', category: 'hand-tool', recommendedAction: 'stand', requiresSubscription: true },
+  { id: 'wrench-pana', label: 'Steel Wrench', hindiLabel: 'पाना', category: 'hand-tool', recommendedAction: 'work-chop', requiresSubscription: true },
 ];
 
 export function getPropPreset(prop: PropType): PropPreset {
@@ -1218,6 +1273,106 @@ export const BACKGROUND_PRESETS: BackgroundPreset[] = [
       'radial-gradient(circle at 25% 25%, #CCFBF1 0%, #E0E7FF 48%, #FCE7F3 100%)',
   },
   {
+    id: 'village-chabutra',
+    name: 'गाँव का चबूतरा · Village Chabutra',
+    type: 'village-chabutra',
+    planTier: 'premium',
+    primaryColor: '#F59E0B',
+    secondaryColor: '#65A30D',
+    accentColor: '#9A3412',
+    previewCss: 'linear-gradient(180deg, #7DD3FC 0%, #FDE68A 46%, #4D7C0F 68%, #9A3412 100%)',
+  },
+  {
+    id: 'village-farm',
+    name: 'हरा खेत · Green Farm Field',
+    type: 'village-farm',
+    planTier: 'premium',
+    primaryColor: '#38BDF8',
+    secondaryColor: '#15803D',
+    accentColor: '#78350F',
+    previewCss: 'linear-gradient(180deg, #38BDF8 0%, #BAE6FD 48%, #22C55E 64%, #78350F 100%)',
+  },
+  {
+    id: 'home-interior',
+    name: 'घर का कमरा · Home Interior',
+    type: 'home-interior',
+    planTier: 'premium',
+    primaryColor: '#FEF3C7',
+    secondaryColor: '#92400E',
+    accentColor: '#D97706',
+    previewCss: 'linear-gradient(180deg, #FEF3C7 0%, #FDE68A 58%, #92400E 84%, #451A03 100%)',
+  },
+  {
+    id: 'village-charpai',
+    name: 'आँगन चारपाई · Courtyard Charpai',
+    type: 'village-charpai',
+    planTier: 'premium',
+    primaryColor: '#FDBA74',
+    secondaryColor: '#A16207',
+    accentColor: '#78350F',
+    previewCss: 'linear-gradient(180deg, #7DD3FC 0%, #FDE68A 45%, #B45309 70%, #78350F 100%)',
+  },
+  {
+    id: 'bedroom-palang',
+    name: 'बिस्तर / पलंग · Wooden Palang',
+    type: 'bedroom-palang',
+    planTier: 'premium',
+    primaryColor: '#E0E7FF',
+    secondaryColor: '#7C2D12',
+    accentColor: '#EC4899',
+    previewCss: 'linear-gradient(180deg, #E2E8F0 0%, #CBD5E1 52%, #7C2D12 76%, #451A03 100%)',
+  },
+  {
+    id: 'tea-stall',
+    name: 'चाय की टपरी · Chai Tapri',
+    type: 'tea-stall',
+    planTier: 'premium',
+    primaryColor: '#F59E0B',
+    secondaryColor: '#78350F',
+    accentColor: '#16A34A',
+    previewCss: 'linear-gradient(180deg, #FDBA74 0%, #B45309 55%, #451A03 100%)',
+  },
+  {
+    id: 'school-classroom',
+    name: 'क्लासरूम · School Classroom',
+    type: 'school-classroom',
+    planTier: 'premium',
+    primaryColor: '#14532D',
+    secondaryColor: '#FDE68A',
+    accentColor: '#B45309',
+    previewCss: 'linear-gradient(180deg, #FEF9C3 0%, #14532D 35%, #166534 65%, #92400E 100%)',
+  },
+  {
+    id: 'temple-courtyard',
+    name: 'मंदिर प्रांगण · Temple Angan',
+    type: 'temple-courtyard',
+    planTier: 'premium',
+    primaryColor: '#EA580C',
+    secondaryColor: '#FBBF24',
+    accentColor: '#7C2D12',
+    previewCss: 'linear-gradient(180deg, #FB923C 0%, #FDE047 50%, #9A3412 85%, #431407 100%)',
+  },
+  {
+    id: 'jungle-river',
+    name: 'नदी किनारा · Jungle Riverbank',
+    type: 'jungle-river',
+    planTier: 'premium',
+    primaryColor: '#0284C7',
+    secondaryColor: '#15803D',
+    accentColor: '#166534',
+    previewCss: 'linear-gradient(180deg, #38BDF8 0%, #166534 45%, #0284C7 75%, #78350F 100%)',
+  },
+  {
+    id: 'market-street',
+    name: 'बाज़ार गली · Desi Market',
+    type: 'market-street',
+    planTier: 'premium',
+    primaryColor: '#DC2626',
+    secondaryColor: '#F59E0B',
+    accentColor: '#2563EB',
+    previewCss: 'linear-gradient(180deg, #38BDF8 0%, #FDE047 45%, #B91C1C 72%, #3F3F46 100%)',
+  },
+  {
     id: 'transparent-alpha',
     name: 'Transparent',
     type: 'transparent',
@@ -1229,27 +1384,195 @@ export const BACKGROUND_PRESETS: BackgroundPreset[] = [
   },
 ];
 
+export const REAL_OUTFIT_PRESETS: RealOutfitPreset[] = [
+  {
+    id: 'default',
+    label: 'Character Default',
+    hindiLabel: 'डिफ़ॉल्ट पोशाक',
+    shortDesc: 'Original outfit style designed for the character',
+    primaryColor: '#2563EB',
+    secondaryColor: '#F8FAFC',
+    accentColor: '#F59E0B',
+    pantsColor: '#1E293B',
+    requiresSubscription: false,
+  },
+  {
+    id: 'kurta-pajama',
+    label: 'Kurta Pajama + Nehru Jacket',
+    hindiLabel: 'कुर्ता पजामा + जैकेट',
+    shortDesc: 'Layered cotton kurta with collar, buttons & sleeveless Nehru vest',
+    primaryColor: '#F59E0B',
+    secondaryColor: '#9A3412',
+    accentColor: '#FDE68A',
+    pantsColor: '#F8FAFC',
+    recommendedGender: 'male',
+    requiresSubscription: true,
+  },
+  {
+    id: 'saree-drape',
+    label: 'Silk Zari Saree',
+    hindiLabel: 'ज़री सिल्क साड़ी',
+    shortDesc: 'Draped pleated saree skirt with golden border & shoulder pallu',
+    primaryColor: '#DC2626',
+    secondaryColor: '#FACC15',
+    accentColor: '#FDE047',
+    pantsColor: '#991B1B',
+    recommendedGender: 'female',
+    requiresSubscription: true,
+  },
+  {
+    id: 'lehenga-choli',
+    label: 'Bridal Lehenga Choli',
+    hindiLabel: 'लहंगा चोली',
+    shortDesc: 'Flared festive lehenga skirt, embroidered blouse & flowing dupatta',
+    primaryColor: '#DB2777',
+    secondaryColor: '#FBBF24',
+    accentColor: '#FDE68A',
+    pantsColor: '#BE185D',
+    recommendedGender: 'female',
+    requiresSubscription: true,
+  },
+  {
+    id: 'sherwani',
+    label: 'Royal Sherwani',
+    hindiLabel: 'शाही शेरवानी',
+    shortDesc: 'Mandarin-collar royal long coat with brass buttons & stole',
+    primaryColor: '#FEF3C7',
+    secondaryColor: '#991B1B',
+    accentColor: '#D97706',
+    pantsColor: '#F5EAD7',
+    recommendedGender: 'male',
+    requiresSubscription: true,
+  },
+  {
+    id: 'denim-hoodie',
+    label: 'Denim Jacket + Hoodie',
+    hindiLabel: 'डेनिम जैकेट + हुडी',
+    shortDesc: 'Layered blue denim open jacket over a warm pullover hoodie',
+    primaryColor: '#1D4ED8',
+    secondaryColor: '#F8FAFC',
+    accentColor: '#93C5FD',
+    pantsColor: '#1E293B',
+    requiresSubscription: true,
+  },
+  {
+    id: 'business-suit',
+    label: 'Corporate Suit & Tie',
+    hindiLabel: 'सूट-बूट और टाई',
+    shortDesc: 'Tailored blazer lapels, crisp white shirt, silk necktie & pocket square',
+    primaryColor: '#1E293B',
+    secondaryColor: '#F8FAFC',
+    accentColor: '#DC2626',
+    pantsColor: '#0F172A',
+    requiresSubscription: true,
+  },
+  {
+    id: 'police-uniform',
+    label: 'Khaki Police Uniform',
+    hindiLabel: 'पुलिस खाकी वर्दी',
+    shortDesc: 'Khaki uniform shirt, shoulder stars, chest pockets & leather Sam Browne belt',
+    primaryColor: '#A16207',
+    secondaryColor: '#451A03',
+    accentColor: '#FACC15',
+    pantsColor: '#854D0E',
+    requiresSubscription: true,
+  },
+  {
+    id: 'doctor-coat',
+    label: 'Doctor Coat + Stethoscope',
+    hindiLabel: 'डॉक्टर कोट',
+    shortDesc: 'Crisp white medical apron coat with collar, pocket & 3D stethoscope',
+    primaryColor: '#F8FAFC',
+    secondaryColor: '#0284C7',
+    accentColor: '#1E293B',
+    pantsColor: '#334155',
+    requiresSubscription: true,
+  },
+  {
+    id: 'sports-jersey',
+    label: 'Cricket / Sports Jersey',
+    hindiLabel: 'स्पोर्ट्स जर्सी',
+    shortDesc: 'Team India athletic jersey with shoulder stripes, collar & chest crest',
+    primaryColor: '#0284C7',
+    secondaryColor: '#F97316',
+    accentColor: '#FACC15',
+    pantsColor: '#0369A1',
+    requiresSubscription: true,
+  },
+  {
+    id: 'farmer-dhoti',
+    label: 'Kisan Dhoti-Kurta + Gamcha',
+    hindiLabel: 'किसान धोती-कुर्ता + गमछा',
+    shortDesc: 'Traditional cotton kurta, draped white dhoti & checkered shoulder gamcha',
+    primaryColor: '#F8FAFC',
+    secondaryColor: '#DC2626',
+    accentColor: '#16A34A',
+    pantsColor: '#F1F5F9',
+    requiresSubscription: true,
+  },
+];
+
+export function getRealOutfitPreset(outfitId?: RealOutfitId | null): RealOutfitPreset {
+  return REAL_OUTFIT_PRESETS.find((o) => o.id === outfitId) ?? REAL_OUTFIT_PRESETS[0];
+}
+
+export const SCENIC_ENVIRONMENT_IDS: ReadonlySet<string> = new Set([
+  'village-chabutra',
+  'village-farm',
+  'home-interior',
+  'village-charpai',
+  'bedroom-palang',
+  'tea-stall',
+  'school-classroom',
+  'temple-courtyard',
+  'jungle-river',
+  'market-street',
+]);
+
+export const FURNITURE_SEATING_SCENE_IDS: ReadonlySet<string> = new Set([
+  'village-charpai',
+  'bedroom-palang',
+  'village-chabutra',
+  'tea-stall',
+]);
+
+export function isScenicEnvironmentBackground(backgroundId?: string | null): boolean {
+  return Boolean(backgroundId && SCENIC_ENVIRONMENT_IDS.has(backgroundId));
+}
+
+export function hasCustomSeatFurniture(backgroundId?: string | null): boolean {
+  return Boolean(backgroundId && FURNITURE_SEATING_SCENE_IDS.has(backgroundId));
+}
+
+export function isSubscriptionActive(wallet?: CreditWalletState | null): boolean {
+  if (!wallet) return false;
+  if (wallet.accountTier !== 'paid') return false;
+  if (wallet.subscription) {
+    return wallet.subscription.status === 'active' && wallet.subscription.expiresAtMs > Date.now();
+  }
+  return wallet.planId === 'monthly' || wallet.planId === 'yearly';
+}
+
 export const SUBSCRIPTION_PLANS: PlanDefinition[] = [
   {
     id: 'free',
-    name: 'Free Creator',
+    name: 'Preview Account (Locked Studio)',
     priceMonthly: '₹0',
     maxRecordingSec: 60,
-    dailyExportLimit: 5,
-    allow1080p: true,
-    allowPremiumBackgrounds: true,
-    allowCustomGlb: true,
+    dailyExportLimit: 0,
+    allow1080p: false,
+    allowPremiumBackgrounds: false,
+    allowCustomGlb: false,
     features: [
-      '100 free credits daily when signed in (Asia/Kolkata midnight reset)',
-      '100 free credits/month in Guest mode without sign-in',
-      'All 26 built-in 3D characters & 10 live reactions',
-      '9:16, 1:1 & 16:9 video export (up to 1080p)',
-      'Automatic & editable subtitles + custom backgrounds',
+      'Sign in & explore all 26 3D characters in live Studio preview',
+      '10 Real Layered 3D Outfits locked until subscription',
+      '10 Village / Home / Charpai / Palang 3D scenes locked',
+      'Hand-held Tools, Work Animations, HD Video Export & Image-to-3D require active plan',
     ],
   },
   {
     id: 'premium',
-    name: 'Paid Plan',
+    name: 'Pro Creator Subscription',
     priceMonthly: '₹299/30d',
     maxRecordingSec: 60,
     dailyExportLimit: 50,
@@ -1257,11 +1580,11 @@ export const SUBSCRIPTION_PLANS: PlanDefinition[] = [
     allowPremiumBackgrounds: true,
     allowCustomGlb: true,
     features: [
-      'Monthly Plan (₹299 / 30 days): 1,000 credits at activation & renewal',
-      'Yearly Plan (₹2,999 / 365 days): 1,000 credits every 30 days while active',
-      'No rollover of unused credits across 30-day cycles',
-      'Video Generation & Image-to-3D cost 20 credits each',
-      'Server-verified Razorpay checkout with automatic failure refunds',
+      'Monthly (₹299 / 30 days) or Yearly (₹2,999 / 365 days) full studio unlock',
+      'Unlocks all 10 Real Layered 3D Outfits (Saree, Kurta, Police, Doctor, Suit & more)',
+      'Unlocks 10 Scenic 3D Scenes (Chabutra, Farm, Home, Charpai, Palang & more)',
+      'Unlocks 10 Hand Tools + Work Actions, 1080p Export, Image-to-3D & Pro AI TTS',
+      'Includes 1,000 monthly credits (Video Export & Image-to-3D = 20 credits each)',
     ],
   },
 ];
@@ -1299,6 +1622,7 @@ export function customRigToCharacterConfig(rig: CustomRigModel): CharacterConfig
     eyeColor: rig.palette.eyeColor || '#1E293B',
     cheekColor: rig.palette.cheekColor || '#FB7185',
     searchKeywords: ['custom', 'photo', 'image to 3d', rig.name.toLowerCase(), rig.species],
+    realOutfitId: rig.realOutfitId ?? 'default',
     customRig: rig,
   };
 }
@@ -1388,6 +1712,7 @@ export function applyAppearanceOverride(
   override?: import('../types/talk3d').CharacterAppearanceOverride | null
 ): CharacterConfig {
   if (!override) return char;
+  const hasRealOutfit = Boolean(override.realOutfitId && override.realOutfitId !== 'default');
   const hasAny =
     override.outfitColor ||
     override.outfitAccent ||
@@ -1396,12 +1721,14 @@ export function applyAppearanceOverride(
     override.eyeColor ||
     override.gender !== undefined ||
     override.outfitType !== undefined ||
+    hasRealOutfit ||
     override.hairPreset !== undefined ||
     override.hasGlasses !== undefined;
   if (!hasAny) return char;
 
-  const outfitColor = override.outfitColor || char.outfitColor;
-  const outfitAccent = override.outfitAccent || char.outfitAccent;
+  const outfitPreset = hasRealOutfit ? getRealOutfitPreset(override.realOutfitId) : null;
+  const outfitColor = override.outfitColor || outfitPreset?.primaryColor || char.outfitColor;
+  const outfitAccent = override.outfitAccent || outfitPreset?.secondaryColor || char.outfitAccent;
   const hairColor = override.hairColor || char.hairColor;
   const skinColor = override.skinColor || char.skinColor;
   const eyeColor = override.eyeColor || char.eyeColor;
@@ -1431,6 +1758,7 @@ export function applyAppearanceOverride(
         hairColor,
         outfitColor,
         outfitAccent,
+        ...(outfitPreset ? { pantsColor: outfitPreset.pantsColor } : {}),
         eyeColor,
       },
       traits: {
@@ -1452,6 +1780,7 @@ export function applyAppearanceOverride(
     outfitAccent,
     hairColor,
     eyeColor,
+    realOutfitId: override.realOutfitId ?? char.realOutfitId ?? 'default',
     glbUrl: undefined,
     customRig: nextCustomRig,
   };
@@ -1462,6 +1791,7 @@ export function getCharacterAppearanceKey(char: CharacterConfig): string {
   return [
     char.id,
     char.glbUrl ?? '',
+    char.realOutfitId ?? 'default',
     char.skinColor,
     char.outfitColor,
     char.outfitAccent,

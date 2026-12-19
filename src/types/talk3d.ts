@@ -65,13 +65,20 @@ export type ActionType =
   | 'run'
   | 'dance'
   | 'wave'
-  | 'jump';
+  | 'jump'
+  | 'work-dig'
+  | 'work-chop'
+  | 'work-sweep'
+  | 'work-cook'
+  | 'work-swing'
+  | 'lie-relax';
 
 export interface ActionPreset {
   id: ActionType;
   label: string;
   hindiLabel: string;
   shortDesc: string;
+  requiresSubscription?: boolean;
 }
 
 export type CameraShotType = 'medium' | 'closeup' | 'fullbody' | 'dynamic';
@@ -108,12 +115,31 @@ export interface TimelineCue {
   cameraShot: CameraShotType;
 }
 
-export type PropType = 'none' | 'sunglasses' | 'crown' | 'cap' | 'news-mic' | 'chai-cup';
+export type PropType =
+  | 'none'
+  | 'sunglasses'
+  | 'crown'
+  | 'cap'
+  | 'news-mic'
+  | 'chai-cup'
+  | 'spade-fawda'
+  | 'sickle-hasia'
+  | 'wood-axe'
+  | 'hammer'
+  | 'broom-jhadu'
+  | 'cooking-ladle'
+  | 'cricket-bat'
+  | 'walking-stick'
+  | 'doctor-kit'
+  | 'wrench-pana';
 
 export interface PropPreset {
   id: PropType;
   label: string;
   hindiLabel: string;
+  category?: 'wearable' | 'hand-tool';
+  recommendedAction?: ActionType;
+  requiresSubscription?: boolean;
 }
 
 export type MemeSfxType =
@@ -232,7 +258,17 @@ export type BackgroundStyleType =
   | 'royal-palace'
   | 'aurora-night'
   | 'street-urban'
-  | 'pastel-creator';
+  | 'pastel-creator'
+  | 'village-chabutra'
+  | 'village-farm'
+  | 'home-interior'
+  | 'village-charpai'
+  | 'bedroom-palang'
+  | 'tea-stall'
+  | 'school-classroom'
+  | 'temple-courtyard'
+  | 'jungle-river'
+  | 'market-street';
 
 export type ImageTo3DRigMode = 'photo-3d' | 'stylized-3d';
 
@@ -357,6 +393,7 @@ export interface CustomRigModel {
   traits: CustomRigTraits;
   analysisSource: 'ai-vision' | 'local-canvas';
   analysisSummary?: string;
+  realOutfitId?: RealOutfitId;
 }
 
 export interface CharacterConfig {
@@ -382,6 +419,8 @@ export interface CharacterConfig {
   searchKeywords?: string[];
   /** Optional external GLB URL if using custom GLTF avatar override */
   glbUrl?: string;
+  /** Optional layered real 3D outfit preset */
+  realOutfitId?: RealOutfitId;
   /** Optional custom Image-to-3D auto-rigged model spec */
   customRig?: CustomRigModel;
 }
@@ -705,6 +744,32 @@ export interface ThumbnailOverlayConfig {
 }
 
 // #5 Live Wardrobe & Appearance Customizer
+export type RealOutfitId =
+  | 'default'
+  | 'kurta-pajama'
+  | 'saree-drape'
+  | 'lehenga-choli'
+  | 'sherwani'
+  | 'denim-hoodie'
+  | 'business-suit'
+  | 'police-uniform'
+  | 'doctor-coat'
+  | 'sports-jersey'
+  | 'farmer-dhoti';
+
+export interface RealOutfitPreset {
+  id: RealOutfitId;
+  label: string;
+  hindiLabel: string;
+  shortDesc: string;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  pantsColor: string;
+  recommendedGender?: CustomCharacterGender;
+  requiresSubscription: boolean;
+}
+
 export interface CharacterAppearanceOverride {
   outfitColor?: string;
   outfitAccent?: string;
@@ -713,6 +778,7 @@ export interface CharacterAppearanceOverride {
   eyeColor?: string;
   gender?: CustomCharacterGender;
   outfitType?: CustomOutfitType;
+  realOutfitId?: RealOutfitId;
   hairPreset?: CustomHairPreset;
   hasGlasses?: boolean;
 }

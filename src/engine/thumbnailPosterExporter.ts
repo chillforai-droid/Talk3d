@@ -25,6 +25,7 @@ import { createRestVisemes } from './lipSyncEngine';
 import { detectSoftwareWebGL } from './webglDetect';
 import { disposeThumbnailRenderer } from './thumbnailRenderer';
 import { computeCameraShotPose } from './actionAnimator';
+import { createSceneEnvironment3D, type SceneEnvironment3DHandle } from './sceneEnvironment3D';
 import {
   drawChannelBrandingOnCanvas,
   drawParticlesOnCanvas,
@@ -134,6 +135,7 @@ export async function exportHdThumbnailPoster(
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
+  const sceneEnv: SceneEnvironment3DHandle = createSceneEnvironment3D(scene);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const roomEnv = new RoomEnvironment();
   const envTex = pmrem.fromScene(roomEnv, 0.04).texture;
@@ -213,6 +215,7 @@ export async function exportHdThumbnailPoster(
     };
 
     const poseTime = 1.45;
+    sceneEnv.update(background.id, poseTime, background.type === 'transparent');
     rig.update(
       {
         timeSec: poseTime,
@@ -223,6 +226,7 @@ export async function exportHdThumbnailPoster(
         reaction: baseReaction,
         action,
         prop,
+        backgroundId: background.id,
         lookAtYaw: isDuet ? 0.12 : 0,
       },
       0.016
@@ -239,6 +243,7 @@ export async function exportHdThumbnailPoster(
           reaction: duet.partnerReaction,
           action: duet.partnerAction,
           prop: duet.partnerProp,
+          backgroundId: background.id,
           lookAtYaw: -0.14,
         },
         0.016
@@ -406,6 +411,7 @@ export async function exportHdThumbnailPoster(
         scene.remove(partnerRig.root);
         partnerRig.dispose();
       }
+      sceneEnv.dispose();
       envTex.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
