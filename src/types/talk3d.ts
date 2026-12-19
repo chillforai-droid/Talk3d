@@ -71,7 +71,8 @@ export type ActionType =
   | 'work-sweep'
   | 'work-cook'
   | 'work-swing'
-  | 'lie-relax';
+  | 'lie-relax'
+  | 'drive';
 
 export interface ActionPreset {
   id: ActionType;
@@ -837,4 +838,115 @@ export interface TtsSynthesizeRequest {
   pitch: number;
   volume: number;
 }
+
+// Story Mode — Vehicles, Home/Village Drag-and-Drop Objects & Multi-Scene Stories
+export type StageObjectCategory = 'vehicle' | 'furniture' | 'home' | 'village';
+
+export type StageObjectType =
+  | 'bike'
+  | 'scooter'
+  | 'car'
+  | 'tractor'
+  | 'auto-rickshaw'
+  | 'bicycle'
+  | 'chair'
+  | 'sofa'
+  | 'table'
+  | 'bed-palang'
+  | 'charpai'
+  | 'tv-set'
+  | 'fridge'
+  | 'chulha-stove'
+  | 'cupboard'
+  | 'lamp'
+  | 'tree'
+  | 'well-pot'
+  | 'stool-box'
+  | 'bucket';
+
+export interface StageObjectPreset {
+  id: StageObjectType;
+  label: string;
+  hindiLabel: string;
+  category: StageObjectCategory;
+  isVehicle: boolean;
+  isSeatable: boolean;
+  defaultScale: number;
+  defaultColor: string;
+  seatOffset: { x: number; y: number; z: number };
+  seatAction: ActionType;
+  recommendedRotY?: number;
+}
+
+export interface StageObjectPlacement {
+  id: string;
+  type: StageObjectType;
+  x: number;
+  z: number;
+  rotationY: number;
+  scale: number;
+  color?: string;
+  driving?: boolean;
+}
+
+export interface CharacterStagePlacement {
+  x: number;
+  z: number;
+  rotY: number;
+  mountedObjectId?: string | null;
+  isDriving?: boolean;
+}
+
+export type StoryDialogueAudioSource = 'tts' | 'record' | 'upload';
+
+export interface StoryDialogueLine {
+  id: string;
+  speaker: 'left' | 'right';
+  text: string;
+  voiceId: string;
+  audioSource: StoryDialogueAudioSource;
+  audioLabel?: string;
+  durationSec?: number;
+  reaction: ReactionType;
+  action: ActionType;
+  voiceEffect: VoiceEffectType;
+}
+
+export interface StoryScene {
+  id: string;
+  title: string;
+  backgroundId: string;
+  customBgDataUrl?: string | null;
+  customBgName?: string | null;
+  cameraShot: CameraShotType;
+  transition: 'cut' | 'fade';
+  musicMood: MusicMood;
+  leadCharacterId: string;
+  leadRealOutfitId?: RealOutfitId;
+  leadProp: PropType;
+  leadAction: ActionType;
+  leadReaction: ReactionType;
+  leadPlacement: CharacterStagePlacement;
+  partnerEnabled: boolean;
+  partnerCharacterId: string;
+  partnerRealOutfitId?: RealOutfitId;
+  partnerProp: PropType;
+  partnerAction: ActionType;
+  partnerReaction: ReactionType;
+  partnerPlacement: CharacterStagePlacement;
+  objects: StageObjectPlacement[];
+  dialogues: StoryDialogueLine[];
+}
+
+export interface StoryProject {
+  id: string;
+  title: string;
+  aspectRatio: AspectRatio;
+  quality: ExportQuality;
+  subtitlesEnabled: boolean;
+  subtitleStyle: SubtitleStyle;
+  updatedAtMs: number;
+  scenes: StoryScene[];
+}
+
 

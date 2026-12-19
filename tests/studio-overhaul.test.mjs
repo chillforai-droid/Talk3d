@@ -23,6 +23,11 @@ import {
   createActionSmoother,
   updateActionPose,
 } from '../src/engine/actionAnimator.ts';
+import {
+  STAGE_OBJECT_PRESETS,
+  STORY_TEMPLATES,
+} from '../src/config/storyPresets.ts';
+import { computeMountedSeatTransform } from '../src/engine/stageObjects3D.ts';
 
 test('REAL_OUTFIT_PRESETS includes default plus 10 subscription-gated real 3D outfits', () => {
   assert.equal(REAL_OUTFIT_PRESETS.length, 11);
@@ -49,6 +54,98 @@ test('REAL_OUTFIT_PRESETS includes default plus 10 subscription-gated real 3D ou
     assert.equal(preset?.requiresSubscription, true, `Outfit ${id} must require subscription`);
   }
 });
+
+test('Option A Image-to-3D routing supports human, real 3D animal, and object cutout rigs', () => {
+  const baseRig = {
+    id: 'rig_opt_a',
+    name: 'Test Subject',
+    createdAt: Date.now(),
+    species: 'human',
+    mode: 'photo-3d',
+    originalImageDataUrl: 'data:image/png;base64,AA==',
+    faceCropDataUrl: 'data:image/png;base64,AA==',
+    cutoutImageDataUrl: 'data:image/png;base64,AA==',
+    subjectBox: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 },
+    headBox: { x: 0.3, y: 0.15, w: 0.4, h: 0.3 },
+    mouthSplitY: 0.72,
+    eyeY: 0.38,
+    proportions: {
+      headScale: 1,
+      torsoHeight: 1,
+      torsoWidth: 1,
+      limbThickness: 1,
+      heightScale: 1,
+    },
+    palette: {
+      skinColor: '#E0AE8E',
+      hairColor: '#1E293B',
+      outfitColor: '#2563EB',
+      outfitAccent: '#F8FAFC',
+      eyeColor: '#1E293B',
+      lipColor: '#B95E60',
+      cheekColor: '#F472B6',
+    },
+    traits: {
+      gender: 'female',
+      ageGroup: 'young-adult',
+      hairStyle: 'long-straight',
+      facialHair: 'none',
+      outfitType: 'dress',
+      outfitPattern: 'solid',
+      sleeveStyle: 'short',
+      glasses: 'none',
+      headwear: 'none',
+      bodyBuild: 'average',
+      defaultReaction: 'funny',
+      subjectKind: 'human',
+      detectedRealOutfitId: 'saree-drape',
+    },
+  };
+
+  // Human preserves photo-3d + detectedRealOutfitId
+  assert.equal(getCustomRigSubjectKind(baseRig), 'human');
+  const humanChar = customRigToCharacterConfig(baseRig);
+  assert.equal(humanChar.speciesGroup, 'human');
+  assert.equal(humanChar.realOutfitId, 'saree-drape');
+
+  // Animal routes to real 3D animal rig archetype
+  const animalRig = {
+    ...baseRig,
+    species: 'animal',
+    mode: 'stylized-3d',
+    traits: {
+      ...baseRig.traits,
+      subjectKind: 'animal',
+      animalArchetype: 'dog',
+      useOriginalCutout: false,
+    },
+  };
+  assert.equal(getCustomRigSubjectKind(animalRig), 'animal');
+  const animalChar = customRigToCharacterConfig(animalRig);
+  assert.equal(animalChar.speciesGroup, 'animal');
+  assert.equal(animalChar.archetype, 'dog');
+  assert.notEqual(getCharacterAppearanceKey(humanChar), getCharacterAppearanceKey(animalChar));
+
+  // Object routes to cutout mode (never turned into human)
+  const objectRig = {
+    ...baseRig,
+    species: 'animal',
+    traits: {
+      ...baseRig.traits,
+      subjectKind: 'object',
+      objectLabel: 'Red Car',
+      useOriginalCutout: true,
+    },
+  };
+  assert.equal(getCustomRigSubjectKind(objectRig), 'object');
+  const objectChar = customRigToCharacterConfig(objectRig);
+  assert.notEqual(getCharacterAppearanceKey(animalChar), getCharacterAppearanceKey(objectChar));
+  assert.notEqual(
+    getCharacterAppearanceKey(humanChar),
+    getCharacterAppearanceKey(customRigToCharacterConfig({ ...baseRig, mode: 'stylized-3d' }))
+  );
+});
+
 
 test('SCENIC_ENVIRONMENT_IDS defines 10 premium scenic backgrounds and 4 seating-furniture scenes', () => {
   assert.equal(SCENIC_ENVIRONMENT_IDS.size, 10);
@@ -102,8 +199,8 @@ test('PROP_PRESETS includes all 12 hand-held tools including 10 subscription-loc
   }
 });
 
-test('updateActionPose & computeCameraShotPose remain finite across all 14 actions and hideStool modes', () => {
-  assert.equal(ACTION_PRESETS.length, 14);
+test('updateActionPose & computeCameraShotPose remain finite across all 15 actions and hideStool modes', () => {
+  assert.equal(ACTION_PRESETS.length, 15);
   const workActions = ['work-dig', 'work-chop', 'work-sweep', 'work-cook', 'work-swing', 'lie-relax'];
   for (const w of workActions) {
     const preset = ACTION_PRESETS.find((a) => a.id === w);
@@ -322,5 +419,38 @@ test('Option A Image-to-3D routing supports human, real 3D animal, and object cu
     getCharacterAppearanceKey(humanChar),
     getCharacterAppearanceKey(customRigToCharacterConfig({ ...baseRig, mode: 'stylized-3d' }))
   );
+});
+
+test('Story Mode includes 6 drivable vehicles, 14 home/village objects, starter templates, and valid seat mounting math', () => {
+  assert.equal(STAGE_OBJECT_PRESETS.length, 20);
+  const vehicles = STAGE_OBJECT_PRESETS.filter((p) => p.isVehicle);
+  assert.equal(vehicles.length, 6);
+  const expectedVehicles = ['bike', 'scooter', 'car', 'tractor', 'auto-rickshaw', 'bicycle'];
+  for (const id of expectedVehicles) {
+    const v = vehicles.find((item) => item.id === id);
+    assert.ok(v, `Missing vehicle preset: ${id}`);
+    assert.equal(v?.seatAction, 'drive');
+  }
+
+  const nonVehicles = STAGE_OBJECT_PRESETS.filter((p) => !p.isVehicle);
+  assert.equal(nonVehicles.length, 14);
+
+  const seat = computeMountedSeatTransform({
+    id: 'obj_tractor_test',
+    type: 'tractor',
+    x: 1.2,
+    z: -0.5,
+    rotationY: Math.PI / 2,
+    scale: 1.0,
+    driving: true,
+  });
+  assert.ok(Number.isFinite(seat.x) && Number.isFinite(seat.y) && Number.isFinite(seat.z));
+  assert.ok(seat.y > 0.5, 'Tractor seat height should elevate character properly onto the driver seat');
+
+  assert.ok(STORY_TEMPLATES.length >= 3);
+  for (const tpl of STORY_TEMPLATES) {
+    const proj = tpl.createProject();
+    assert.ok(proj.scenes.length >= 1);
+  }
 });
 

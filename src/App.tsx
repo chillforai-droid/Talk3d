@@ -7,7 +7,7 @@ import {
   LogIn,
   LogOut,
   User as UserIcon,
-  MessageSquareHeart,
+  Film,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -87,6 +87,9 @@ import { SUPPORT_EMAIL } from './components/ContactView';
 
 const StudioView = lazy(() =>
   import('./components/StudioView').then((m) => ({ default: m.StudioView }))
+);
+const StoryModeView = lazy(() =>
+  import('./components/StoryModeView').then((m) => ({ default: m.StoryModeView }))
 );
 const DashboardView = lazy(() =>
   import('./components/DashboardView').then((m) => ({ default: m.DashboardView }))
@@ -623,8 +626,8 @@ export default function App() {
                 [
                   { id: 'home', label: 'Characters' },
                   { id: 'studio', label: 'Studio' },
+                  { id: 'story', label: 'Story' },
                   { id: 'guide', label: 'How to Use' },
-                  { id: 'feedback', label: 'Feedback' },
                   { id: 'contact', label: 'Contact' },
                 ] as const
               ).map((item) => (
@@ -798,6 +801,18 @@ export default function App() {
               onClearInitialPreset={() => setPresetToLoad(null)}
               onSaveScenePreset={handleSaveScenePreset}
               onDeleteScenePreset={handleDeleteScenePreset}
+            />
+          )}
+
+          {page === 'story' && (
+            <StoryModeView
+              customModels={customModels}
+              wallet={wallet}
+              onWalletUpdated={(nextWallet) => {
+                setWallet(nextWallet);
+                void refreshWallet();
+              }}
+              onOpenPlans={() => navigateTo('plans')}
             />
           )}
 
@@ -1060,8 +1075,8 @@ export default function App() {
               [
                 { id: 'home', label: 'Models', icon: Home },
                 { id: 'studio', label: 'Studio', icon: Mic },
+                { id: 'story', label: 'Story', icon: Film },
                 { id: 'guide', label: 'Guide', icon: BookOpen },
-                { id: 'feedback', label: 'Feedback', icon: MessageSquareHeart },
                 { id: 'contact', label: 'Contact', icon: Mail },
               ] as const
             ).map((item) => {

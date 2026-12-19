@@ -370,6 +370,29 @@ export function updateActionPose(
     leftElbowAddX = -0.55;
     rightElbowAddX = -0.45;
     headAddY = 0.22 - hit * 0.4;
+  } else if (action === 'drive') {
+    // Realistic seated steering / handlebar riding pose with gentle road rumble
+    const steer = Math.sin(t * 2.1);
+    const engineVib = Math.sin(t * 26) * 0.008 + Math.sin(t * 4.5) * 0.012;
+    bodyY = -0.14 + engineVib;
+    bodyZ = -0.02;
+    bodyRotX = 0.14 + Math.sin(t * 3.2) * 0.025;
+    bodyRotY = steer * 0.06;
+    bodyRotZ = -steer * 0.05;
+    leftHipX = -1.24;
+    rightHipX = -1.24;
+    leftKneeX = 1.18;
+    rightKneeX = 1.18;
+    armOverrideBlend = 0.96;
+    leftArmAddX = -1.16 + steer * 0.12;
+    leftArmAddZ = -0.14;
+    rightArmAddX = -1.16 - steer * 0.12;
+    rightArmAddZ = 0.14;
+    leftElbowAddX = -0.68 - steer * 0.08;
+    rightElbowAddX = -0.68 + steer * 0.08;
+    headAddX = -0.08;
+    headAddY = steer * 0.09 + Math.sin(t * 1.1) * 0.05;
+    stoolScale = 0;
   }
 
   // Smoothly damp every channel so transitions feel natural!
@@ -534,6 +557,7 @@ export function computeCameraShotPose(
     'work-cook',
     'work-swing',
     'lie-relax',
+    'drive',
   ]);
 
   if (shot === 'closeup') {

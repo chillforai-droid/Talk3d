@@ -1,0 +1,1745 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Car,
+  Copy,
+  Download,
+  Film,
+  ImagePlus,
+  Loader2,
+  Lock,
+  MessageSquare,
+  Mic,
+  Pause,
+  Play,
+  Plus,
+  Save,
+  Sofa,
+  Square,
+  Trash2,
+  Upload,
+  Users,
+  Volume2,
+} from 'lucide-react';
+import type {
+  ActionType,
+  AspectRatio,
+  CreditWalletState,
+  CustomBackgroundConfig,
+  CustomRigModel,
+  DuetConfig,
+  ExportQuality,
+  MusicMood,
+  PropType,
+  ReactionType,
+  RealOutfitId,
+  StageObjectPlacement,
+  StageObjectType,
+  StoryDialogueLine,
+  StoryProject,
+  StoryScene,
+  SubtitleSegment,
+  SubtitleStyle,
+  TtsVoiceItem,
+  VisemeFrame,
+} from '../types/talk3d';
+import {
+  ACTION_PRESETS,
+  BACKGROUND_PRESETS,
+  CAMERA_SHOT_PRESETS,
+  CHARACTERS,
+  PROP_PRESETS,
+  REACTION_PRESETS,
+  REAL_OUTFIT_PRESETS,
+  applyAppearanceOverride,
+  customRigToCharacterConfig,
+  getBackgroundById,
+  getCharacterById,
+  isSubscriptionActive,
+} from '../config/appConfig';
+import {
+  STAGE_OBJECT_PRESETS,
+  STORY_TEMPLATES,
+  createEmptyScene,
+  getStageObjectPreset,
+} from '../config/storyPresets';
+import { TalkingStage3D } from './TalkingStage3D';
+import { loadLocalStories, saveLocalStories } from '../services/localMediaStore';
+import {
+  fetchTtsVoices,
+  getTtsConfigStatus,
+  synthesizeTtsSpeech,
+} from '../services/ttsService';
+import {
+  buildIdempotencyKey,
+  commitCredits,
+  releaseCredits,
+  reserveCredits,
+} from '../services/billingService';
+import { analyzeAudioBufferToVisemeTimeline } from '../engine/lipSyncEngine';
+import { exportFullStoryVideo } from '../engine/storyVideoExporter';
+import { pickSupportedAudioMimeType } from '../engine/voiceRecorder';
+
+type InspectorTab = 'scene' | 'cast' | 'objects' | 'dialogues' | 'audio';
+
+export interface StoryModeViewProps {
+  customModels: CustomRigModel[];
+  wallet: CreditWalletState | null;
+  onWalletUpdated: (wallet: CreditWalletState) => void;
+  onOpenPlans: () => void;
+}
+
+const FALLBACK_VOICES: TtsVoiceItem[] = [
+  { id: 'hi-IN-MadhurNeural', name: 'Madhur (Hindi Male)', language: 'Hindi', languageCode: 'hi-IN', gender: 'Male' },
+  { id: 'hi-IN-SwaraNeural', name: 'Swara (Hindi Female)', language: 'Hindi', languageCode: 'hi-IN', gender: 'Female' },
+  { id: 'en-IN-PrabhatNeural', name: 'Prabhat (English India Male)', language: 'English', languageCode: 'en-IN', gender: 'Male' },
+  { id: 'en-IN-NeerjaNeural', name: 'Neerja (English India Female)', language: 'English', languageCode: 'en-IN', gender: 'Female' },
+];
+
+const QUICK_COLORS = [
+  '#DC2626',
+  '#2563EB',
+  '#16A34A',
+  '#F59E0B',
+  '#7C3AED',
+  '#0D9488',
+  '#8B5A2B',
+  '#1E293B',
+  '#DB2777',
+  '#CBD5E1',
+];
+
+function decodeBlobToAudioBuffer(blob: Blob): Promise<AudioBuffer> {
+  return new Promise((resolve, reject) => {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AudioCtx();
+    blob
+      .arrayBuffer()
+      .then((ab) => ctx.decodeAudioData(ab.slice(0)))
+      .then((buf) => {
+        void ctx.close().catch(() => {});
+        resolve(buf);
+      })
+      .catch((err) => {
+        void ctx.close().catch(() => {});
+        reject(err);
+      });
+  });
+}
+
+function loadImageElement(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Failed to load background image.'));
+    img.src = src;
+  });
+}
+
+export const StoryModeView: React.FC<StoryModeViewProps> = ({
+  customModels,
+  wallet,
+  onWalletUpdated,
+  onOpenPlans,
+}) => {
+  const isSubscribed = isSubscriptionActive(wallet);
+
+  const [savedStories, setSavedStories] = useState<StoryProject[]>(() => loadLocalStories());
+  const [project, setProject] = useState<StoryProject>(() => {
+    const existing = loadLocalStories();
+    if (existing.length > 0 && existing[0].scenes?.length > 0) return existing[0];
+    return STORY_TEMPLATES[0].createProject();
+  });
+  const [activeSceneId, setActiveSceneId] = useState<string>(
+    () => project.scenes[0]?.id ?? ''
+  );
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('objects');
+  const [objectCategory, setObjectCategory] = useState<'all' | 'vehicle' | 'furniture' | 'home' | 'village'>('all');
+  const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
+  const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Audio cache per dialogue line (in-memory AudioBuffer + blob URL)
+  const lineBuffersRef = useRef<Map<string, AudioBuffer>>(new Map());
+  const [lineAudioReadyIds, setLineAudioReadyIds] = useState<Set<string>>(() => new Set());
+  const [busyLineId, setBusyLineId] = useState<string | null>(null);
+  const [recordingLineId, setRecordingLineId] = useState<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const playStartWallRef = useRef<number>(0);
+
+  // Voices list from existing HostStack TTS service
+  const [voices, setVoices] = useState<TtsVoiceItem[]>(FALLBACK_VOICES);
+
+  // Live preview playback state
+  const [isPlayingPreview, setIsPlayingPreview] = useState(false);
+  const [previewVisemes, setPreviewVisemes] = useState<VisemeFrame[]>([]);
+  const [previewSubs, setPreviewSubs] = useState<SubtitleSegment[]>([]);
+  const [previewPlayingFull, setPreviewPlayingFull] = useState(false);
+  const previewTimerRef = useRef<number | null>(null);
+
+  // Custom uploaded background image elements cached by sceneId
+  const [customBgImages, setCustomBgImages] = useState<Record<string, HTMLImageElement>>({});
+
+  // Full story export state
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportPct, setExportPct] = useState(0);
+  const [exportStage, setExportStage] = useState('');
+  const [exportUrl, setExportUrl] = useState<string | null>(null);
+  const [exportExt, setExportExt] = useState<'mp4' | 'webm'>('mp4');
+  const exportAbortRef = useRef<AbortController | null>(null);
+
+  const bgFileInputRef = useRef<HTMLInputElement | null>(null);
+  const lineAudioInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingUploadLineIdRef = useRef<string | null>(null);
+
+  const allCharacters = useMemo(() => {
+    const customChars = customModels.map(customRigToCharacterConfig);
+    return [...CHARACTERS, ...customChars];
+  }, [customModels]);
+
+  const activeScene = useMemo(
+    () => project.scenes.find((s) => s.id === activeSceneId) ?? project.scenes[0],
+    [project.scenes, activeSceneId]
+  );
+
+  // Keep selected scene valid
+  useEffect(() => {
+    if (!activeScene && project.scenes.length > 0) {
+      setActiveSceneId(project.scenes[0].id);
+    }
+  }, [activeScene, project.scenes]);
+
+  // Load TTS voices once if configured & subscribed
+  useEffect(() => {
+    if (!isSubscribed) return;
+    if (!getTtsConfigStatus().valid) return;
+    fetchTtsVoices()
+      .then((list) => {
+        if (list.length > 0) setVoices(list);
+      })
+      .catch(() => {
+        // Keep safe fallback voice labels in UI
+      });
+  }, [isSubscribed]);
+
+  // Hydrate custom background HTMLImageElement for active scene
+  useEffect(() => {
+    if (!activeScene?.customBgDataUrl) return;
+    if (customBgImages[activeScene.id]) return;
+    loadImageElement(activeScene.customBgDataUrl)
+      .then((img) => {
+        setCustomBgImages((prev) => ({ ...prev, [activeScene.id]: img }));
+      })
+      .catch(() => {});
+  }, [activeScene?.id, activeScene?.customBgDataUrl, customBgImages]);
+
+  // Clean up object URLs & active audio on unmount
+  useEffect(() => {
+    return () => {
+      stopPreview();
+      if (exportUrl) URL.revokeObjectURL(exportUrl);
+      exportAbortRef.current?.abort();
+    };
+  }, []);
+
+  const flashToast = (msg: string) => {
+    setSaveToast(msg);
+    window.setTimeout(() => setSaveToast((cur) => (cur === msg ? null : cur)), 2400);
+  };
+
+  const updateActiveScene = (updater: (scene: StoryScene) => StoryScene) => {
+    if (!activeScene) return;
+    setProject((prev) => ({
+      ...prev,
+      updatedAtMs: Date.now(),
+      scenes: prev.scenes.map((sc) => (sc.id === activeScene.id ? updater(sc) : sc)),
+    }));
+  };
+
+  const handleSaveDraft = () => {
+    const nextProject: StoryProject = { ...project, updatedAtMs: Date.now() };
+    const others = savedStories.filter((s) => s.id !== nextProject.id);
+    const updated = [nextProject, ...others].slice(0, 12);
+    setProject(nextProject);
+    setSavedStories(updated);
+    saveLocalStories(updated);
+    flashToast('कहानी ड्राफ्ट सेव हो गई');
+  };
+
+  const handleLoadTemplate = (templateId: string) => {
+    const tpl = STORY_TEMPLATES.find((t) => t.id === templateId);
+    if (!tpl) return;
+    stopPreview();
+    const created = tpl.createProject();
+    setProject(created);
+    setActiveSceneId(created.scenes[0]?.id ?? '');
+    setSelectedObjectId(created.scenes[0]?.objects[0]?.id ?? null);
+    flashToast(`${tpl.hindiLabel} लोड हो गया`);
+  };
+
+  const handleAddScene = () => {
+    const next = createEmptyScene(project.scenes.length + 1);
+    setProject((prev) => ({
+      ...prev,
+      updatedAtMs: Date.now(),
+      scenes: [...prev.scenes, next],
+    }));
+    setActiveSceneId(next.id);
+    setSelectedObjectId(null);
+  };
+
+  const handleDuplicateScene = (sceneId: string) => {
+    const target = project.scenes.find((s) => s.id === sceneId);
+    if (!target) return;
+    const copy: StoryScene = {
+      ...target,
+      id: `scene_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: `${target.title} (Copy)`,
+      objects: target.objects.map((o) => ({
+        ...o,
+        id: `obj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      })),
+      dialogues: target.dialogues.map((d) => ({
+        ...d,
+        id: `dlg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      })),
+    };
+    setProject((prev) => ({
+      ...prev,
+      updatedAtMs: Date.now(),
+      scenes: [...prev.scenes, copy],
+    }));
+    setActiveSceneId(copy.id);
+  };
+
+  const handleMoveScene = (sceneId: string, dir: -1 | 1) => {
+    setProject((prev) => {
+      const idx = prev.scenes.findIndex((s) => s.id === sceneId);
+      const nextIdx = idx + dir;
+      if (idx < 0 || nextIdx < 0 || nextIdx >= prev.scenes.length) return prev;
+      const arr = [...prev.scenes];
+      const [item] = arr.splice(idx, 1);
+      arr.splice(nextIdx, 0, item);
+      return { ...prev, updatedAtMs: Date.now(), scenes: arr };
+    });
+  };
+
+  const handleDeleteScene = (sceneId: string) => {
+    if (project.scenes.length <= 1) {
+      flashToast('कम से कम 1 सीन होना ज़रूरी है');
+      return;
+    }
+    setProject((prev) => {
+      const filtered = prev.scenes.filter((s) => s.id !== sceneId);
+      if (activeSceneId === sceneId) {
+        setActiveSceneId(filtered[0]?.id ?? '');
+      }
+      return { ...prev, updatedAtMs: Date.now(), scenes: filtered };
+    });
+  };
+
+  const handleAddObject = (type: StageObjectType) => {
+    const preset = getStageObjectPreset(type);
+    const id = `obj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const offsetCount = (activeScene?.objects.length ?? 0) % 5;
+    const x = offsetCount === 0 ? 0 : (offsetCount % 2 === 1 ? -1 : 1) * (0.65 + Math.floor(offsetCount / 2) * 0.65);
+    const z = preset.isVehicle ? 0.1 : -0.45 + (offsetCount % 3) * 0.3;
+
+    const placed: StageObjectPlacement = {
+      id,
+      type,
+      x: Number(x.toFixed(2)),
+      z: Number(z.toFixed(2)),
+      rotationY: preset.recommendedRotY ?? 0,
+      scale: preset.defaultScale,
+      color: preset.defaultColor,
+      driving: false,
+    };
+
+    updateActiveScene((sc) => ({
+      ...sc,
+      objects: [...sc.objects, placed],
+    }));
+    setSelectedObjectId(id);
+    flashToast(`${preset.hindiLabel} स्टेज पर आ गया — Drag करके कहीं भी रखें`);
+  };
+
+  const handleUpdateObject = (id: string, patch: Partial<StageObjectPlacement>) => {
+    updateActiveScene((sc) => ({
+      ...sc,
+      objects: sc.objects.map((o) => (o.id === id ? { ...o, ...patch } : o)),
+    }));
+  };
+
+  const handleDeleteObject = (id: string) => {
+    updateActiveScene((sc) => ({
+      ...sc,
+      objects: sc.objects.filter((o) => o.id !== id),
+      leadPlacement:
+        sc.leadPlacement.mountedObjectId === id
+          ? { ...sc.leadPlacement, mountedObjectId: null, isDriving: false }
+          : sc.leadPlacement,
+      partnerPlacement:
+        sc.partnerPlacement.mountedObjectId === id
+          ? { ...sc.partnerPlacement, mountedObjectId: null, isDriving: false }
+          : sc.partnerPlacement,
+    }));
+    if (selectedObjectId === id) setSelectedObjectId(null);
+  };
+
+  const handleMountCharacter = (role: 'lead' | 'partner', objId: string | null) => {
+    const obj = activeScene?.objects.find((o) => o.id === objId);
+    const preset = obj ? getStageObjectPreset(obj.type) : null;
+    updateActiveScene((sc) => {
+      if (role === 'lead') {
+        return {
+          ...sc,
+          leadAction: preset ? preset.seatAction : 'stand',
+          leadPlacement: {
+            ...sc.leadPlacement,
+            mountedObjectId: objId,
+            isDriving: Boolean(preset?.isVehicle),
+          },
+          objects: obj && preset?.isVehicle
+            ? sc.objects.map((o) => (o.id === obj.id ? { ...o, driving: true } : o))
+            : sc.objects,
+        };
+      }
+      return {
+        ...sc,
+        partnerAction: preset ? preset.seatAction : 'stand',
+        partnerPlacement: {
+          ...sc.partnerPlacement,
+          mountedObjectId: objId,
+          isDriving: Boolean(preset?.isVehicle),
+        },
+        objects: obj && preset?.isVehicle
+          ? sc.objects.map((o) => (o.id === obj.id ? { ...o, driving: true } : o))
+          : sc.objects,
+      };
+    });
+    if (preset) {
+      flashToast(
+        preset.isVehicle
+          ? `मॉडल ${preset.hindiLabel} में बैठकर चलाने लगा!`
+          : `मॉडल ${preset.hindiLabel} पर फिट हो गया!`
+      );
+    }
+  };
+
+  const handleUploadCustomBackground = async (file: File) => {
+    if (!activeScene) return;
+    if (!file.type.startsWith('image/')) {
+      setErrorMsg('कृपया PNG, JPG या WEBP इमेज चुनें।');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result || '');
+      try {
+        const img = await loadImageElement(dataUrl);
+        setCustomBgImages((prev) => ({ ...prev, [activeScene.id]: img }));
+        updateActiveScene((sc) => ({
+          ...sc,
+          customBgDataUrl: dataUrl,
+          customBgName: file.name,
+        }));
+        flashToast('कस्टम बैकग्राउंड लग गया!');
+      } catch {
+        setErrorMsg('बैकग्राउंड इमेज लोड नहीं हो सकी।');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const markLineBufferReady = (lineId: string, buffer: AudioBuffer, label: string) => {
+    lineBuffersRef.current.set(lineId, buffer);
+    setLineAudioReadyIds((prev) => {
+      const next = new Set(prev);
+      next.add(lineId);
+      return next;
+    });
+    updateActiveScene((sc) => ({
+      ...sc,
+      dialogues: sc.dialogues.map((d) =>
+        d.id === lineId ? { ...d, audioLabel: label, durationSec: Number(buffer.duration.toFixed(2)) } : d
+      ),
+    }));
+  };
+
+  const handleGenerateLineTts = async (line: StoryDialogueLine) => {
+    if (!isSubscribed) {
+      onOpenPlans();
+      return;
+    }
+    if (!line.text.trim()) {
+      setErrorMsg('कृपया पहले डायलॉग टेक्स्ट लिखें।');
+      return;
+    }
+    setErrorMsg(null);
+    setBusyLineId(line.id);
+    try {
+      const blob = await synthesizeTtsSpeech({
+        text: line.text.trim(),
+        voice: line.voiceId || 'hi-IN-MadhurNeural',
+        rate: 0,
+        pitch: 0,
+        volume: 0,
+      });
+      const buf = await decodeBlobToAudioBuffer(blob);
+      markLineBufferReady(line.id, buf, 'AI TTS');
+      flashToast('AI आवाज़ तैयार हो गई!');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'TTS आवाज़ नहीं बन पाई।');
+    } finally {
+      setBusyLineId(null);
+    }
+  };
+
+  const handleStartLineRecord = async (lineId: string) => {
+    setErrorMsg(null);
+    if (recordingLineId === lineId) {
+      mediaRecorderRef.current?.stop();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = pickSupportedAudioMimeType();
+      const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const chunks: BlobPart[] = [];
+      rec.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data);
+      };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setRecordingLineId(null);
+        const blob = new Blob(chunks, { type: mimeType || 'audio/webm' });
+        try {
+          const buf = await decodeBlobToAudioBuffer(blob);
+          markLineBufferReady(lineId, buf, 'Recorded');
+          flashToast('रिकॉर्डिंग सेव हो गई!');
+        } catch {
+          setErrorMsg('रिकॉर्डिंग ऑडियो पढ़ नहीं पाया।');
+        }
+      };
+      mediaRecorderRef.current = rec;
+      setRecordingLineId(lineId);
+      rec.start();
+    } catch {
+      setErrorMsg('माइक्रोफोन की अनुमति नहीं मिली। कृपया ब्राउज़र सेटिंग चेक करें।');
+    }
+  };
+
+  const handleUploadLineAudio = async (lineId: string, file: File) => {
+    setErrorMsg(null);
+    try {
+      const buf = await decodeBlobToAudioBuffer(file);
+      markLineBufferReady(lineId, buf, file.name.slice(0, 18));
+      flashToast('ऑडियो अपलोड हो गया!');
+    } catch {
+      setErrorMsg('यह ऑडियो फाइल सपोर्ट नहीं होती। कृपया MP3/WAV/M4A चुनें।');
+    }
+  };
+
+  const stopPreview = () => {
+    if (previewTimerRef.current) {
+      window.clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setIsPlayingPreview(false);
+    setPreviewPlayingFull(false);
+  };
+
+  const playSceneAudio = async (sc: StoryScene, fullStory = false) => {
+    stopPreview();
+    setErrorMsg(null);
+    const orderedScenes = fullStory ? project.scenes : [sc];
+
+    const playableLines: Array<{ scene: StoryScene; line: StoryDialogueLine; buf: AudioBuffer }> = [];
+    for (const s of orderedScenes) {
+      for (const l of s.dialogues) {
+        const buf = lineBuffersRef.current.get(l.id);
+        if (buf) playableLines.push({ scene: s, line: l, buf });
+      }
+    }
+
+    if (playableLines.length === 0) {
+      // Visual live animation preview even without audio generated yet
+      setIsPlayingPreview(true);
+      setPreviewPlayingFull(fullStory);
+      if (fullStory && project.scenes.length > 1) {
+        let idx = 0;
+        const step = () => {
+          setActiveSceneId(project.scenes[idx].id);
+          idx++;
+          if (idx < project.scenes.length) {
+            previewTimerRef.current = window.setTimeout(step, 2600);
+          } else {
+            previewTimerRef.current = window.setTimeout(() => stopPreview(), 2400);
+          }
+        };
+        step();
+      } else {
+        previewTimerRef.current = window.setTimeout(() => stopPreview(), 3200);
+      }
+      flashToast('लाइव 3D प्रीव्यू चल रहा है (आवाज़ के लिए TTS/रिकॉर्ड जोड़ें)');
+      return;
+    }
+
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AudioCtx();
+    audioCtxRef.current = ctx;
+
+    let cursor = 0.05;
+    const allSubs: SubtitleSegment[] = [];
+    const timeline: VisemeFrame[] = [];
+
+    for (const item of playableLines) {
+      const start = cursor;
+      const src = ctx.createBufferSource();
+      src.buffer = item.buf;
+      src.connect(ctx.destination);
+      src.start(ctx.currentTime + start);
+
+      const lineVisemes = analyzeAudioBufferToVisemeTimeline(item.buf, undefined, 30);
+      for (const vf of lineVisemes) {
+        timeline.push({ ...vf, timeSec: vf.timeSec + start });
+      }
+      if (item.line.text.trim()) {
+        allSubs.push({
+          id: item.line.id,
+          startSec: start,
+          endSec: start + item.buf.duration,
+          text: item.line.text.trim(),
+        });
+      }
+      cursor += item.buf.duration + 0.25;
+    }
+
+    setPreviewVisemes(timeline);
+    setPreviewSubs(allSubs);
+    playStartWallRef.current = performance.now();
+    setIsPlayingPreview(true);
+    setPreviewPlayingFull(fullStory);
+
+    previewTimerRef.current = window.setTimeout(() => {
+      stopPreview();
+    }, Math.ceil((cursor + 0.2) * 1000));
+  };
+
+  const handleExportStory = async () => {
+    if (!isSubscribed) {
+      onOpenPlans();
+      return;
+    }
+    setErrorMsg(null);
+    stopPreview();
+    setIsExporting(true);
+    setExportPct(2);
+    setExportStage('Reserving export credits…');
+    if (exportUrl) {
+      URL.revokeObjectURL(exportUrl);
+      setExportUrl(null);
+    }
+
+    let reservedJobId: string | null = null;
+    const abortCtrl = new AbortController();
+    exportAbortRef.current = abortCtrl;
+
+    try {
+      const reservation = await reserveCredits(
+        'video_generation',
+        buildIdempotencyKey('story_export'),
+        { title: project.title, scenes: project.scenes.length }
+      );
+      reservedJobId = reservation.job.jobId;
+      onWalletUpdated(reservation.wallet);
+
+      const sceneInputs = await Promise.all(
+        project.scenes.map(async (sc) => {
+          const lineAudios = sc.dialogues
+            .map((l) => {
+              const buf = lineBuffersRef.current.get(l.id);
+              if (!buf) return null;
+              return {
+                lineId: l.id,
+                speaker: l.speaker,
+                buffer: buf,
+                text: l.text,
+                reaction: l.reaction,
+                action: l.action,
+              };
+            })
+            .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+          let bgImg: HTMLImageElement | null = customBgImages[sc.id] ?? null;
+          if (!bgImg && sc.customBgDataUrl) {
+            bgImg = await loadImageElement(sc.customBgDataUrl).catch(() => null);
+          }
+
+          return { scene: sc, lineAudios, customBgImage: bgImg };
+        })
+      );
+
+      const result = await exportFullStoryVideo({
+        project,
+        sceneInputs,
+        signal: abortCtrl.signal,
+        onProgress: (pct, stage) => {
+          setExportPct(pct);
+          setExportStage(stage);
+        },
+      });
+
+      const committed = await commitCredits(reservedJobId);
+      reservedJobId = null;
+      onWalletUpdated(committed.wallet);
+
+      const url = URL.createObjectURL(result.blob);
+      setExportUrl(url);
+      setExportExt(result.extension);
+      flashToast('पूरी कहानी वीडियो तैयार है! नीचे से डाउनलोड करें।');
+    } catch (err) {
+      if (reservedJobId) {
+        await releaseCredits(reservedJobId, 'Story export cancelled or failed')
+          .then((res) => onWalletUpdated(res.wallet))
+          .catch(() => {});
+      }
+      setErrorMsg(err instanceof Error ? err.message : 'Story export failed.');
+    } finally {
+      setIsExporting(false);
+      exportAbortRef.current = null;
+    }
+  };
+
+  if (!activeScene) return null;
+
+  const leadChar = applyAppearanceOverride(
+    getCharacterById(activeScene.leadCharacterId),
+    activeScene.leadRealOutfitId && activeScene.leadRealOutfitId !== 'default'
+      ? { realOutfitId: activeScene.leadRealOutfitId }
+      : null
+  );
+  const bgPreset = getBackgroundById(activeScene.backgroundId);
+  const activeCustomBg: CustomBackgroundConfig | null =
+    activeScene.customBgDataUrl && customBgImages[activeScene.id]
+      ? {
+          url: activeScene.customBgDataUrl,
+          name: activeScene.customBgName || 'Custom Background',
+          image: customBgImages[activeScene.id],
+          fit: 'cover',
+          blurPx: 0,
+          dimOpacity: 0,
+        }
+      : null;
+
+  const duetConfig: DuetConfig = {
+    enabled: activeScene.partnerEnabled,
+    partnerCharacterId: activeScene.partnerCharacterId,
+    partnerReaction: activeScene.partnerReaction,
+    partnerAction: activeScene.partnerAction,
+    partnerProp: activeScene.partnerProp,
+    speakerMode: 'auto-alternate',
+    turnIntervalSec: 3.0,
+  };
+
+  const selectedObj = activeScene.objects.find((o) => o.id === selectedObjectId) ?? null;
+  const filteredObjectPresets =
+    objectCategory === 'all'
+      ? STAGE_OBJECT_PRESETS
+      : STAGE_OBJECT_PRESETS.filter((p) => p.category === objectCategory);
+  const seatableObjects = activeScene.objects.filter((o) => getStageObjectPreset(o.type).isSeatable);
+
+  return (
+    <div className="mx-auto w-full max-w-[1380px] space-y-5 px-3 py-4 sm:px-6 sm:py-6">
+      {/* Top Bar: Title + Ratio + Save + Play Full + Export */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+            <Film className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <input
+              type="text"
+              value={project.title}
+              onChange={(e) => setProject((p) => ({ ...p, title: e.target.value, updatedAtMs: Date.now() }))}
+              placeholder="कहानी का नाम लिखें…"
+              className="w-full max-w-sm rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-900 focus:border-[#FF4D3D] focus:bg-white focus:outline-none"
+            />
+            <p className="mt-0.5 text-xs text-slate-500">
+              {project.scenes.length} Scenes · {activeScene.objects.length} Objects · Vehicles &amp; Drag-and-Drop
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Aspect Ratio"
+            value={project.aspectRatio}
+            onChange={(e) => setProject((p) => ({ ...p, aspectRatio: e.target.value as AspectRatio }))}
+            className="min-h-[38px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800"
+          >
+            <option value="9:16">9:16 Reels/Shorts</option>
+            <option value="16:9">16:9 YouTube</option>
+            <option value="1:1">1:1 Square</option>
+          </select>
+
+          <select
+            aria-label="Export Quality"
+            value={project.quality}
+            onChange={(e) => setProject((p) => ({ ...p, quality: e.target.value as ExportQuality }))}
+            className="min-h-[38px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800"
+          >
+            <option value="720p">720p HD</option>
+            <option value="1080p">1080p Full HD</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={handleSaveDraft}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>Save</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => (isPlayingPreview ? stopPreview() : void playSceneAudio(activeScene, true))}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap shrink-0"
+          >
+            {isPlayingPreview && previewPlayingFull ? (
+              <>
+                <Pause className="h-3.5 w-3.5" />
+                <span>Stop</span>
+              </>
+            ) : (
+              <>
+                <Play className="h-3.5 w-3.5" />
+                <span>Play Story</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            disabled={isExporting}
+            onClick={() => void handleExportStory()}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#FF4D3D] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#e84233] disabled:opacity-60 whitespace-nowrap shrink-0"
+          >
+            {isExporting ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>{exportPct}%</span>
+              </>
+            ) : !isSubscribed ? (
+              <>
+                <Lock className="h-3.5 w-3.5" />
+                <span>Export Video</span>
+              </>
+            ) : (
+              <>
+                <Download className="h-3.5 w-3.5" />
+                <span>Export Video</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Starter Story Templates */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-semibold text-slate-600">रेडीमेड टेम्पलेट्स:</span>
+        {STORY_TEMPLATES.map((tpl) => (
+          <button
+            key={tpl.id}
+            type="button"
+            onClick={() => handleLoadTemplate(tpl.id)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 transition-colors hover:border-[#FF4D3D] hover:text-[#FF4D3D] whitespace-nowrap shrink-0"
+          >
+            {tpl.hindiLabel}
+          </button>
+        ))}
+        {saveToast && <span className="ml-auto font-semibold text-emerald-700">{saveToast}</span>}
+      </div>
+
+      {errorMsg && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-800">
+          {errorMsg}
+        </div>
+      )}
+
+      {isExporting && (
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
+            <span>{exportStage}</span>
+            <span className="tabular-nums">{exportPct}%</span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full bg-[#FF4D3D] transition-all duration-300"
+              style={{ width: `${exportPct}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {exportUrl && (
+        <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-sm font-bold text-emerald-900">आपकी पूरी कहानी वीडियो तैयार है!</p>
+            <p className="text-xs text-emerald-700">Format: {exportExt.toUpperCase()} · {project.scenes.length} Scenes</p>
+          </div>
+          <a
+            href={exportUrl}
+            download={`${project.title.replace(/\s+/g, '_') || 'talk3d_story'}.${exportExt}`}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800"
+          >
+            <Download className="h-4 w-4" />
+            <span>Download {exportExt.toUpperCase()}</span>
+          </a>
+        </div>
+      )}
+
+      {/* Main Split Workspace: Live 3D Stage (with Drag & Drop) + Compact 5-Tab Inspector */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+        {/* Left: Live 3D Stage */}
+        <div className="space-y-2.5 lg:col-span-7">
+          <TalkingStage3D
+            character={leadChar}
+            reaction={activeScene.leadReaction}
+            action={activeScene.leadAction}
+            prop={activeScene.leadProp}
+            duet={duetConfig}
+            partnerAppearanceOverride={
+              activeScene.partnerRealOutfitId && activeScene.partnerRealOutfitId !== 'default'
+                ? { realOutfitId: activeScene.partnerRealOutfitId }
+                : null
+            }
+            cameraShot={activeScene.cameraShot}
+            background={bgPreset}
+            customBackground={activeCustomBg}
+            aspectRatio={project.aspectRatio}
+            isPlaying={isPlayingPreview}
+            getPlaybackTimeSec={() => (performance.now() - playStartWallRef.current) / 1000}
+            visemeTimeline={previewVisemes}
+            subtitles={previewSubs}
+            subtitleSettings={{
+              enabled: project.subtitlesEnabled,
+              language: 'hi',
+              color: '#FFFFFF',
+              backgroundColor: 'rgba(15,23,42,0.7)',
+              fontSize: 'md',
+              position: 'bottom',
+              style: project.subtitleStyle,
+            }}
+            stageObjects={activeScene.objects}
+            interactiveObjects={true}
+            selectedObjectId={selectedObjectId}
+            leadPlacement={activeScene.leadPlacement}
+            partnerPlacement={activeScene.partnerPlacement}
+            onSelectStageObject={setSelectedObjectId}
+            onMoveStageObject={(id, x, z) => handleUpdateObject(id, { x, z })}
+            isPaidUser={isSubscribed}
+          />
+          <p className="text-center text-xs text-slate-500">
+            बाइक, कार, ट्रैक्टर, सोफा या किसी भी ऑब्जेक्ट को सीधे 3D स्टेज पर <strong>Drag &amp; Drop</strong> करके कहीं भी रखें।
+          </p>
+
+          {/* Scene Timeline Strip */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-xs font-bold text-slate-800">Scenes Timeline ({project.scenes.length})</h2>
+              <button
+                type="button"
+                onClick={handleAddScene}
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Scene</span>
+              </button>
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {project.scenes.map((sc, idx) => {
+                const active = sc.id === activeScene.id;
+                return (
+                  <div
+                    key={sc.id}
+                    className={`min-w-[164px] shrink-0 rounded-xl border p-2.5 transition-colors ${
+                      active
+                        ? 'border-[#FF4D3D] bg-red-50/50'
+                        : 'border-slate-200 bg-slate-50 hover:border-slate-300'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSceneId(sc.id);
+                        setSelectedObjectId(null);
+                      }}
+                      className="w-full text-left"
+                    >
+                      <p className="truncate text-xs font-bold text-slate-900">{sc.title || `Scene ${idx + 1}`}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                        {sc.objects.length} obj · {sc.dialogues.length} lines
+                      </p>
+                    </button>
+                    <div className="mt-2 flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label="Move scene left"
+                        disabled={idx === 0}
+                        onClick={() => handleMoveScene(sc.id, -1)}
+                        className="rounded p-1 text-slate-500 hover:bg-white disabled:opacity-30"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Move scene right"
+                        disabled={idx === project.scenes.length - 1}
+                        onClick={() => handleMoveScene(sc.id, 1)}
+                        className="rounded p-1 text-slate-500 hover:bg-white disabled:opacity-30"
+                      >
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Duplicate scene"
+                        onClick={() => handleDuplicateScene(sc.id)}
+                        className="rounded p-1 text-slate-500 hover:bg-white"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Delete scene"
+                        onClick={() => handleDeleteScene(sc.id)}
+                        className="ml-auto rounded p-1 text-red-500 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Right: 5-Tab Scene Inspector */}
+        <div className="rounded-2xl border border-slate-200 bg-white lg:col-span-5">
+          {/* Inspector Tabs */}
+          <div className="grid grid-cols-5 border-b border-slate-200 bg-slate-50 p-1">
+            {(
+              [
+                { id: 'objects', label: 'Objects', icon: Car },
+                { id: 'cast', label: 'Cast', icon: Users },
+                { id: 'scene', label: 'BG', icon: ImagePlus },
+                { id: 'dialogues', label: 'Lines', icon: MessageSquare },
+                { id: 'audio', label: 'Audio', icon: Volume2 },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const active = inspectorTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setInspectorTab(tab.id)}
+                  className={`flex min-h-[40px] flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                    active ? 'bg-white text-[#FF4D3D] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="max-h-[640px] space-y-4 overflow-y-auto p-4">
+            {/* TAB 1: OBJECTS & VEHICLES (6 Vehicles + 14 Home/Village Objects) */}
+            {inspectorTab === 'objects' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: 'All (20)' },
+                      { id: 'vehicle', label: 'Vehicles (6)' },
+                      { id: 'furniture', label: 'Furniture' },
+                      { id: 'home', label: 'Home' },
+                      { id: 'village', label: 'Village' },
+                    ] as const
+                  ).map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setObjectCategory(cat.id)}
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
+                        objectCategory === cat.id
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {filteredObjectPresets.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => handleAddObject(preset.id)}
+                      className="flex flex-col items-start rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left transition-colors hover:border-[#FF4D3D] hover:bg-white"
+                    >
+                      <span className="flex items-center gap-1 text-xs font-bold text-slate-900">
+                        {preset.isVehicle ? <Car className="h-3.5 w-3.5 text-[#FF4D3D]" /> : <Sofa className="h-3.5 w-3.5 text-slate-500" />}
+                        <span className="truncate">{preset.hindiLabel}</span>
+                      </span>
+                      <span className="truncate text-[10px] text-slate-500">
+                        {preset.label}{preset.isSeatable ? ' · Fit' : ''}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Selected Object Transform & Driving Toggle */}
+                {selectedObj && (
+                  <div className="space-y-3 rounded-xl border border-[#FF4D3D]/30 bg-red-50/40 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-900">
+                        Selected: {getStageObjectPreset(selectedObj.type).hindiLabel}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteObject(selectedObj.id)}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <label className="space-y-1">
+                        <span className="text-[11px] font-semibold text-slate-600">Left/Right (X: {selectedObj.x})</span>
+                        <input
+                          type="range"
+                          min={-3.5}
+                          max={3.5}
+                          step={0.05}
+                          value={selectedObj.x}
+                          onChange={(e) => handleUpdateObject(selectedObj.id, { x: Number(e.target.value) })}
+                          className="w-full accent-[#FF4D3D]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11px] font-semibold text-slate-600">Front/Back (Z: {selectedObj.z})</span>
+                        <input
+                          type="range"
+                          min={-2.5}
+                          max={2.0}
+                          step={0.05}
+                          value={selectedObj.z}
+                          onChange={(e) => handleUpdateObject(selectedObj.id, { z: Number(e.target.value) })}
+                          className="w-full accent-[#FF4D3D]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11px] font-semibold text-slate-600">Rotate ({Math.round((selectedObj.rotationY * 180) / Math.PI)}°)</span>
+                        <input
+                          type="range"
+                          min={-Math.PI}
+                          max={Math.PI}
+                          step={0.08}
+                          value={selectedObj.rotationY}
+                          onChange={(e) => handleUpdateObject(selectedObj.id, { rotationY: Number(e.target.value) })}
+                          className="w-full accent-[#FF4D3D]"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-[11px] font-semibold text-slate-600">Size ({selectedObj.scale.toFixed(2)}×)</span>
+                        <input
+                          type="range"
+                          min={0.5}
+                          max={1.8}
+                          step={0.05}
+                          value={selectedObj.scale}
+                          onChange={(e) => handleUpdateObject(selectedObj.id, { scale: Number(e.target.value) })}
+                          className="w-full accent-[#FF4D3D]"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {QUICK_COLORS.map((hex) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          aria-label={`Color ${hex}`}
+                          onClick={() => handleUpdateObject(selectedObj.id, { color: hex })}
+                          className={`h-6 w-6 rounded-full border ${
+                            selectedObj.color === hex ? 'ring-2 ring-slate-900 ring-offset-1' : 'border-slate-300'
+                          }`}
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {getStageObjectPreset(selectedObj.type).isSeatable && (
+                        <button
+                          type="button"
+                          onClick={() => handleMountCharacter('lead', selectedObj.id)}
+                          className="rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-800"
+                        >
+                          {getStageObjectPreset(selectedObj.type).isVehicle
+                            ? 'Model 1 को गाड़ी में बैठाएँ'
+                            : 'Model 1 को इस पर बैठाएँ'}
+                        </button>
+                      )}
+                      {getStageObjectPreset(selectedObj.type).isVehicle && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateObject(selectedObj.id, { driving: !selectedObj.driving })
+                          }
+                          className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold ${
+                            selectedObj.driving
+                              ? 'bg-emerald-600 text-white'
+                              : 'border border-slate-300 bg-white text-slate-800'
+                          }`}
+                        >
+                          {selectedObj.driving ? 'Driving ON (पहिए घूम रहे हैं)' : 'Start Driving Animation'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* List of objects currently on stage */}
+                {activeScene.objects.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold text-slate-600">स्टेज पर रखे Objects ({activeScene.objects.length}):</p>
+                    {activeScene.objects.map((o) => {
+                      const pr = getStageObjectPreset(o.type);
+                      return (
+                        <div
+                          key={o.id}
+                          onClick={() => setSelectedObjectId(o.id)}
+                          className={`flex cursor-pointer items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs ${
+                            selectedObjectId === o.id
+                              ? 'border-[#FF4D3D] bg-red-50/50 font-semibold'
+                              : 'border-slate-200 bg-white'
+                          }`}
+                        >
+                          <span>{pr.hindiLabel} · ({o.x}, {o.z})</span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteObject(o.id);
+                            }}
+                            className="text-red-500 hover:text-red-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 2: CAST, OUTFITS & VEHICLE MOUNTING */}
+            {inspectorTab === 'cast' && (
+              <div className="space-y-4">
+                <div className="space-y-2.5 rounded-xl border border-slate-200 p-3">
+                  <p className="text-xs font-bold text-slate-900">Lead Character (Model 1)</p>
+                  <select
+                    value={activeScene.leadCharacterId}
+                    onChange={(e) => updateActiveScene((s) => ({ ...s, leadCharacterId: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold"
+                  >
+                    {allCharacters.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      aria-label="Lead outfit"
+                      value={activeScene.leadRealOutfitId || 'default'}
+                      onChange={(e) => updateActiveScene((s) => ({ ...s, leadRealOutfitId: e.target.value as RealOutfitId }))}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                    >
+                      {REAL_OUTFIT_PRESETS.map((o) => (
+                        <option key={o.id} value={o.id}>{o.hindiLabel}</option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Lead action"
+                      value={activeScene.leadAction}
+                      onChange={(e) => updateActiveScene((s) => ({ ...s, leadAction: e.target.value as ActionType }))}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                    >
+                      {ACTION_PRESETS.map((a) => (
+                        <option key={a.id} value={a.id}>{a.hindiLabel}</option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Lead reaction"
+                      value={activeScene.leadReaction}
+                      onChange={(e) => updateActiveScene((s) => ({ ...s, leadReaction: e.target.value as ReactionType }))}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                    >
+                      {REACTION_PRESETS.map((r) => (
+                        <option key={r.id} value={r.id}>{r.hindiLabel}</option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Lead prop"
+                      value={activeScene.leadProp}
+                      onChange={(e) => updateActiveScene((s) => ({ ...s, leadProp: e.target.value as PropType }))}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                    >
+                      {PROP_PRESETS.map((p) => (
+                        <option key={p.id} value={p.id}>{p.hindiLabel}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <label className="block space-y-1">
+                    <span className="text-[11px] font-semibold text-slate-600">Fit on Vehicle / Seat:</span>
+                    <select
+                      value={activeScene.leadPlacement.mountedObjectId || ''}
+                      onChange={(e) => handleMountCharacter('lead', e.target.value || null)}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                    >
+                      <option value="">Free Standing (जमीन पर खड़ा)</option>
+                      {seatableObjects.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {getStageObjectPreset(o.type).hindiLabel} ({o.x}, {o.z})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {/* Partner Character */}
+                <div className="space-y-2.5 rounded-xl border border-slate-200 p-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold text-slate-900">2nd Character (Duet / Dialogue)</p>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={activeScene.partnerEnabled}
+                        onChange={(e) => updateActiveScene((s) => ({ ...s, partnerEnabled: e.target.checked }))}
+                        className="accent-[#FF4D3D]"
+                      />
+                      <span>Enable</span>
+                    </label>
+                  </div>
+                  {activeScene.partnerEnabled && (
+                    <>
+                      <select
+                        value={activeScene.partnerCharacterId}
+                        onChange={(e) => updateActiveScene((s) => ({ ...s, partnerCharacterId: e.target.value }))}
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold"
+                      >
+                        {allCharacters.map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                      </select>
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          aria-label="Partner action"
+                          value={activeScene.partnerAction}
+                          onChange={(e) => updateActiveScene((s) => ({ ...s, partnerAction: e.target.value as ActionType }))}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                        >
+                          {ACTION_PRESETS.map((a) => (
+                            <option key={a.id} value={a.id}>{a.hindiLabel}</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Partner reaction"
+                          value={activeScene.partnerReaction}
+                          onChange={(e) => updateActiveScene((s) => ({ ...s, partnerReaction: e.target.value as ReactionType }))}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                        >
+                          {REACTION_PRESETS.map((r) => (
+                            <option key={r.id} value={r.id}>{r.hindiLabel}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <label className="block space-y-1">
+                        <span className="text-[11px] font-semibold text-slate-600">Partner Fit on Vehicle / Seat:</span>
+                        <select
+                          value={activeScene.partnerPlacement.mountedObjectId || ''}
+                          onChange={(e) => handleMountCharacter('partner', e.target.value || null)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                        >
+                          <option value="">Free Standing (जमीन पर खड़ा)</option>
+                          {seatableObjects.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {getStageObjectPreset(o.type).hindiLabel} ({o.x}, {o.z})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: BACKGROUND, CUSTOM UPLOAD, CAMERA & TRANSITION */}
+            {inspectorTab === 'scene' && (
+              <div className="space-y-4">
+                <label className="block space-y-1">
+                  <span className="text-xs font-bold text-slate-700">Scene Title</span>
+                  <input
+                    type="text"
+                    value={activeScene.title}
+                    onChange={(e) => updateActiveScene((s) => ({ ...s, title: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold"
+                  />
+                </label>
+
+                <div className="space-y-2">
+                  <span className="text-xs font-bold text-slate-700">अपना खुद का बैकग्राउंड अपलोड करें</span>
+                  <input
+                    ref={bgFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleUploadCustomBackground(f);
+                      e.target.value = '';
+                    }}
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => bgFileInputRef.current?.click()}
+                      className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:border-[#FF4D3D] hover:bg-white"
+                    >
+                      <Upload className="h-4 w-4 text-[#FF4D3D]" />
+                      <span>{activeScene.customBgName || 'Upload Background Image'}</span>
+                    </button>
+                    {activeScene.customBgDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => updateActiveScene((s) => ({ ...s, customBgDataUrl: null, customBgName: null }))}
+                        className="rounded-xl border border-slate-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-bold text-slate-600">Camera Shot</span>
+                    <select
+                      value={activeScene.cameraShot}
+                      onChange={(e) => updateActiveScene((s) => ({ ...s, cameraShot: e.target.value as StoryScene['cameraShot'] }))}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs"
+                    >
+                      {CAMERA_SHOT_PRESETS.map((cs) => (
+                        <option key={cs.id} value={cs.id}>{cs.hindiLabel} ({cs.label})</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="text-[11px] font-bold text-slate-600">Transition</span>
+                    <select
+                      value={activeScene.transition}
+                      onChange={(e) => updateActiveScene((s) => ({ ...s, transition: e.target.value as 'cut' | 'fade' }))}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs"
+                    >
+                      <option value="cut">Cut (तुरंत)</option>
+                      <option value="fade">Fade (स्मूथ)</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="space-y-2">
+                  <span className="text-xs font-bold text-slate-700">Built-in 3D &amp; Scenic Backgrounds</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {BACKGROUND_PRESETS.map((bg) => (
+                      <button
+                        key={bg.id}
+                        type="button"
+                        onClick={() =>
+                          updateActiveScene((s) => ({
+                            ...s,
+                            backgroundId: bg.id,
+                            customBgDataUrl: null,
+                            customBgName: null,
+                          }))
+                        }
+                        className={`flex items-center gap-2 rounded-xl border p-2 text-left text-xs transition-colors ${
+                          activeScene.backgroundId === bg.id && !activeScene.customBgDataUrl
+                            ? 'border-[#FF4D3D] bg-red-50/40 font-bold'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <span
+                          className="h-7 w-7 shrink-0 rounded-md border border-black/10"
+                          style={{ background: bg.previewCss }}
+                        />
+                        <span className="truncate">{bg.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: DIALOGUE LINES + TTS / RECORD / UPLOAD */}
+            {inspectorTab === 'dialogues' && (
+              <div className="space-y-3">
+                <input
+                  ref={lineAudioInputRef}
+                  type="file"
+                  accept="audio/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f && pendingUploadLineIdRef.current) {
+                      void handleUploadLineAudio(pendingUploadLineIdRef.current, f);
+                    }
+                    e.target.value = '';
+                  }}
+                />
+                {activeScene.dialogues.map((line, i) => {
+                  const hasAudio = lineAudioReadyIds.has(line.id);
+                  const isBusy = busyLineId === line.id;
+                  const isRec = recordingLineId === line.id;
+                  return (
+                    <div key={line.id} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold text-slate-500">Line {i + 1}</span>
+                          <select
+                            value={line.speaker}
+                            onChange={(e) =>
+                              updateActiveScene((s) => ({
+                                ...s,
+                                dialogues: s.dialogues.map((d) =>
+                                  d.id === line.id ? { ...d, speaker: e.target.value as 'left' | 'right' } : d
+                                ),
+                              }))
+                            }
+                            className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold"
+                          >
+                            <option value="left">Model 1 (Left)</option>
+                            <option value="right">Model 2 (Right)</option>
+                          </select>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveScene((s) => ({
+                              ...s,
+                              dialogues: s.dialogues.filter((d) => d.id !== line.id),
+                            }))
+                          }
+                          className="text-red-500 hover:text-red-700"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <textarea
+                        rows={2}
+                        value={line.text}
+                        onChange={(e) =>
+                          updateActiveScene((s) => ({
+                            ...s,
+                            dialogues: s.dialogues.map((d) =>
+                              d.id === line.id ? { ...d, text: e.target.value } : d
+                            ),
+                          }))
+                        }
+                        placeholder="यहाँ डायलॉग लिखें…"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-[#FF4D3D] focus:outline-none"
+                      />
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <select
+                          aria-label="TTS Voice"
+                          value={line.voiceId}
+                          onChange={(e) =>
+                            updateActiveScene((s) => ({
+                              ...s,
+                              dialogues: s.dialogues.map((d) =>
+                                d.id === line.id ? { ...d, voiceId: e.target.value } : d
+                              ),
+                            }))
+                          }
+                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px]"
+                        >
+                          {voices.map((v) => (
+                            <option key={v.id} value={v.id}>{v.name}</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Line Reaction"
+                          value={line.reaction}
+                          onChange={(e) =>
+                            updateActiveScene((s) => ({
+                              ...s,
+                              dialogues: s.dialogues.map((d) =>
+                                d.id === line.id ? { ...d, reaction: e.target.value as ReactionType } : d
+                              ),
+                            }))
+                          }
+                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px]"
+                        >
+                          {REACTION_PRESETS.map((r) => (
+                            <option key={r.id} value={r.id}>{r.hindiLabel}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleGenerateLineTts(line)}
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-slate-900 px-2.5 text-[11px] font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                        >
+                          {isBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Volume2 className="h-3 w-3" />}
+                          <span>AI Voice</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleStartLineRecord(line.id)}
+                          className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold ${
+                            isRec
+                              ? 'bg-red-600 text-white'
+                              : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-100'
+                          }`}
+                        >
+                          {isRec ? <Square className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
+                          <span>{isRec ? 'Stop' : 'Record'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            pendingUploadLineIdRef.current = line.id;
+                            lineAudioInputRef.current?.click();
+                          }}
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
+                        >
+                          <Upload className="h-3 w-3" />
+                          <span>Upload</span>
+                        </button>
+                        {hasAudio && (
+                          <span className="ml-auto text-[11px] font-semibold text-emerald-700">
+                            Ready ({line.durationSec ?? 0}s)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateActiveScene((s) => ({
+                      ...s,
+                      dialogues: [
+                        ...s.dialogues,
+                        {
+                          id: `dlg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                          speaker: s.partnerEnabled && s.dialogues.length % 2 === 1 ? 'right' : 'left',
+                          text: '',
+                          voiceId: 'hi-IN-MadhurNeural',
+                          audioSource: 'tts',
+                          reaction: 'funny',
+                          action: s.leadAction,
+                          voiceEffect: 'original',
+                        },
+                      ],
+                    }))
+                  }
+                  className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-700 hover:border-[#FF4D3D] hover:text-[#FF4D3D]"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Add Dialogue Line</span>
+                </button>
+              </div>
+            )}
+
+            {/* TAB 5: AUDIO & SUBTITLES */}
+            {inspectorTab === 'audio' && (
+              <div className="space-y-4">
+                <label className="flex items-center justify-between rounded-xl border border-slate-200 p-3 text-xs font-bold">
+                  <span>Show Subtitles in Story Video</span>
+                  <input
+                    type="checkbox"
+                    checked={project.subtitlesEnabled}
+                    onChange={(e) => setProject((p) => ({ ...p, subtitlesEnabled: e.target.checked }))}
+                    className="h-4 w-4 accent-[#FF4D3D]"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-bold text-slate-700">Subtitle Style</span>
+                  <select
+                    value={project.subtitleStyle}
+                    onChange={(e) => setProject((p) => ({ ...p, subtitleStyle: e.target.value as SubtitleStyle }))}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"
+                  >
+                    <option value="bold-reel">Bold Reel (Shorts Style)</option>
+                    <option value="karaoke">Karaoke Highlight</option>
+                    <option value="classic">Classic Clean</option>
+                  </select>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-bold text-slate-700">Scene Background Music</span>
+                  <select
+                    value={activeScene.musicMood}
+                    onChange={(e) => updateActiveScene((s) => ({ ...s, musicMood: e.target.value as MusicMood }))}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"
+                  >
+                    <option value="none">No Music</option>
+                    <option value="comedy">Comedy</option>
+                    <option value="romantic">Romantic</option>
+                    <option value="sad">Sad / Emotional</option>
+                    <option value="dramatic">Dramatic / Action</option>
+                  </select>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => void playSceneAudio(activeScene, false)}
+                  className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 text-xs font-bold text-white hover:bg-slate-800"
+                >
+                  <Play className="h-4 w-4" />
+                  <span>Preview Active Scene</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

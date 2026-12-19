@@ -12,12 +12,14 @@ import type {
   ChannelBrandingConfig,
   CharacterAppearanceOverride,
   CharacterConfig,
+  CharacterStagePlacement,
   CustomBackgroundConfig,
   DuetConfig,
   PropType,
   ReactionType,
   RenderQualityMode,
   SfxEvent,
+  StageObjectPlacement,
   SubtitleSegment,
   SubtitleSettings,
   TimelineCue,
@@ -37,6 +39,11 @@ import { createRestVisemes, sampleVisemeTimeline } from '../engine/lipSyncEngine
 import { detectSoftwareWebGL, isWebGlAvailable, scheduleAfterDraw } from '../engine/webglDetect';
 import { computeCameraShotPose, resolveDirectorStateAtTime } from '../engine/actionAnimator';
 import { createSceneEnvironment3D } from '../engine/sceneEnvironment3D';
+import {
+  computeMountedSeatTransform,
+  createStageObjectsManager,
+  type StageObjectsManager,
+} from '../engine/stageObjects3D';
 import {
   computeProCameraFxTransform,
   drawChannelBrandingOnCanvas,
@@ -88,6 +95,13 @@ export interface TalkingStage3DProps {
   subtitleSettings?: SubtitleSettings;
   compact?: boolean;
   paused?: boolean;
+  stageObjects?: StageObjectPlacement[];
+  interactiveObjects?: boolean;
+  selectedObjectId?: string | null;
+  leadPlacement?: CharacterStagePlacement | null;
+  partnerPlacement?: CharacterStagePlacement | null;
+  onSelectStageObject?: (id: string | null) => void;
+  onMoveStageObject?: (id: string, x: number, z: number) => void;
   onRigReady?: (root: THREE.Group | null) => void;
 }
 
@@ -120,6 +134,13 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   subtitleSettings,
   compact = false,
   paused = false,
+  stageObjects,
+  interactiveObjects = false,
+  selectedObjectId = null,
+  leadPlacement = null,
+  partnerPlacement = null,
+  onSelectStageObject,
+  onMoveStageObject,
   onRigReady,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -175,6 +196,13 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     background,
     subtitles,
     subtitleSettings,
+    stageObjects,
+    interactiveObjects,
+    selectedObjectId,
+    leadPlacement,
+    partnerPlacement,
+    onSelectStageObject,
+    onMoveStageObject,
   });
   stateRef.current = {
     reaction,
@@ -200,6 +228,13 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     background,
     subtitles,
     subtitleSettings,
+    stageObjects,
+    interactiveObjects,
+    selectedObjectId,
+    leadPlacement,
+    partnerPlacement,
+    onSelectStageObject,
+    onMoveStageObject,
   };
 
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -208,6 +243,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const rigRef = useRef<TalkingRigHandle | null>(null);
   const partnerRigRef = useRef<TalkingRigHandle | null>(null);
+  const stageObjsRef = useRef<StageObjectsManager | null>(null);
   const userOrbitingRef = useRef(false);
   const onRigReadyRef = useRef(onRigReady);
   onRigReadyRef.current = onRigReady;
@@ -273,6 +309,8 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     const scene = new THREE.Scene();
     sceneRef.current = scene;
     const sceneEnv = createSceneEnvironment3D(scene);
+    const stageObjs = createStageObjectsManager(scene);
+    stageObjsRef.current = stageObjs;
 
     // Procedural Studio RoomEnvironment reflections
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -336,6 +374,78 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     };
     renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored);
+
+    // Interactive Raycaster floor drag-and-drop for Story Mode vehicles & home objects
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const hitPoint = new THREE.Vector3();
+    let draggingId: string | null = null;
+    const dragOffset = new THREE.Vector3();
+
+    const updateNdc = (ev: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNdc.x = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+      pointerNdc.y = -((ev.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+    };
+
+    const resolveStageObjId = (obj: THREE.Object3D | null): string | null => {
+      let cur = obj;
+      while (cur) {
+        if (typeof cur.userData?.stageObjectId === 'string') {
+          return cur.userData.stageObjectId;
+        }
+        cur = cur.parent;
+      }
+      return null;
+    };
+
+    const onPointerDown = (ev: PointerEvent) => {
+      const st = stateRef.current;
+      if (!st.interactiveObjects || !st.stageObjects || st.stageObjects.length === 0) return;
+      updateNdc(ev);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(stageObjs.getPickableGroups(), true);
+      if (hits.length > 0) {
+        const id = resolveStageObjId(hits[0].object);
+        if (id) {
+          const item = st.stageObjects.find((o) => o.id === id);
+          if (item && raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
+            draggingId = id;
+            dragOffset.set(item.x - hitPoint.x, 0, item.z - hitPoint.z);
+            controls.enabled = false;
+            st.onSelectStageObject?.(id);
+            renderer.domElement.setPointerCapture?.(ev.pointerId);
+            renderer.domElement.style.cursor = 'grabbing';
+          }
+        }
+      }
+    };
+
+    const onPointerMove = (ev: PointerEvent) => {
+      if (!draggingId) return;
+      const st = stateRef.current;
+      updateNdc(ev);
+      raycaster.setFromCamera(pointerNdc, camera);
+      if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
+        const nx = THREE.MathUtils.clamp(hitPoint.x + dragOffset.x, -3.8, 3.8);
+        const nz = THREE.MathUtils.clamp(hitPoint.z + dragOffset.z, -2.6, 2.2);
+        st.onMoveStageObject?.(draggingId, Number(nx.toFixed(2)), Number(nz.toFixed(2)));
+      }
+    };
+
+    const onPointerUp = (ev: PointerEvent) => {
+      if (!draggingId) return;
+      draggingId = null;
+      controls.enabled = true;
+      renderer.domElement.releasePointerCapture?.(ev.pointerId);
+      renderer.domElement.style.cursor = 'grab';
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointercancel', onPointerUp);
 
     // ResizeObserver for crisp layout across mobile/desktop & aspect ratio switches
     const updateSize = () => {
@@ -489,6 +599,11 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       // Sync grounded 3D furniture & scenic props with active background preset
       sceneEnv.update(st.background.id, timeSec, st.background.type === 'transparent');
 
+      // Sync & animate interactive Story Mode vehicles & home/village drag-and-drop objects
+      const objs = st.stageObjects ?? [];
+      stageObjs.sync(objs, st.selectedObjectId ?? null);
+      stageObjs.update(timeSec, objs);
+
       // Smoothly damp camera to chosen Camera Shot / Dynamic Auto-Camera (+ auto zoom-out for 2-Character Duet!)
       if (!userOrbitingRef.current || resolved.cameraShot === 'dynamic') {
         const camPose = computeCameraShotPose(
@@ -512,12 +627,30 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         controls.target.y = THREE.MathUtils.damp(controls.target.y, camPose.targetY, 5.5, dt);
       }
 
-      // Update Primary 3D Character Rig (positioned Left in Duet Mode, Center in Solo Mode)
+      // Update Primary 3D Character Rig (supports Story Mode mounted vehicle/seat OR free X/Z placement)
       if (rigRef.current) {
-        const leftTargetX = isDuet ? -0.68 : 0;
-        const leftTargetRotY = isDuet ? 0.24 : 0;
-        rigRef.current.root.position.x = THREE.MathUtils.damp(rigRef.current.root.position.x, leftTargetX, 8, dt);
-        rigRef.current.root.rotation.y = THREE.MathUtils.damp(rigRef.current.root.rotation.y, leftTargetRotY, 8, dt);
+        const mountedLeadObj = st.leadPlacement?.mountedObjectId
+          ? objs.find((o) => o.id === st.leadPlacement?.mountedObjectId)
+          : undefined;
+        let leftTargetX = isDuet ? -0.68 : 0;
+        let leftTargetY = 0;
+        let leftTargetZ = 0;
+        let leftTargetRotY = isDuet ? 0.24 : 0;
+        if (mountedLeadObj) {
+          const seat = computeMountedSeatTransform(mountedLeadObj);
+          leftTargetX = seat.x;
+          leftTargetY = seat.y;
+          leftTargetZ = seat.z;
+          leftTargetRotY = seat.rotY;
+        } else if (st.leadPlacement) {
+          leftTargetX = st.leadPlacement.x;
+          leftTargetZ = st.leadPlacement.z;
+          leftTargetRotY = st.leadPlacement.rotY;
+        }
+        rigRef.current.root.position.x = THREE.MathUtils.damp(rigRef.current.root.position.x, leftTargetX, 12, dt);
+        rigRef.current.root.position.y = THREE.MathUtils.damp(rigRef.current.root.position.y, leftTargetY, 12, dt);
+        rigRef.current.root.position.z = THREE.MathUtils.damp(rigRef.current.root.position.z, leftTargetZ, 12, dt);
+        rigRef.current.root.rotation.y = THREE.MathUtils.damp(rigRef.current.root.rotation.y, leftTargetRotY, 12, dt);
 
         const leftSpeaking = !isDuet || activeSpeaker === 'left' || activeSpeaker === 'both';
         rigRef.current.update(
@@ -531,26 +664,37 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
             action: resolved.action,
             prop: st.prop,
             backgroundId: st.background.id,
+            hideStool: Boolean(mountedLeadObj),
             lookAtYaw: isDuet ? (leftSpeaking ? 0.08 : 0.24) : 0,
           },
           dt
         );
       }
 
-      // Update Partner 3D Character Rig in 2-Character Dialogue / Comedy Fight Mode!
+      // Update Partner 3D Character Rig in 2-Character Dialogue / Story Mode!
       if (isDuet && partnerRigRef.current && st.duet) {
-        partnerRigRef.current.root.position.x = THREE.MathUtils.damp(
-          partnerRigRef.current.root.position.x,
-          0.68,
-          8,
-          dt
-        );
-        partnerRigRef.current.root.rotation.y = THREE.MathUtils.damp(
-          partnerRigRef.current.root.rotation.y,
-          -0.24,
-          8,
-          dt
-        );
+        const mountedPartnerObj = st.partnerPlacement?.mountedObjectId
+          ? objs.find((o) => o.id === st.partnerPlacement?.mountedObjectId)
+          : undefined;
+        let rightTargetX = 0.68;
+        let rightTargetY = 0;
+        let rightTargetZ = 0;
+        let rightTargetRotY = -0.24;
+        if (mountedPartnerObj) {
+          const seat = computeMountedSeatTransform(mountedPartnerObj);
+          rightTargetX = seat.x;
+          rightTargetY = seat.y;
+          rightTargetZ = seat.z;
+          rightTargetRotY = seat.rotY;
+        } else if (st.partnerPlacement) {
+          rightTargetX = st.partnerPlacement.x;
+          rightTargetZ = st.partnerPlacement.z;
+          rightTargetRotY = st.partnerPlacement.rotY;
+        }
+        partnerRigRef.current.root.position.x = THREE.MathUtils.damp(partnerRigRef.current.root.position.x, rightTargetX, 12, dt);
+        partnerRigRef.current.root.position.y = THREE.MathUtils.damp(partnerRigRef.current.root.position.y, rightTargetY, 12, dt);
+        partnerRigRef.current.root.position.z = THREE.MathUtils.damp(partnerRigRef.current.root.position.z, rightTargetZ, 12, dt);
+        partnerRigRef.current.root.rotation.y = THREE.MathUtils.damp(partnerRigRef.current.root.rotation.y, rightTargetRotY, 12, dt);
         const rightSpeaking = activeSpeaker === 'right' || activeSpeaker === 'both';
         partnerRigRef.current.update(
           {
@@ -563,6 +707,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
             action: st.duet.partnerAction,
             prop: st.duet.partnerProp,
             backgroundId: st.background.id,
+            hideStool: Boolean(mountedPartnerObj),
             lookAtYaw: rightSpeaking ? -0.08 : -0.24,
           },
           dt
@@ -659,6 +804,10 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       controls.dispose();
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointercancel', onPointerUp);
       if (rigRef.current) {
         scene.remove(rigRef.current.root);
         rigRef.current.dispose();
@@ -669,6 +818,8 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         partnerRigRef.current.dispose();
         partnerRigRef.current = null;
       }
+      stageObjs.dispose();
+      stageObjsRef.current = null;
       sceneEnv.dispose();
       cachedBgCanvas.width = 0;
       cachedBgCanvas.height = 0;

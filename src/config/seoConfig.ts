@@ -8,6 +8,7 @@ export type AppPage =
   | 'ai-lip-sync'
   | 'image-to-3d'
   | 'studio'
+  | 'story'
   | 'guide'
   | 'feedback'
   | 'dashboard'

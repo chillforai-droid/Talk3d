@@ -236,6 +236,13 @@ export const ACTION_PRESETS: ActionPreset[] = [
     shortDesc: 'Reclined relaxed sit/rest pose tailored for 3D Charpai & Palang scenes',
     requiresSubscription: true,
   },
+  {
+    id: 'drive',
+    label: 'Drive / Ride',
+    hindiLabel: 'गाड़ी चलाना',
+    shortDesc: 'Seated steering & handlebar grip with smooth engine vibration for Bike, Car & Tractor',
+    requiresSubscription: true,
+  },
 ];
 
 export function getActionPreset(action: ActionType): ActionPreset {

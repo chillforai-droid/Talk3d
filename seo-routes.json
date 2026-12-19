@@ -196,6 +196,26 @@
       ]
     },
     {
+      "page": "story",
+      "path": "/story",
+      "title": "Story Mode — Cartoon 3D Story, Vehicles & Scene Builder | TALK3D",
+      "description": "Create multi-scene 3D cartoon stories with drag-and-drop vehicles (bike, car, tractor, auto), home objects, driving animations, custom backgrounds, AI Voice TTS, and full video export.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "weekly",
+      "priority": "0.9",
+      "breadcrumbLabel": "Story Mode",
+      "ogType": "website",
+      "h1": "TALK3D Story Mode — Multi-Scene 3D Cartoon Story Builder",
+      "lead": "Build complete cartoon stories with multiple scenes, drag-and-drop bikes, cars, tractors, home furniture, driving animations, custom backgrounds, dialogue lip-sync, and full MP4 export.",
+      "sections": [
+        {
+          "heading": "Vehicles, Home Objects & Drag-and-Drop 3D Scenes",
+          "body": "Place motorcycles, cars, tractors, auto-rickshaws, sofas, beds, charpai, TVs, trees, and village props directly onto the 3D stage and seat or drive your characters inside them."
+        }
+      ]
+    },
+    {
       "page": "guide",
       "path": "/how-to-use",
       "title": "How to Use TALK3D — Step-by-Step 3D Avatar, Outfits & Duet Guide",

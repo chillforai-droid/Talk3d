@@ -306,3 +306,39 @@ export function saveChannelBranding(
     // Quota guard
   }
 }
+
+const LS_STORIES_KEY = 'talk3d_stories_v1';
+
+export function loadLocalStories(): import('../types/talk3d').StoryProject[] {
+  try {
+    const raw = localStorage.getItem(LS_STORIES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalStories(
+  stories: import('../types/talk3d').StoryProject[]
+): void {
+  try {
+    // Strip huge inline customBgDataUrl if quota exceeded
+    localStorage.setItem(LS_STORIES_KEY, JSON.stringify(stories.slice(0, 12)));
+  } catch {
+    try {
+      const compact = stories.slice(0, 6).map((s) => ({
+        ...s,
+        scenes: s.scenes.map((sc) => ({
+          ...sc,
+          customBgDataUrl: sc.customBgDataUrl && sc.customBgDataUrl.length < 180_000 ? sc.customBgDataUrl : null,
+        })),
+      }));
+      localStorage.setItem(LS_STORIES_KEY, JSON.stringify(compact));
+    } catch {
+      // Ignore storage quota failure safely
+    }
+  }
+}
+
