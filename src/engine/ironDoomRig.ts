@@ -1446,6 +1446,9 @@ export function buildIronDoomCharacter(
     const talkBounce = smoothedEnergy;
     const cmdBeat = Math.sin(t * 5.4) * talkBounce;
 
+    // Always reset torso transform before reaction branch so sad/crying never accumulates BASE_BODY_Y
+    bodyPivot.position.y = 0.02;
+    bodyPivot.rotation.set(0, 0, 0);
     if (activeReaction === 'sad' || activeReaction === 'crying') {
       headPivot.rotation.x = 0.14 + Math.sin(t * 1.2) * 0.04;
       headPivot.rotation.y = Math.sin(t * 0.7) * 0.08;
@@ -1506,13 +1509,21 @@ export function buildIronDoomCharacter(
     const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt, {
       hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
       backgroundId: state.backgroundId,
+      customPoseOverride: state.customPoseOverride,
     });
-    const bodyDeltaY = bodyPivot.position.y - 0.02;
-    bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY;
-    bodyPivot.position.z = ap.bodyZ;
-    bodyPivot.rotation.x += ap.bodyRotX;
-    bodyPivot.rotation.y = ap.bodyRotY;
-    bodyPivot.rotation.z += ap.bodyRotZ;
+    const hasCustomMotion = Boolean(state.customPoseOverride);
+    if (hasCustomMotion) {
+      bodyPivot.position.y = BASE_BODY_Y + ap.bodyY;
+      bodyPivot.position.z = ap.bodyZ;
+      bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
+    } else {
+      const bodyDeltaY = bodyPivot.position.y - 0.02;
+      bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY;
+      bodyPivot.position.z = ap.bodyZ;
+      bodyPivot.rotation.x += ap.bodyRotX;
+      bodyPivot.rotation.y = ap.bodyRotY;
+      bodyPivot.rotation.z += ap.bodyRotZ;
+    }
 
     const motionBillow =
       activeAction === 'run'
@@ -1545,9 +1556,17 @@ export function buildIronDoomCharacter(
       rightShoulder.rotation.x += ap.rightArmAddX;
     }
 
-    headPivot.rotation.x += ap.headAddX + speechAccent * 0.055;
-    headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
-    headPivot.rotation.z += ap.headAddZ + Math.sin(t * 6.8) * speechAccent * 0.024;
+    if (hasCustomMotion) {
+      headPivot.rotation.set(
+        ap.headAddX + speechAccent * 0.04,
+        ap.headAddY + (state.lookAtYaw ?? 0),
+        ap.headAddZ
+      );
+    } else {
+      headPivot.rotation.x += ap.headAddX + speechAccent * 0.055;
+      headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
+      headPivot.rotation.z += ap.headAddZ + Math.sin(t * 6.8) * speechAccent * 0.024;
+    }
 
     propRig.update(state.prop ?? 'none', t, smoothedEnergy);
 

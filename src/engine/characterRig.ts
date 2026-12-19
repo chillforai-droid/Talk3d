@@ -19,6 +19,7 @@ import {
   createActionSmoother,
   createStudioStool,
   updateActionPose,
+  type ActionPoseOutput,
 } from './actionAnimator';
 
 export interface TalkingAnimationState {
@@ -34,6 +35,7 @@ export interface TalkingAnimationState {
   lookAtYaw?: number;
   backgroundId?: string;
   hideStool?: boolean;
+  customPoseOverride?: Partial<ActionPoseOutput> | null;
 }
 
 export interface TalkingRigHandle {
@@ -2422,6 +2424,9 @@ export function buildTalkingCharacter(
 
     // 6. Head, Torso, Shoulder & Hand Gestures per Archetype
     const talkBounce = smoothedEnergy;
+    // Always reset torso transform before applying archetype/reaction posture so axes never accumulate across frames
+    bodyPivot.position.y = 0.02;
+    bodyPivot.rotation.set(0, 0, 0);
     if (archetype === 'girl') {
       // Lively, graceful, charming conversational gestures!
       headPivot.rotation.x = -0.02 + Math.sin(t * 1.8) * 0.04 + talkBounce * 0.06;
@@ -2696,13 +2701,21 @@ export function buildTalkingCharacter(
     const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt, {
       hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
       backgroundId: state.backgroundId,
+      customPoseOverride: state.customPoseOverride,
     });
-    const bodyDeltaY = bodyPivot.position.y - 0.02;
-    bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY;
-    bodyPivot.position.z = ap.bodyZ;
-    bodyPivot.rotation.x += ap.bodyRotX;
-    bodyPivot.rotation.y = ap.bodyRotY;
-    bodyPivot.rotation.z += ap.bodyRotZ;
+    const hasCustomMotion = Boolean(state.customPoseOverride);
+    if (hasCustomMotion) {
+      bodyPivot.position.y = BASE_BODY_Y + ap.bodyY;
+      bodyPivot.position.z = ap.bodyZ;
+      bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
+    } else {
+      const bodyDeltaY = bodyPivot.position.y - 0.02;
+      bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY;
+      bodyPivot.position.z = ap.bodyZ;
+      bodyPivot.rotation.x += ap.bodyRotX;
+      bodyPivot.rotation.y = ap.bodyRotY;
+      bodyPivot.rotation.z += ap.bodyRotZ;
+    }
 
     // Articulated legs & knees
     leftLeg.hipPivot.rotation.x = ap.leftHipX;
@@ -2725,9 +2738,17 @@ export function buildTalkingCharacter(
     }
 
     // Speech syllable micro-nods, Duet partner look-at yaw & action head accents
-    headPivot.rotation.x += ap.headAddX + speechAccent * 0.065;
-    headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
-    headPivot.rotation.z += ap.headAddZ + Math.sin(t * 7.2) * speechAccent * 0.032;
+    if (hasCustomMotion) {
+      headPivot.rotation.set(
+        ap.headAddX + speechAccent * 0.04,
+        ap.headAddY + (state.lookAtYaw ?? 0),
+        ap.headAddZ
+      );
+    } else {
+      headPivot.rotation.x += ap.headAddX + speechAccent * 0.065;
+      headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
+      headPivot.rotation.z += ap.headAddZ + Math.sin(t * 7.2) * speechAccent * 0.032;
+    }
     leftBrow.position.y += speechAccent * 0.016;
     rightBrow.position.y += speechAccent * 0.016;
 

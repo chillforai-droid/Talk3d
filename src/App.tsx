@@ -109,6 +109,9 @@ const FeedbackView = lazy(() =>
 const ImageTo3DWorkspace = lazy(() =>
   import('./components/ImageTo3DWorkspace').then((m) => ({ default: m.ImageTo3DWorkspace }))
 );
+const MotionMimicView = lazy(() =>
+  import('./components/MotionMimicView').then((m) => ({ default: m.MotionMimicView }))
+);
 const AboutView = lazy(() =>
   import('./components/InfoPagesView').then((m) => ({ default: m.AboutView }))
 );
@@ -635,6 +638,7 @@ export default function App() {
                   { id: 'home', label: 'Characters' },
                   { id: 'studio', label: 'Studio' },
                   { id: 'story', label: 'Story' },
+                  { id: 'motion-mimic', label: 'Motion' },
                   { id: 'guide', label: 'How to Use' },
                   { id: 'contact', label: 'Contact' },
                 ] as const
@@ -751,6 +755,7 @@ export default function App() {
               onStartDuetWithPartner={handleStartDuetWithPartner}
               onToggleFavorite={handleToggleFavorite}
               onOpenImageTo3d={() => navigateTo('image-to-3d')}
+              onOpenMotionMimic={() => navigateTo('motion-mimic')}
               onDeleteCustomModel={handleDeleteCustomModel}
             />
           )}
@@ -821,6 +826,15 @@ export default function App() {
                 void refreshWallet();
               }}
               onOpenPlans={() => navigateTo('plans')}
+            />
+          )}
+
+          {page === 'motion-mimic' && (
+            <MotionMimicView
+              customModels={customModels}
+              wallet={wallet}
+              onOpenPlans={() => navigateTo('plans')}
+              onOpenStudio={(char) => handleStartRecordingForCharacter(char)}
             />
           )}
 
@@ -1002,6 +1016,7 @@ export default function App() {
                       { id: 'talking-animal-characters', label: 'Talking Animal Characters' },
                       { id: 'ai-lip-sync', label: 'Real-Time 3D Lip Sync' },
                       { id: 'image-to-3d', label: 'Image → 3D Auto-Rig' },
+                      { id: 'motion-mimic', label: 'Video → 3D Motion Mimic' },
                     ] as const
                   ).map((link) => (
                     <li key={link.id}>

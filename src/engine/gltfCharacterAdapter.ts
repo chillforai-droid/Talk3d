@@ -19,8 +19,8 @@ const VISEME_MORPH_ALIASES: Record<VisemeName, string[]> = {
 };
 
 const EXPRESSION_MORPH_ALIASES = {
-  smile: ['mouthSmile', 'mouthSmileLeft', 'mouthSmileRight', 'exprHappy', 'happy', 'smile'],
-  frown: ['mouthFrown', 'mouthFrownLeft', 'mouthFrownRight', 'exprSad', 'sad', 'frown'],
+  smile: ['mouthSmile', 'mouthSmileLeft', 'mouthSmileRight', 'smile'],
+  frown: ['mouthFrown', 'mouthFrownLeft', 'mouthFrownRight', 'frown'],
   blinkL: ['eyeBlinkLeft', 'blinkLeft', 'eyesClosed'],
   blinkR: ['eyeBlinkRight', 'blinkRight', 'eyesClosed'],
   lookIn: ['eyeLookIn', 'eyeLookInLeft'],
@@ -28,10 +28,10 @@ const EXPRESSION_MORPH_ALIASES = {
   browUp: ['browInnerUp', 'browOuterUpLeft', 'browOuterUpRight'],
   browDownL: ['browDownLeft'],
   browDownR: ['browDownRight'],
-  happy: ['exprHappy', 'mouthSmile'],
-  sad: ['exprSad', 'mouthFrown'],
-  angry: ['exprAngry', 'browDownLeft', 'browDownRight'],
-  surprise: ['exprSurprise', 'jawOpen', 'browInnerUp'],
+  happy: ['exprHappy', 'happy'],
+  sad: ['exprSad', 'sad'],
+  angry: ['exprAngry'],
+  surprise: ['exprSurprise'],
   jawOpen: ['jawOpen', 'mouthOpen'],
   mouthClose: ['mouthClose'],
 };
@@ -341,6 +341,7 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
     const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt, {
       hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
       backgroundId: state.backgroundId,
+      customPoseOverride: state.customPoseOverride,
     });
 
     if (bones.hips) {
@@ -349,10 +350,12 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
       applyBoneAdditiveRot(bones.hips, ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
     }
 
-    const headTalkPitch = active ? Math.sin(t * 5.2) * smoothedEnergy * 0.08 : 0;
-    const headIdleYaw = Math.sin(t * 1.1) * 0.07 + (state.lookAtYaw ?? 0);
-    const headTiltZ =
-      state.reaction === 'love'
+    const hasCustomMotion = Boolean(state.customPoseOverride);
+    const headTalkPitch = active ? Math.sin(t * 5.2) * smoothedEnergy * (hasCustomMotion ? 0.045 : 0.08) : 0;
+    const headIdleYaw = hasCustomMotion ? (state.lookAtYaw ?? 0) : Math.sin(t * 1.1) * 0.07 + (state.lookAtYaw ?? 0);
+    const headTiltZ = hasCustomMotion
+      ? 0
+      : state.reaction === 'love'
         ? 0.1
         : state.reaction === 'sad'
           ? -0.08

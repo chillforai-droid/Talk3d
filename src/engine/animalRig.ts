@@ -1567,6 +1567,8 @@ export function buildAnimalCharacter(
     let tailSpeed = 2.2;
     let tailAmp = 0.16;
 
+    bodyPivot.position.y = 0.02;
+    bodyPivot.rotation.set(0, 0, 0);
     if (reaction === 'sad' || reaction === 'crying') {
       const sob = reaction === 'crying' ? Math.sin(t * 11) * 0.045 : 0;
       headPivot.rotation.set(0.18 + sob + talkBounce * 0.05, Math.sin(t * 0.7) * 0.09, -0.09 + Math.sin(t * 1.0) * 0.05);
@@ -1702,12 +1704,20 @@ export function buildAnimalCharacter(
     const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, safeDt, {
       hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
       backgroundId: state.backgroundId,
+      customPoseOverride: state.customPoseOverride,
     });
-    bodyPivot.position.y += ap.bodyY * 0.82;
-    bodyPivot.position.z = ap.bodyZ;
-    bodyPivot.rotation.x += ap.bodyRotX;
-    bodyPivot.rotation.y += ap.bodyRotY;
-    bodyPivot.rotation.z += ap.bodyRotZ;
+    const hasCustomMotion = Boolean(state.customPoseOverride);
+    if (hasCustomMotion) {
+      bodyPivot.position.y = 0.02 + ap.bodyY * 0.82;
+      bodyPivot.position.z = ap.bodyZ;
+      bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
+    } else {
+      bodyPivot.position.y += ap.bodyY * 0.82;
+      bodyPivot.position.z = ap.bodyZ;
+      bodyPivot.rotation.x += ap.bodyRotX;
+      bodyPivot.rotation.y += ap.bodyRotY;
+      bodyPivot.rotation.z += ap.bodyRotZ;
+    }
 
     // Drive articulated animal hips & knees
     leftLeg.hipPivot.rotation.x = ap.leftHipX * 0.88;
@@ -1725,9 +1735,17 @@ export function buildAnimalCharacter(
     }
 
     // Speech syllable micro-nods, Duet partner look-at yaw & brow accents
-    headPivot.rotation.x += ap.headAddX + speechAccent * 0.075;
-    headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
-    headPivot.rotation.z += ap.headAddZ + Math.sin(t * 7.5) * speechAccent * 0.036;
+    if (hasCustomMotion) {
+      headPivot.rotation.set(
+        ap.headAddX + speechAccent * 0.045,
+        ap.headAddY + (state.lookAtYaw ?? 0),
+        ap.headAddZ
+      );
+    } else {
+      headPivot.rotation.x += ap.headAddX + speechAccent * 0.075;
+      headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
+      headPivot.rotation.z += ap.headAddZ + Math.sin(t * 7.5) * speechAccent * 0.036;
+    }
     leftBrow.position.y += speechAccent * 0.018;
     rightBrow.position.y += speechAccent * 0.018;
 

@@ -615,8 +615,8 @@ function createBoneHierarchy(spec) {
   const neck = addBone('Neck', chest, 0, 0.24, 0);
   const head = addBone('Head', neck, 0, 0.22, 0.01);
   addBone('Jaw', head, 0, -0.06, 0.08);
-  addBone('LeftEye', head, -0.075, 0.055, 0.16);
-  addBone('RightEye', head, 0.075, 0.055, 0.16);
+  addBone('LeftEye', head, -0.075, 0.055, 0.192);
+  addBone('RightEye', head, 0.075, 0.055, 0.192);
 
   const lSh = addBone('LeftShoulder', chest, -shoulderHalf * 0.55, 0.18, 0);
   const lUA = addBone('LeftUpperArm', lSh, -shoulderHalf * 0.45, 0, 0);
@@ -924,7 +924,22 @@ function buildBodySkinnedMesh(spec, skeleton, mats) {
     [1, 'RightUpperArm', 'RightForearm', 'RightHand'],
   ]) {
     const armX = side * shX;
-    const ua = transformGeo(new THREE.CapsuleGeometry(0.056, 0.18, 8, 14), armX + side * 0.015, 1.29, 0, 0, 0, side * 0.12);
+    // Rounded shoulder cap blended with Chest so overhead dance poses never detach the arm
+    const shoulderCap = transformGeo(
+      new THREE.SphereGeometry(0.066, 14, 12),
+      armX,
+      1.41,
+      0,
+      0,
+      0,
+      0,
+      1.05,
+      0.98,
+      1.0
+    );
+    pushPart(sleeveMatIdx, shoulderCap, uaBone, 'Chest', 0.65);
+
+    const ua = transformGeo(new THREE.CapsuleGeometry(0.056, 0.19, 8, 14), armX + side * 0.015, 1.29, 0, 0, 0, side * 0.12);
     pushPart(sleeveMatIdx, ua, uaBone);
 
     const fa = transformGeo(
@@ -985,8 +1000,8 @@ function buildBodySkinnedMesh(spec, skeleton, mats) {
 // Sculpted Morph-Target Head SkinnedMesh (22 Facial Blendshapes!)
 // ---------------------------------------------------------------------------
 function buildHeadMorphSkinnedMesh(spec, skeleton, skinMat, lipMat, browMat, lidMat) {
-  // Base head sphere centered at Head bone world position (0, 1.78, 0.01)
-  const headCenter = new THREE.Vector3(0, 1.78, 0.01);
+  // Base head sphere centered to match Head bone world position (0, 1.70, 0.01) + cy (0.02) = (0, 1.72, 0.01)
+  const headCenter = new THREE.Vector3(0, 1.72, 0.01);
   const baseSphere = new THREE.SphereGeometry(0.245, 32, 24);
   const posAttr = baseSphere.attributes.position;
 
@@ -1034,32 +1049,42 @@ function buildHeadMorphSkinnedMesh(spec, skeleton, skinMat, lipMat, browMat, lid
 
   // Sculpted Upper & Lower Lip curves + Eyelids + Brows merged into HeadMorphMesh so ALL morph targets deform them cleanly!
   const upperLipGeo = attachSkinAttributes(
-    transformGeo(new THREE.TorusGeometry(0.052, 0.011, 10, 20, Math.PI), 0, headCenter.y - 0.095, headCenter.z + 0.215, 0.15, 0, 0, 1.15, 0.38, 1.0),
+    transformGeo(new THREE.TorusGeometry(0.052, 0.011, 10, 20, Math.PI), 0, headCenter.y - 0.095, headCenter.z + 0.228, 0.12, 0, 0, 1.15, 0.42, 1.0),
     'Head'
   );
   const lowerLipGeo = attachSkinAttributes(
-    transformGeo(new THREE.TorusGeometry(0.05, 0.012, 10, 20, Math.PI), 0, headCenter.y - 0.104, headCenter.z + 0.214, 0.15, 0, Math.PI, 1.1, 0.42, 1.0),
+    transformGeo(new THREE.TorusGeometry(0.05, 0.012, 10, 20, Math.PI), 0, headCenter.y - 0.104, headCenter.z + 0.226, 0.12, 0, Math.PI, 1.1, 0.45, 1.0),
     'Jaw',
     'Head',
     0.75
   );
   const leftLidGeo = attachSkinAttributes(
     transformGeo(
-      new THREE.SphereGeometry(0.058, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.46),
+      new THREE.SphereGeometry(0.058, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.34),
       -0.075,
       headCenter.y + 0.035,
-      headCenter.z + 0.15,
-      -0.88
+      headCenter.z + 0.192,
+      -0.08,
+      0,
+      0,
+      1.0,
+      1.06,
+      0.88
     ),
     'Head'
   );
   const rightLidGeo = attachSkinAttributes(
     transformGeo(
-      new THREE.SphereGeometry(0.058, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.46),
+      new THREE.SphereGeometry(0.058, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.34),
       0.075,
       headCenter.y + 0.035,
-      headCenter.z + 0.15,
-      -0.88
+      headCenter.z + 0.192,
+      -0.08,
+      0,
+      0,
+      1.0,
+      1.06,
+      0.88
     ),
     'Head'
   );
@@ -1070,11 +1095,11 @@ function buildHeadMorphSkinnedMesh(spec, skeleton, skinMat, lipMat, browMat, lid
     new THREE.Vector3(0.045, -0.008, -0.012),
   ]);
   const leftBrowGeo = attachSkinAttributes(
-    transformGeo(new THREE.TubeGeometry(browCurve, 14, browR, 8, false), -0.082, headCenter.y + 0.105, headCenter.z + 0.21, 0, 0, spec.id === 'rudra' ? -0.14 : 0.06),
+    transformGeo(new THREE.TubeGeometry(browCurve, 14, browR, 8, false), -0.078, headCenter.y + 0.112, headCenter.z + 0.236, 0, 0, spec.id === 'rudra' ? -0.14 : 0.06),
     'Head'
   );
   const rightBrowGeo = attachSkinAttributes(
-    transformGeo(new THREE.TubeGeometry(browCurve, 14, browR, 8, false), 0.082, headCenter.y + 0.105, headCenter.z + 0.21, 0, 0, spec.id === 'rudra' ? 0.14 : -0.06),
+    transformGeo(new THREE.TubeGeometry(browCurve, 14, browR, 8, false), 0.078, headCenter.y + 0.112, headCenter.z + 0.236, 0, 0, spec.id === 'rudra' ? 0.14 : -0.06),
     'Head'
   );
 
@@ -1178,10 +1203,10 @@ function buildHeadMorphSkinnedMesh(spec, skeleton, skinMat, lipMat, browMat, lid
 
     // 8. Eye blinking (Left / Right Upper Lids lower cleanly)
     if (part === 3) {
-      setDelta('eyeBlinkLeft', 0, -0.042, 0.018);
+      setDelta('eyeBlinkLeft', 0, -0.056, 0.012);
     }
     if (part === 4) {
-      setDelta('eyeBlinkRight', 0, -0.042, 0.018);
+      setDelta('eyeBlinkRight', 0, -0.056, 0.012);
     }
     if (part === 3 || part === 4) {
       setDelta('exprSurprise', 0, 0.018, -0.008);
@@ -1272,7 +1297,7 @@ function populateHeadAndBoneFeatures(spec, bones, mats) {
   noseTip.position.set(0, cy - 0.018, 0.242);
   noseTip.scale.set(1.05, 0.9, 1.12);
   const noseBridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.014 * noseScale, 0.04, 6, 10), skinMat);
-  noseBridge.position.set(0, cy + 0.006, 0.228);
+  noseBridge.position.set(0, cy + 0.006, 0.236);
   noseBridge.rotation.x = -0.32;
   headBone.add(noseTip, noseBridge);
 
@@ -1320,11 +1345,19 @@ function populateHeadAndBoneFeatures(spec, bones, mats) {
 
   // Character-specific Hair, Bindi, Headband, Moustache, Beard & Spectacles
   const hairCap = new THREE.Mesh(
-    new THREE.SphereGeometry(0.256, 26, 20, 0, Math.PI * 2, 0, Math.PI * (spec.isElder ? 0.46 : 0.56)),
+    new THREE.SphereGeometry(
+      spec.isElder ? 0.262 : 0.264,
+      26,
+      20,
+      0,
+      Math.PI * 2,
+      0,
+      Math.PI * (spec.isElder ? 0.48 : spec.hairVariant === 'long-wavy' ? 0.54 : 0.52)
+    ),
     hairMat
   );
-  hairCap.rotation.x = spec.isElder ? -0.4 : -0.2;
-  hairCap.position.set(0, cy + 0.018, -0.01);
+  hairCap.rotation.x = spec.isElder ? -0.68 : spec.hairVariant === 'long-wavy' ? -0.56 : -0.58;
+  hairCap.position.set(0, cy + (spec.isElder ? 0.022 : 0.024), spec.isElder ? -0.02 : -0.018);
   headBone.add(hairCap);
 
   if (spec.hairVariant === 'voluminous-swept') {
@@ -1361,7 +1394,7 @@ function populateHeadAndBoneFeatures(spec, bones, mats) {
     const bindiMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.25 });
     const bindi = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 10), bindiMat);
     bindi.scale.set(1, 1.2, 0.35);
-    bindi.position.set(0, cy + 0.098, 0.236);
+    bindi.position.set(0, cy + 0.098, 0.248);
     headBone.add(bindi);
   } else if (spec.hairVariant === 'curly-afro') {
     // Bablu: curly afro puffs + red/white/blue striped headband + thick curved black moustache
@@ -1382,8 +1415,8 @@ function populateHeadAndBoneFeatures(spec, bones, mats) {
     }
     const headbandMat = new THREE.MeshStandardMaterial({ map: mats.headbandTex, roughness: 0.72 });
     const headband = new THREE.Mesh(new THREE.CylinderGeometry(0.258, 0.252, 0.052, 28, 1, true), headbandMat);
-    headband.position.set(0, cy + 0.145, 0.0);
-    headband.rotation.x = -0.22;
+    headband.position.set(0, cy + 0.165, -0.008);
+    headband.rotation.x = -0.32;
     headBone.add(headband);
   } else if (spec.hairVariant === 'swept-white') {
     // Dadaji: swept silver hair + sideburns + full white beard + moustache + round spectacles
@@ -1408,11 +1441,11 @@ function populateHeadAndBoneFeatures(spec, bones, mats) {
     });
     for (const side of [-1, 1]) {
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.0055, 10, 24), frameMat);
-      rim.position.set(side * 0.082, cy + 0.035, 0.245);
+      rim.position.set(side * 0.078, cy + 0.035, 0.262);
       const lens = new THREE.Mesh(new THREE.CircleGeometry(0.059, 20), lensMat);
-      lens.position.set(side * 0.082, cy + 0.035, 0.245);
+      lens.position.set(side * 0.078, cy + 0.035, 0.262);
       const armCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.144, cy + 0.038, 0.24),
+        new THREE.Vector3(side * 0.14, cy + 0.038, 0.256),
         new THREE.Vector3(side * 0.24, cy + 0.038, 0.08),
         new THREE.Vector3(side * 0.24, cy + 0.01, -0.04),
       ]);
@@ -1421,19 +1454,20 @@ function populateHeadAndBoneFeatures(spec, bones, mats) {
     }
     const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.04, 8), frameMat);
     bridge.rotation.z = Math.PI / 2;
-    bridge.position.set(0, cy + 0.042, 0.246);
+    bridge.position.set(0, cy + 0.042, 0.263);
     headBone.add(bridge);
   } else if (spec.hairVariant === 'styled-tousled') {
-    // Rudra: thick styled tousled dark hair
-    const spikes = [
-      [-0.1, 0.24, 0.08, 0.35, 0.35],
-      [0.01, 0.265, 0.09, 0.42, -0.08],
-      [0.11, 0.235, 0.07, 0.32, -0.35],
-      [-0.17, 0.16, 0.01, 0.12, 0.6],
-      [0.17, 0.16, 0.01, 0.12, -0.6],
+    // Rudra: thick styled tousled dark hair sweeping up cleanly from the hairline
+    const tufts = [
+      [-0.1, 0.23, 0.06, 0.35, 0.32],
+      [0.01, 0.26, 0.075, 0.4, -0.08],
+      [0.11, 0.225, 0.055, 0.3, -0.34],
+      [-0.165, 0.16, 0.0, 0.14, 0.52],
+      [0.165, 0.16, 0.0, 0.14, -0.52],
+      [0.0, 0.21, -0.075, -0.32, 0],
     ];
-    for (const [tx, ty, tz, rx, rz] of spikes) {
-      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.16, 10), hairMat);
+    for (const [tx, ty, tz, rx, rz] of tufts) {
+      const tuft = new THREE.Mesh(new THREE.CapsuleGeometry(0.066, 0.125, 8, 12), hairMat);
       tuft.position.set(tx, cy + ty, tz);
       tuft.rotation.set(rx, 0, rz);
       headBone.add(tuft);
@@ -1461,14 +1495,13 @@ function populateHeadAndBoneFeatures(spec, bones, mats) {
   } else if (spec.facialHair === 'stubble-beard-moustache') {
     const stubbleMat = new THREE.MeshStandardMaterial({ color: 0x262124, roughness: 0.85 });
     const beardJaw = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 14, 0, Math.PI, Math.PI * 0.45, Math.PI * 0.5), stubbleMat);
-    beardJaw.scale.set(0.95, 0.82, 0.85);
-    beardJaw.rotation.y = Math.PI;
-    beardJaw.position.set(0, -0.04, 0.042);
+    beardJaw.scale.set(0.94, 0.8, 0.72);
+    beardJaw.position.set(0, -0.042, 0.036);
     jawBone.add(beardJaw);
     for (const side of [-1, 1]) {
-      const stache = new THREE.Mesh(new THREE.CapsuleGeometry(0.0075, 0.036, 4, 8), stubbleMat);
+      const stache = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.038, 4, 8), stubbleMat);
       stache.rotation.z = Math.PI / 2 - side * 0.2;
-      stache.position.set(side * 0.025, cy - 0.072, 0.228);
+      stache.position.set(side * 0.025, cy - 0.068, 0.238);
       headBone.add(stache);
     }
   }

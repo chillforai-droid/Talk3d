@@ -64,6 +64,7 @@ export function createActionSmoother(): ActionSmootherState {
 export interface ActionPoseOptions {
   hideStool?: boolean;
   backgroundId?: string;
+  customPoseOverride?: Partial<ActionPoseOutput> | null;
 }
 
 /**
@@ -395,9 +396,34 @@ export function updateActionPose(
     stoolScale = 0;
   }
 
+  // Override pose channels when driven by Video-to-3D Motion Mimic
+  const ov = options?.customPoseOverride;
+  if (ov) {
+    if (Number.isFinite(ov.bodyY)) bodyY = ov.bodyY as number;
+    if (Number.isFinite(ov.bodyZ)) bodyZ = ov.bodyZ as number;
+    if (Number.isFinite(ov.bodyRotX)) bodyRotX = ov.bodyRotX as number;
+    if (Number.isFinite(ov.bodyRotY)) bodyRotY = ov.bodyRotY as number;
+    if (Number.isFinite(ov.bodyRotZ)) bodyRotZ = ov.bodyRotZ as number;
+    if (Number.isFinite(ov.leftHipX)) leftHipX = ov.leftHipX as number;
+    if (Number.isFinite(ov.rightHipX)) rightHipX = ov.rightHipX as number;
+    if (Number.isFinite(ov.leftKneeX)) leftKneeX = ov.leftKneeX as number;
+    if (Number.isFinite(ov.rightKneeX)) rightKneeX = ov.rightKneeX as number;
+    if (Number.isFinite(ov.leftArmAddX)) leftArmAddX = ov.leftArmAddX as number;
+    if (Number.isFinite(ov.leftArmAddZ)) leftArmAddZ = ov.leftArmAddZ as number;
+    if (Number.isFinite(ov.rightArmAddX)) rightArmAddX = ov.rightArmAddX as number;
+    if (Number.isFinite(ov.rightArmAddZ)) rightArmAddZ = ov.rightArmAddZ as number;
+    if (Number.isFinite(ov.leftElbowAddX)) leftElbowAddX = ov.leftElbowAddX as number;
+    if (Number.isFinite(ov.rightElbowAddX)) rightElbowAddX = ov.rightElbowAddX as number;
+    if (Number.isFinite(ov.headAddX)) headAddX = ov.headAddX as number;
+    if (Number.isFinite(ov.headAddY)) headAddY = ov.headAddY as number;
+    if (Number.isFinite(ov.headAddZ)) headAddZ = ov.headAddZ as number;
+    armOverrideBlend = Number.isFinite(ov.armOverrideBlend) ? (ov.armOverrideBlend as number) : 1;
+    stoolScale = Number.isFinite(ov.stoolScale) ? (ov.stoolScale as number) : 0;
+  }
+
   // Smoothly damp every channel so transitions feel natural!
   const p = smoother.pose;
-  const lambda = 11;
+  const lambda = ov ? 18 : 11;
   p.bodyY = THREE.MathUtils.damp(p.bodyY, bodyY, lambda, safeDt);
   p.bodyZ = THREE.MathUtils.damp(p.bodyZ, bodyZ, lambda, safeDt);
   p.bodyRotX = THREE.MathUtils.damp(p.bodyRotX, bodyRotX, lambda, safeDt);

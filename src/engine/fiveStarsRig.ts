@@ -956,14 +956,18 @@ export function buildFiveStarsCharacter(
     leftBrow.position.y = 0.255 + smoothedEnergy * 0.04 + (activeReaction === 'shocked' ? 0.06 : 0);
     rightBrow.position.y = leftBrow.position.y;
 
-    headPivot.rotation.x = Math.sin(t * 1.8) * 0.04 + smoothedEnergy * 0.06;
-    headPivot.rotation.y = Math.sin(t * 1.1) * (0.09 + smoothedEnergy * 0.07) + (state.lookAtYaw ?? 0);
-    headPivot.rotation.z = Math.sin(t * 1.4) * 0.04;
-
     const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt, {
       hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
       backgroundId: state.backgroundId,
+      customPoseOverride: state.customPoseOverride,
     });
+    if (state.customPoseOverride) {
+      headPivot.rotation.set(ap.headAddX, ap.headAddY + (state.lookAtYaw ?? 0), ap.headAddZ);
+    } else {
+      headPivot.rotation.x = Math.sin(t * 1.8) * 0.04 + smoothedEnergy * 0.06;
+      headPivot.rotation.y = Math.sin(t * 1.1) * (0.09 + smoothedEnergy * 0.07) + (state.lookAtYaw ?? 0);
+      headPivot.rotation.z = Math.sin(t * 1.4) * 0.04;
+    }
     bodyPivot.position.y = BASE_BODY_Y + ap.bodyY;
     bodyPivot.position.z = ap.bodyZ;
     bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);

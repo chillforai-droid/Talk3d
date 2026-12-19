@@ -8,6 +8,7 @@ export type AppPage =
   | 'talking-animal-characters'
   | 'ai-lip-sync'
   | 'image-to-3d'
+  | 'motion-mimic'
   | 'studio'
   | 'story'
   | 'comparisons'
@@ -141,6 +142,7 @@ export function buildClientJsonLdGraph(page: AppPage): Record<string, unknown> |
     'talking-animal-characters',
     'ai-lip-sync',
     'image-to-3d',
+    'motion-mimic',
   ]);
 
   if (softwarePages.has(page)) {

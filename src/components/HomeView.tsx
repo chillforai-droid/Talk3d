@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Heart, Mic, Search, Check, Upload, Users, Wand2, Trash2, Crown } from 'lucide-react';
+import { Heart, Mic, Search, Check, Upload, Users, Wand2, Trash2, Crown, Film } from 'lucide-react';
 import {
   APP_CONFIG,
   CHARACTERS,
@@ -31,6 +31,7 @@ interface HomeViewProps {
   onStartDuetWithPartner: (partner: CharacterConfig) => void;
   onToggleFavorite: (charId: string) => void;
   onOpenImageTo3d?: () => void;
+  onOpenMotionMimic?: () => void;
   onDeleteCustomModel?: (modelId: string) => void;
 }
 
@@ -49,6 +50,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onStartDuetWithPartner,
   onToggleFavorite,
   onOpenImageTo3d,
+  onOpenMotionMimic,
   onDeleteCustomModel,
 }) => {
   const [activeCategory, setActiveCategory] = useState<CharacterFilterId>('all');
@@ -215,6 +217,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
               >
                 <Wand2 className="h-4 w-4 shrink-0" />
                 Photo → 3D Model
+              </button>
+            )}
+            {onOpenMotionMimic && (
+              <button
+                type="button"
+                onClick={onOpenMotionMimic}
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-900 shadow-xs transition-colors hover:border-[#FF4D3D] hover:bg-[#FF4D3D]/5 hover:text-[#FF4D3D] whitespace-nowrap sm:w-auto"
+              >
+                <Film className="h-4 w-4 shrink-0 text-[#FF4D3D]" />
+                Video → 3D Dance
               </button>
             )}
             {!isSubscribed && onOpenPlans && (

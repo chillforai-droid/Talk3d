@@ -1147,6 +1147,9 @@ export const NotFoundView: React.FC<{
             <SpaLink page="story" onNavigate={onNavigate} className="hover:text-[#FF4D3D] hover:underline">
               Story Mode
             </SpaLink>
+            <SpaLink page="motion-mimic" onNavigate={onNavigate} className="hover:text-[#FF4D3D] hover:underline">
+              Video to 3D Motion
+            </SpaLink>
             <SpaLink page="3d-character-studio" onNavigate={onNavigate} className="hover:text-[#FF4D3D] hover:underline">
               3D Character Studio
             </SpaLink>

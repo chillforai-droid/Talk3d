@@ -109,6 +109,7 @@ export function buildJsonLdGraph(route, manifest = loadSeoManifest()) {
     'talking-animal-characters',
     'ai-lip-sync',
     'image-to-3d',
+    'motion-mimic',
   ]);
   if (softwarePages.has(route.page)) {
     graph.push({
@@ -238,6 +239,7 @@ function buildPrerenderedBodyHtml(route, manifest) {
     { href: '/studio', label: 'Studio' },
     { href: '/story', label: 'Story Mode' },
     { href: '/image-to-3d', label: 'Image to 3D' },
+    { href: '/video-to-3d-motion', label: 'Video to 3D Motion' },
     { href: '/ai-talking-avatar', label: 'AI Talking Avatar' },
     { href: '/text-to-talking-avatar', label: 'Text to Talking Avatar' },
     { href: '/3d-character-studio', label: '3D Character Studio' },

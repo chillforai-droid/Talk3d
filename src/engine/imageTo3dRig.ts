@@ -1125,17 +1125,25 @@ function buildCutout3DRig(
       const pose = updateActionPose(actionSmoother, activeAction, t, energy, dt, {
         hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
         backgroundId: state.backgroundId,
+        customPoseOverride: state.customPoseOverride,
       });
 
+      const hasCustomMotion = Boolean(state.customPoseOverride);
       const talkBounce = energy * 0.065;
       const breath = Math.sin(t * 2.2) * 0.018;
-      bodyPivot.position.y = Math.max(-0.08, pose.bodyY + talkBounce + breath);
-      bodyPivot.position.z = pose.bodyZ;
-      bodyPivot.rotation.set(
-        pose.bodyRotX * 0.55 + energy * 0.05 * Math.sin(t * 14),
-        pose.bodyRotY * 0.65 + Math.sin(t * 0.8) * 0.08,
-        pose.bodyRotZ * 0.85 + Math.sin(t * 1.4) * 0.03
-      );
+      if (hasCustomMotion) {
+        bodyPivot.position.y = Math.max(-0.08, pose.bodyY);
+        bodyPivot.position.z = pose.bodyZ;
+        bodyPivot.rotation.set(pose.bodyRotX * 0.7, pose.bodyRotY * 0.75, pose.bodyRotZ * 0.9);
+      } else {
+        bodyPivot.position.y = Math.max(-0.08, pose.bodyY + talkBounce + breath);
+        bodyPivot.position.z = pose.bodyZ;
+        bodyPivot.rotation.set(
+          pose.bodyRotX * 0.55 + energy * 0.05 * Math.sin(t * 14),
+          pose.bodyRotY * 0.65 + Math.sin(t * 0.8) * 0.08,
+          pose.bodyRotZ * 0.85 + Math.sin(t * 1.4) * 0.03
+        );
+      }
 
       // Dynamic squash-and-stretch lip-sync pulse on the entire 2.5D cutout
       const visemes = state.visemes;
@@ -2309,13 +2317,21 @@ export function buildImageTo3dRig(
     const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt, {
       hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
       backgroundId: state.backgroundId,
+      customPoseOverride: state.customPoseOverride,
     });
-    const bodyDeltaY = bodyPivot.position.y - 0.02;
-    bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY;
-    bodyPivot.position.z = ap.bodyZ;
-    bodyPivot.rotation.x += ap.bodyRotX;
-    bodyPivot.rotation.y = ap.bodyRotY;
-    bodyPivot.rotation.z += ap.bodyRotZ;
+    const hasCustomMotion = Boolean(state.customPoseOverride);
+    if (hasCustomMotion) {
+      bodyPivot.position.y = BASE_BODY_Y + ap.bodyY;
+      bodyPivot.position.z = ap.bodyZ;
+      bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
+    } else {
+      const bodyDeltaY = bodyPivot.position.y - 0.02;
+      bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY;
+      bodyPivot.position.z = ap.bodyZ;
+      bodyPivot.rotation.x += ap.bodyRotX;
+      bodyPivot.rotation.y = ap.bodyRotY;
+      bodyPivot.rotation.z += ap.bodyRotZ;
+    }
 
     leftLeg.hipPivot.rotation.x = ap.leftHipX;
     rightLeg.hipPivot.rotation.x = ap.rightHipX;
@@ -2335,9 +2351,17 @@ export function buildImageTo3dRig(
       rightShoulder.rotation.x += ap.rightArmAddX;
     }
 
-    headPivot.rotation.x += ap.headAddX + speechAccent * 0.055;
-    headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
-    headPivot.rotation.z += ap.headAddZ + Math.sin(t * 7.2) * speechAccent * 0.028;
+    if (hasCustomMotion) {
+      headPivot.rotation.set(
+        ap.headAddX + speechAccent * 0.04,
+        ap.headAddY + (state.lookAtYaw ?? 0),
+        ap.headAddZ
+      );
+    } else {
+      headPivot.rotation.x += ap.headAddX + speechAccent * 0.055;
+      headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
+      headPivot.rotation.z += ap.headAddZ + Math.sin(t * 7.2) * speechAccent * 0.028;
+    }
 
     propRig.update(state.prop ?? 'none', t, smoothedEnergy);
     stoolProp.visible = ap.stoolScale > 0.02;

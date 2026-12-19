@@ -188,6 +188,26 @@
       ]
     },
     {
+      "page": "motion-mimic",
+      "path": "/video-to-3d-motion",
+      "title": "Video to 3D Motion & Dance Mimic Online | TALK3D",
+      "description": "Upload a dance or acting video and let AI track poses right in your browser so any of 26 3D avatars mimics the exact moves. Free preview; Pro process & export.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "weekly",
+      "priority": "0.9",
+      "breadcrumbLabel": "Video to 3D Motion",
+      "ogType": "website",
+      "h1": "Video to 3D Dance & Acting Motion Mimic",
+      "lead": "Upload any front-facing dance or acting video—on-device AI tracks body landmarks privately in your browser so any TALK3D avatar copies the exact moves with optional audio lip sync.",
+      "sections": [
+        {
+          "heading": "Private On-Device AI Pose Tracking",
+          "body": "Powered by browser-side MediaPipe Pose tracking with zero GPU upload queue. Preview built-in dance and acting motions on any of 26 3D models for free, then unlock custom video processing and HD export with a Creator Subscription."
+        }
+      ]
+    },
+    {
       "page": "text-to-talking-avatar",
       "path": "/text-to-talking-avatar",
       "title": "Text to Talking Avatar — Hindi & English AI Voice | TALK3D",
