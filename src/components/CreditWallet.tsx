@@ -21,7 +21,7 @@ export const CreditWalletChip: React.FC<CreditWalletChipProps> = ({
       type="button"
       onClick={onClick}
       title="View Credit Wallet & Plans"
-      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+      className={`inline-flex min-h-[36px] sm:min-h-[38px] items-center gap-1 sm:gap-1.5 rounded-xl border px-2 sm:px-2.5 text-[11px] sm:text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
         isPaid
           ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
           : lowBalance
@@ -35,7 +35,16 @@ export const CreditWalletChip: React.FC<CreditWalletChipProps> = ({
         <Coins className="h-3.5 w-3.5 text-[#FF4D3D] shrink-0" />
       )}
       <span className="font-mono-tabular">
-        {loading && !wallet ? '...' : wallet ? `${wallet.availableCredits} cr` : 'Credits'}
+        {loading && !wallet ? (
+          '...'
+        ) : wallet ? (
+          <>
+            {wallet.availableCredits}
+            <span className="hidden sm:inline"> cr</span>
+          </>
+        ) : (
+          'Credits'
+        )}
       </span>
     </button>
   );

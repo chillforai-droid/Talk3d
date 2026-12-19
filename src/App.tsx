@@ -580,7 +580,7 @@ export default function App() {
       <div className="flex min-h-screen flex-col overflow-x-clip bg-[#F8F9FB] text-slate-900">
         {/* Strict 3-Zone Top Navigation Bar */}
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
-          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-6 sm:px-6 lg:gap-8 lg:px-8">
             {/* Zone 1: Brand Wordmark (single line) */}
             <a
               href={getPathForPage('home')}
@@ -589,7 +589,7 @@ export default function App() {
                 e.preventDefault();
                 navigateTo('home');
               }}
-              className="flex items-center gap-2 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="flex items-center gap-1.5 sm:gap-2 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               <svg
                 width="26"
@@ -597,7 +597,7 @@ export default function App() {
                 viewBox="0 0 32 32"
                 fill="none"
                 aria-hidden="true"
-                className="shrink-0"
+                className="h-6 w-6 sm:h-[26px] sm:w-[26px] shrink-0"
               >
                 <rect width="32" height="32" rx="9" fill="#111827" />
                 <circle cx="12" cy="13" r="2.2" fill="#FFFFFF" />
@@ -609,7 +609,7 @@ export default function App() {
                   strokeLinecap="round"
                 />
               </svg>
-              <span className="font-display text-lg font-extrabold tracking-tight text-slate-900">
+              <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
                 {APP_CONFIG.APP_NAME}
               </span>
             </a>
@@ -648,7 +648,7 @@ export default function App() {
             </nav>
 
             {/* Zone 3: Credit Balance + Primary Action */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <CreditWalletChip
                 wallet={wallet}
                 loading={walletLoading}
@@ -659,10 +659,12 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => navigateTo('dashboard')}
-                    className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                    title={userProfile?.displayName || authUser.displayName || 'Account'}
+                    aria-label="Account Dashboard"
+                    className="inline-flex min-h-[36px] sm:min-h-[40px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 sm:px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0"
                   >
-                    <UserIcon className="h-3.5 w-3.5 text-[#FF4D3D]" />
-                    <span className="max-w-[96px] truncate">
+                    <UserIcon className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[#FF4D3D] shrink-0" />
+                    <span className="hidden max-w-[96px] truncate sm:inline">
                       {userProfile?.displayName || authUser.displayName || 'Account'}
                     </span>
                   </button>
@@ -671,17 +673,17 @@ export default function App() {
                     onClick={handleSignOut}
                     title="Logout"
                     aria-label="Logout"
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 whitespace-nowrap shrink-0"
+                    className="inline-flex min-h-[36px] sm:min-h-[40px] items-center gap-1 sm:gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 text-[11px] sm:text-xs font-bold text-red-700 transition-colors hover:bg-red-100 whitespace-nowrap shrink-0"
                   >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Logout</span>
+                    <LogOut className="h-3.5 w-3.5 shrink-0" />
+                    <span>Logout</span>
                   </button>
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={handleSignIn}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[36px] sm:min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-3 sm:px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   Sign In
