@@ -324,7 +324,11 @@ export type CustomHairPreset =
 
 export type CustomCharacterGender = 'female' | 'male';
 
+export type CustomSubjectKind = 'human' | 'animal' | 'object';
+
 export interface CustomRigTraits {
+  subjectKind?: CustomSubjectKind;
+  objectLabel?: string;
   gender?: CustomCharacterGender;
   hairStyle: 'short' | 'long' | 'bun' | 'spiky' | 'bald';
   hairPreset?: CustomHairPreset;
@@ -347,6 +351,8 @@ export interface CustomRigTraits {
   sleeveStyle?: 'short' | 'long' | 'sleeveless';
   headwear?: CustomHeadwearType;
   bodyBuild?: 'slim' | 'average' | 'athletic' | 'broad';
+  detectedRealOutfitId?: RealOutfitId;
+  useOriginalCutout?: boolean;
 }
 
 export interface CustomRigPalette {

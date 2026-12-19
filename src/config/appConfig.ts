@@ -1591,21 +1591,41 @@ export const SUBSCRIPTION_PLANS: PlanDefinition[] = [
 
 let registeredCustomCharacters: CharacterConfig[] = [];
 
+export function getCustomRigSubjectKind(rig?: CustomRigModel | null): 'human' | 'animal' | 'object' {
+  if (!rig) return 'human';
+  if (rig.traits?.subjectKind === 'object') return 'object';
+  if (rig.traits?.subjectKind === 'animal' || rig.species === 'animal') return 'animal';
+  return 'human';
+}
+
 export function customRigToCharacterConfig(rig: CustomRigModel): CharacterConfig {
   const defaultReaction = rig.traits.defaultReaction || 'funny';
   const baseEmotion = getBaseEmotionForReaction(defaultReaction);
   const accent = rig.palette.outfitAccent || '#FF4D3D';
+  const subjectKind = getCustomRigSubjectKind(rig);
+  const effectiveRealOutfit =
+    rig.realOutfitId ??
+    (subjectKind === 'human' && rig.traits.detectedRealOutfitId
+      ? rig.traits.detectedRealOutfitId
+      : 'default');
   return {
     id: rig.id,
-    name: rig.name || 'My 3D Model',
+    name: rig.name || (subjectKind === 'object' ? rig.traits.objectLabel || 'My 3D Model' : 'My 3D Model'),
     emotion: baseEmotion,
     defaultReaction,
     archetype:
-      rig.species === 'animal' && rig.traits.animalArchetype
+      subjectKind === 'animal' && rig.traits.animalArchetype
         ? rig.traits.animalArchetype
         : baseEmotion,
-    speciesGroup: rig.species,
-    emotionLabel: rig.mode === 'photo-3d' ? 'Photo 3D Rig' : 'Stylized 3D',
+    speciesGroup: subjectKind === 'animal' ? 'animal' : subjectKind === 'object' ? 'human' : 'human',
+    emotionLabel:
+      subjectKind === 'object' || rig.traits.useOriginalCutout
+        ? 'Photo Cutout 3D'
+        : subjectKind === 'animal'
+          ? `3D ${(rig.traits.animalArchetype || 'Animal').replace(/^./, (c) => c.toUpperCase())}`
+          : rig.mode === 'photo-3d'
+            ? 'Photo Face 3D'
+            : 'Stylized 3D',
     tagline:
       rig.analysisSummary ||
       'Custom Image-to-3D rigged character — Walk, Run, Dance, Jump & Talk.',
@@ -1621,8 +1641,15 @@ export function customRigToCharacterConfig(rig: CustomRigModel): CharacterConfig
     hairColor: rig.palette.hairColor || '#1E293B',
     eyeColor: rig.palette.eyeColor || '#1E293B',
     cheekColor: rig.palette.cheekColor || '#FB7185',
-    searchKeywords: ['custom', 'photo', 'image to 3d', rig.name.toLowerCase(), rig.species],
-    realOutfitId: rig.realOutfitId ?? 'default',
+    searchKeywords: [
+      'custom',
+      'photo',
+      'image to 3d',
+      rig.name.toLowerCase(),
+      subjectKind,
+      ...(rig.traits.animalArchetype ? [rig.traits.animalArchetype] : []),
+    ],
+    realOutfitId: effectiveRealOutfit,
     customRig: rig,
   };
 }
@@ -1801,6 +1828,10 @@ export function getCharacterAppearanceKey(char: CharacterConfig): string {
     rigTraits?.outfitType ?? '',
     rigTraits?.hairPreset ?? '',
     rigTraits?.hasGlasses ? '1' : '0',
+    char.customRig?.mode ?? '',
+    rigTraits?.subjectKind ?? '',
+    rigTraits?.animalArchetype ?? '',
+    rigTraits?.useOriginalCutout ? '1' : '0',
   ].join('|');
 }
 

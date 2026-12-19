@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import type {
   ActionType,
+  AnimalArchetype,
   CharacterConfig,
   CreditWalletState,
   CustomBeardStyle,
@@ -37,8 +38,10 @@ import type {
 } from '../types/talk3d';
 import {
   ACTION_PRESETS,
+  ANIMAL_ARCHETYPES,
   customRigToCharacterConfig,
   getBackgroundById,
+  getCustomRigSubjectKind,
   isSubscriptionActive,
   REACTION_PRESETS,
   REAL_OUTFIT_PRESETS,
@@ -187,9 +190,9 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
       reservedJobId = reservation.job.jobId;
       onWalletUpdated?.(reservation.wallet);
 
-      setProcessingStage('Detecting face, outfit pattern & building 3D rig...');
+      setProcessingStage('Detecting subject type, face, outfit & building 3D rig...');
       const result = await convertImageToRigged3DModel(file, {
-        preferredMode: 'stylized-3d',
+        preferredMode: 'photo-3d',
         removeBackground: draft?.bgRemovalEnabled ?? true,
         bgTolerance: draft?.bgTolerance ?? 30,
       });
@@ -525,27 +528,63 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     />
                   </label>
 
-                  {/* Mode Switch: Real 3D Sculpted Likeness vs Optional Photo Blend */}
-                  <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
-                    {(
-                      [
-                        { id: 'stylized-3d', label: '3D Sculpted Face' },
-                        { id: 'photo-3d', label: 'Photo Blend' },
-                      ] as Array<{ id: ImageTo3DRigMode; label: string }>
-                    ).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => updateDraftRig((p) => ({ ...p, mode: m.id }))}
-                        className={`rounded-lg px-2 py-1.5 text-[11px] font-bold transition-colors ${
-                          draft.mode === m.id
-                            ? 'bg-[#FF4D3D] text-white'
-                            : 'text-slate-600 hover:bg-white hover:text-slate-900'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
+                  {/* Mode Switch: Photo Face Match / 3D Sculpted / Original Photo Cutout */}
+                  <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDraftRig((p) => ({
+                          ...p,
+                          mode: 'photo-3d',
+                          traits: { ...p.traits, useOriginalCutout: false },
+                        }))
+                      }
+                      className={`rounded-lg px-1.5 py-1.5 text-[10px] font-bold transition-colors ${
+                        draft.mode === 'photo-3d' && !draft.traits.useOriginalCutout && getCustomRigSubjectKind(draft) === 'human'
+                          ? 'bg-[#FF4D3D] text-white'
+                          : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                      }`}
+                    >
+                      Photo Face
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDraftRig((p) => ({
+                          ...p,
+                          mode: 'stylized-3d',
+                          traits: { ...p.traits, useOriginalCutout: false },
+                        }))
+                      }
+                      className={`rounded-lg px-1.5 py-1.5 text-[10px] font-bold transition-colors ${
+                        draft.mode === 'stylized-3d' && !draft.traits.useOriginalCutout
+                          ? 'bg-[#FF4D3D] text-white'
+                          : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                      }`}
+                    >
+                      3D Sculpted
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDraftRig((p) => ({
+                          ...p,
+                          mode: 'photo-3d',
+                          traits: {
+                            ...p.traits,
+                            useOriginalCutout: true,
+                            subjectKind: getCustomRigSubjectKind(p) === 'human' ? 'object' : getCustomRigSubjectKind(p),
+                          },
+                        }))
+                      }
+                      className={`rounded-lg px-1.5 py-1.5 text-[10px] font-bold transition-colors ${
+                        draft.traits.useOriginalCutout || getCustomRigSubjectKind(draft) === 'object'
+                          ? 'bg-[#FF4D3D] text-white'
+                          : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                      }`}
+                    >
+                      Exact Cutout
+                    </button>
                   </div>
                 </div>
               </div>
@@ -658,9 +697,16 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => updateDraftRig((p) => ({ ...p, species: 'human' }))}
+                    onClick={() =>
+                      updateDraftRig((p) => ({
+                        ...p,
+                        species: 'human',
+                        mode: 'photo-3d',
+                        traits: { ...p.traits, subjectKind: 'human', useOriginalCutout: false },
+                      }))
+                    }
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${
-                      draft.species === 'human'
+                      getCustomRigSubjectKind(draft) === 'human' && !draft.traits.useOriginalCutout
                         ? 'bg-slate-900 text-white'
                         : 'border border-slate-200 bg-white text-slate-700'
                     }`}
@@ -670,17 +716,72 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => updateDraftRig((p) => ({ ...p, species: 'animal' }))}
+                    onClick={() =>
+                      updateDraftRig((p) => ({
+                        ...p,
+                        species: 'animal',
+                        mode: 'stylized-3d',
+                        traits: {
+                          ...p.traits,
+                          subjectKind: 'animal',
+                          useOriginalCutout: false,
+                          animalArchetype: p.traits.animalArchetype ?? 'dog',
+                        },
+                      }))
+                    }
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${
-                      draft.species === 'animal'
+                      getCustomRigSubjectKind(draft) === 'animal' && !draft.traits.useOriginalCutout
                         ? 'bg-slate-900 text-white'
                         : 'border border-slate-200 bg-white text-slate-700'
                     }`}
                   >
                     <Cat className="h-3.5 w-3.5" />
-                    Animal (Ears &amp; Tail)
+                    3D Animal
                   </button>
-                  {draft.species === 'human' && (() => {
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDraftRig((p) => ({
+                        ...p,
+                        species: 'animal',
+                        mode: 'photo-3d',
+                        traits: { ...p.traits, subjectKind: 'object', useOriginalCutout: true },
+                      }))
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${
+                      getCustomRigSubjectKind(draft) === 'object' || draft.traits.useOriginalCutout
+                        ? 'bg-slate-900 text-white'
+                        : 'border border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
+                    <Box className="h-3.5 w-3.5" />
+                    Original Photo
+                  </button>
+                  {getCustomRigSubjectKind(draft) === 'animal' && !draft.traits.useOriginalCutout && (
+                    <select
+                      aria-label="Choose 3D Animal Type"
+                      value={draft.traits.animalArchetype ?? 'dog'}
+                      onChange={(e) =>
+                        updateDraftRig((p) => ({
+                          ...p,
+                          species: 'animal',
+                          traits: {
+                            ...p.traits,
+                            subjectKind: 'animal',
+                            animalArchetype: e.target.value as AnimalArchetype,
+                          },
+                        }))
+                      }
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800"
+                    >
+                      {Array.from(ANIMAL_ARCHETYPES).map((anim) => (
+                        <option key={anim} value={anim}>
+                          {anim.charAt(0).toUpperCase() + anim.slice(1)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {getCustomRigSubjectKind(draft) === 'human' && !draft.traits.useOriginalCutout && (() => {
                     const effectiveGender: CustomCharacterGender =
                       draft.traits.gender ??
                       (draft.traits.hairPreset === 'long_wavy' ||
@@ -1085,7 +1186,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                       ))}
                     </div>
 
-                    {draft && draft.species === 'human' && (
+                    {draft && getCustomRigSubjectKind(draft) === 'human' && !draft.traits.useOriginalCutout && (
                       <div className="mt-3 border-t border-slate-100 pt-2.5">
                         <p className="text-[11px] font-bold text-slate-700">
                           Try 10 Real 3D Outfits · असली 3D कपड़े पहनाकर देखें

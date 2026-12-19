@@ -11,7 +11,9 @@ import {
   REAL_OUTFIT_PRESETS,
   SCENIC_ENVIRONMENT_IDS,
   applyAppearanceOverride,
+  customRigToCharacterConfig,
   getCharacterAppearanceKey,
+  getCustomRigSubjectKind,
   hasCustomSeatFurniture,
   isScenicEnvironmentBackground,
   isSubscriptionActive,
@@ -230,3 +232,95 @@ test('All-pages copy audit confirms no legacy free-everything claims remain in U
     }
   }
 });
+
+test('Option A Image-to-3D routing supports human, real 3D animal, and object cutout rigs', () => {
+  const baseRig = {
+    id: 'rig_opt_a',
+    name: 'Test Subject',
+    createdAt: Date.now(),
+    species: 'human',
+    mode: 'photo-3d',
+    originalImageDataUrl: 'data:image/png;base64,AA==',
+    faceCropDataUrl: 'data:image/png;base64,AA==',
+    cutoutImageDataUrl: 'data:image/png;base64,AA==',
+    subjectBox: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 },
+    headBox: { x: 0.3, y: 0.15, w: 0.4, h: 0.3 },
+    mouthSplitY: 0.72,
+    eyeY: 0.38,
+    proportions: {
+      headScale: 1,
+      torsoHeight: 1,
+      torsoWidth: 1,
+      limbThickness: 1,
+      heightScale: 1,
+    },
+    palette: {
+      skinColor: '#E0AE8E',
+      hairColor: '#1E293B',
+      outfitColor: '#2563EB',
+      outfitAccent: '#F8FAFC',
+      eyeColor: '#1E293B',
+      lipColor: '#B95E60',
+      cheekColor: '#F472B6',
+    },
+    traits: {
+      gender: 'female',
+      ageGroup: 'young-adult',
+      hairStyle: 'long-straight',
+      facialHair: 'none',
+      outfitType: 'dress',
+      outfitPattern: 'solid',
+      sleeveStyle: 'short',
+      glasses: 'none',
+      headwear: 'none',
+      bodyBuild: 'average',
+      defaultReaction: 'funny',
+      subjectKind: 'human',
+      detectedRealOutfitId: 'saree-drape',
+    },
+  };
+
+  // Human preserves photo-3d + detectedRealOutfitId
+  assert.equal(getCustomRigSubjectKind(baseRig), 'human');
+  const humanChar = customRigToCharacterConfig(baseRig);
+  assert.equal(humanChar.speciesGroup, 'human');
+  assert.equal(humanChar.realOutfitId, 'saree-drape');
+
+  // Animal routes to real 3D animal rig archetype
+  const animalRig = {
+    ...baseRig,
+    species: 'animal',
+    mode: 'stylized-3d',
+    traits: {
+      ...baseRig.traits,
+      subjectKind: 'animal',
+      animalArchetype: 'dog',
+      useOriginalCutout: false,
+    },
+  };
+  assert.equal(getCustomRigSubjectKind(animalRig), 'animal');
+  const animalChar = customRigToCharacterConfig(animalRig);
+  assert.equal(animalChar.speciesGroup, 'animal');
+  assert.equal(animalChar.archetype, 'dog');
+  assert.notEqual(getCharacterAppearanceKey(humanChar), getCharacterAppearanceKey(animalChar));
+
+  // Object routes to cutout mode (never turned into human)
+  const objectRig = {
+    ...baseRig,
+    species: 'animal',
+    traits: {
+      ...baseRig.traits,
+      subjectKind: 'object',
+      objectLabel: 'Red Car',
+      useOriginalCutout: true,
+    },
+  };
+  assert.equal(getCustomRigSubjectKind(objectRig), 'object');
+  const objectChar = customRigToCharacterConfig(objectRig);
+  assert.notEqual(getCharacterAppearanceKey(animalChar), getCharacterAppearanceKey(objectChar));
+  assert.notEqual(
+    getCharacterAppearanceKey(humanChar),
+    getCharacterAppearanceKey(customRigToCharacterConfig({ ...baseRig, mode: 'stylized-3d' }))
+  );
+});
+

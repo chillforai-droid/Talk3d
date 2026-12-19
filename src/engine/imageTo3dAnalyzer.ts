@@ -11,9 +11,11 @@ import type {
   CustomRigPalette,
   CustomRigProportions,
   CustomRigTraits,
+  CustomSubjectKind,
   ImageTo3DRigMode,
   NormalizedBox,
   ReactionType,
+  RealOutfitId,
 } from '../types/talk3d';
 
 // Synchronous cache of decoded HTMLImageElements so Three.js builds crisp textures immediately
@@ -182,7 +184,7 @@ export async function extractFaceCropDataUrl(
   const iw = img.naturalWidth || 512;
   const ih = img.naturalHeight || 512;
 
-  const size = 384;
+  const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -198,7 +200,7 @@ export async function extractFaceCropDataUrl(
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, size, size);
 
-  const outUrl = canvas.toDataURL('image/jpeg', 0.92);
+  const outUrl = canvas.toDataURL('image/jpeg', 0.94);
   await preloadCutoutImage(outUrl);
   return outUrl;
 }
@@ -1005,6 +1007,87 @@ const VALID_HEADWEARS = new Set<CustomHeadwearType>([
   'crown',
 ]);
 
+const VALID_REAL_OUTFIT_IDS = new Set<RealOutfitId>([
+  'default',
+  'kurta-pajama',
+  'saree-drape',
+  'lehenga-choli',
+  'sherwani',
+  'denim-hoodie',
+  'business-suit',
+  'police-uniform',
+  'doctor-coat',
+  'sports-jersey',
+  'farmer-dhoti',
+]);
+
+const ANIMAL_FILENAME_KEYWORDS: Array<{ pattern: RegExp; archetype: AnimalArchetype }> = [
+  { pattern: /\b(rooster|cock|murga|murg)\b/i, archetype: 'rooster' },
+  { pattern: /\b(hen|chicken|murgi)\b/i, archetype: 'hen' },
+  { pattern: /\b(goat|bakri|bakra)\b/i, archetype: 'goat' },
+  { pattern: /\b(parrot|tota|macaw|budgie)\b/i, archetype: 'parrot' },
+  { pattern: /\b(mouse|rat|chuha|hamster)\b/i, archetype: 'mouse' },
+  { pattern: /\b(cat|kitten|billi|kitty)\b/i, archetype: 'cat' },
+  { pattern: /\b(cow|bull|gai|calf|buffalo|bhains)\b/i, archetype: 'cow' },
+  { pattern: /\b(dog|puppy|kutta|pup|hound|golden\s*retriever|german\s*shepherd)\b/i, archetype: 'dog' },
+  { pattern: /\b(monkey|ape|bandar|chimp|gorilla)\b/i, archetype: 'monkey' },
+  { pattern: /\b(lion|tiger|sher|bagh|panther|leopard)\b/i, archetype: 'lion' },
+  { pattern: /\b(elephant|hathi|ele)\b/i, archetype: 'elephant' },
+  { pattern: /\b(frog|toad|mendhak)\b/i, archetype: 'frog' },
+];
+
+const OBJECT_FILENAME_KEYWORDS = /\b(car|bike|truck|bus|train|plane|logo|icon|apple|mango|banana|fruit|burger|pizza|robot|teddy|toy|flower|tree|house|building|chair|table|phone|laptop|shoe|watch|bottle|cup|cake|bread|vegetable|tomato|potato|onion)\b/i;
+
+function inferLocalNonHumanFallback(
+  fileName: string,
+  skinCoverageRatio: number
+): { subjectKind: CustomSubjectKind; animalArchetype?: AnimalArchetype; useOriginalCutout: boolean } {
+  for (const entry of ANIMAL_FILENAME_KEYWORDS) {
+    if (entry.pattern.test(fileName)) {
+      return { subjectKind: 'animal', animalArchetype: entry.archetype, useOriginalCutout: false };
+    }
+  }
+  if (OBJECT_FILENAME_KEYWORDS.test(fileName)) {
+    return { subjectKind: 'object', useOriginalCutout: true };
+  }
+  // If almost zero human-skin tone pixels appear in the upper-center subject box,
+  // treat it as an Original Photo Cutout instead of forcing a fake human!
+  if (skinCoverageRatio < 0.035) {
+    return { subjectKind: 'object', useOriginalCutout: true };
+  }
+  return { subjectKind: 'human', useOriginalCutout: false };
+}
+
+function estimateUpperFaceSkinCoverage(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  box: NormalizedBox
+): number {
+  const sx = Math.max(0, Math.floor(box.x * width));
+  const sy = Math.max(0, Math.floor(box.y * height));
+  const sw = Math.max(4, Math.min(width - sx, Math.floor(box.w * width)));
+  const sh = Math.max(4, Math.min(height - sy, Math.floor(box.h * height)));
+  const data = ctx.getImageData(sx, sy, sw, sh).data;
+  let skinCount = 0;
+  let total = 0;
+  const step = Math.max(1, Math.floor((sw * sh) / 2500));
+  for (let i = 0; i < sw * sh; i += step) {
+    const off = i * 4;
+    if (data[off + 3] < 140) continue;
+    const r = data[off];
+    const g = data[off + 1];
+    const b = data[off + 2];
+    const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+    const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+    total += 1;
+    if (cb >= 77 && cb <= 127 && cr >= 133 && cr <= 178 && r > 65 && r > g && r > b) {
+      skinCount += 1;
+    }
+  }
+  return total > 0 ? skinCount / total : 0;
+}
+
 function cleanFallbackName(rawFileName: string): string {
   const stem = rawFileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
   if (!stem || /^\d+$/.test(stem) || /^(img|pxl|dsc|photo|screenshot|vid)\s*\d+/i.test(stem)) {
@@ -1036,7 +1119,7 @@ export async function convertImageToRigged3DModel(
 ): Promise<ImageTo3DConvertResult> {
   const removeBackground = options?.removeBackground ?? true;
   const bgTolerance = clamp(options?.bgTolerance ?? 30, 8, 80);
-  const mode: ImageTo3DRigMode = options?.preferredMode ?? 'stylized-3d';
+  const mode: ImageTo3DRigMode = options?.preferredMode ?? 'photo-3d';
 
   const { dataUrl: originalImageDataUrl, hiResDataUrl, width, height, canvas } =
     await normalizeUploadedImageFile(file);
@@ -1049,6 +1132,8 @@ export async function convertImageToRigged3DModel(
   // Run accurate on-device YCbCr skin/face/garment-pattern analyzer
   const workCtx = canvas.getContext('2d')!;
   const localEst = analyzePortraitAndOutfitLocally(workCtx, width, height, detectedSubjectBox);
+  const skinRatio = estimateUpperFaceSkinCoverage(workCtx, width, height, localEst.faceBox);
+  const localKind = inferLocalNonHumanFallback(file.name, skinRatio);
 
   const baseName = options?.customName?.trim() || cleanFallbackName(file.name);
 
@@ -1059,10 +1144,10 @@ export async function convertImageToRigged3DModel(
   const controller = new AbortController();
   const fetchTimeout = window.setTimeout(() => controller.abort(), 45_000);
   try {
-    // Send lightweight <=360px JPEG payload so AI Vision responds quickly without timeouts
-    const aiScale = Math.min(1, 360 / Math.max(width, height));
-    const aiW = Math.max(64, Math.round(width * aiScale));
-    const aiH = Math.max(64, Math.round(height * aiScale));
+    // Send sharp <=768px JPEG payload so AI Vision accurately identifies face, gender, hair, outfit & animals/objects
+    const aiScale = Math.min(1, 768 / Math.max(width, height));
+    const aiW = Math.max(96, Math.round(width * aiScale));
+    const aiH = Math.max(96, Math.round(height * aiScale));
     const aiCanvas = document.createElement('canvas');
     aiCanvas.width = aiW;
     aiCanvas.height = aiH;
@@ -1070,7 +1155,7 @@ export async function convertImageToRigged3DModel(
     if (aiCtx) {
       aiCtx.drawImage(canvas, 0, 0, aiW, aiH);
     }
-    const jpegBase64 = (aiCtx ? aiCanvas : canvas).toDataURL('image/jpeg', 0.8).split(',')[1] || '';
+    const jpegBase64 = (aiCtx ? aiCanvas : canvas).toDataURL('image/jpeg', 0.85).split(',')[1] || '';
 
     const resp = await fetch('/api/image-to-3d', {
       method: 'POST',
@@ -1116,11 +1201,51 @@ export async function convertImageToRigged3DModel(
     : localEst.mouthSplitY;
   const eyeY = aiSpec ? clamp(rawEyeY > 1.5 ? rawEyeY / 1000 : rawEyeY, 0.25, 0.56) : localEst.eyeY;
 
-  const species: 'human' | 'animal' = aiSpec?.species === 'animal' ? 'animal' : 'human';
+  const rawSubjectKind =
+    typeof aiSpec?.subjectKind === 'string' ? aiSpec.subjectKind.toLowerCase().trim() : '';
+  const subjectKind: CustomSubjectKind =
+    rawSubjectKind === 'object'
+      ? 'object'
+      : rawSubjectKind === 'animal'
+        ? 'animal'
+        : rawSubjectKind === 'human'
+          ? 'human'
+          : aiSpec?.species === 'animal'
+            ? 'animal'
+            : aiSpec
+              ? 'human'
+              : localKind.subjectKind;
+
+  // Firestore-safe species field (strictly 'human' | 'animal'); true 3-way type lives in traits.subjectKind
+  const species: 'human' | 'animal' = subjectKind === 'human' ? 'human' : 'animal';
+
   const rawAnimal = typeof aiSpec?.animalArchetype === 'string' ? aiSpec.animalArchetype.toLowerCase() : '';
-  const animalArchetype = VALID_ANIMAL_ARCHETYPES.has(rawAnimal as AnimalArchetype)
+  const aiValidAnimal = VALID_ANIMAL_ARCHETYPES.has(rawAnimal as AnimalArchetype)
     ? (rawAnimal as AnimalArchetype)
     : undefined;
+  const animalArchetype: AnimalArchetype | undefined =
+    subjectKind === 'animal'
+      ? aiValidAnimal ?? localKind.animalArchetype
+      : undefined;
+
+  const useOriginalCutout =
+    subjectKind === 'object'
+      ? true
+      : subjectKind === 'animal'
+        ? Boolean(aiSpec?.useOriginalCutout) || !animalArchetype
+        : false;
+
+  const objectLabel =
+    typeof aiSpec?.objectLabel === 'string' && aiSpec.objectLabel.trim()
+      ? aiSpec.objectLabel.trim().slice(0, 32)
+      : undefined;
+
+  const rawRealOutfit =
+    typeof aiSpec?.detectedRealOutfitId === 'string' ? aiSpec.detectedRealOutfitId.trim() : '';
+  const detectedRealOutfitId: RealOutfitId =
+    subjectKind === 'human' && VALID_REAL_OUTFIT_IDS.has(rawRealOutfit as RealOutfitId)
+      ? (rawRealOutfit as RealOutfitId)
+      : 'default';
 
   const rawReaction = typeof aiSpec?.defaultReaction === 'string' ? aiSpec.defaultReaction : 'funny';
   const defaultReaction: ReactionType = VALID_REACTIONS.has(rawReaction as ReactionType)
@@ -1165,18 +1290,27 @@ export async function convertImageToRigged3DModel(
     hairPreset === 'bob' ||
     hairPreset === 'bun' ||
     hairPreset === 'ponytail';
-  const aiExplicitBeard = Boolean(aiSpec && (aiSpec.hasBeard || aiSpec.hasMoustache || (typeof aiSpec.beardStyle === 'string' && aiSpec.beardStyle !== 'none')));
+  const hasFeminineRealOutfit =
+    detectedRealOutfitId === 'saree-drape' || detectedRealOutfitId === 'lehenga-choli';
+  const aiExplicitBeard = Boolean(
+    aiSpec &&
+      (aiSpec.hasBeard ||
+        aiSpec.hasMoustache ||
+        (typeof aiSpec.beardStyle === 'string' && aiSpec.beardStyle !== 'none'))
+  );
 
   const gender: CustomCharacterGender =
-    rawAiGender === 'female'
+    hasFeminineRealOutfit
       ? 'female'
-      : rawAiGender === 'male'
-        ? 'male'
-        : hasFeminineHairPreset || outfitType === 'dress'
-          ? 'female'
-          : aiExplicitBeard
-            ? 'male'
-            : localEst.gender;
+      : rawAiGender === 'female'
+        ? 'female'
+        : rawAiGender === 'male'
+          ? 'male'
+          : hasFeminineHairPreset || outfitType === 'dress'
+            ? 'female'
+            : aiExplicitBeard
+              ? 'male'
+              : localEst.gender;
 
   // Enforce clean female traits when gender is female (prevents accidental male beard/hair defaults)
   if (gender === 'female' && !rawHairPreset && hairPreset === 'short_side_part' && localEst.hairStyle === 'long') {
@@ -1192,7 +1326,11 @@ export async function convertImageToRigged3DModel(
       ? 'short_beard'
       : localEst.beardStyle;
 
-  if (species === 'human' && gender === 'female' && !(aiSpec && aiSpec.gender === 'female' && aiSpec.hasBeard === true)) {
+  if (
+    subjectKind === 'human' &&
+    gender === 'female' &&
+    !(aiSpec && aiSpec.gender === 'female' && aiSpec.hasBeard === true)
+  ) {
     beardStyle = 'none';
     hasBeardFlag = false;
     hasMoustacheFlag = false;
@@ -1242,15 +1380,32 @@ export async function convertImageToRigged3DModel(
     ),
   };
 
-  const defaultTorsoWidth = gender === 'female' ? 0.92 : 1.0;
+  const defaultTorsoWidth =
+    bodyBuild === 'broad'
+      ? 1.16
+      : bodyBuild === 'athletic'
+        ? 1.06
+        : bodyBuild === 'slim'
+          ? 0.88
+          : gender === 'female'
+            ? 0.92
+            : 1.0;
   const proportions: CustomRigProportions = {
     headScale: clamp(Number(aiSpec?.headScale ?? 0.94), 0.78, 1.18),
     torsoWidth: clamp(Number(aiSpec?.torsoWidth ?? defaultTorsoWidth), 0.78, 1.32),
     torsoHeight: clamp(Number(aiSpec?.torsoHeight ?? 1.02), 0.85, 1.25),
-    limbThickness: clamp(Number(aiSpec?.limbThickness ?? (gender === 'female' ? 0.9 : 1.0)), 0.78, 1.3),
+    limbThickness: clamp(
+      Number(aiSpec?.limbThickness ?? (bodyBuild === 'broad' ? 1.14 : bodyBuild === 'slim' ? 0.86 : gender === 'female' ? 0.9 : 1.0)),
+      0.78,
+      1.3
+    ),
   };
 
   const traits: CustomRigTraits = {
+    subjectKind,
+    objectLabel,
+    useOriginalCutout,
+    detectedRealOutfitId,
     gender,
     hairStyle,
     hairPreset,
@@ -1285,17 +1440,29 @@ export async function convertImageToRigged3DModel(
   const aiName = typeof aiSpec?.name === 'string' && aiSpec.name.trim() ? aiSpec.name.trim().slice(0, 32) : '';
   const modelName =
     options?.customName?.trim() ||
-    (aiName && !/^\d+$/.test(aiName) ? aiName : baseName);
+    (aiName && !/^\d+$/.test(aiName) ? aiName : objectLabel || baseName);
+
+  // Choose the most accurate default mode per subject kind:
+  // - Human: 'photo-3d' (projects actual uploaded face onto the 3D head!)
+  // - Matching 12 Animal: 'stylized-3d' (routes straight to real 3D animal rig!)
+  // - Object / Other creature: 'photo-3d' + useOriginalCutout (animated 2.5D/3D cutout!)
+  const resolvedMode: ImageTo3DRigMode =
+    subjectKind === 'animal' && !useOriginalCutout
+      ? 'stylized-3d'
+      : subjectKind === 'object' || useOriginalCutout
+        ? 'photo-3d'
+        : mode;
 
   const model: CustomRigModel = {
     id: `img3d-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: modelName,
     createdAtMs: Date.now(),
-    mode,
+    mode: resolvedMode,
     species,
     cutoutImageDataUrl: cutoutDataUrl,
     originalImageDataUrl,
     faceCropDataUrl,
+    realOutfitId: detectedRealOutfitId,
     bgRemovalEnabled: removeBackground,
     bgTolerance,
     subjectBox,

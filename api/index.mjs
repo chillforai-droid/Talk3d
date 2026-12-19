@@ -303,7 +303,7 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
       abortController.abort();
     }
   });
-  const timeoutHandle = setTimeout(() => abortController.abort(), 9_000);
+  const timeoutHandle = setTimeout(() => abortController.abort(), 15_000);
 
   try {
     const interaction = await ai.interactions.create(
@@ -318,20 +318,26 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
           {
             type: 'text',
             text:
-              `Analyze the main person/character/animal in this image (hint name: "${hintName}") for realistic 3D character reconstruction and facial likeness sculpting.\n` +
-              `Return precise normalized coordinates (0.0 to 1.0 floats, top-left origin):\n` +
-              `- subjectBox: tight box around the person/character only (exclude walls/background).\n` +
-              `- headBox: VERY TIGHT bounding box ONLY around the bare face (forehead hairline to chin tip, left cheek to right cheek). Exclude background, shirt, hair top, and hat.\n` +
-              `- mouthSplitY: vertical position INSIDE headBox (0.58 to 0.85) right between upper & lower lips.\n` +
+              `Carefully classify and analyze the main subject in this image (hint name: "${hintName}") for accurate 3D character reconstruction.\n` +
+              `STEP 1 — SUBJECT CLASSIFICATION (MOST IMPORTANT! NEVER turn animals or objects into humans!):\n` +
+              `- Set subjectKind to:\n` +
+              `  * "human": ONLY if the main subject is a real human person or human-like avatar/boy/girl/man/woman.\n` +
+              `  * "animal": if the main subject is ANY real or cartoon animal, pet, farm animal, wildlife, bird, or frog. Set species="animal" and pick the closest animalArchetype from ONLY: rooster, hen, goat, parrot, mouse, cat, cow, dog, monkey, lion, elephant, frog. If the animal is a completely different creature (e.g. shark, snake, bear, fish, dinosaur, eagle, unicorn), ALSO set useOriginalCutout=true.\n` +
+              `  * "object": if the main subject is ANY non-human non-animal thing (car, bike, toy, doll, plush, robot, food, fruit, vegetable, product, logo, tree, plant, building, cartoon mascot, abstract item). Set species="animal", useOriginalCutout=true, and set objectLabel to a short 1-3 word name.\n` +
+              `STEP 2 — COORDINATES (0.0 to 1.0 floats, top-left origin):\n` +
+              `- subjectBox: tight box around the main subject only (exclude walls/background).\n` +
+              `- headBox: VERY TIGHT bounding box ONLY around the bare face (forehead hairline to chin tip, left cheek to right cheek; for animal/object, around its head/face/front center).\n` +
+              `- mouthSplitY: vertical position INSIDE headBox (0.58 to 0.85) right between upper & lower lips/beak/jaw.\n` +
               `- eyeY: vertical position INSIDE headBox (0.28 to 0.52) at eye pupils.\n` +
-              `- Extract accurate #RRGGBB hex colors ONLY from the person's skin, hair, beard, outfit, secondary outfit stripe/trim, accent, pants, eyes, lips, headwear, and shoes.\n` +
-              `- GENDER & LIKENESS ACCURACY (CRITICAL): Detect gender ("female" or "male") accurately from facial structure, hairstyle, makeup, lipstick, bindi, jewelry, or attire (saree, kurti, dress, lehenga, blouse -> "female"). If gender is "female" and no unmistakable beard/moustache is present, ALWAYS set beardStyle: "none", hasBeard: false, hasMoustache: false, select an accurate feminine hairPreset (long_wavy, long_straight, bob, bun, ponytail, curly), soft jawSquareness (0.12-0.30), browThickness (0.68-0.92), and appropriate outfitType (dress, kurta, tshirt, shirt, jacket, suit).\n` +
-              `- Extract 3D FACIAL LIKENESS: gender (female/male), faceShape (oval/round/square/heart/long), hairPreset (short_side_part/quiff/buzz/curly/long_straight/long_wavy/bob/bun/ponytail/bald), beardStyle (none/stubble/short_beard/full_beard/goatee), jawSquareness (0.0-1.0), browThickness (0.65-1.45), noseWidth (0.8-1.3), noseLength (0.8-1.25), lipFullness (0.75-1.4), eyeScale (0.85-1.22), eyeTilt (-0.2 to 0.25), hasGlasses, hasMoustache, hasBeard.\n` +
-              `- Identify outfitType, outfitPattern, sleeveStyle, headwear, bodyBuild, proportions (headScale 0.84-1.08, torsoWidth, torsoHeight, limbThickness), species, animalArchetype, hairStyle, defaultReaction, clean character name, and 1-sentence summary.`,
+              `STEP 3 — COLORS, GENDER, HAIR, BODY & OUTFIT (CRITICAL FOR HUMANS):\n` +
+              `- Extract exact #RRGGBB hex colors ONLY from the subject's skin/fur/surface, hair, beard, outfit top, secondary outfit stripe/trim, accent, pants, eyes, lips, headwear, and shoes.\n` +
+              `- GENDER ACCURACY: Detect "female" or "male" strictly from facial structure, hairstyle, bindi, lipstick, makeup, jewelry, earrings, or clothing (saree, lehenga, salwar/kurti, dress, blouse, frock -> "female"). If "female" without an unmistakable beard/moustache, ALWAYS set beardStyle="none", hasBeard=false, hasMoustache=false, feminine hairPreset, soft jawSquareness (0.10-0.28), browThickness (0.68-0.90).\n` +
+              `- REAL 3D OUTFIT MATCH: Set detectedRealOutfitId to the closest match from ONLY: default, kurta-pajama, saree-drape, lehenga-choli, sherwani, denim-hoodie, business-suit, police-uniform, doctor-coat, sports-jersey, farmer-dhoti.\n` +
+              `- FACIAL & BODY LIKENESS: faceShape, hairPreset, beardStyle, jawSquareness, browThickness, noseWidth, noseLength, lipFullness, eyeScale, eyeTilt, hasGlasses, hasMoustache, hasBeard, outfitType, outfitPattern, sleeveStyle, headwear, bodyBuild, proportions, hairStyle, defaultReaction, clean name, and 1-sentence summary.`,
           },
         ],
         system_instruction:
-          'You are a 3D character sculptor and computer vision specialist. Respond only with clean JSON matching the requested schema.',
+          'You are a strict computer vision classifier and 3D character reconstruction specialist. Never misclassify animals or objects as humans. Respond only with clean JSON matching the requested schema.',
         store: false,
         response_format: {
           type: 'text',
@@ -340,9 +346,45 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
             type: 'object',
             properties: {
               name: { type: 'string' },
+              subjectKind: { type: 'string', enum: ['human', 'animal', 'object'] },
+              objectLabel: { type: 'string' },
+              useOriginalCutout: { type: 'boolean' },
               species: { type: 'string', enum: ['human', 'animal'] },
               gender: { type: 'string', enum: ['female', 'male'] },
-              animalArchetype: { type: 'string' },
+              animalArchetype: {
+                type: 'string',
+                enum: [
+                  'rooster',
+                  'hen',
+                  'goat',
+                  'parrot',
+                  'mouse',
+                  'cat',
+                  'cow',
+                  'dog',
+                  'monkey',
+                  'lion',
+                  'elephant',
+                  'frog',
+                  'other',
+                ],
+              },
+              detectedRealOutfitId: {
+                type: 'string',
+                enum: [
+                  'default',
+                  'kurta-pajama',
+                  'saree-drape',
+                  'lehenga-choli',
+                  'sherwani',
+                  'denim-hoodie',
+                  'business-suit',
+                  'police-uniform',
+                  'doctor-coat',
+                  'sports-jersey',
+                  'farmer-dhoti',
+                ],
+              },
               subjectX: { type: 'number' },
               subjectY: { type: 'number' },
               subjectW: { type: 'number' },
@@ -425,6 +467,7 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
             },
             required: [
               'name',
+              'subjectKind',
               'species',
               'gender',
               'subjectX',

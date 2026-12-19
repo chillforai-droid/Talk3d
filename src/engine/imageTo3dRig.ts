@@ -13,7 +13,7 @@ import type {
   ReactionType,
 } from '../types/talk3d';
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
-import { getRealOutfitPreset, hasCustomSeatFurniture } from '../config/appConfig';
+import { getCustomRigSubjectKind, getRealOutfitPreset, hasCustomSeatFurniture } from '../config/appConfig';
 import { getCachedCutoutImage } from './imageTo3dAnalyzer';
 import { attachRealOutfit3D } from './outfitBuilder';
 import {
@@ -23,6 +23,7 @@ import {
 } from './actionAnimator';
 import { createCharacterProps } from './propBuilder';
 import { createUniversalReactionVfx } from './reactionVfx';
+import { buildAnimalCharacter } from './animalRig';
 
 function createSoftShadowTex(): THREE.CanvasTexture {
   const size = 256;
@@ -115,26 +116,36 @@ function paintSeamlessFaceCanvas(
   oCtx.imageSmoothingQuality = 'high';
   oCtx.drawImage(sourceImg, sx, sy, sw, sh, 0, 0, ovalW, ovalH);
 
-  // Smooth elliptical alpha feather on the outer 30% of the face oval
+  // Smooth elliptical alpha feather blended cleanly around the bare face
   oCtx.globalCompositeOperation = 'destination-in';
   const maskGrad = oCtx.createRadialGradient(
     ovalW * 0.5,
     ovalH * 0.48,
-    ovalW * 0.24,
+    ovalW * 0.28,
     ovalW * 0.5,
     ovalH * 0.5,
-    ovalW * 0.49
+    ovalW * 0.5
   );
   maskGrad.addColorStop(0, 'rgba(0,0,0,1)');
-  maskGrad.addColorStop(0.62, 'rgba(0,0,0,0.96)');
-  maskGrad.addColorStop(0.84, 'rgba(0,0,0,0.52)');
+  maskGrad.addColorStop(0.68, 'rgba(0,0,0,0.98)');
+  maskGrad.addColorStop(0.88, 'rgba(0,0,0,0.56)');
   maskGrad.addColorStop(1, 'rgba(0,0,0,0)');
   oCtx.fillStyle = maskGrad;
   oCtx.fillRect(0, 0, ovalW, ovalH);
 
-  const destX = Math.round((size - ovalW) * 0.5);
-  const destY = Math.round(size * 0.08);
-  ctx.drawImage(off, destX, destY);
+  // Align the photo's detected eyeY & mouthSplitY vertically onto the sculpted 3D head UV map
+  // Head geometry places eyes around v≈0.64 (top-down canvas y≈0.36) and mouth around v≈0.34 (y≈0.66)
+  const targetEyeCanvasY = size * 0.36;
+  const targetMouthCanvasY = size * 0.66;
+  const srcEyeNorm = THREE.MathUtils.clamp(rig.eyeY ?? 0.42, 0.25, 0.56);
+  const srcMouthNorm = THREE.MathUtils.clamp(rig.mouthSplitY ?? 0.72, 0.56, 0.86);
+  const srcSpan = Math.max(0.18, srcMouthNorm - srcEyeNorm);
+  const scaleY = THREE.MathUtils.clamp((targetMouthCanvasY - targetEyeCanvasY) / (srcSpan * ovalH), 0.78, 1.28);
+  const drawH = Math.round(ovalH * scaleY);
+  const drawW = Math.round(ovalW * THREE.MathUtils.lerp(1.0, scaleY, 0.55));
+  const destX = Math.round((size - drawW) * 0.5);
+  const destY = Math.round(targetEyeCanvasY - srcEyeNorm * drawH);
+  ctx.drawImage(off, destX, destY, drawW, drawH);
 }
 
 function createSeamlessFaceTexture(
@@ -905,18 +916,302 @@ function buildStyledHairRig(
 }
 
 /**
+ * Builds a thick, grounded, expressive 2.5D/3D Talking Cutout Character directly from
+ * any uploaded non-human image (objects, cars, toys, food, cartoons, logos, or exact animal photos).
+ * Preserves the exact uploaded appearance — NEVER turns non-humans into humans!
+ */
+function buildCutout3DRig(
+  config: CharacterConfig,
+  isSoftwareGl: boolean
+): TalkingRigHandle {
+  const rig: CustomRigModel = config.customRig!;
+  const disposables: Array<{ dispose: () => void }> = [];
+  const track = <T extends { dispose: () => void }>(item: T): T => {
+    disposables.push(item);
+    return item;
+  };
+
+  const root = new THREE.Group();
+  root.name = `Cutout3D_${config.id}`;
+
+  const bodyPivot = new THREE.Group();
+  bodyPivot.position.set(0, 0.04, 0);
+  root.add(bodyPivot);
+
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 0.96, 0.02);
+  bodyPivot.add(headPivot);
+
+  const shadowTex = track(createSoftShadowTex());
+  const shadowMesh = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(1.5, 1.5)),
+    track(
+      new THREE.MeshBasicMaterial({
+        map: shadowTex,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+      })
+    )
+  );
+  shadowMesh.rotation.x = -Math.PI / 2;
+  shadowMesh.position.y = 0.01;
+  root.add(shadowMesh);
+
+  const srcUrl = rig.cutoutImageDataUrl || rig.originalImageDataUrl;
+  const cachedImg = getCachedCutoutImage(srcUrl);
+
+  const planeCanvas = document.createElement('canvas');
+  planeCanvas.width = 512;
+  planeCanvas.height = 512;
+  const pCtx = planeCanvas.getContext('2d')!;
+
+  const drawCutoutToCanvas = (img: HTMLImageElement | null): { w: number; h: number } => {
+    pCtx.clearRect(0, 0, 512, 512);
+    if (!img || !img.complete || img.naturalWidth === 0) {
+      return { w: 1.35, h: 1.65 };
+    }
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+    const box = rig.subjectBox || { x: 0.05, y: 0.05, w: 0.9, h: 0.9 };
+    const sx = Math.max(0, Math.floor(box.x * iw));
+    const sy = Math.max(0, Math.floor(box.y * ih));
+    const sw = Math.max(24, Math.min(iw - sx, Math.floor(box.w * iw)));
+    const sh = Math.max(24, Math.min(ih - sy, Math.floor(box.h * ih)));
+
+    const pad = 18;
+    const avail = 512 - pad * 2;
+    const scale = Math.min(avail / sw, avail / sh);
+    const dw = Math.round(sw * scale);
+    const dh = Math.round(sh * scale);
+    const dx = Math.round((512 - dw) * 0.5);
+    const dy = 512 - pad - dh;
+    pCtx.imageSmoothingEnabled = true;
+    pCtx.imageSmoothingQuality = 'high';
+    pCtx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+
+    const aspect = dw / Math.max(1, dh);
+    const worldH = 1.72;
+    const worldW = THREE.MathUtils.clamp(worldH * aspect, 0.95, 2.05);
+    return { w: worldW, h: worldH };
+  };
+
+  drawCutoutToCanvas(cachedImg);
+  const cutoutTex = track(new THREE.CanvasTexture(planeCanvas));
+  cutoutTex.colorSpace = THREE.SRGBColorSpace;
+  cutoutTex.anisotropy = 4;
+  cutoutTex.needsUpdate = true;
+
+  const frontMat = track(
+    new THREE.MeshBasicMaterial({
+      map: cutoutTex,
+      transparent: true,
+      alphaTest: 0.08,
+      side: THREE.DoubleSide,
+    })
+  );
+  const depthMat = track(
+    new THREE.MeshBasicMaterial({
+      map: cutoutTex,
+      color: new THREE.Color(0x1f2937),
+      transparent: true,
+      alphaTest: 0.14,
+      side: THREE.DoubleSide,
+    })
+  );
+
+  const planeGeo = track(new THREE.PlaneGeometry(1.68, 1.78));
+  planeGeo.translate(0, 0.89, 0);
+
+  // Layered extruded depth slices so the cutout reads as a crisp 3D figurine
+  const sliceCount = isSoftwareGl ? 3 : 6;
+  for (let i = sliceCount; i >= 1; i--) {
+    const slice = new THREE.Mesh(planeGeo, depthMat);
+    slice.position.z = -i * 0.018;
+    bodyPivot.add(slice);
+  }
+  const frontMesh = new THREE.Mesh(planeGeo, frontMat);
+  frontMesh.castShadow = !isSoftwareGl;
+  bodyPivot.add(frontMesh);
+
+  // Expressive talking mouth overlay anchored near the detected headBox / mouthSplitY
+  const hb = rig.headBox || { x: 0.35, y: 0.25, w: 0.3, h: 0.3 };
+  const sb = rig.subjectBox || { x: 0.05, y: 0.05, w: 0.9, h: 0.9 };
+  const relX = ((hb.x + hb.w * 0.5) - (sb.x + sb.w * 0.5)) / Math.max(0.2, sb.w);
+  const relY = 1 - ((hb.y + hb.h * (rig.mouthSplitY ?? 0.7)) - sb.y) / Math.max(0.2, sb.h);
+
+  const mouthGroup = new THREE.Group();
+  mouthGroup.position.set(
+    THREE.MathUtils.clamp(relX * 1.15, -0.45, 0.45),
+    THREE.MathUtils.clamp(relY * 1.6 + 0.08, 0.45, 1.48),
+    0.025
+  );
+  bodyPivot.add(mouthGroup);
+
+  const mouthCavity = new THREE.Mesh(
+    track(new THREE.CircleGeometry(0.085, 20)),
+    track(new THREE.MeshBasicMaterial({ color: 0x3b0a14, transparent: true, opacity: 0.92 }))
+  );
+  mouthCavity.scale.set(1.25, 0.15, 1);
+  mouthGroup.add(mouthCavity);
+
+  const tongue = new THREE.Mesh(
+    track(new THREE.CircleGeometry(0.048, 16)),
+    track(new THREE.MeshBasicMaterial({ color: 0xfb7185 }))
+  );
+  tongue.position.set(0, -0.022, 0.004);
+  tongue.scale.set(1.1, 0.42, 1);
+  mouthGroup.add(tongue);
+
+  const teeth = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(0.11, 0.024)),
+    track(new THREE.MeshBasicMaterial({ color: 0xffffff }))
+  );
+  teeth.position.set(0, 0.022, 0.005);
+  mouthGroup.add(teeth);
+
+  mouthGroup.visible = false;
+
+  if (!cachedImg && srcUrl) {
+    const img = new Image();
+    img.onload = () => {
+      drawCutoutToCanvas(img);
+      cutoutTex.needsUpdate = true;
+    };
+    img.src = srcUrl;
+  }
+
+  const reactionVfx = createUniversalReactionVfx(headPivot, disposables, {
+    eyeOffsetX: 0.2,
+    eyeY: 0.08,
+    faceZ: 0.28,
+    orbitRadius: 0.72,
+    veinPos: [0.22, 0.36, 0.24],
+  });
+  const propRig = createCharacterProps({
+    headPivot,
+    bodyPivot,
+    rightHandPivot: null,
+    isAnimal: false,
+    eyeY: 0.1,
+    eyeZ: 0.25,
+    crownY: 0.78,
+    headScale: 0.95,
+  });
+  const actionSmoother = createActionSmoother();
+  const mixer = new THREE.AnimationMixer(root);
+  const headMorphMesh = frontMesh;
+  let lastT = 0;
+
+  return {
+    root,
+    mixer,
+    headMorphMesh,
+    update: (state: TalkingAnimationState, frameDt?: number) => {
+      const t = state.timeSec;
+      const dt =
+        typeof frameDt === 'number' && frameDt > 0
+          ? Math.min(0.08, frameDt)
+          : t > lastT
+            ? Math.min(0.08, t - lastT)
+            : 0.016;
+      lastT = t;
+
+      const activeAction = state.action ?? 'stand';
+      const activeReaction = state.reaction ?? rig.traits.defaultReaction ?? 'funny';
+      const activeProp = state.prop ?? 'none';
+      const energy = THREE.MathUtils.clamp(state.energy ?? 0, 0, 1);
+
+      const pose = updateActionPose(actionSmoother, activeAction, t, energy, dt, {
+        hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
+        backgroundId: state.backgroundId,
+      });
+
+      const talkBounce = energy * 0.065;
+      const breath = Math.sin(t * 2.2) * 0.018;
+      bodyPivot.position.y = Math.max(-0.08, pose.bodyY + talkBounce + breath);
+      bodyPivot.position.z = pose.bodyZ;
+      bodyPivot.rotation.set(
+        pose.bodyRotX * 0.55 + energy * 0.05 * Math.sin(t * 14),
+        pose.bodyRotY * 0.65 + Math.sin(t * 0.8) * 0.08,
+        pose.bodyRotZ * 0.85 + Math.sin(t * 1.4) * 0.03
+      );
+
+      // Dynamic squash-and-stretch lip-sync pulse on the entire 2.5D cutout
+      const visemes = state.visemes;
+      const openAmt = THREE.MathUtils.clamp(
+        Math.max(
+          energy * 0.95,
+          (visemes?.AA ?? 0) * 1.1 + (visemes?.OH ?? 0) * 0.85 + (visemes?.EE ?? 0) * 0.55
+        ),
+        0,
+        1
+      );
+      bodyPivot.scale.set(
+        1 + openAmt * 0.035 - breath * 0.4,
+        1 - openAmt * 0.025 + breath * 0.8,
+        1
+      );
+
+      mouthGroup.visible = openAmt > 0.06 && state.isSpeaking;
+      if (mouthGroup.visible) {
+        mouthCavity.scale.set(1.1 + openAmt * 0.35, 0.25 + openAmt * 0.95, 1);
+        tongue.visible = openAmt > 0.32;
+        teeth.visible = openAmt > 0.22;
+      }
+
+      const shockRecoil = activeReaction === 'shocked' ? Math.max(0, state.onsetStrength ?? 0) : 0;
+      reactionVfx.update(activeReaction, t, energy, shockRecoil);
+      propRig.update(activeProp, t, energy);
+    },
+    dispose: () => {
+      mixer.stopAllAction();
+      propRig.dispose();
+      for (const d of disposables) {
+        d.dispose();
+      }
+    },
+  };
+}
+
+/**
  * Builds a truly realistic, anatomically proportional, solid 360-degree 3D Character Rig
- * directly from an uploaded image (`CustomRigModel`).
- * Zero floating cardboard sheets, zero background walls, tailored woven clothing textures,
- * structured pelvis/jeans, layered 3D sneakers, headwear, and smooth 60fps lip-sync.
+ * directly from an uploaded image (`CustomRigModel`):
+ * - Non-human objects / logos / cartoons / unsupported creatures -> thick 2.5D/3D talking cutout rig
+ * - Animals matching our 12 3D rigs -> authentic `buildAnimalCharacter(...)` tinted to the photo
+ * - Humans -> proportional 3D male/female rig with UV-aligned photo face & layered real 3D outfits
  */
 export function buildImageTo3dRig(
   config: CharacterConfig,
   isSoftwareGl: boolean
 ): TalkingRigHandle {
   const rig: CustomRigModel = config.customRig!;
+  const subjectKind = getCustomRigSubjectKind(rig);
+
+  // 1. Non-human object / cartoon / exact-photo cutout mode (NEVER turns into a human!)
+  if (subjectKind === 'object' || rig.traits.useOriginalCutout) {
+    return buildCutout3DRig(config, isSoftwareGl);
+  }
+
+  // 2. Real 3D Animal Rig routing (uses all 12 sculpted animal rigs instead of human body + cone ears!)
+  if (subjectKind === 'animal') {
+    const matchedArchetype = rig.traits.animalArchetype ?? 'dog';
+    const animalConfig: CharacterConfig = {
+      ...config,
+      archetype: matchedArchetype,
+      speciesGroup: 'animal',
+      skinColor: rig.palette.skinColor || config.skinColor,
+      outfitColor: rig.palette.outfitColor || config.outfitColor,
+      outfitAccent: rig.palette.outfitAccent || config.outfitAccent,
+      hairColor: rig.palette.hairColor || config.hairColor,
+      eyeColor: rig.palette.eyeColor || config.eyeColor,
+      cheekColor: rig.palette.cheekColor || config.cheekColor,
+    };
+    return buildAnimalCharacter(animalConfig, isSoftwareGl);
+  }
+
   const isPhotoMode = rig.mode === 'photo-3d';
-  const isAnimal = rig.species === 'animal';
+  const isAnimal = false;
 
   const outfitType: CustomOutfitType = rig.traits.outfitType ?? 'tshirt';
   const outfitPattern: CustomOutfitPattern = rig.traits.outfitPattern ?? 'solid';
@@ -1155,7 +1450,12 @@ export function buildImageTo3dRig(
   pelvis.position.set(0, 0.04, 0);
   bodyPivot.add(pelvis);
 
-  const realOutfitId = config.realOutfitId ?? 'default';
+  const realOutfitId =
+    config.realOutfitId && config.realOutfitId !== 'default'
+      ? config.realOutfitId
+      : rig.realOutfitId && rig.realOutfitId !== 'default'
+        ? rig.realOutfitId
+        : rig.traits.detectedRealOutfitId ?? 'default';
   const hasRealOutfit = realOutfitId !== 'default';
   const realOutfitPreset = hasRealOutfit ? getRealOutfitPreset(realOutfitId) : null;
 

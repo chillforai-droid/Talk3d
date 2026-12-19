@@ -696,6 +696,7 @@ export async function listUserCustomModels(uid: string): Promise<CustomRigModel[
       const data = d.data();
       const spec = (data.rigSpec || {}) as Record<string, unknown>;
       const cutout = String(data.cutoutImageDataUrl || '');
+      const loadedTraits = (spec.traits || {}) as CustomRigModel['traits'];
       return {
         id: d.id,
         name: String(data.name || 'My 3D Model'),
@@ -713,7 +714,8 @@ export async function listUserCustomModels(uid: string): Promise<CustomRigModel[
         eyeY: Number(spec.eyeY ?? 0.42),
         proportions: spec.proportions as CustomRigModel['proportions'],
         palette: spec.palette as CustomRigModel['palette'],
-        traits: spec.traits as CustomRigModel['traits'],
+        traits: loadedTraits,
+        realOutfitId: loadedTraits?.detectedRealOutfitId ?? 'default',
         analysisSource: data.analysisSource === 'ai-vision' ? 'ai-vision' : 'local-canvas',
         analysisSummary: String(data.analysisSummary || ''),
       } as CustomRigModel;
@@ -734,6 +736,10 @@ export async function saveUserCustomModel(uid: string, model: CustomRigModel): P
       ? await compactDataUrlForCloud(model.faceCropDataUrl, 150000, 280)
       : undefined;
 
+    const mergedTraits = {
+      ...model.traits,
+      ...(model.realOutfitId ? { detectedRealOutfitId: model.realOutfitId } : {}),
+    };
     const rigSpec = {
       subjectBox: model.subjectBox,
       headBox: model.headBox,
@@ -741,7 +747,7 @@ export async function saveUserCustomModel(uid: string, model: CustomRigModel): P
       eyeY: model.eyeY,
       proportions: model.proportions,
       palette: model.palette,
-      traits: model.traits,
+      traits: mergedTraits,
     };
 
     const existingSnap = await getDoc(ref);
