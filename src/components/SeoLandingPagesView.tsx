@@ -8,6 +8,8 @@ import {
   Home,
   Layers,
   Mic,
+  MessageSquareText,
+  Scale,
   Sparkles,
   Subtitles,
   Upload,
@@ -80,6 +82,16 @@ const RelatedPagesStrip: React.FC<{
       desc: `Animate ${CHARACTERS.length} 3D avatars with voice, AI TTS or uploaded audio`,
     },
     {
+      page: 'text-to-talking-avatar',
+      title: 'Text to Talking Avatar',
+      desc: 'Type Hindi or English scripts for AI voiceover & 60fps lip sync',
+    },
+    {
+      page: 'story',
+      title: '3D Story Mode',
+      desc: 'Multi-scene cartoon stories with bikes, cars, tractors & sets',
+    },
+    {
       page: '3d-character-studio',
       title: '3D Character Studio',
       desc: `${ACTION_PRESETS.length} actions, 10 outfits, 10 3D worlds & hand tools`,
@@ -94,15 +106,20 @@ const RelatedPagesStrip: React.FC<{
       title: 'Real-Time 3D Lip Sync',
       desc: '60fps formant viseme mapping in Hindi, English & more',
     },
+    {
+      page: 'comparisons',
+      title: 'TALK3D Comparisons',
+      desc: 'Honest side-by-side comparison with avatar & cartoon makers',
+    },
   ];
-  const links = allLinks.filter((item) => item.page !== current);
+  const links = allLinks.filter((item) => item.page !== current).slice(0, 6);
 
   return (
     <section className="mt-10 border-t border-slate-200 pt-8">
       <h2 className="text-base font-extrabold text-slate-900 sm:text-lg">
         Explore More {APP_CONFIG.APP_NAME} Features
       </h2>
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {links.map((item) => (
           <SpaLink
             key={item.page}
@@ -705,7 +722,376 @@ export const AiLipSyncSeoView: React.FC<SeoPageCommonProps> = ({ onNavigate }) =
 };
 
 /* =========================================================
-   5. REAL 404 NOT FOUND PAGE
+   5. /text-to-talking-avatar
+   ========================================================= */
+export const TextToTalkingAvatarView: React.FC<SeoPageCommonProps> = ({
+  onNavigate,
+  onLaunchCharacterInStudio,
+}) => {
+  const starCast = CHARACTERS.filter((c) =>
+    ['aarav', 'siya', 'bablu', 'dadaji', 'rudra', 'raja-rooster'].includes(c.id)
+  );
+  const castToShow = starCast.length >= 3 ? starCast : CHARACTERS.slice(0, 6);
+
+  return (
+    <div className="mx-auto w-full max-w-5xl overflow-x-clip px-4 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
+      <BreadcrumbBar currentLabel="Text to Talking Avatar" onNavigate={onNavigate} />
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+        <p className="text-xs font-bold tracking-wide text-[#FF4D3D] uppercase">
+          Hindi, Hinglish &amp; English AI Voiceover
+        </p>
+        <h1
+          className="mt-2 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl"
+          style={{ textWrap: 'balance' }}
+        >
+          Text to Talking 3D Avatar With Hindi &amp; English AI Voices
+        </h1>
+        <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
+          Skip studio microphones and complicated timeline editors. Type any dialogue in Hindi,
+          Hinglish, or English, select a voice style, and {APP_CONFIG.APP_NAME} generates synced
+          speech and 60fps 3D lip animation across {CHARACTERS.length} cartoon, animal, and human
+          avatars inside your browser.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <SpaLink
+            page="studio"
+            onNavigate={onNavigate}
+            className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-5 text-sm font-bold text-white transition-colors hover:bg-[#EA3E2E]"
+          >
+            <MessageSquareText className="h-4 w-4" />
+            Generate AI Voice in Studio
+          </SpaLink>
+          <SpaLink
+            page="story"
+            onNavigate={onNavigate}
+            className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            <Film className="h-4 w-4" />
+            Try Multi-Scene Story Mode
+          </SpaLink>
+        </div>
+      </section>
+
+      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <h2 className="text-lg font-extrabold text-slate-900">
+          3-Step Text-to-Talking-Avatar Workflow
+        </h2>
+        <ol className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <li className="rounded-xl border border-slate-100 bg-slate-50 p-4">
+            <h3 className="text-sm font-bold text-slate-900">1. Write Your Dialogue</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              Type comedy lines, village moral stories, explainer hooks, or festival wishes in
+              Hindi (Devanagari), Hinglish, or English directly inside Studio or Story Mode.
+            </p>
+          </li>
+          <li className="rounded-xl border border-slate-100 bg-slate-50 p-4">
+            <h3 className="text-sm font-bold text-slate-900">2. Pick Voice &amp; Reaction</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              Choose an AI voice persona, layer pitch effects (Cartoon, Cute Kid, Deep Bass,
+              Chipmunk), and pair it with live expressions like Laughing, Shocked, Angry, or Sad.
+            </p>
+          </li>
+          <li className="rounded-xl border border-slate-100 bg-slate-50 p-4">
+            <h3 className="text-sm font-bold text-slate-900">3. Sync &amp; Export HD Video</h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+              {APP_CONFIG.APP_NAME} maps speech formants to 8 real-time 3D visemes at 60fps. Add
+              subtitles, choose 9:16 Reels or 16:9 YouTube framing, and export HD MP4 video.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-extrabold text-slate-900">
+            Built for Indian Storytellers &amp; Shorts Creators
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-slate-600">
+            Unlike corporate presenter tools built around office suits and slide decks, TALK3D
+            gives you culturally familiar characters (Aarav, Siya, Bablu, Dadaji, Rudra), talking
+            animals, village Chabutra and Farm sets, Charpai, Palang, and drivable vehicles.
+          </p>
+        </article>
+        <article className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-extrabold text-slate-900">
+            Flexible Voice Input: AI TTS, Mic, or MP3
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-slate-600">
+            Mix generated AI dialogue with your own microphone recordings or uploaded MP3/WAV/M4A
+            audio inside the same project—ideal for 2-character comedy duets where each speaker
+            needs a distinct tone.
+          </p>
+        </article>
+      </section>
+
+      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <h2 className="text-lg font-extrabold text-slate-900">
+          Pick a 3D Character for Your Script
+        </h2>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {castToShow.map((char) => (
+            <div
+              key={char.id}
+              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+            >
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">{char.name}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">{char.tagline}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onLaunchCharacterInStudio(char)}
+                className="mt-3 inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white hover:bg-slate-800"
+              >
+                Script {char.name} <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="mt-5 flex flex-wrap gap-4 text-xs font-bold">
+          <SpaLink page="ai-talking-avatar" onNavigate={onNavigate} className="text-[#FF4D3D] hover:underline">
+            Explore AI Talking Avatars →
+          </SpaLink>
+          <SpaLink page="plans" onNavigate={onNavigate} className="text-slate-700 hover:underline">
+            See Subscription Plans (₹299/mo) →
+          </SpaLink>
+          <SpaLink page="faq" onNavigate={onNavigate} className="text-slate-700 hover:underline">
+            Hindi &amp; English TTS FAQ →
+          </SpaLink>
+        </div>
+      </section>
+
+      <RelatedPagesStrip current="text-to-talking-avatar" onNavigate={onNavigate} />
+    </div>
+  );
+};
+
+/* =========================================================
+   6. /comparisons
+   ========================================================= */
+interface CompetitorRow {
+  name: string;
+  primaryFocus: string;
+  pricingNote: string;
+  hindiScenes: string;
+  storyVehicles: string;
+  lipSyncMode: string;
+  bestFor: string;
+}
+
+const COMPARISON_ROWS: CompetitorRow[] = [
+  {
+    name: 'TALK3D (talk3d.online)',
+    primaryFocus: '3D cartoon & animal talking avatar stories',
+    pricingNote: '₹299/mo or ₹2,999/yr INR (live preview available)',
+    hindiScenes: 'Yes — Indian cartoon cast, village Chabutra, Farm, Charpai & Palang',
+    storyVehicles: 'Yes — Drag & drop bike, car, tractor, auto & furniture',
+    lipSyncMode: '60fps Web Audio formant visemes in browser',
+    bestFor: 'Indian creators, Reels/Shorts comedy skits & 3D stories',
+  },
+  {
+    name: 'HeyGen',
+    primaryFocus: 'Photorealistic AI presenter & video translation',
+    pricingNote: 'Free tier; paid plans billed in USD (see heygen.com)',
+    hindiScenes: 'Corporate studio presenters; multilingual dubbing',
+    storyVehicles: 'No drivable 3D village/vehicle story stage',
+    lipSyncMode: 'Cloud video generation',
+    bestFor: 'Corporate training, marketing & translated spokespersons',
+  },
+  {
+    name: 'Synthesia',
+    primaryFocus: 'Enterprise AI avatar training videos',
+    pricingNote: 'Free trial/tier; paid plans billed in USD (see synthesia.io)',
+    hindiScenes: 'Office presenters; supports Hindi TTS voices',
+    storyVehicles: 'No 3D cartoon characters or vehicles',
+    lipSyncMode: 'Cloud video rendering',
+    bestFor: 'Enterprise L&D, internal comms & slide presentations',
+  },
+  {
+    name: 'D-ID',
+    primaryFocus: 'Photo-to-talking-head & real-time agents',
+    pricingNote: 'Trial available; credit plans in USD (see d-id.com)',
+    hindiScenes: 'Single talking portrait/head focus',
+    storyVehicles: 'No multi-character 3D scenes or vehicles',
+    lipSyncMode: 'Cloud neural animation',
+    bestFor: 'Talking portrait demos & interactive web agents',
+  },
+  {
+    name: 'Vidnoz AI',
+    primaryFocus: 'AI avatar templates & talking photo tools',
+    pricingNote: 'Free tier with limits; paid tiers in USD (see vidnoz.com)',
+    hindiScenes: 'Template-based presenters & photo talkers',
+    storyVehicles: 'No interactive 3D world or vehicle fitting',
+    lipSyncMode: 'Cloud template rendering',
+    bestFor: 'Quick template marketing & explainer clips',
+  },
+  {
+    name: 'Mango AI',
+    primaryFocus: 'Talking photos, pets & cartoon avatar clips',
+    pricingNote: 'Free trial; paid plans in USD (see mangoanimate.com)',
+    hindiScenes: 'General talking photo/pet templates',
+    storyVehicles: 'No drivable 3D tractor/bike/car scenes',
+    lipSyncMode: 'Cloud rendering',
+    bestFor: 'Simple talking photo or pet greeting clips',
+  },
+  {
+    name: 'Krikey AI',
+    primaryFocus: '3D character animation & text-to-motion',
+    pricingNote: 'Free tier; paid plans in USD (see krikey.ai)',
+    hindiScenes: 'General stylized 3D avatars & custom backgrounds',
+    storyVehicles: 'No built-in Indian village furniture/vehicle story kit',
+    lipSyncMode: '3D motion & lip-sync export',
+    bestFor: 'General 3D character dance & motion clips',
+  },
+  {
+    name: 'Adobe Express (Animate from Audio)',
+    primaryFocus: '2D cartoon audio animation (free starter)',
+    pricingNote: 'Free Animate from Audio tool; broader suite paid',
+    hindiScenes: '2D cartoon characters; static backgrounds',
+    storyVehicles: 'No 3D rigging, multi-scene stories or vehicles',
+    lipSyncMode: 'Automated 2D audio mouth animation',
+    bestFor: 'Quick 2D voiceover clips with zero setup',
+  },
+];
+
+export const ComparisonsView: React.FC<SeoPageCommonProps> = ({ onNavigate }) => {
+  return (
+    <div className="mx-auto w-full max-w-6xl overflow-x-clip px-4 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
+      <BreadcrumbBar currentLabel="Comparisons" onNavigate={onNavigate} />
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+        <p className="text-xs font-bold tracking-wide text-[#FF4D3D] uppercase">
+          Honest Tool Comparison
+        </p>
+        <h1
+          className="mt-2 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl"
+          style={{ textWrap: 'balance' }}
+        >
+          TALK3D vs Talking Avatar &amp; Cartoon Video Makers
+        </h1>
+        <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
+          Different avatar platforms serve very different workflows. Use this factual side-by-side
+          comparison to choose the right tool—whether you need a corporate spokesperson video or an
+          interactive 3D cartoon story studio built for Hindi and global short-form creators.
+        </p>
+      </section>
+
+      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+        <div className="flex items-center gap-2">
+          <Scale className="h-5 w-5 text-[#FF4D3D]" />
+          <h2 className="text-lg font-extrabold text-slate-900">
+            Side-by-Side Feature &amp; Use-Case Comparison
+          </h2>
+        </div>
+        <p className="mt-1.5 text-xs text-slate-500">
+          Competitor pricing and feature tiers change frequently—check each vendor&rsquo;s official
+          website for current plans.
+        </p>
+
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[760px] border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-slate-900">
+                <th className="px-3 py-3 font-extrabold">Platform</th>
+                <th className="px-3 py-3 font-extrabold">Primary Focus</th>
+                <th className="px-3 py-3 font-extrabold">Pricing Model</th>
+                <th className="px-3 py-3 font-extrabold">Indian / Village 3D Scenes</th>
+                <th className="px-3 py-3 font-extrabold">Story Mode Vehicles</th>
+                <th className="px-3 py-3 font-extrabold">Best For</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {COMPARISON_ROWS.map((row, idx) => (
+                <tr
+                  key={row.name}
+                  className={idx === 0 ? 'bg-[#FF4D3D]/[0.04]' : 'hover:bg-slate-50/70'}
+                >
+                  <td className="px-3 py-3 font-extrabold text-slate-900">{row.name}</td>
+                  <td className="px-3 py-3 text-slate-700">{row.primaryFocus}</td>
+                  <td className="px-3 py-3 text-slate-700">{row.pricingNote}</td>
+                  <td className="px-3 py-3 text-slate-700">{row.hindiScenes}</td>
+                  <td className="px-3 py-3 text-slate-700">{row.storyVehicles}</td>
+                  <td className="px-3 py-3 text-slate-700">{row.bestFor}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-extrabold text-slate-900">When to Choose TALK3D</h2>
+          <ul className="mt-3 space-y-2 text-xs leading-relaxed text-slate-700">
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
+              <span>You create Hindi, Hinglish, or global 3D cartoon comedy skits, talking animal Reels, or moral stories.</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
+              <span>You want drivable bikes, cars, tractors, auto-rickshaws, village Chabutra, Charpai, and Palang scenes directly in your browser.</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
+              <span>You prefer simple INR pricing (₹299/month or ₹2,999/year) with instant 60fps browser lip sync.</span>
+            </li>
+          </ul>
+        </article>
+        <article className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-extrabold text-slate-900">When Another Tool Fits Better</h2>
+          <ul className="mt-3 space-y-2 text-xs leading-relaxed text-slate-700">
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+              <span>Choose <strong>HeyGen</strong> or <strong>Synthesia</strong> if you need photorealistic corporate presenters for enterprise training slides.</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+              <span>Choose <strong>D-ID</strong> if your main use case is a live photorealistic portrait chatbot embedded on a website.</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+              <span>Choose <strong>Adobe Express</strong> if you only want a quick free 2D character reacting to a single short voice clip.</span>
+            </li>
+          </ul>
+        </article>
+      </section>
+
+      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 sm:flex sm:items-center sm:justify-between sm:p-6">
+        <div>
+          <h2 className="text-base font-extrabold text-slate-900">
+            Ready to test TALK3D in your browser?
+          </h2>
+          <p className="mt-1 text-xs text-slate-600">
+            Preview all {CHARACTERS.length} 3D characters live, then unlock Studio, Story Mode, and
+            HD export with a Creator Subscription.
+          </p>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-3 sm:mt-0">
+          <SpaLink
+            page="story"
+            onNavigate={onNavigate}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#FF4D3D] px-4 text-xs font-bold text-white hover:bg-[#EA3E2E]"
+          >
+            Open Story Mode <ArrowRight className="h-3.5 w-3.5" />
+          </SpaLink>
+          <SpaLink
+            page="plans"
+            onNavigate={onNavigate}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            View Plans
+          </SpaLink>
+        </div>
+      </section>
+
+      <RelatedPagesStrip current="comparisons" onNavigate={onNavigate} />
+    </div>
+  );
+};
+
+/* =========================================================
+   7. REAL 404 NOT FOUND PAGE
    ========================================================= */
 export const NotFoundView: React.FC<{
   missingPath: string;
@@ -755,6 +1141,12 @@ export const NotFoundView: React.FC<{
             <SpaLink page="ai-talking-avatar" onNavigate={onNavigate} className="hover:text-[#FF4D3D] hover:underline">
               AI Talking Avatar
             </SpaLink>
+            <SpaLink page="text-to-talking-avatar" onNavigate={onNavigate} className="hover:text-[#FF4D3D] hover:underline">
+              Text to Talking Avatar
+            </SpaLink>
+            <SpaLink page="story" onNavigate={onNavigate} className="hover:text-[#FF4D3D] hover:underline">
+              Story Mode
+            </SpaLink>
             <SpaLink page="3d-character-studio" onNavigate={onNavigate} className="hover:text-[#FF4D3D] hover:underline">
               3D Character Studio
             </SpaLink>
@@ -763,6 +1155,9 @@ export const NotFoundView: React.FC<{
             </SpaLink>
             <SpaLink page="ai-lip-sync" onNavigate={onNavigate} className="hover:text-[#FF4D3D] hover:underline">
               AI Lip Sync
+            </SpaLink>
+            <SpaLink page="comparisons" onNavigate={onNavigate} className="hover:text-[#FF4D3D] hover:underline">
+              Comparisons
             </SpaLink>
             <SpaLink page="guide" onNavigate={onNavigate} className="hover:text-[#FF4D3D] hover:underline">
               How to Use

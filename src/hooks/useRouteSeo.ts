@@ -73,9 +73,16 @@ export function useRouteSeo(page: AppPage): void {
     upsertMeta('property', 'og:title', route.title);
     upsertMeta('property', 'og:description', route.description);
     upsertMeta('property', 'og:site_name', SITE_NAME);
+    upsertMeta('property', 'og:locale', 'en_IN');
     upsertMeta('property', 'og:type', route.ogType || 'website');
     if (canonicalUrl) {
+      const origin = new URL(canonicalUrl).origin;
+      const ogImg = `${origin}/og-image.jpg`;
       upsertMeta('property', 'og:url', canonicalUrl);
+      upsertMeta('property', 'og:image', ogImg);
+      upsertMeta('property', 'og:image:width', '1200');
+      upsertMeta('property', 'og:image:height', '675');
+      upsertMeta('name', 'twitter:image', ogImg);
     } else {
       removeMeta('property', 'og:url');
     }

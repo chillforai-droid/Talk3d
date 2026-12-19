@@ -135,6 +135,14 @@ const TalkingAnimalCharactersView = lazy(() =>
 const AiLipSyncSeoView = lazy(() =>
   import('./components/SeoLandingPagesView').then((m) => ({ default: m.AiLipSyncSeoView }))
 );
+const TextToTalkingAvatarView = lazy(() =>
+  import('./components/SeoLandingPagesView').then((m) => ({
+    default: m.TextToTalkingAvatarView,
+  }))
+);
+const ComparisonsView = lazy(() =>
+  import('./components/SeoLandingPagesView').then((m) => ({ default: m.ComparisonsView }))
+);
 const NotFoundView = lazy(() =>
   import('./components/SeoLandingPagesView').then((m) => ({ default: m.NotFoundView }))
 );
@@ -932,6 +940,20 @@ export default function App() {
             />
           )}
 
+          {page === 'text-to-talking-avatar' && (
+            <TextToTalkingAvatarView
+              onNavigate={navigateTo}
+              onLaunchCharacterInStudio={handleStartRecordingForCharacter}
+            />
+          )}
+
+          {page === 'comparisons' && (
+            <ComparisonsView
+              onNavigate={navigateTo}
+              onLaunchCharacterInStudio={handleStartRecordingForCharacter}
+            />
+          )}
+
           {page === 'privacy' && (
             <PrivacyPolicyView onOpenContact={() => navigateTo('contact')} />
           )}
@@ -975,6 +997,7 @@ export default function App() {
                   {(
                     [
                       { id: 'ai-talking-avatar', label: 'AI Talking Avatar' },
+                      { id: 'text-to-talking-avatar', label: 'Text to Talking Avatar' },
                       { id: '3d-character-studio', label: '3D Character Studio' },
                       { id: 'talking-animal-characters', label: 'Talking Animal Characters' },
                       { id: 'ai-lip-sync', label: 'Real-Time 3D Lip Sync' },
@@ -1005,6 +1028,8 @@ export default function App() {
                     [
                       { id: 'home', label: `3D Characters (${CHARACTERS.length})` },
                       { id: 'studio', label: 'Voice & Duet Studio' },
+                      { id: 'story', label: 'Story Mode (Vehicles & Sets)' },
+                      { id: 'comparisons', label: 'TALK3D Comparisons' },
                       { id: 'guide', label: 'How to Use · पूरा गाइड' },
                       { id: 'plans', label: 'Subscription Plans' },
                       { id: 'dashboard', label: 'My Dashboard' },

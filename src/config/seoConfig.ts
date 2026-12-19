@@ -3,12 +3,14 @@ import seoManifest from '../../seo-routes.json';
 export type AppPage =
   | 'home'
   | 'ai-talking-avatar'
+  | 'text-to-talking-avatar'
   | '3d-character-studio'
   | 'talking-animal-characters'
   | 'ai-lip-sync'
   | 'image-to-3d'
   | 'studio'
   | 'story'
+  | 'comparisons'
   | 'guide'
   | 'feedback'
   | 'dashboard'
@@ -97,12 +99,16 @@ export function buildClientJsonLdGraph(page: AppPage): Record<string, unknown> |
   const origin = SITE_ORIGIN.replace(/\/+$/, '');
   const canonicalUrl = getCanonicalUrlForPage(page);
 
+  const ogImageUrl = `${origin}/og-image.jpg`;
+  const logoUrl = `${origin}/favicon.svg`;
+
   const graph: Record<string, unknown>[] = [
     {
       '@type': 'Organization',
       '@id': `${origin}/#organization`,
       name: SITE_NAME,
       url: `${origin}/`,
+      logo: logoUrl,
       email: SITE_SUPPORT_EMAIL,
       contactPoint: [
         {
@@ -127,8 +133,10 @@ export function buildClientJsonLdGraph(page: AppPage): Record<string, unknown> |
   const softwarePages: ReadonlySet<AppPage> = new Set([
     'home',
     'studio',
+    'story',
     'plans',
     'ai-talking-avatar',
+    'text-to-talking-avatar',
     '3d-character-studio',
     'talking-animal-characters',
     'ai-lip-sync',
@@ -143,15 +151,17 @@ export function buildClientJsonLdGraph(page: AppPage): Record<string, unknown> |
       applicationCategory: 'MultimediaApplication',
       operatingSystem: 'Web Browser (Android, iOS, Windows, macOS)',
       url: `${origin}/`,
+      image: ogImageUrl,
       description:
-        'Browser-based 3D talking avatar, AI voice, and 2-model duet video creator featuring 26 3D characters, 10 real layered 3D outfits, 10 scenic 3D worlds with furniture, 12 hand-held work tools, 60fps lip sync, and HD MP4 export.',
+        'Browser-based 3D talking avatar, AI voice, and multi-scene Story Mode video creator featuring 26 3D characters, 10 real layered 3D outfits, 10 scenic 3D worlds, 6 drivable vehicles, 14 home & village objects, 12 hand-held tools, 60fps lip sync, and HD MP4 export.',
       publisher: { '@id': `${origin}/#organization` },
       featureList: [
         '26 3D characters (12 animals, 5 cartoon stars, and 9 everyday humans)',
         '10 real layered 3D outfits and 10 scenic 3D worlds with grounded furniture',
+        'Multi-scene Story Mode with 6 drivable vehicles and 14 drag-and-drop objects',
         '12 hand-held 3D work tools paired with 14 body & work actions',
-        'Text-to-Talking 3D Avatar AI Voice & 60fps audio lip synchronization',
-        'Image-to-3D auto-rigging, 2-model duet dialogues & HD MP4 video export',
+        'Hindi & English Text-to-Talking 3D Avatar AI Voice & 60fps lip synchronization',
+        'Smart Image-to-3D auto-rigging for humans, animals & objects',
       ],
       offers: [
         {
@@ -160,7 +170,7 @@ export function buildClientJsonLdGraph(page: AppPage): Record<string, unknown> |
           price: '299',
           priceCurrency: 'INR',
           description:
-            '30-day Creator Subscription with 1,000 credits, full Studio & HD Video Export access, 10 3D outfits, 10 scenic worlds, hand tools, Image-to-3D, and AI Text-to-Speech.',
+            '30-day Creator Subscription with 1,000 credits, full Studio, Story Mode, 10 3D outfits, 10 scenic worlds, hand tools, Image-to-3D, AI Text-to-Speech, and HD MP4 export.',
         },
         {
           '@type': 'Offer',
@@ -168,7 +178,7 @@ export function buildClientJsonLdGraph(page: AppPage): Record<string, unknown> |
           price: '2999',
           priceCurrency: 'INR',
           description:
-            '365-day Creator Subscription with 1,000 credits every 30 days and full access to all Pro 3D Studio, Outfits, Environments, Tools, Image-to-3D, and AI Voice TTS features.',
+            '365-day Creator Subscription with 1,000 credits every 30 days and full access to all Pro 3D Studio, Story Mode, Outfits, Environments, Tools, Image-to-3D, and AI Voice TTS features.',
         },
       ],
     });
@@ -190,6 +200,42 @@ export function buildClientJsonLdGraph(page: AppPage): Record<string, unknown> |
           position: 2,
           name: route.breadcrumbLabel,
           item: canonicalUrl,
+        },
+      ],
+    });
+  }
+
+  if (page === 'guide' && canonicalUrl) {
+    graph.push({
+      '@type': 'HowTo',
+      '@id': `${canonicalUrl}#howto`,
+      name: 'How to Create a 3D Talking Avatar Video With TALK3D',
+      description: route.description,
+      image: ogImageUrl,
+      step: [
+        {
+          '@type': 'HowToStep',
+          position: 1,
+          name: 'Pick a 3D Character & Real Outfit',
+          text: 'Choose from 26 built-in 3D animals, cartoon stars, or humans (or upload a photo with Image-to-3D) and dress them in 10 layered 3D outfits.',
+        },
+        {
+          '@type': 'HowToStep',
+          position: 2,
+          name: 'Set 3D Scene, Tools or Story Mode Vehicles',
+          text: 'Select a scenic 3D world (Village Chabutra, Farm, Charpai, Palang) or open Story Mode to drag and drop vehicles and home objects.',
+        },
+        {
+          '@type': 'HowToStep',
+          position: 3,
+          name: 'Add Hindi/English AI Voice or Record Audio',
+          text: 'Type your dialogue for AI Text-to-Speech, record directly from your mic, or upload an MP3/WAV/M4A clip for 60fps lip sync.',
+        },
+        {
+          '@type': 'HowToStep',
+          position: 4,
+          name: 'Export HD MP4 Video for Reels or YouTube',
+          text: 'Pick 9:16, 1:1, or 16:9 aspect ratio in 720p or 1080p and export your watermark-free video directly to your device.',
         },
       ],
     });

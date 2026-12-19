@@ -402,7 +402,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     {previewImg && (
                       <img
                         src={previewImg}
-                        alt={char.name}
+                        alt={`${char.name} custom 3D avatar preview`}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-contain"
                       />
                     )}
@@ -563,6 +565,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       <img
                         src={snap}
                         alt={`${char.name} 3D character preview`}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
                       />
                     ) : (

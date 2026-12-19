@@ -3,11 +3,23 @@
   "siteTagline": "Your Voice. Your Character. Your Video.",
   "canonicalOrigin": "https://www.talk3d.online",
   "supportEmail": "chillforai@gmail.com",
-  "lastmod": "2026-12-16",
+  "lastmod": "2026-12-19",
   "faqItems": [
     {
       "q": "क्या TALK3D इस्तेमाल करने के लिए Subscription लेना ज़रूरी है? (Are TALK3D Studio features subscription-only?)",
-      "a": "आप सभी 26 3D मॉडल्स का लाइव प्रीव्यू देख सकते हैं। HD MP4 वीडियो एक्सपोर्ट, 10 असली 3D कपड़े, 10 गाँव/घर 3D बैकग्राउंड (चबूतरा, खेत, चारपाई, पलंग), हाथ के औजार, Image-to-3D और AI Text-to-Talking Avatar वॉयस Monthly (₹299) या Yearly (₹2,999) Creator Subscription के साथ अनलॉक होते हैं।"
+      "a": "आप सभी 26 3D मॉडल्स का लाइव प्रीव्यू देख सकते हैं। HD MP4 वीडियो एक्सपोर्ट, 10 असली 3D कपड़े, 10 गाँव/घर 3D बैकग्राउंड (चबूतरा, खेत, चारपाई, पलंग), हाथ के औजार, Image-to-3D, Story Mode एक्सपोर्ट और AI Text-to-Talking Avatar वॉयस Monthly (₹299) या Yearly (₹2,999) Creator Subscription के साथ अनलॉक होते हैं।"
+    },
+    {
+      "q": "Text to Talking Avatar (Hindi/English AI Voice) कैसे बनाएं?",
+      "a": "Studio या Story Mode में अपना डायलॉग हिंदी या अंग्रेज़ी में लिखें, AI Voice चुनें और Generate दबाएँ। TALK3D आपके टेक्स्ट को प्राकृतिक आवाज़ में बदलकर 60fps लिप-सिंक के साथ 3D कैरेक्टर पर तुरंत सेट कर देता है।"
+    },
+    {
+      "q": "Story Mode में बाइक, कार, ट्रैक्टर और घर के ऑब्जेक्ट कैसे जोड़ें और character फिट करें?",
+      "a": "Story Mode में Objects टैब से बाइक, स्कूटर, कार, ट्रैक्टर, ऑटो-रिक्शा, सोफा, चारपाई या पलंग जोड़कर सीधे 3D स्टेज पर Drag & Drop करें। फिर Model 1 या Model 2 को गाड़ी/सीट पर फिट करें और नीचे दिए गए X, Y, Z व Size स्लाइडर से सटीक सेटिंग करें।"
+    },
+    {
+      "q": "क्या Image-to-3D जानवर या ऑब्जेक्ट की फोटो को भी सही मॉडल में बनाता है?",
+      "a": "हाँ! Image-to-3D अब इंसान, जानवर और ऑब्जेक्ट को अलग-अलग पहचानता है। इंसान के चेहरे, हेयरस्टाइल और कपड़ों के अनुसार 3D रिग बनता है, जबकि जानवर या अन्य ऑब्जेक्ट के लिए उसी प्रकार का 3D मॉडल या ओरिजिनल कटआउट रिग तैयार होता है।"
     },
     {
       "q": "2-मॉडल Duet में दोनों कैरेक्टर के अलग-अलग डायलॉग कैसे बनाएं?",
@@ -38,8 +50,8 @@
     {
       "page": "home",
       "path": "/",
-      "title": "TALK3D — 3D Talking Avatar, Outfits, 3D Scenes & Duet Video Creator",
-      "description": "Create 3D talking videos with 26 animated avatars, 10 layered 3D outfits, 10 scenic village and home 3D environments, hand tools, AI Voice TTS, and 60fps lip sync.",
+      "title": "TALK3D — 3D Talking Avatar & Cartoon Video Maker",
+      "description": "Create 3D talking videos with 26 animated avatars, 10 outfits, village 3D scenes, Story Mode vehicles, Hindi AI Voice TTS, and 60fps lip sync.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "daily",
@@ -54,8 +66,8 @@
           "body": "Pick from 12 expressive 3D animals, 5 Indian cartoon stars (Aarav, Siya, Bablu, Dadaji, Rudra), and 9 everyday human characters with 10 layered 3D outfits."
         },
         {
-          "heading": "Scenic 3D Sets, Hand Tools, AI Voice TTS & HD Export",
-          "body": "Set scenes on Village Chabutra, Farm, Home Room, Charpai, or Palang, animate characters with 12 hand-held tools and work poses, generate Hindi/English AI speech, and export HD MP4 videos with an active Creator Subscription."
+          "heading": "Story Mode Vehicles, Scenic 3D Sets, AI Voice TTS & HD Export",
+          "body": "Build multi-scene stories with drag-and-drop bikes, cars, tractors, auto-rickshaws, Village Chabutra, Farm, Charpai, and Palang sets, generate Hindi/English AI speech, and export HD MP4 videos with an active Creator Subscription."
         }
       ]
     },
@@ -171,7 +183,31 @@
       "sections": [
         {
           "heading": "Automatic Cutout, Jaw Rigging & Full-Body Actions",
-          "body": "Tune mouth split lines, head scale, body width, Photo 3D or Stylized 3D modes, then trigger all 8 full-body actions and 10 facial reactions directly in your browser."
+          "body": "Smart human, animal, and object classification builds matched 3D avatars or cutout rigs, then triggers all 14 body & work actions and 10 facial reactions directly in your browser."
+        }
+      ]
+    },
+    {
+      "page": "text-to-talking-avatar",
+      "path": "/text-to-talking-avatar",
+      "title": "Text to Talking Avatar — Hindi & English AI Voice | TALK3D",
+      "description": "Type Hindi or English dialogues to generate AI speech and animate 26 3D talking avatars with 60fps lip sync, Story Mode scenes, and HD MP4 export.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "weekly",
+      "priority": "0.9",
+      "breadcrumbLabel": "Text to Talking Avatar",
+      "ogType": "website",
+      "h1": "Text to Talking 3D Avatar With Hindi & English AI Voices",
+      "lead": "Type any script in Hindi, Hinglish, or English, choose a natural AI voice, and automatically animate 26 3D characters with synchronized 60fps lip movement inside your browser.",
+      "sections": [
+        {
+          "heading": "Fast Script-to-Video Workflow for Shorts & Reels",
+          "body": "Skip microphones and studio setups—turn typed comedy skits, stories, and explainer scripts into expressive 3D talking videos with automatic subtitles and HD MP4 export."
+        },
+        {
+          "heading": "Combine AI Speech With Story Mode & 2-Model Duets",
+          "body": "Assign different Hindi and English voices to Model 1 and Model 2 inside TALK3D Studio or multi-scene Story Mode with vehicles, furniture, and village backgrounds."
         }
       ]
     },
@@ -212,6 +248,26 @@
         {
           "heading": "Vehicles, Home Objects & Drag-and-Drop 3D Scenes",
           "body": "Place motorcycles, cars, tractors, auto-rickshaws, sofas, beds, charpai, TVs, trees, and village props directly onto the 3D stage and seat or drive your characters inside them."
+        }
+      ]
+    },
+    {
+      "page": "comparisons",
+      "path": "/comparisons",
+      "title": "TALK3D vs Talking Avatar Makers — Honest Comparison",
+      "description": "Compare TALK3D with corporate AI avatar tools and 2D cartoon makers on pricing in INR, 3D story scenes, Hindi voices, vehicles, and mobile browser speed.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "monthly",
+      "priority": "0.8",
+      "breadcrumbLabel": "Comparisons",
+      "ogType": "article",
+      "h1": "TALK3D vs AI Talking Head & Cartoon Makers Compared",
+      "lead": "An honest side-by-side look at how TALK3D differs from enterprise presenter tools (HeyGen, Synthesia), photo animators (D-ID, Mango AI), and 2D/3D animation suites for Indian creators.",
+      "sections": [
+        {
+          "heading": "When to Choose TALK3D vs Corporate Avatar Platforms",
+          "body": "Corporate platforms focus on slide-deck presentations and enterprise security at $19–$89+/month. TALK3D focuses on ₹299/month Hindi & English 3D storytelling, 12 talking animals, village scenes, and drivable vehicles right in your browser."
         }
       ]
     },
@@ -390,7 +446,7 @@
     "page": "not-found",
     "path": "/404",
     "title": "Page Not Found (404) — TALK3D",
-    "description": "The page you requested could not be found on TALK3D. Browse 20 3D talking characters or open the TALK3D browser studio.",
+    "description": "The page you requested could not be found on TALK3D. Browse 26 3D talking characters or open the TALK3D browser studio.",
     "robots": "noindex, nofollow",
     "includeInSitemap": false,
     "breadcrumbLabel": "Not Found",
