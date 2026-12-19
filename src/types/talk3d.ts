@@ -874,6 +874,7 @@ export interface StageObjectPreset {
   defaultScale: number;
   defaultColor: string;
   seatOffset: { x: number; y: number; z: number };
+  seatScale?: number;
   seatAction: ActionType;
   recommendedRotY?: number;
 }
@@ -891,8 +892,13 @@ export interface StageObjectPlacement {
 
 export interface CharacterStagePlacement {
   x: number;
+  y?: number;
   z: number;
   rotY: number;
+  scale?: number;
+  offsetX?: number;
+  offsetY?: number;
+  offsetZ?: number;
   mountedObjectId?: string | null;
   isDriving?: boolean;
 }

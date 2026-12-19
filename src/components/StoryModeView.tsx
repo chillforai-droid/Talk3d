@@ -25,6 +25,7 @@ import {
 import type {
   ActionType,
   AspectRatio,
+  CharacterStagePlacement,
   CreditWalletState,
   CustomBackgroundConfig,
   CustomRigModel,
@@ -157,6 +158,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('objects');
   const [objectCategory, setObjectCategory] = useState<'all' | 'vehicle' | 'furniture' | 'home' | 'village'>('all');
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
+  const [selectedActor, setSelectedActor] = useState<'lead' | 'partner' | null>('lead');
   const [saveToast, setSaveToast] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -389,6 +391,49 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
     if (selectedObjectId === id) setSelectedObjectId(null);
   };
 
+  const handleUpdateCharacterPlacement = (
+    role: 'lead' | 'partner',
+    patch: Partial<CharacterStagePlacement>
+  ) => {
+    updateActiveScene((sc) =>
+      role === 'lead'
+        ? { ...sc, leadPlacement: { ...sc.leadPlacement, ...patch } }
+        : { ...sc, partnerPlacement: { ...sc.partnerPlacement, ...patch } }
+    );
+  };
+
+  const handleResetCharacterPlacement = (role: 'lead' | 'partner') => {
+    updateActiveScene((sc) => {
+      const target = role === 'lead' ? sc.leadPlacement : sc.partnerPlacement;
+      const isMounted = Boolean(
+        target.mountedObjectId && sc.objects.some((o) => o.id === target.mountedObjectId)
+      );
+      if (isMounted) {
+        const next: CharacterStagePlacement = {
+          ...target,
+          offsetX: 0,
+          offsetY: 0,
+          offsetZ: 0,
+          scale: 1,
+        };
+        return role === 'lead' ? { ...sc, leadPlacement: next } : { ...sc, partnerPlacement: next };
+      }
+      const next: CharacterStagePlacement = {
+        ...target,
+        x: role === 'lead' ? (sc.partnerEnabled ? -0.68 : 0) : 0.68,
+        y: 0,
+        z: 0,
+        rotY: role === 'lead' ? (sc.partnerEnabled ? 0.24 : 0) : -0.24,
+        scale: 1,
+        offsetX: 0,
+        offsetY: 0,
+        offsetZ: 0,
+      };
+      return role === 'lead' ? { ...sc, leadPlacement: next } : { ...sc, partnerPlacement: next };
+    });
+    flashToast('पोज़िशन रीसेट हो गई');
+  };
+
   const handleMountCharacter = (role: 'lead' | 'partner', objId: string | null) => {
     const obj = activeScene?.objects.find((o) => o.id === objId);
     const preset = obj ? getStageObjectPreset(obj.type) : null;
@@ -401,6 +446,10 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             ...sc.leadPlacement,
             mountedObjectId: objId,
             isDriving: Boolean(preset?.isVehicle),
+            offsetX: 0,
+            offsetY: 0,
+            offsetZ: 0,
+            scale: 1,
           },
           objects: obj && preset?.isVehicle
             ? sc.objects.map((o) => (o.id === obj.id ? { ...o, driving: true } : o))
@@ -414,6 +463,10 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
           ...sc.partnerPlacement,
           mountedObjectId: objId,
           isDriving: Boolean(preset?.isVehicle),
+          offsetX: 0,
+          offsetY: 0,
+          offsetZ: 0,
+          scale: 1,
         },
         objects: obj && preset?.isVehicle
           ? sc.objects.map((o) => (o.id === obj.id ? { ...o, driving: true } : o))
@@ -421,10 +474,12 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
       };
     });
     if (preset) {
+      setSelectedObjectId(null);
+      setSelectedActor(role);
       flashToast(
         preset.isVehicle
-          ? `मॉडल ${preset.hindiLabel} में बैठकर चलाने लगा!`
-          : `मॉडल ${preset.hindiLabel} पर फिट हो गया!`
+          ? `मॉडल ${preset.hindiLabel} में बैठकर चलाने लगा! नीचे स्लाइडर से फिटिंग एडजस्ट करें।`
+          : `मॉडल ${preset.hindiLabel} पर फिट हो गया! नीचे स्लाइडर से फिटिंग एडजस्ट करें।`
       );
     }
   };
@@ -942,15 +997,444 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             stageObjects={activeScene.objects}
             interactiveObjects={true}
             selectedObjectId={selectedObjectId}
+            selectedActor={selectedActor}
             leadPlacement={activeScene.leadPlacement}
             partnerPlacement={activeScene.partnerPlacement}
-            onSelectStageObject={setSelectedObjectId}
+            onSelectActor={(role) => {
+              setSelectedActor(role);
+              if (role) setSelectedObjectId(null);
+            }}
+            onMoveCharacterPlacement={(role, x, z) =>
+              handleUpdateCharacterPlacement(role, { x, z })
+            }
+            onSelectStageObject={(id) => {
+              setSelectedObjectId(id);
+              if (id) setSelectedActor(null);
+            }}
             onMoveStageObject={(id, x, z) => handleUpdateObject(id, { x, z })}
             isPaidUser={isSubscribed}
           />
           <p className="text-center text-xs text-slate-500">
-            बाइक, कार, ट्रैक्टर, सोफा या किसी भी ऑब्जेक्ट को सीधे 3D स्टेज पर <strong>Drag &amp; Drop</strong> करके कहीं भी रखें।
+            मॉडल या किसी भी ऑब्जेक्ट को सीधे 3D स्टेज पर <strong>Drag &amp; Drop</strong> करें, या नीचे स्लाइडर से कहीं भी सटीक फिट करें।
           </p>
+
+          {/* Direct Position & Fit Control Bar (always visible right under the 3D stage!) */}
+          {(() => {
+            const activeRole: 'lead' | 'partner' | null =
+              selectedActor && (selectedActor === 'lead' || activeScene.partnerEnabled)
+                ? selectedActor
+                : null;
+            const activePlacement =
+              activeRole === 'lead'
+                ? activeScene.leadPlacement
+                : activeRole === 'partner'
+                  ? activeScene.partnerPlacement
+                  : null;
+            const mountedObj = activePlacement?.mountedObjectId
+              ? activeScene.objects.find((o) => o.id === activePlacement.mountedObjectId)
+              : undefined;
+            const mountedPreset = mountedObj ? getStageObjectPreset(mountedObj.type) : null;
+
+            return (
+              <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedActor('lead');
+                        setSelectedObjectId(null);
+                      }}
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                        activeRole === 'lead'
+                          ? 'bg-sky-600 text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      Model 1
+                    </button>
+                    {activeScene.partnerEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedActor('partner');
+                          setSelectedObjectId(null);
+                        }}
+                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                          activeRole === 'partner'
+                            ? 'bg-sky-600 text-white'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        }`}
+                      >
+                        Model 2
+                      </button>
+                    )}
+                    {selectedObj && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedActor(null)}
+                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                          !activeRole && selectedObj
+                            ? 'bg-[#FF4D3D] text-white'
+                            : 'bg-red-50 text-[#FF4D3D] hover:bg-red-100'
+                        }`}
+                      >
+                        {getStageObjectPreset(selectedObj.type).hindiLabel}
+                      </button>
+                    )}
+                  </div>
+
+                  {activeRole && activePlacement && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {seatableObjects.length > 0 && !mountedObj && (
+                        <select
+                          aria-label="Fit on seat or vehicle"
+                          value=""
+                          onChange={(e) => {
+                            if (e.target.value) handleMountCharacter(activeRole, e.target.value);
+                          }}
+                          className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-800"
+                        >
+                          <option value="">Fit in Vehicle / Seat…</option>
+                          {seatableObjects.map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {getStageObjectPreset(o.type).hindiLabel}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {mountedObj && (
+                        <button
+                          type="button"
+                          onClick={() => handleMountCharacter(activeRole, null)}
+                          className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+                        >
+                          Unmount (उतारें)
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleResetCharacterPlacement(activeRole)}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Actor Mounted Fine-Tune Seat Fit Controls */}
+                {activeRole && activePlacement && mountedObj && mountedPreset && (
+                  <div className="space-y-2 rounded-xl border border-sky-200/80 bg-sky-50/50 p-2.5">
+                    <p className="text-[11px] font-bold text-sky-900">
+                      Seat Fit Adjustment ({mountedPreset.hindiLabel})
+                    </p>
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-4">
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Seat X ({(activePlacement.offsetX ?? 0).toFixed(2)})
+                        </span>
+                        <input
+                          type="range"
+                          min={-0.8}
+                          max={0.8}
+                          step={0.02}
+                          value={activePlacement.offsetX ?? 0}
+                          onChange={(e) =>
+                            handleUpdateCharacterPlacement(activeRole, {
+                              offsetX: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-sky-600"
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Height Y ({(activePlacement.offsetY ?? 0).toFixed(2)})
+                        </span>
+                        <input
+                          type="range"
+                          min={-0.6}
+                          max={0.8}
+                          step={0.02}
+                          value={activePlacement.offsetY ?? 0}
+                          onChange={(e) =>
+                            handleUpdateCharacterPlacement(activeRole, {
+                              offsetY: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-sky-600"
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Front/Back ({(activePlacement.offsetZ ?? 0).toFixed(2)})
+                        </span>
+                        <input
+                          type="range"
+                          min={-0.8}
+                          max={0.8}
+                          step={0.02}
+                          value={activePlacement.offsetZ ?? 0}
+                          onChange={(e) =>
+                            handleUpdateCharacterPlacement(activeRole, {
+                              offsetZ: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-sky-600"
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Size ({(activePlacement.scale ?? 1).toFixed(2)}×)
+                        </span>
+                        <input
+                          type="range"
+                          min={0.55}
+                          max={1.45}
+                          step={0.02}
+                          value={activePlacement.scale ?? 1}
+                          onChange={(e) =>
+                            handleUpdateCharacterPlacement(activeRole, {
+                              scale: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-sky-600"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {/* Actor Free-Standing X / Y / Z / Rotate / Size Controls */}
+                {activeRole && activePlacement && !mountedObj && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-5">
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Left/Right X ({activePlacement.x.toFixed(2)})
+                        </span>
+                        <input
+                          type="range"
+                          min={-3.5}
+                          max={3.5}
+                          step={0.05}
+                          value={activePlacement.x}
+                          onChange={(e) =>
+                            handleUpdateCharacterPlacement(activeRole, {
+                              x: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-sky-600"
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Height Y ({(activePlacement.y ?? 0).toFixed(2)})
+                        </span>
+                        <input
+                          type="range"
+                          min={-0.3}
+                          max={1.4}
+                          step={0.02}
+                          value={activePlacement.y ?? 0}
+                          onChange={(e) =>
+                            handleUpdateCharacterPlacement(activeRole, {
+                              y: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-sky-600"
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Front/Back Z ({activePlacement.z.toFixed(2)})
+                        </span>
+                        <input
+                          type="range"
+                          min={-2.5}
+                          max={2.0}
+                          step={0.05}
+                          value={activePlacement.z}
+                          onChange={(e) =>
+                            handleUpdateCharacterPlacement(activeRole, {
+                              z: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-sky-600"
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Rotate ({Math.round((activePlacement.rotY * 180) / Math.PI)}°)
+                        </span>
+                        <input
+                          type="range"
+                          min={-Math.PI}
+                          max={Math.PI}
+                          step={0.05}
+                          value={activePlacement.rotY}
+                          onChange={(e) =>
+                            handleUpdateCharacterPlacement(activeRole, {
+                              rotY: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-sky-600"
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Size ({(activePlacement.scale ?? 1).toFixed(2)}×)
+                        </span>
+                        <input
+                          type="range"
+                          min={0.55}
+                          max={1.55}
+                          step={0.02}
+                          value={activePlacement.scale ?? 1}
+                          onChange={(e) =>
+                            handleUpdateCharacterPlacement(activeRole, {
+                              scale: Number(e.target.value),
+                            })
+                          }
+                          className="w-full accent-sky-600"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-bold text-slate-500">Face:</span>
+                      {(
+                        [
+                          { label: 'Front', rad: 0 },
+                          { label: 'Left', rad: -Math.PI / 2 },
+                          { label: 'Right', rad: Math.PI / 2 },
+                          { label: 'Back', rad: Math.PI },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.label}
+                          type="button"
+                          onClick={() =>
+                            handleUpdateCharacterPlacement(activeRole, { rotY: f.rad })
+                          }
+                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:border-sky-500 hover:text-sky-700"
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Quick Selected Object Transform Controls directly below stage */}
+                {!activeRole && selectedObj && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-4">
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Left/Right X ({selectedObj.x.toFixed(2)})
+                        </span>
+                        <input
+                          type="range"
+                          min={-3.5}
+                          max={3.5}
+                          step={0.05}
+                          value={selectedObj.x}
+                          onChange={(e) =>
+                            handleUpdateObject(selectedObj.id, { x: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#FF4D3D]"
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Front/Back Z ({selectedObj.z.toFixed(2)})
+                        </span>
+                        <input
+                          type="range"
+                          min={-2.5}
+                          max={2.0}
+                          step={0.05}
+                          value={selectedObj.z}
+                          onChange={(e) =>
+                            handleUpdateObject(selectedObj.id, { z: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#FF4D3D]"
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Rotate ({Math.round((selectedObj.rotationY * 180) / Math.PI)}°)
+                        </span>
+                        <input
+                          type="range"
+                          min={-Math.PI}
+                          max={Math.PI}
+                          step={0.08}
+                          value={selectedObj.rotationY}
+                          onChange={(e) =>
+                            handleUpdateObject(selectedObj.id, { rotationY: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#FF4D3D]"
+                        />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span className="text-[10px] font-semibold text-slate-600">
+                          Size ({selectedObj.scale.toFixed(2)}×)
+                        </span>
+                        <input
+                          type="range"
+                          min={0.5}
+                          max={1.8}
+                          step={0.05}
+                          value={selectedObj.scale}
+                          onChange={(e) =>
+                            handleUpdateObject(selectedObj.id, { scale: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#FF4D3D]"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {getStageObjectPreset(selectedObj.type).isSeatable && (
+                        <button
+                          type="button"
+                          onClick={() => handleMountCharacter('lead', selectedObj.id)}
+                          className="rounded-md bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800"
+                        >
+                          Fit Model 1
+                        </button>
+                      )}
+                      {getStageObjectPreset(selectedObj.type).isSeatable && activeScene.partnerEnabled && (
+                        <button
+                          type="button"
+                          onClick={() => handleMountCharacter('partner', selectedObj.id)}
+                          className="rounded-md bg-slate-700 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800"
+                        >
+                          Fit Model 2
+                        </button>
+                      )}
+                      {getStageObjectPreset(selectedObj.type).isVehicle && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdateObject(selectedObj.id, { driving: !selectedObj.driving })
+                          }
+                          className={`rounded-md px-2.5 py-1 text-[10px] font-semibold ${
+                            selectedObj.driving
+                              ? 'bg-emerald-600 text-white'
+                              : 'border border-slate-300 bg-white text-slate-800'
+                          }`}
+                        >
+                          {selectedObj.driving ? 'Driving ON' : 'Start Drive'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Scene Timeline Strip */}
           <div className="rounded-2xl border border-slate-200 bg-white p-3">
@@ -1361,6 +1845,21 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       </select>
                       <div className="grid grid-cols-2 gap-2">
                         <select
+                          aria-label="Partner outfit"
+                          value={activeScene.partnerRealOutfitId || 'default'}
+                          onChange={(e) =>
+                            updateActiveScene((s) => ({
+                              ...s,
+                              partnerRealOutfitId: e.target.value as RealOutfitId,
+                            }))
+                          }
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                        >
+                          {REAL_OUTFIT_PRESETS.map((o) => (
+                            <option key={o.id} value={o.id}>{o.hindiLabel}</option>
+                          ))}
+                        </select>
+                        <select
                           aria-label="Partner action"
                           value={activeScene.partnerAction}
                           onChange={(e) => updateActiveScene((s) => ({ ...s, partnerAction: e.target.value as ActionType }))}
@@ -1378,6 +1877,21 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         >
                           {REACTION_PRESETS.map((r) => (
                             <option key={r.id} value={r.id}>{r.hindiLabel}</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Partner prop"
+                          value={activeScene.partnerProp}
+                          onChange={(e) =>
+                            updateActiveScene((s) => ({
+                              ...s,
+                              partnerProp: e.target.value as PropType,
+                            }))
+                          }
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                        >
+                          {PROP_PRESETS.map((p) => (
+                            <option key={p.id} value={p.id}>{p.hindiLabel}</option>
                           ))}
                         </select>
                       </div>

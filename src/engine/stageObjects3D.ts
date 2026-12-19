@@ -330,43 +330,43 @@ export function buildStageObject3D(
         wheels.push(addWheel(group, 0.32, 0.22, sx, 0.32, -0.88, darkRubberMat, chromeMat, darkMetalMat, track));
       }
       // Lower chassis & fenders
-      const chassis = new THREE.Mesh(track(new THREE.BoxGeometry(1.46, 0.48, 2.75)), primaryMat);
-      chassis.position.set(0, 0.56, 0);
+      const chassis = new THREE.Mesh(track(new THREE.BoxGeometry(1.52, 0.46, 2.82)), primaryMat);
+      chassis.position.set(0, 0.54, 0);
       bodyGroup.add(chassis);
-      // Tapered roof pillars / open-ish front view so seated driver stays visible!
-      const roof = new THREE.Mesh(track(new THREE.BoxGeometry(1.28, 0.1, 1.48)), primaryMat);
-      roof.position.set(0, 1.44, -0.18);
+      // Tall open-side cartoon roof cabin so seated driver's head stays 100% clear & visible
+      const roof = new THREE.Mesh(track(new THREE.BoxGeometry(1.34, 0.1, 1.56)), primaryMat);
+      roof.position.set(0, 1.82, -0.18);
       bodyGroup.add(roof);
-      const pillarGeo = track(new THREE.BoxGeometry(0.08, 0.68, 0.08));
+      const pillarGeo = track(new THREE.BoxGeometry(0.08, 1.06, 0.08));
       for (const [px, pz] of [
-        [-0.58, 0.48],
-        [0.58, 0.48],
-        [-0.58, -0.86],
-        [0.58, -0.86],
+        [-0.62, 0.52],
+        [0.62, 0.52],
+        [-0.62, -0.92],
+        [0.62, -0.92],
       ]) {
         const pillar = new THREE.Mesh(pillarGeo, primaryMat);
-        pillar.position.set(px, 1.12, pz);
-        if (pz > 0) pillar.rotation.x = -0.22;
+        pillar.position.set(px, 1.29, pz);
+        if (pz > 0) pillar.rotation.x = -0.16;
         bodyGroup.add(pillar);
       }
       // Front tinted windshield
-      const windshield = new THREE.Mesh(track(new THREE.PlaneGeometry(1.14, 0.62)), glassMat);
-      windshield.position.set(0, 1.1, 0.54);
-      windshield.rotation.x = -0.22;
+      const windshield = new THREE.Mesh(track(new THREE.PlaneGeometry(1.2, 0.92)), glassMat);
+      windshield.position.set(0, 1.32, 0.58);
+      windshield.rotation.x = -0.16;
       bodyGroup.add(windshield);
       // Rear window
-      const rearGlass = new THREE.Mesh(track(new THREE.PlaneGeometry(1.14, 0.56)), glassMat);
-      rearGlass.position.set(0, 1.1, -0.86);
+      const rearGlass = new THREE.Mesh(track(new THREE.PlaneGeometry(1.2, 0.88)), glassMat);
+      rearGlass.position.set(0, 1.32, -0.92);
       rearGlass.rotation.y = Math.PI;
       bodyGroup.add(rearGlass);
       // Interior seats + steering wheel
-      const bench = new THREE.Mesh(track(new THREE.BoxGeometry(1.18, 0.2, 0.7)), seatLeatherMat);
-      bench.position.set(0, 0.52, -0.05);
+      const bench = new THREE.Mesh(track(new THREE.BoxGeometry(1.24, 0.18, 0.72)), seatLeatherMat);
+      bench.position.set(0, 0.48, -0.08);
       bodyGroup.add(bench);
       const wheelGroup = new THREE.Group();
-      wheelGroup.position.set(-0.26, 0.96, 0.42);
-      const sw = new THREE.Mesh(track(new THREE.TorusGeometry(0.16, 0.025, 8, 18)), darkRubberMat);
-      sw.rotation.x = 0.45;
+      wheelGroup.position.set(-0.24, 0.96, 0.4);
+      const sw = new THREE.Mesh(track(new THREE.TorusGeometry(0.16, 0.026, 8, 18)), darkRubberMat);
+      sw.rotation.x = 0.5;
       wheelGroup.add(sw);
       bodyGroup.add(wheelGroup);
       steering = wheelGroup;
@@ -431,11 +431,11 @@ export function buildStageObject3D(
       seatBack.position.set(0, 1.2, -0.62);
       bodyGroup.add(seatBack);
       const col = new THREE.Mesh(track(new THREE.CylinderGeometry(0.035, 0.04, 0.62, 10)), darkMetalMat);
-      col.position.set(0, 1.18, -0.02);
-      col.rotation.x = -0.35;
+      col.position.set(0, 1.2, 0.06);
+      col.rotation.x = -0.3;
       bodyGroup.add(col);
       const swGroup = new THREE.Group();
-      swGroup.position.set(0, 1.44, -0.14);
+      swGroup.position.set(0, 1.48, 0.04);
       const sw = new THREE.Mesh(track(new THREE.TorusGeometry(0.2, 0.028, 8, 18)), darkRubberMat);
       sw.rotation.x = 0.72;
       swGroup.add(sw);
@@ -457,8 +457,8 @@ export function buildStageObject3D(
       const frontCowl = new THREE.Mesh(track(new THREE.BoxGeometry(0.76, 0.56, 0.32)), greenMat);
       frontCowl.position.set(0, 0.66, 0.82);
       bodyGroup.add(frontCowl);
-      const canopy = new THREE.Mesh(track(new THREE.BoxGeometry(1.24, 0.12, 1.7)), primaryMat);
-      canopy.position.set(0, 1.56, -0.06);
+      const canopy = new THREE.Mesh(track(new THREE.BoxGeometry(1.26, 0.12, 1.72)), primaryMat);
+      canopy.position.set(0, 1.94, -0.06);
       bodyGroup.add(canopy);
       for (const [px, pz] of [
         [-0.56, 0.68],
@@ -466,13 +466,23 @@ export function buildStageObject3D(
         [-0.56, -0.84],
         [0.56, -0.84],
       ]) {
-        const p = new THREE.Mesh(track(new THREE.CylinderGeometry(0.03, 0.03, 1.05, 8)), darkMetalMat);
-        p.position.set(px, 1.04, pz);
+        const p = new THREE.Mesh(track(new THREE.CylinderGeometry(0.03, 0.03, 1.44, 8)), darkMetalMat);
+        p.position.set(px, 1.22, pz);
         bodyGroup.add(p);
       }
-      const ws = new THREE.Mesh(track(new THREE.PlaneGeometry(1.06, 0.54)), glassMat);
-      ws.position.set(0, 1.18, 0.72);
+      const ws = new THREE.Mesh(track(new THREE.PlaneGeometry(1.06, 0.8)), glassMat);
+      ws.position.set(0, 1.36, 0.72);
       bodyGroup.add(ws);
+      const driverSeat = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.12, 0.36)), seatLeatherMat);
+      driverSeat.position.set(0, 0.62, 0.24);
+      bodyGroup.add(driverSeat);
+      const autoHandle = new THREE.Group();
+      autoHandle.position.set(0, 0.96, 0.68);
+      const ahBar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.02, 0.02, 0.54, 8)), chromeMat);
+      ahBar.rotation.z = Math.PI / 2;
+      autoHandle.add(ahBar);
+      bodyGroup.add(autoHandle);
+      steering = autoHandle;
       const seat = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 0.14, 0.48)), seatLeatherMat);
       seat.position.set(0, 0.64, -0.58);
       bodyGroup.add(seat);
@@ -833,26 +843,33 @@ export function buildStageObject3D(
 }
 
 /**
- * Computes world-space seat position for a character mounted onto a StageObjectPlacement.
+ * Computes world-space seat position and scale for a character mounted onto a StageObjectPlacement.
+ * Supports optional user fine-tune offsets (offsetX, offsetY, offsetZ) and custom scale.
  */
-export function computeMountedSeatTransform(obj: StageObjectPlacement): {
+export function computeMountedSeatTransform(
+  obj: StageObjectPlacement,
+  placement?: { offsetX?: number; offsetY?: number; offsetZ?: number; scale?: number } | null
+): {
   x: number;
   y: number;
   z: number;
   rotY: number;
+  scale: number;
 } {
   const preset = getStageObjectPreset(obj.type);
   const s = obj.scale || 1;
   const sin = Math.sin(obj.rotationY);
   const cos = Math.cos(obj.rotationY);
-  const lx = preset.seatOffset.x * s;
-  const ly = preset.seatOffset.y * s;
-  const lz = preset.seatOffset.z * s;
+  const lx = (preset.seatOffset.x + (placement?.offsetX ?? 0)) * s;
+  const ly = (preset.seatOffset.y + (placement?.offsetY ?? 0)) * s;
+  const lz = (preset.seatOffset.z + (placement?.offsetZ ?? 0)) * s;
+  const riderScale = (preset.seatScale ?? 0.9) * s * (placement?.scale ?? 1);
   return {
     x: obj.x + lx * cos + lz * sin,
     y: ly,
     z: obj.z - lx * sin + lz * cos,
     rotY: obj.rotationY,
+    scale: Math.max(0.35, Math.min(2.0, riderScale)),
   };
 }
 

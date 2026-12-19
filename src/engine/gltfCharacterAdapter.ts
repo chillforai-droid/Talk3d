@@ -51,6 +51,7 @@ interface BoneRecord {
   node: THREE.Object3D;
   restPos: THREE.Vector3;
   restQuat: THREE.Quaternion;
+  restParentWorldQuatInv: THREE.Quaternion;
 }
 
 function findBoneByNames(root: THREE.Object3D, patterns: RegExp[]): BoneRecord | null {
@@ -65,10 +66,15 @@ function findBoneByNames(root: THREE.Object3D, patterns: RegExp[]): BoneRecord |
   }
   if (!matched) return null;
   const node = matched as THREE.Object3D;
+  const parentWorldQuat = new THREE.Quaternion();
+  if (node.parent) {
+    node.parent.getWorldQuaternion(parentWorldQuat);
+  }
   return {
     node,
     restPos: node.position.clone(),
     restQuat: node.quaternion.clone(),
+    restParentWorldQuatInv: parentWorldQuat.clone().invert(),
   };
 }
 
@@ -173,6 +179,7 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
   model.scale.setScalar(scale);
   model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
   root.add(model);
+  root.updateMatrixWorld(true);
 
   const disposables: Array<{ dispose: () => void }> = [];
   const stoolProp = createStudioStool(root, disposables, '#38BDF8', 0.34);
@@ -189,7 +196,7 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
     }
   });
 
-  // Discover Humanoid Skeleton Bones
+  // Discover Humanoid Skeleton Bones after world matrix is updated for accurate rest-space axes
   const bones = {
     hips: findBoneByNames(model, [/^hips$/i, /mixamorigHips/i, /pelvis/i]),
     spine: findBoneByNames(model, [/^spine$/i, /mixamorigSpine$/i]),
@@ -225,27 +232,28 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
   });
 
   const mixer = new THREE.AnimationMixer(model);
-  const idleClip =
-    THREE.AnimationClip.findByName(gltf.animations, 'Idle') ??
-    gltf.animations[0] ??
-    null;
-  if (idleClip) {
-    const act = mixer.clipAction(idleClip);
-    act.setEffectiveWeight(0.35);
-    act.play();
-  }
 
   const dummyHead = morphMeshes[0] ?? new THREE.Mesh();
   const actionSmoother = createActionSmoother();
   const smoothedVisemes: VisemeWeights = { ...ZERO_VISEMES };
   const tmpEuler = new THREE.Euler();
   const tmpQuat = new THREE.Quaternion();
+  const tmpParentQuat = new THREE.Quaternion();
+  const tmpLocalDelta = new THREE.Quaternion();
+  const invModelScale = 1 / Math.max(0.25, scale);
 
+  // Applies rotation cleanly in character root-space (+X right, +Y up, +Z forward)
+  // so GLB models from Blender/Mixamo always bend knees, arms, and spine correctly!
   const applyBoneAdditiveRot = (rec: BoneRecord | null, rx: number, ry: number, rz: number) => {
     if (!rec) return;
     tmpEuler.set(rx, ry, rz, 'XYZ');
     tmpQuat.setFromEuler(tmpEuler);
-    rec.node.quaternion.copy(rec.restQuat).multiply(tmpQuat);
+    tmpParentQuat.copy(rec.restParentWorldQuatInv).invert();
+    tmpLocalDelta
+      .copy(rec.restParentWorldQuatInv)
+      .multiply(tmpQuat)
+      .multiply(tmpParentQuat);
+    rec.node.quaternion.copy(tmpLocalDelta).multiply(rec.restQuat);
   };
 
   let smoothedEnergy = 0;
@@ -336,8 +344,8 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
     });
 
     if (bones.hips) {
-      bones.hips.node.position.y = bones.hips.restPos.y + ap.bodyY * 0.85;
-      bones.hips.node.position.z = bones.hips.restPos.z + ap.bodyZ * 0.85;
+      bones.hips.node.position.y = bones.hips.restPos.y + ap.bodyY * invModelScale;
+      bones.hips.node.position.z = bones.hips.restPos.z + ap.bodyZ * invModelScale;
       applyBoneAdditiveRot(bones.hips, ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
     }
 

@@ -446,6 +446,33 @@ test('Story Mode includes 6 drivable vehicles, 14 home/village objects, starter 
   });
   assert.ok(Number.isFinite(seat.x) && Number.isFinite(seat.y) && Number.isFinite(seat.z));
   assert.ok(seat.y > 0.5, 'Tractor seat height should elevate character properly onto the driver seat');
+  assert.ok(seat.scale > 0.5 && seat.scale < 1.0, 'Tractor seatScale should scale character cleanly onto seat');
+
+  const carSeatBase = computeMountedSeatTransform({
+    id: 'obj_car_test',
+    type: 'car',
+    x: 0,
+    z: 0,
+    rotationY: 0,
+    scale: 1.0,
+    driving: true,
+  });
+  const carSeatTuned = computeMountedSeatTransform(
+    {
+      id: 'obj_car_test',
+      type: 'car',
+      x: 0,
+      z: 0,
+      rotationY: 0,
+      scale: 1.0,
+      driving: true,
+    },
+    { offsetX: 0.1, offsetY: 0.08, offsetZ: -0.05, scale: 1.1 }
+  );
+  assert.ok(Math.abs(carSeatTuned.x - (carSeatBase.x + 0.1)) < 1e-6);
+  assert.ok(Math.abs(carSeatTuned.y - (carSeatBase.y + 0.08)) < 1e-6);
+  assert.ok(Math.abs(carSeatTuned.z - (carSeatBase.z - 0.05)) < 1e-6);
+  assert.ok(carSeatTuned.scale > carSeatBase.scale);
 
   assert.ok(STORY_TEMPLATES.length >= 3);
   for (const tpl of STORY_TEMPLATES) {

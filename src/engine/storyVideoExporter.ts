@@ -384,12 +384,20 @@ export async function exportFullStoryVideo(
           ? sc.objects.find((o) => o.id === sc.leadPlacement.mountedObjectId)
           : undefined;
         if (mountedObj) {
-          const seat = computeMountedSeatTransform(mountedObj);
+          const seat = computeMountedSeatTransform(mountedObj, sc.leadPlacement);
           rigs.lead.root.position.set(seat.x, seat.y, seat.z);
           rigs.lead.root.rotation.y = seat.rotY;
+          rigs.lead.root.scale.setScalar(seat.scale);
         } else {
-          rigs.lead.root.position.set(sc.leadPlacement.x, 0, sc.leadPlacement.z);
+          rigs.lead.root.position.set(
+            sc.leadPlacement.x,
+            sc.leadPlacement.y ?? 0,
+            sc.leadPlacement.z
+          );
           rigs.lead.root.rotation.y = sc.leadPlacement.rotY;
+          rigs.lead.root.scale.setScalar(
+            Math.max(0.45, Math.min(2.0, sc.leadPlacement.scale ?? 1))
+          );
         }
         const speaking = activeSpeaker === 'left' && sample.isSpeech;
         rigs.lead.update(
@@ -414,12 +422,20 @@ export async function exportFullStoryVideo(
           ? sc.objects.find((o) => o.id === sc.partnerPlacement.mountedObjectId)
           : undefined;
         if (mountedObj) {
-          const seat = computeMountedSeatTransform(mountedObj);
+          const seat = computeMountedSeatTransform(mountedObj, sc.partnerPlacement);
           rigs.partner.root.position.set(seat.x, seat.y, seat.z);
           rigs.partner.root.rotation.y = seat.rotY;
+          rigs.partner.root.scale.setScalar(seat.scale);
         } else {
-          rigs.partner.root.position.set(sc.partnerPlacement.x, 0, sc.partnerPlacement.z);
+          rigs.partner.root.position.set(
+            sc.partnerPlacement.x,
+            sc.partnerPlacement.y ?? 0,
+            sc.partnerPlacement.z
+          );
           rigs.partner.root.rotation.y = sc.partnerPlacement.rotY;
+          rigs.partner.root.scale.setScalar(
+            Math.max(0.45, Math.min(2.0, sc.partnerPlacement.scale ?? 1))
+          );
         }
         const speaking = activeSpeaker === 'right' && sample.isSpeech;
         rigs.partner.update(
