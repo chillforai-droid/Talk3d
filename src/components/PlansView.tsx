@@ -512,12 +512,23 @@ export const PlansView: React.FC<PlansViewProps> = ({
               release their 20-credit reservation immediately.
             </li>
             <li>
+              • <strong>International payments:</strong> Domestic and international cards (Visa,
+              Mastercard, Amex) are processed securely via Razorpay and settled in INR.
+            </li>
+            <li>
               • <strong>Billing support:</strong> Email{' '}
               <a
                 href="mailto:chillforai@gmail.com"
                 className="font-semibold text-[#FF4D3D] hover:underline"
               >
                 chillforai@gmail.com
+              </a>{' '}
+              or call{' '}
+              <a
+                href="tel:+919835410429"
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                +91 9835410429
               </a>{' '}
               with your Order ID for refund or payment support.
             </li>

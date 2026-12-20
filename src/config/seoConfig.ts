@@ -21,6 +21,8 @@ export type AppPage =
   | 'faq'
   | 'privacy'
   | 'terms'
+  | 'refund-policy'
+  | 'shipping-policy'
   | 'not-found';
 
 export interface SeoSection {
@@ -52,6 +54,7 @@ export interface SeoRouteDefinition {
 export const SITE_ORIGIN = seoManifest.canonicalOrigin;
 export const SITE_NAME = seoManifest.siteName;
 export const SITE_SUPPORT_EMAIL = seoManifest.supportEmail;
+export const SITE_SUPPORT_PHONE = seoManifest.supportPhone || '+91 9835410429';
 export const FAQ_SEO_ITEMS: SeoFaqItem[] = seoManifest.faqItems;
 
 export const SEO_ROUTES: SeoRouteDefinition[] = seoManifest.routes as SeoRouteDefinition[];
@@ -111,11 +114,13 @@ export function buildClientJsonLdGraph(page: AppPage): Record<string, unknown> |
       url: `${origin}/`,
       logo: logoUrl,
       email: SITE_SUPPORT_EMAIL,
+      telephone: SITE_SUPPORT_PHONE,
       contactPoint: [
         {
           '@type': 'ContactPoint',
           contactType: 'customer support',
           email: SITE_SUPPORT_EMAIL,
+          telephone: SITE_SUPPORT_PHONE,
           availableLanguage: ['English', 'Hindi'],
         },
       ],

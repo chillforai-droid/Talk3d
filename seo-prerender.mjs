@@ -77,11 +77,13 @@ export function buildJsonLdGraph(route, manifest = loadSeoManifest()) {
       url: `${origin}/`,
       logo: logoUrl,
       email: manifest.supportEmail,
+      ...(manifest.supportPhone ? { telephone: manifest.supportPhone } : {}),
       contactPoint: [
         {
           '@type': 'ContactPoint',
           contactType: 'customer support',
           email: manifest.supportEmail,
+          ...(manifest.supportPhone ? { telephone: manifest.supportPhone } : {}),
           availableLanguage: ['English', 'Hindi'],
         },
       ],
@@ -278,7 +280,7 @@ function buildPrerenderedBodyHtml(route, manifest) {
     '<div data-prerendered-route="' + escapeHtml(route.page) + '" style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;line-height:1.6;">',
     `<header><p><strong>${escapeHtml(manifest.siteName)}</strong> — ${escapeHtml(manifest.siteTagline)}</p><nav aria-label="Primary navigation">${navHtml}</nav></header>`,
     `<main><h1>${escapeHtml(route.h1 || route.title)}</h1><p>${escapeHtml(route.lead || route.description)}</p>${sectionsHtml}${faqHtml}<p><a href="/studio">Open TALK3D Voice &amp; Duet Studio</a></p></main>`,
-    `<footer><p>Contact: <a href="mailto:${escapeHtml(manifest.supportEmail)}">${escapeHtml(manifest.supportEmail)}</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p></footer>`,
+    `<footer><p>Contact: <a href="mailto:${escapeHtml(manifest.supportEmail)}">${escapeHtml(manifest.supportEmail)}</a>${manifest.supportPhone ? ` · <a href="tel:${escapeHtml(String(manifest.supportPhone).replace(/\s+/g, ''))}">${escapeHtml(manifest.supportPhone)}</a>` : ''} · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a> · <a href="/refund-policy">Refund Policy</a> · <a href="/shipping-policy">Digital Delivery</a></p></footer>`,
     '</div>',
   ].join('');
 }

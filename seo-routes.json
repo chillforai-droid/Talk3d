@@ -3,6 +3,7 @@
   "siteTagline": "Your Voice. Your Character. Your Video.",
   "canonicalOrigin": "https://www.talk3d.online",
   "supportEmail": "chillforai@gmail.com",
+  "supportPhone": "+91 9835410429",
   "lastmod": "2026-12-19",
   "faqItems": [
     {
@@ -374,8 +375,8 @@
     {
       "page": "contact",
       "path": "/contact",
-      "title": "Contact TALK3D Support — chillforai@gmail.com",
-      "description": "Reach the TALK3D team at chillforai@gmail.com for technical help, new 3D character requests, bug reports, or creator collaboration inquiries.",
+      "title": "Contact TALK3D Support — chillforai@gmail.com | +91 9835410429",
+      "description": "Reach the TALK3D team in India by email at chillforai@gmail.com or phone at +91 9835410429 for technical help, billing, international payments, or creator inquiries.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "monthly",
@@ -383,11 +384,11 @@
       "breadcrumbLabel": "Contact Us",
       "ogType": "website",
       "h1": "Contact the TALK3D Team",
-      "lead": "Have a question, technical issue, business inquiry, or new 3D character request? Email our support team directly at chillforai@gmail.com or compose your message on the Contact page.",
+      "lead": "Have a question, technical issue, billing or international payment inquiry, or new 3D character request? Email us at chillforai@gmail.com or call +91 9835410429 (India).",
       "sections": [
         {
-          "heading": "Official Support Email",
-          "body": "Direct support Gmail: chillforai@gmail.com."
+          "heading": "Official Support Email & Phone",
+          "body": "Support Email: chillforai@gmail.com. Support Phone: +91 9835410429. Operating Country: India."
         }
       ]
     },
@@ -395,7 +396,7 @@
       "page": "privacy",
       "path": "/privacy",
       "title": "Privacy Policy — TALK3D",
-      "description": "Read how TALK3D handles local browser rendering, microphone permissions, optional Google Sign-In via Firebase, and optional subtitle transcription.",
+      "description": "Read how TALK3D handles local browser rendering, microphone permissions, optional Google Sign-In via Firebase, Razorpay checkout security, and support contact.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "yearly",
@@ -403,11 +404,11 @@
       "breadcrumbLabel": "Privacy Policy",
       "ogType": "article",
       "h1": "TALK3D Privacy Policy",
-      "lead": "TALK3D processes 3D rendering, lip-sync analysis, custom backgrounds, and video encoding locally in your browser. Optional Google Sign-In uses Firebase to sync account metadata.",
+      "lead": "TALK3D processes 3D rendering, lip-sync analysis, custom backgrounds, and video encoding locally in your browser. Optional Google Sign-In uses Firebase and subscription payments are processed securely by Razorpay.",
       "sections": [
         {
-          "heading": "Privacy-First Local Processing & Optional Cloud Sync",
-          "body": "Recorded audio and exported videos stay in browser IndexedDB on your device during export. Optional auto-transcription sends audio only when explicitly clicked. Contact chillforai@gmail.com for privacy requests."
+          "heading": "Privacy-First Local Processing, Firebase & Razorpay",
+          "body": "Recorded audio and exported videos stay in browser IndexedDB on your device during export. Card details are never stored on TALK3D servers and are handled by Razorpay. Contact chillforai@gmail.com or +91 9835410429 for privacy requests."
         }
       ]
     },
@@ -415,7 +416,7 @@
       "page": "terms",
       "path": "/terms",
       "title": "Terms of Service — TALK3D",
-      "description": "Review TALK3D Terms of Use covering creator ownership of exported 3D videos, responsible use guidelines, browser compatibility, and support contact.",
+      "description": "Review TALK3D Terms of Use covering creator ownership of exported 3D videos, subscription billing, international payments, browser compatibility, and support contact.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "yearly",
@@ -426,8 +427,48 @@
       "lead": "Creators retain ownership of the voice recordings, uploaded media, and exported 3D videos created with TALK3D and may share them on social platforms subject to responsible use.",
       "sections": [
         {
-          "heading": "Creator Rights & Responsible Use",
-          "body": "Use TALK3D for personal, educational, and entertainment videos while respecting applicable laws and third-party media permissions. Questions: chillforai@gmail.com."
+          "heading": "Creator Rights, Billing & International Payments",
+          "body": "Paid plans (₹299/30 days or ₹2,999/365 days INR) are processed via Razorpay for domestic and international customers (settled in INR). Support: chillforai@gmail.com | +91 9835410429 (India)."
+        }
+      ]
+    },
+    {
+      "page": "refund-policy",
+      "path": "/refund-policy",
+      "title": "Refund & Cancellation Policy — TALK3D",
+      "description": "Read TALK3D refund and cancellation policy for Razorpay digital subscriptions, automatic failed-job credit refunds, duplicate charges, and billing support.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "yearly",
+      "priority": "0.4",
+      "breadcrumbLabel": "Refund Policy",
+      "ogType": "article",
+      "h1": "Refund & Cancellation Policy",
+      "lead": "TALK3D offers transparent refund and cancellation rules for digital subscriptions, failed or duplicate Razorpay charges, and automatic credit releases.",
+      "sections": [
+        {
+          "heading": "Failed Payments, Duplicate Charges & Cancellations",
+          "body": "Failed or cancelled generation jobs automatically release credits immediately. Verified duplicate or failed Razorpay charges are refunded to the original payment method within 5–7 business days. Contact chillforai@gmail.com or +91 9835410429."
+        }
+      ]
+    },
+    {
+      "page": "shipping-policy",
+      "path": "/shipping-policy",
+      "title": "Shipping & Digital Delivery Policy — TALK3D",
+      "description": "TALK3D is a 100% digital browser-based SaaS platform with instant online subscription activation and no physical shipping or courier charges.",
+      "robots": "index, follow",
+      "includeInSitemap": true,
+      "changefreq": "yearly",
+      "priority": "0.4",
+      "breadcrumbLabel": "Digital Delivery",
+      "ogType": "article",
+      "h1": "Shipping & Digital Delivery Policy",
+      "lead": "TALK3D is a 100% online digital software service (SaaS). No physical items are shipped, and paid subscriptions activate instantly online upon Razorpay confirmation.",
+      "sections": [
+        {
+          "heading": "Instant Online Activation Worldwide",
+          "body": "Access to Creator features and monthly credits activates automatically in your TALK3D account within minutes of payment confirmation. Zero shipping charges apply anywhere in the world. Support: chillforai@gmail.com | +91 9835410429."
         }
       ]
     },

@@ -9,10 +9,12 @@ import {
   Mic,
   Film,
   Mail,
+  RotateCcw,
+  Globe,
 } from 'lucide-react';
 import { APP_CONFIG, CHARACTERS } from '../config/appConfig';
 import { FAQ_SEO_ITEMS } from '../config/seoConfig';
-import { SUPPORT_EMAIL } from './ContactView';
+import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_HREF } from './ContactView';
 
 /* =========================
    1. ABOUT US PAGE
@@ -245,7 +247,18 @@ export const PrivacyPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onO
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">5. Data Deletion &amp; Contact</h2>
+            <h2 className="text-base font-bold text-slate-900">5. Payments &amp; Razorpay Security</h2>
+            <p className="mt-1.5">
+              Subscription payments for both domestic (India) and international customers are
+              processed securely through Razorpay. {APP_CONFIG.APP_NAME} never stores your credit
+              card, debit card, CVV, or banking credentials on our servers. Razorpay may collect
+              billing information strictly as needed to authorize transactions, prevent fraud, and
+              comply with RBI/FEMA regulations.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-bold text-slate-900">6. Data Deletion &amp; Contact</h2>
             <p className="mt-1.5">
               You can delete any saved project directly from your Dashboard at any time, or clear
               browser storage to remove all local files. For any privacy inquiry or account deletion
@@ -255,8 +268,15 @@ export const PrivacyPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onO
                 className="font-semibold text-[#FF4D3D] hover:underline"
               >
                 {SUPPORT_EMAIL}
-              </a>
-              .
+              </a>{' '}
+              or call{' '}
+              <a
+                href={SUPPORT_PHONE_HREF}
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                {SUPPORT_PHONE}
+              </a>{' '}
+              (India).
             </p>
           </section>
         </div>
@@ -333,15 +353,217 @@ export const TermsOfServiceView: React.FC<{ onOpenContact: () => void }> = ({ on
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">5. Contact Information</h2>
+            <h2 className="text-base font-bold text-slate-900">
+              5. Billing, Subscriptions &amp; International Payments
+            </h2>
             <p className="mt-1.5">
-              If you have questions regarding these Terms, copyright notices, or business licensing,
-              please email{' '}
+              Paid Creator plans are billed in INR (₹299 / 30 days or ₹2,999 / 365 days) via
+              Razorpay. International customers may pay using supported Visa, Mastercard, or
+              American Express cards where enabled by Razorpay; applicable bank FX conversion fees
+              are determined by the card issuer, and settlements occur in INR as required by Indian
+              regulations.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-bold text-slate-900">6. Contact Information</h2>
+            <p className="mt-1.5">
+              If you have questions regarding these Terms, copyright notices, billing, or business
+              licensing, please email{' '}
               <a
                 href={`mailto:${SUPPORT_EMAIL}`}
                 className="font-semibold text-[#FF4D3D] hover:underline"
               >
                 {SUPPORT_EMAIL}
+              </a>{' '}
+              or call{' '}
+              <a
+                href={SUPPORT_PHONE_HREF}
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                {SUPPORT_PHONE}
+              </a>{' '}
+              (India).
+            </p>
+          </section>
+        </div>
+
+        <div className="mt-7 border-t border-slate-100 pt-5">
+          <button
+            type="button"
+            onClick={onOpenContact}
+            className="min-h-[42px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800"
+          >
+            Contact Us ({SUPPORT_EMAIL} · {SUPPORT_PHONE})
+          </button>
+        </div>
+      </article>
+    </div>
+  );
+};
+
+/* =========================
+   5. REFUND & CANCELLATION POLICY PAGE
+   ========================= */
+export const RefundPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onOpenContact }) => {
+  return (
+    <div className="mx-auto w-full max-w-4xl overflow-x-clip px-3 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
+      <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+        <div className="flex items-center gap-2 text-[#FF4D3D]">
+          <RotateCcw className="h-5 w-5" />
+          <span className="text-xs font-bold">Refund &amp; Cancellation Policy</span>
+        </div>
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          {APP_CONFIG.APP_NAME} Refund &amp; Cancellation Policy
+        </h1>
+        <p className="mt-1 font-mono-tabular text-xs text-slate-500">
+          Last updated: December 2026 · {SUPPORT_EMAIL} · {SUPPORT_PHONE}
+        </p>
+
+        <div className="mt-6 space-y-5 text-sm leading-relaxed text-slate-700">
+          <section>
+            <h2 className="text-base font-bold text-slate-900">1. Automatic Failure Credit Refunds</h2>
+            <p className="mt-1.5">
+              Whenever a Video Generation or Image-to-3D job fails or is cancelled before
+              completion, the 20-credit reservation is automatically released back to your account
+              balance immediately.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-bold text-slate-900">
+              2. Duplicate or Failed Razorpay Payments
+            </h2>
+            <p className="mt-1.5">
+              If your card or bank account is debited for a failed transaction or charged twice for
+              the same subscription order, we will issue a full refund of the duplicate/failed
+              charge to your original payment method. Approved refunds are initiated within 48 hours
+              and typically reflect in your account within 5–7 business days (international card
+              timelines may vary slightly depending on your issuing bank).
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-bold text-slate-900">3. Subscription Cancellations</h2>
+            <p className="mt-1.5">
+              {APP_CONFIG.APP_NAME} plans are prepaid for a fixed cycle (30 days Monthly or 365 days
+              Yearly) and do not auto-debit your card without your approval. You may simply stop
+              using or choose not to renew when your cycle ends; your account reverts automatically
+              to the Free tier without deleting your saved models.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-bold text-slate-900">
+              4. Refund Requests for Digital Services
+            </h2>
+            <p className="mt-1.5">
+              Because digital credits and Creator features activate immediately upon payment, active
+              subscriptions that have already consumed credits are generally non-refundable. If you
+              experience a verified technical fault preventing access to paid features, please
+              contact us within 7 days of purchase with your Razorpay Order ID and Payment ID.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-bold text-slate-900">5. Billing Support Contact</h2>
+            <p className="mt-1.5">
+              Email{' '}
+              <a
+                href={`mailto:${SUPPORT_EMAIL}`}
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                {SUPPORT_EMAIL}
+              </a>{' '}
+              or call{' '}
+              <a
+                href={SUPPORT_PHONE_HREF}
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                {SUPPORT_PHONE}
+              </a>{' '}
+              (India) with your Order ID for any refund or cancellation request.
+            </p>
+          </section>
+        </div>
+
+        <div className="mt-7 border-t border-slate-100 pt-5">
+          <button
+            type="button"
+            onClick={onOpenContact}
+            className="min-h-[42px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800"
+          >
+            Contact Billing Support ({SUPPORT_PHONE})
+          </button>
+        </div>
+      </article>
+    </div>
+  );
+};
+
+/* =========================
+   6. SHIPPING & DIGITAL DELIVERY POLICY PAGE
+   ========================= */
+export const ShippingPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onOpenContact }) => {
+  return (
+    <div className="mx-auto w-full max-w-4xl overflow-x-clip px-3 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
+      <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+        <div className="flex items-center gap-2 text-[#FF4D3D]">
+          <Globe className="h-5 w-5" />
+          <span className="text-xs font-bold">Shipping &amp; Digital Delivery Policy</span>
+        </div>
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          {APP_CONFIG.APP_NAME} Digital Delivery Policy
+        </h1>
+        <p className="mt-1 font-mono-tabular text-xs text-slate-500">
+          Last updated: December 2026 · {SUPPORT_EMAIL} · {SUPPORT_PHONE}
+        </p>
+
+        <div className="mt-6 space-y-5 text-sm leading-relaxed text-slate-700">
+          <section>
+            <h2 className="text-base font-bold text-slate-900">1. No Physical Shipping</h2>
+            <p className="mt-1.5">
+              {APP_CONFIG.APP_NAME} is a 100% online, browser-based software service (SaaS). We do
+              not sell or ship any physical products, boxes, or merchandise, and zero shipping or
+              courier charges apply anywhere in India or internationally.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-bold text-slate-900">2. Instant Digital Activation</h2>
+            <p className="mt-1.5">
+              Upon successful payment confirmation from Razorpay, your Creator Subscription (1,000
+              monthly credits, 3D outfits, scenic backgrounds, tools, AI voices, and HD MP4 export)
+              is activated automatically inside your signed-in Google account within seconds (and no
+              later than 15 minutes in case of bank network delay).
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-bold text-slate-900">3. Global Access</h2>
+            <p className="mt-1.5">
+              All digital features are accessible worldwide through a modern web browser on mobile
+              and desktop devices immediately after activation.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-bold text-slate-900">4. Delayed Activation Support</h2>
+            <p className="mt-1.5">
+              If your subscription does not appear active within 15 minutes of a successful Razorpay
+              payment, refresh the page or reach out with your Order ID at{' '}
+              <a
+                href={`mailto:${SUPPORT_EMAIL}`}
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                {SUPPORT_EMAIL}
+              </a>{' '}
+              or call{' '}
+              <a
+                href={SUPPORT_PHONE_HREF}
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                {SUPPORT_PHONE}
               </a>
               .
             </p>
@@ -354,7 +576,7 @@ export const TermsOfServiceView: React.FC<{ onOpenContact: () => void }> = ({ on
             onClick={onOpenContact}
             className="min-h-[42px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800"
           >
-            Contact Us ({SUPPORT_EMAIL})
+            Contact Support ({SUPPORT_PHONE})
           </button>
         </div>
       </article>

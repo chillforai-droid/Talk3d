@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
   Mail,
+  Phone,
+  MapPin,
   Copy,
   Check,
   Send,
@@ -12,6 +14,8 @@ import {
 import { APP_CONFIG } from '../config/appConfig';
 
 export const SUPPORT_EMAIL = 'chillforai@gmail.com';
+export const SUPPORT_PHONE = '+91 9835410429';
+export const SUPPORT_PHONE_HREF = 'tel:+919835410429';
 
 interface ContactViewProps {
   onOpenGuide: () => void;
@@ -24,6 +28,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenGuide, onOpenFaq
   const [topic, setTopic] = useState('General Support');
   const [message, setMessage] = useState('');
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [copiedPhone, setCopiedPhone] = useState(false);
   const [copiedDraft, setCopiedDraft] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -35,6 +40,16 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenGuide, onOpenFaq
       setTimeout(() => setCopiedEmail(false), 2500);
     } catch {
       setCopiedEmail(false);
+    }
+  };
+
+  const handleCopyPhone = async () => {
+    try {
+      await navigator.clipboard.writeText(SUPPORT_PHONE);
+      setCopiedPhone(true);
+      setTimeout(() => setCopiedPhone(false), 2500);
+    } catch {
+      setCopiedPhone(false);
     }
   };
 
@@ -135,13 +150,66 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenGuide, onOpenFaq
             </div>
           </div>
 
+          <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-900 text-white">
+              <Phone className="h-5 w-5" />
+            </div>
+            <h2 className="mt-4 text-base font-extrabold text-slate-900">Support Phone (India)</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              सीधे कॉल करें या नंबर कॉपी करें (Billing &amp; Support):
+            </p>
+            <a
+              href={SUPPORT_PHONE_HREF}
+              className="mt-3 block font-mono-tabular text-base font-extrabold text-slate-900 hover:text-[#FF4D3D] hover:underline sm:text-lg"
+            >
+              {SUPPORT_PHONE}
+            </a>
+
+            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <a
+                href={SUPPORT_PHONE_HREF}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-4 text-xs font-bold text-white hover:bg-[#EA3E2E]"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                Call Support
+              </a>
+              <button
+                type="button"
+                onClick={handleCopyPhone}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50"
+              >
+                {copiedPhone ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    Copied!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy Number
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
             <div className="flex items-start gap-3">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
+              <div>
+                <p className="text-xs font-bold text-slate-900">Operating Location</p>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  {APP_CONFIG.APP_NAME} · India (Serving creators worldwide)
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 border-t border-slate-100 pt-3">
               <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
               <div>
                 <p className="text-xs font-bold text-slate-900">Response Time</p>
                 <p className="mt-0.5 text-xs text-slate-600">
-                  We usually reply within 24–48 hours on {SUPPORT_EMAIL}.
+                  We usually reply within 24–48 hours on {SUPPORT_EMAIL} or via phone at{' '}
+                  {SUPPORT_PHONE}.
                 </p>
               </div>
             </div>
@@ -150,8 +218,8 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenGuide, onOpenFaq
               <div>
                 <p className="text-xs font-bold text-slate-900">What You Can Contact Us For</p>
                 <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                  New 3D animal/character requests, bug reports, video export help, creator
-                  partnerships, sponsorships, and privacy requests.
+                  New 3D animal/character requests, bug reports, video export help, domestic &amp;
+                  international payment/refund support, creator partnerships, and privacy requests.
                 </p>
               </div>
             </div>

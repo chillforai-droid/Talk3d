@@ -83,7 +83,7 @@ import {
 import { preloadCutoutImage } from './engine/imageTo3dAnalyzer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomeView } from './components/HomeView';
-import { SUPPORT_EMAIL } from './components/ContactView';
+import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_HREF } from './components/ContactView';
 
 const StudioView = lazy(() =>
   import('./components/StudioView').then((m) => ({ default: m.StudioView }))
@@ -123,6 +123,12 @@ const PrivacyPolicyView = lazy(() =>
 );
 const TermsOfServiceView = lazy(() =>
   import('./components/InfoPagesView').then((m) => ({ default: m.TermsOfServiceView }))
+);
+const RefundPolicyView = lazy(() =>
+  import('./components/InfoPagesView').then((m) => ({ default: m.RefundPolicyView }))
+);
+const ShippingPolicyView = lazy(() =>
+  import('./components/InfoPagesView').then((m) => ({ default: m.ShippingPolicyView }))
 );
 const AiTalkingAvatarView = lazy(() =>
   import('./components/SeoLandingPagesView').then((m) => ({ default: m.AiTalkingAvatarView }))
@@ -976,6 +982,14 @@ export default function App() {
             <TermsOfServiceView onOpenContact={() => navigateTo('contact')} />
           )}
 
+          {page === 'refund-policy' && (
+            <RefundPolicyView onOpenContact={() => navigateTo('contact')} />
+          )}
+
+          {page === 'shipping-policy' && (
+            <ShippingPolicyView onOpenContact={() => navigateTo('contact')} />
+          )}
+
           {page === 'not-found' && (
             <NotFoundView missingPath={currentPath} onNavigate={navigateTo} />
           )}
@@ -1078,6 +1092,8 @@ export default function App() {
                       { id: 'about', label: 'About TALK3D' },
                       { id: 'privacy', label: 'Privacy Policy' },
                       { id: 'terms', label: 'Terms of Service' },
+                      { id: 'refund-policy', label: 'Refund & Cancellation' },
+                      { id: 'shipping-policy', label: 'Digital Delivery Policy' },
                     ] as const
                   ).map((link) => (
                     <li key={link.id}>
@@ -1100,7 +1116,16 @@ export default function App() {
 
             <div className="mt-6 flex flex-col items-start justify-between gap-2 border-t border-slate-100 pt-4 text-[11px] text-slate-500 sm:flex-row sm:items-center">
               <span>© {new Date().getFullYear()} {APP_CONFIG.APP_NAME}. All rights reserved.</span>
-              <span>Contact: {SUPPORT_EMAIL}</span>
+              <span>
+                Contact:{' '}
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-slate-900 hover:underline">
+                  {SUPPORT_EMAIL}
+                </a>{' '}
+                ·{' '}
+                <a href={SUPPORT_PHONE_HREF} className="hover:text-slate-900 hover:underline">
+                  {SUPPORT_PHONE}
+                </a>
+              </span>
             </div>
           </div>
         </footer>
