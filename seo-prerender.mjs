@@ -123,10 +123,10 @@ export function buildJsonLdGraph(route, manifest = loadSeoManifest()) {
       url: `${origin}/`,
       image: ogImageUrl,
       description:
-        'Browser-based 3D talking avatar, AI voice, and multi-scene Story Mode video creator featuring 26 3D characters, 10 real layered 3D outfits, 10 scenic 3D worlds, 6 drivable vehicles, 14 home & village objects, 12 hand-held tools, 60fps lip sync, and HD MP4 export.',
+        'Browser-based 3D talking avatar, AI voice, and multi-scene Story Mode video creator featuring 32 3D characters, 10 real layered 3D outfits, 10 scenic 3D worlds, 6 drivable vehicles, 14 home & village objects, 12 hand-held tools, 60fps lip sync, and HD MP4 export.',
       publisher: { '@id': `${origin}/#organization` },
       featureList: [
-        '26 3D characters (12 animals, 5 cartoon stars, and 9 everyday humans)',
+        '32 3D characters (6 Style Guide stars, 12 animals, 5 cartoon stars, and 9 everyday humans)',
         '10 real layered 3D outfits and 10 scenic 3D worlds with grounded furniture',
         'Multi-scene Story Mode with 6 drivable vehicles and 14 drag-and-drop objects',
         '12 hand-held 3D work tools paired with 14 body & work actions',

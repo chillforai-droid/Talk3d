@@ -6,6 +6,12 @@ import { attachRealOutfit3D } from './outfitBuilder';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
 import { createActionSmoother, createStudioStool, updateActionPose } from './actionAnimator';
+import {
+  getSharedFabricBumpTexture,
+  getSharedHairBumpTexture,
+  getSharedSkinBumpTexture,
+  getSharedSoulfulEyeTexture,
+} from './charStudio/sharedTextures';
 
 export type FiveStarArchetype = 'aarav' | 'siya' | 'bablu' | 'dadaji' | 'rudra';
 
@@ -272,21 +278,32 @@ export function buildFiveStarsCharacter(
     return item;
   };
 
+  const skinBumpShared = getSharedSkinBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined;
+  const hairBumpShared = getSharedHairBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined;
+  const fabricBumpShared = getSharedFabricBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined;
+
   const skinMat = track(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(config.skinColor),
-      roughness: isElder ? 0.62 : 0.48,
-      metalness: 0.01,
-      sheen: 0.3,
-      sheenColor: new THREE.Color('#FFE4D6'),
+      bumpMap: skinBumpShared,
+      bumpScale: 0.0014,
+      roughness: isElder ? 0.64 : 0.56,
+      metalness: 0.0,
+      sheen: 0.28,
+      sheenRoughness: 0.8,
+      sheenColor: new THREE.Color('#F7A98C'),
     })
   );
   const outfitTex = track(makeFabricTex(archetype, config.outfitColor, config.outfitAccent));
   const outfitMat = track(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       map: outfitTex,
-      roughness: archetype === 'rudra' ? 0.34 : 0.72,
-      metalness: archetype === 'rudra' ? 0.2 : 0.04,
+      bumpMap: fabricBumpShared,
+      bumpScale: 0.0028,
+      roughness: archetype === 'rudra' ? 0.36 : 0.78,
+      metalness: archetype === 'rudra' ? 0.18 : 0.02,
+      sheen: archetype === 'rudra' ? 0.12 : 0.32,
+      sheenRoughness: 0.68,
     })
   );
   const innerShirtHex =
@@ -307,10 +324,15 @@ export function buildFiveStarsCharacter(
   );
   const goldMat = track(new THREE.MeshStandardMaterial({ color: 0xf4c44e, roughness: 0.22, metalness: 0.88 }));
   const hairMat = track(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(config.hairColor),
-      roughness: isElder ? 0.52 : 0.42,
-      metalness: 0.06,
+      bumpMap: hairBumpShared,
+      bumpScale: 0.0032,
+      roughness: isElder ? 0.58 : 0.48,
+      metalness: 0.05,
+      sheen: 0.42,
+      sheenRoughness: 0.5,
+      sheenColor: isElder ? new THREE.Color(0xffffff) : new THREE.Color('#6b7280'),
     })
   );
   const pantsHex =
@@ -323,7 +345,14 @@ export function buildFiveStarsCharacter(
           : archetype === 'dadaji'
             ? '#F3EAD8'
             : '#111827';
-  const pantsMat = track(new THREE.MeshStandardMaterial({ color: new THREE.Color(pantsHex), roughness: 0.78 }));
+  const pantsMat = track(
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color(pantsHex),
+      bumpMap: fabricBumpShared,
+      bumpScale: 0.0024,
+      roughness: 0.82,
+    })
+  );
   const shoeHex =
     archetype === 'aarav'
       ? '#F1F5F9'
@@ -335,8 +364,16 @@ export function buildFiveStarsCharacter(
             ? '#78350F'
             : '#09090B';
   const shoeMat = track(new THREE.MeshStandardMaterial({ color: new THREE.Color(shoeHex), roughness: 0.4 }));
-  const irisTex = track(makeIrisTex(config.eyeColor));
-  const irisMat = track(new THREE.MeshStandardMaterial({ map: irisTex, roughness: 0.12 }));
+  const irisTexShared = getSharedSoulfulEyeTexture(config.eyeColor, isSoftwareGl ? 1 : 4);
+  const irisTex = irisTexShared ?? track(makeIrisTex(config.eyeColor));
+  const irisMat = track(
+    new THREE.MeshPhysicalMaterial({
+      map: irisTex,
+      roughness: 0.08,
+      clearcoat: isSoftwareGl ? 0.5 : 1.0,
+      clearcoatRoughness: 0.05,
+    })
+  );
   const scleraMat = track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1 }));
   const catchMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
   const lashMat = track(new THREE.MeshStandardMaterial({ color: isElder ? 0x9ca3af : 0x111827, roughness: 0.5 }));

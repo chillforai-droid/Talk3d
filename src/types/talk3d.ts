@@ -27,6 +27,12 @@ export type AnimalArchetype =
   | 'frog';
 
 export type HumanArchetype =
+  | 'studio-host'
+  | 'studio-indian'
+  | 'studio-mythology'
+  | 'studio-teacher'
+  | 'studio-cop'
+  | 'studio-comedy'
   | 'aarav'
   | 'siya'
   | 'bablu'
@@ -46,7 +52,13 @@ export type CharacterArchetype = HumanArchetype | AnimalArchetype;
 
 export type CharacterSpeciesGroup = 'human' | 'animal';
 
-export type CharacterFilterId = 'all' | 'animal' | 'human' | EmotionCategory | CharacterArchetype;
+export type CharacterFilterId =
+  | 'all'
+  | 'style-stars'
+  | 'animal'
+  | 'human'
+  | EmotionCategory
+  | CharacterArchetype;
 
 export interface ReactionPreset {
   id: ReactionType;

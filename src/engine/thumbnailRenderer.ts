@@ -87,20 +87,25 @@ export function renderCharacter3DSnapshot(config: CharacterConfig): string | nul
   const scene = new THREE.Scene();
   scene.environment = env;
 
-  const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 0.92);
+  const hemi = new THREE.HemisphereLight(0xc4d4ff, 0x262040, 0.95);
   scene.add(hemi);
 
-  const key = new THREE.DirectionalLight(0xfff4e6, 1.95);
+  const key = new THREE.DirectionalLight(0xfff0dc, 2.05);
   key.position.set(2.4, 3.6, 3.8);
   scene.add(key);
 
-  const fill = new THREE.DirectionalLight(0xffe4e6, 0.55);
-  fill.position.set(-2.2, 1.3, 2.8);
+  const fill = new THREE.DirectionalLight(0xd6d3ff, 0.58);
+  fill.position.set(-2.3, 1.4, 2.9);
   scene.add(fill);
 
-  const rim = new THREE.DirectionalLight(0x93c5fd, 1.2);
-  rim.position.set(-2.6, 2.5, -2.5);
-  scene.add(rim);
+  // Dual-glow TALK3D Style Guide rim lights (cool sky left + soft violet right)
+  const rimCyan = new THREE.DirectionalLight(0x38bdf8, 1.35);
+  rimCyan.position.set(-2.8, 2.3, -2.2);
+  scene.add(rimCyan);
+
+  const rimViolet = new THREE.DirectionalLight(0xa78bfa, 1.15);
+  rimViolet.position.set(2.6, 2.0, -2.4);
+  scene.add(rimViolet);
 
   const rig = buildTalkingCharacter(config, isSoftware);
   scene.add(rig.root);
@@ -169,9 +174,15 @@ export function renderCharacter3DSnapshot(config: CharacterConfig): string | nul
               ? 0.2
               : 0.14;
 
+  const isStudioHero = archetype.startsWith('studio-');
   const camera = new THREE.PerspectiveCamera(32, 400 / 440, 0.1, 30);
-  camera.position.set(0, 1.46, isAnimal ? 3.55 : 3.38);
-  camera.lookAt(0, isAnimal ? 1.24 : 1.32, 0);
+  if (isStudioHero) {
+    camera.position.set(0, 1.54, 2.85);
+    camera.lookAt(0, 1.36, 0);
+  } else {
+    camera.position.set(0, 1.46, isAnimal ? 3.55 : 3.38);
+    camera.lookAt(0, isAnimal ? 1.24 : 1.32, 0);
+  }
 
   renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL('image/png');

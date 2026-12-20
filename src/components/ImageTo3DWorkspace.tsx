@@ -340,6 +340,9 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
           <p className="text-xs text-slate-600 sm:text-sm">
             Upload any photo, cartoon, or animal image — convert into a rigged 3D character that can Walk, Run, Dance, Jump &amp; Lip-Sync Talk!
           </p>
+          <p className="mt-1 text-[11px] text-slate-500">
+            Uses instant browser-based parametric reconstruction matching the TALK3D stylized PBR look (skin, hair, outfit &amp; eyes matched to your photo) with live lip-sync and .GLB export — no external GPU server required.
+          </p>
         </div>
         {onClose && (
           <button

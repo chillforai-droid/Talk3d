@@ -14,6 +14,11 @@ import {
   createStudioStool,
   updateActionPose,
 } from './actionAnimator';
+import {
+  getSharedFabricBumpTexture,
+  getSharedSkinBumpTexture,
+  getSharedSoulfulEyeTexture,
+} from './charStudio/sharedTextures';
 
 const ZERO_VISEMES: VisemeWeights = {
   rest: 1,
@@ -646,13 +651,18 @@ export function buildIronDoomCharacter(
     })
   );
 
+  const fabricBumpShared = getSharedFabricBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined;
+  const skinBumpShared = getSharedSkinBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined;
+
   const hoodTex = track(createHoodClothTexture(config.outfitColor || '#2F5B43'));
   const hoodMat = track(
     new THREE.MeshPhysicalMaterial({
       map: hoodTex,
-      roughness: 0.86,
+      bumpMap: fabricBumpShared,
+      bumpScale: 0.0032,
+      roughness: 0.88,
       metalness: 0.02,
-      sheen: 0.42,
+      sheen: 0.45,
       sheenRoughness: 0.72,
       sheenColor: new THREE.Color('#5E9476'),
       side: THREE.DoubleSide,
@@ -698,10 +708,14 @@ export function buildIronDoomCharacter(
   );
 
   const innerSkinMat = track(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(config.skinColor || '#C98A72'),
+      bumpMap: skinBumpShared,
+      bumpScale: 0.0014,
       roughness: 0.62,
-      metalness: 0.01,
+      metalness: 0.0,
+      sheen: 0.22,
+      sheenColor: new THREE.Color('#F7A98C'),
     })
   );
 
@@ -716,18 +730,21 @@ export function buildIronDoomCharacter(
   const scleraMat = track(
     new THREE.MeshPhysicalMaterial({
       color: 0xf8fafc,
-      roughness: 0.1,
+      roughness: 0.08,
       metalness: 0.0,
-      clearcoat: isSoftwareGl ? 0.4 : 0.95,
+      clearcoat: isSoftwareGl ? 0.45 : 1.0,
     })
   );
 
-  const irisTex = track(createIntenseIrisTexture(config.eyeColor || '#3B1F14'));
+  const irisTexShared = getSharedSoulfulEyeTexture(config.eyeColor || '#3B1F14', isSoftwareGl ? 1 : 4);
+  const irisTex = irisTexShared ?? track(createIntenseIrisTexture(config.eyeColor || '#3B1F14'));
   const irisMat = track(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       map: irisTex,
-      roughness: 0.14,
-      metalness: 0.05,
+      roughness: 0.08,
+      metalness: 0.0,
+      clearcoat: isSoftwareGl ? 0.5 : 1.0,
+      clearcoatRoughness: 0.05,
     })
   );
 
@@ -736,8 +753,10 @@ export function buildIronDoomCharacter(
   const darkTrouserMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x1b2421,
-      roughness: 0.82,
-      metalness: 0.08,
+      bumpMap: fabricBumpShared,
+      bumpScale: 0.0024,
+      roughness: 0.84,
+      metalness: 0.06,
     })
   );
 

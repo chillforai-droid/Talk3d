@@ -130,6 +130,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       const species = c.speciesGroup ?? 'human';
       const matchesCat =
         activeCategory === 'all' ||
+        (activeCategory === 'style-stars' && c.archetype.startsWith('studio-')) ||
         (activeCategory === 'animal' && species === 'animal') ||
         (activeCategory === 'human' && species === 'human') ||
         c.archetype === activeCategory ||
@@ -247,7 +248,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <p className="font-mono-tabular text-xs font-semibold text-slate-400">01</p>
               <p className="mt-1 text-sm font-semibold text-slate-900">Character + Real 3D Outfit</p>
               <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                12 Animals, Star Cartoon Rigs, 9 Humans + 10 real 3D outfits (Kurta, Saree, Police &amp; more).
+                6 Style Stars, 12 Animals &amp; 14 Humans + 10 real 3D outfits (Kurta, Saree, Police &amp; more).
               </p>
             </li>
             <li>

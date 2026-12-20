@@ -15,6 +15,7 @@ import {
   createStudioStool,
   updateActionPose,
 } from './actionAnimator';
+import { getSharedHairBumpTexture, getSharedSoulfulEyeTexture } from './charStudio/sharedTextures';
 
 const ZERO_VISEMES: VisemeWeights = {
   rest: 1,
@@ -332,7 +333,8 @@ export function buildAnimalCharacter(
   root.add(shadowDisc);
   disposables.push(shadowGeo, shadowMat);
 
-  // Core materials with varied PBR roughness & metalness
+  // Core materials with varied PBR roughness & shared fur/feather bump depth (never tracked for disposal)
+  const furBumpShared = !isFrog ? (getSharedHairBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined) : undefined;
   const coatTex = createAnimalCoatTexture(
     archetype,
     config.skinColor,
@@ -341,11 +343,15 @@ export function buildAnimalCharacter(
   );
   const primaryMat = new THREE.MeshStandardMaterial({
     map: coatTex,
+    bumpMap: furBumpShared,
+    bumpScale: isBird ? 0.0022 : 0.003,
     roughness: isFrog ? 0.24 : isBird ? 0.72 : 0.84,
     metalness: isFrog ? 0.05 : 0.02,
   });
   const bellyMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(config.outfitColor),
+    bumpMap: furBumpShared,
+    bumpScale: 0.0018,
     roughness: isFrog ? 0.34 : 0.86,
     metalness: 0.02,
   });
@@ -406,11 +412,17 @@ export function buildAnimalCharacter(
         : isBird
           ? 'bird'
           : 'round';
-  const irisTex = createAnimalIrisTexture(config.eyeColor, pupilStyle);
-  const irisMat = new THREE.MeshStandardMaterial({
-    map: irisTex,
-    roughness: 0.14,
-    metalness: 0.04,
+  const sharedRoundIris =
+    pupilStyle === 'round'
+      ? getSharedSoulfulEyeTexture(config.eyeColor, isSoftwareGl ? 1 : 4)
+      : null;
+  const irisTexLocal = sharedRoundIris ? null : createAnimalIrisTexture(config.eyeColor, pupilStyle);
+  const irisMat = new THREE.MeshPhysicalMaterial({
+    map: sharedRoundIris ?? irisTexLocal ?? undefined,
+    roughness: 0.08,
+    metalness: 0.0,
+    clearcoat: isSoftwareGl ? 0.45 : 1.0,
+    clearcoatRoughness: 0.05,
   });
 
   disposables.push(
@@ -427,9 +439,9 @@ export function buildAnimalCharacter(
     goldMat,
     noseDarkMat,
     blushMat,
-    irisTex,
     irisMat
   );
+  if (irisTexLocal) disposables.push(irisTexLocal);
 
   // 3D Studio Stool Prop (appears smoothly when animal sits or rises!)
   const stoolProp = createStudioStool(root, disposables, config.outfitAccent, 0.28);

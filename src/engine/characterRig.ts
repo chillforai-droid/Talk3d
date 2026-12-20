@@ -12,6 +12,14 @@ import { buildAnimalCharacter } from './animalRig';
 import { buildImageTo3dRig } from './imageTo3dRig';
 import { buildIronDoomCharacter } from './ironDoomRig';
 import { buildFiveStarsCharacter, isFiveStarArchetype } from './fiveStarsRig';
+import { isStudioArchetype } from './charStudio/types';
+import { buildStudioCharacterRig } from './charStudio/studioCharacterRig';
+import {
+  getSharedFabricBumpTexture,
+  getSharedHairBumpTexture,
+  getSharedSkinBumpTexture,
+  getSharedSoulfulEyeTexture,
+} from './charStudio/sharedTextures';
 import { attachRealOutfit3D } from './outfitBuilder';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
@@ -550,6 +558,9 @@ export function buildTalkingCharacter(
   if (isAnimalArchetype(archetype)) {
     return buildAnimalCharacter(config, isSoftwareGl);
   }
+  if (isStudioArchetype(archetype)) {
+    return buildStudioCharacterRig(config, isSoftwareGl);
+  }
   if (archetype === 'doom') {
     return buildIronDoomCharacter(config, isSoftwareGl);
   }
@@ -568,18 +579,23 @@ export function buildTalkingCharacter(
     return item;
   };
 
-  // --- Rich Procedural PBR Textures & Materials ---
+  // --- Rich Procedural PBR Textures & Materials (shared cached bump/eye maps never tracked for disposal) ---
+  const skinBumpShared = getSharedSkinBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined;
+  const hairBumpShared = getSharedHairBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined;
+  const fabricBumpShared = getSharedFabricBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined;
   const skinTex = track(createSkinTexture(config.skinColor, archetype));
   const skinMat = track(
     new THREE.MeshPhysicalMaterial({
       map: skinTex,
-      roughness: isElder ? 0.64 : 0.48,
-      metalness: 0.01,
-      sheen: 0.32,
-      sheenRoughness: 0.72,
-      sheenColor: new THREE.Color('#FFE4D6'),
-      clearcoat: isElder ? 0.03 : 0.08,
-      clearcoatRoughness: 0.6,
+      bumpMap: skinBumpShared,
+      bumpScale: 0.0014,
+      roughness: isElder ? 0.64 : 0.56,
+      metalness: 0.0,
+      sheen: 0.28,
+      sheenRoughness: 0.78,
+      sheenColor: new THREE.Color('#F7A98C'),
+      clearcoat: isElder ? 0.02 : 0.05,
+      clearcoatRoughness: 0.65,
     })
   );
 
@@ -605,10 +621,12 @@ export function buildTalkingCharacter(
   const outfitMat = track(
     new THREE.MeshPhysicalMaterial({
       map: outfitTex,
-      roughness: fabricStyle === 'silk' ? 0.48 : 0.82,
-      metalness: fabricStyle === 'silk' ? 0.08 : 0.03,
-      sheen: fabricStyle === 'silk' ? 0.55 : 0.25,
-      sheenRoughness: 0.55,
+      bumpMap: fabricBumpShared,
+      bumpScale: 0.0028,
+      roughness: fabricStyle === 'silk' ? 0.48 : 0.84,
+      metalness: fabricStyle === 'silk' ? 0.08 : 0.02,
+      sheen: fabricStyle === 'silk' ? 0.55 : 0.28,
+      sheenRoughness: 0.62,
       sheenColor: new THREE.Color(config.outfitAccent),
     })
   );
@@ -642,13 +660,15 @@ export function buildTalkingCharacter(
   const hairMat = track(
     new THREE.MeshPhysicalMaterial({
       map: hairTex,
-      roughness: isElder ? 0.52 : 0.42,
-      metalness: 0.08,
+      bumpMap: hairBumpShared,
+      bumpScale: 0.0032,
+      roughness: isElder ? 0.58 : 0.48,
+      metalness: 0.05,
       sheen: 0.45,
-      sheenRoughness: 0.45,
+      sheenRoughness: 0.48,
       sheenColor: isElder ? new THREE.Color(0xffffff) : new THREE.Color(0x6b7280),
-      clearcoat: isFemale && !isElder ? 0.32 : 0.12,
-      clearcoatRoughness: 0.35,
+      clearcoat: isFemale && !isElder ? 0.3 : 0.12,
+      clearcoatRoughness: 0.38,
     })
   );
 
@@ -662,12 +682,15 @@ export function buildTalkingCharacter(
     })
   );
 
-  const irisTex = track(createIrisTexture(config.eyeColor));
+  const irisTexShared = getSharedSoulfulEyeTexture(config.eyeColor, isSoftwareGl ? 1 : 4);
+  const irisTex = irisTexShared ?? track(createIrisTexture(config.eyeColor));
   const irisMat = track(
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhysicalMaterial({
       map: irisTex,
-      roughness: 0.12,
-      metalness: 0.05,
+      roughness: 0.08,
+      metalness: 0.0,
+      clearcoat: isSoftwareGl ? 0.5 : 1.0,
+      clearcoatRoughness: 0.05,
     })
   );
 

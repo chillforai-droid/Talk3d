@@ -24,6 +24,12 @@ import {
 import { createCharacterProps } from './propBuilder';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { buildAnimalCharacter } from './animalRig';
+import {
+  getSharedFabricBumpTexture,
+  getSharedHairBumpTexture,
+  getSharedSkinBumpTexture,
+  getSharedSoulfulEyeTexture,
+} from './charStudio/sharedTextures';
 
 function createSoftShadowTex(): THREE.CanvasTexture {
   const size = 256;
@@ -1238,22 +1244,33 @@ export function buildImageTo3dRig(
     return item;
   };
 
-  // --- Physical PBR Materials tailored to image analysis ---
+  // --- Physical PBR Materials tailored to image analysis + shared TALK3D Style Guide micro-detail ---
+  const skinBumpShared = getSharedSkinBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined;
+  const hairBumpShared = getSharedHairBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined;
+  const fabricBumpShared = getSharedFabricBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined;
+
   const skinMat = track(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(rig.palette.skinColor || '#E0AE8E'),
-      roughness: 0.54,
-      metalness: 0.02,
-      sheen: 0.22,
-      sheenColor: new THREE.Color('#FFE4D6'),
+      bumpMap: skinBumpShared,
+      bumpScale: 0.0014,
+      roughness: 0.58,
+      metalness: 0.0,
+      sheen: 0.28,
+      sheenRoughness: 0.8,
+      sheenColor: new THREE.Color('#F7A98C'),
     })
   );
 
   const hairMat = track(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(rig.palette.hairColor || '#1E293B'),
+      bumpMap: hairBumpShared,
+      bumpScale: 0.0032,
       roughness: 0.48,
-      metalness: 0.08,
+      metalness: 0.05,
+      sheen: 0.42,
+      sheenRoughness: 0.5,
       clearcoat: 0.14,
     })
   );
@@ -1269,9 +1286,12 @@ export function buildImageTo3dRig(
   const outfitMat = track(
     new THREE.MeshPhysicalMaterial({
       map: garmentTex,
-      roughness: 0.72,
-      metalness: 0.03,
-      sheen: 0.28,
+      bumpMap: fabricBumpShared,
+      bumpScale: 0.0028,
+      roughness: 0.78,
+      metalness: 0.02,
+      sheen: 0.3,
+      sheenRoughness: 0.68,
       side: isDress || isKurta ? THREE.DoubleSide : THREE.FrontSide,
     })
   );
@@ -1279,9 +1299,12 @@ export function buildImageTo3dRig(
   const solidOutfitMat = track(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(rig.palette.outfitColor || '#2563EB'),
-      roughness: 0.72,
-      metalness: 0.03,
-      sheen: 0.25,
+      bumpMap: fabricBumpShared,
+      bumpScale: 0.0028,
+      roughness: 0.78,
+      metalness: 0.02,
+      sheen: 0.28,
+      sheenRoughness: 0.68,
     })
   );
 
@@ -1297,8 +1320,10 @@ export function buildImageTo3dRig(
   const pantsMat = track(
     new THREE.MeshStandardMaterial({
       map: pantsTex,
-      roughness: 0.82,
-      metalness: 0.04,
+      bumpMap: fabricBumpShared,
+      bumpScale: 0.0024,
+      roughness: 0.84,
+      metalness: 0.03,
     })
   );
 
@@ -1921,8 +1946,16 @@ export function buildImageTo3dRig(
     const scleraMat = track(
       new THREE.MeshPhysicalMaterial({ color: 0xfefefe, roughness: 0.08, clearcoat: 0.96 })
     );
-    const irisTex = track(createIrisTexture(rig.palette.eyeColor || '#2B1B14'));
-    const irisMat = track(new THREE.MeshStandardMaterial({ map: irisTex, roughness: 0.14 }));
+    const irisTexShared = getSharedSoulfulEyeTexture(rig.palette.eyeColor || '#4F2812', isSoftwareGl ? 1 : 4);
+    const irisTex = irisTexShared ?? track(createIrisTexture(rig.palette.eyeColor || '#2B1B14'));
+    const irisMat = track(
+      new THREE.MeshPhysicalMaterial({
+        map: irisTex,
+        roughness: 0.08,
+        clearcoat: isSoftwareGl ? 0.5 : 1.0,
+        clearcoatRoughness: 0.05,
+      })
+    );
     const whiteMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
     const lipMat = track(
       new THREE.MeshPhysicalMaterial({
