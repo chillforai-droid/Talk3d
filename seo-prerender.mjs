@@ -213,12 +213,18 @@ export function buildJsonLdGraph(route, manifest = loadSeoManifest()) {
     });
   }
 
-  // FAQPage ONLY on /faq (strictly matching visible FAQ items)
-  if (route.page === 'faq' && Array.isArray(manifest.faqItems) && manifest.faqItems.length > 0) {
+  // FAQPage on /faq and /ai-lip-sync (strictly matching visible FAQ items)
+  const pageFaqItems =
+    route.page === 'faq'
+      ? manifest.faqItems
+      : route.page === 'ai-lip-sync'
+        ? manifest.aiLipSyncFaqItems
+        : null;
+  if (Array.isArray(pageFaqItems) && pageFaqItems.length > 0) {
     graph.push({
       '@type': 'FAQPage',
       '@id': `${canonicalUrl}#faq`,
-      mainEntity: manifest.faqItems.map((item) => ({
+      mainEntity: pageFaqItems.map((item) => ({
         '@type': 'Question',
         name: item.q,
         acceptedAnswer: {
@@ -262,9 +268,16 @@ function buildPrerenderedBodyHtml(route, manifest) {
     )
     .join('');
 
+  const activeFaqItems =
+    route.page === 'faq'
+      ? manifest.faqItems
+      : route.page === 'ai-lip-sync'
+        ? manifest.aiLipSyncFaqItems
+        : null;
+  const faqHeading = route.page === 'ai-lip-sync' ? 'Frequently Asked Questions' : 'Questions &amp; Answers';
   const faqHtml =
-    route.page === 'faq' && Array.isArray(manifest.faqItems)
-      ? `<section><h2>Questions &amp; Answers</h2>${manifest.faqItems
+    Array.isArray(activeFaqItems) && activeFaqItems.length > 0
+      ? `<section><h2>${faqHeading}</h2>${activeFaqItems
           .map(
             (item) =>
               `<article><h3>${escapeHtml(item.q)}</h3><p>${escapeHtml(item.a)}</p></article>`

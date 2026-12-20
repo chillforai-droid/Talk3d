@@ -47,6 +47,40 @@
       "a": "आप हमें सीधे chillforai@gmail.com पर ईमेल कर सकते हैं या Contact पेज से अपना सुझाव भेज सकते हैं।"
     }
   ],
+  "aiLipSyncFaqItems": [
+    {
+      "q": "What is 3D lip sync?",
+      "a": "3D lip sync matches spoken audio to animated mouth, jaw, and lip shapes on a 3D character so the avatar appears to speak naturally along with your voice or narration."
+    },
+    {
+      "q": "How does audio-to-3D mouth animation work?",
+      "a": "In TALK3D Studio, the browser decodes your audio with the Web Audio API and runs a 1024-point FFT formant and energy analysis to produce smoothed weights across 8 visemes (rest, AA, EE, IH, OH, OU, FV, MBP) at 60 frames per second. The interactive demo on this page previews those mouth shapes and expressions visually."
+    },
+    {
+      "q": "Can I upload my own audio?",
+      "a": "Yes. Inside TALK3D Studio you can upload MP3, WAV, M4A, OGG, or WebM audio files—or record directly with your microphone. You can also test a local audio-reactive visual preview right inside the demo above without uploading your file to any server."
+    },
+    {
+      "q": "Does TALK3D support Hindi audio?",
+      "a": "Yes. Because TALK3D analyzes acoustic energy and frequency formants directly in the browser, it works with Hindi, Hinglish, English, and other spoken languages, and Studio includes optional Hindi and English subtitle transcription and AI Text-to-Speech."
+    },
+    {
+      "q": "Can I preview different mouth shapes?",
+      "a": "Yes. Switch to the Mouth Shapes tab in the interactive demo above to click through Neutral, Slightly Open, Wide Open, Smile, Rounded O, Closed Lips, Wide Vowel, and Narrow Vowel shapes directly on the 3D avatar without logging in."
+    },
+    {
+      "q": "Does the demo work on mobile?",
+      "a": "Yes. The 3D demo uses lightweight shared textures, capped pixel density, lazy WebGL loading, and responsive touch-friendly controls designed for Android and iOS browsers. If WebGL is unavailable, it displays an interactive illustrated fallback."
+    },
+    {
+      "q": "Can I export talking-avatar videos?",
+      "a": "Video export is handled inside TALK3D Studio—not on the educational demo page. With an active Creator Subscription, you can export 9:16, 1:1, or 16:9 videos in 720p or 1080p MP4/WebM directly from your browser."
+    },
+    {
+      "q": "Which features require a subscription?",
+      "a": "This /ai-lip-sync interactive demo and browsing/live previewing all 32 characters work without payment. Full HD video export, 10 real layered 3D outfits, 10 scenic 3D worlds, hand tools, Image-to-3D auto-rigging, AI Text-to-Speech, and custom Motion Mimic export require a Monthly (₹299 / 30 days) or Yearly (₹2,999 / 365 days) Creator Subscription."
+    }
+  ],
   "routes": [
     {
       "page": "home",
@@ -148,23 +182,31 @@
       "page": "ai-lip-sync",
       "path": "/ai-lip-sync",
       "title": "Real-Time 3D Lip Sync Online — Audio-to-Mouth Animation | TALK3D",
-      "description": "Synchronize any Hindi, English, or multilingual voice recording or MP3 upload to 3D character mouth shapes at 60fps directly in your browser using TALK3D.",
+      "description": "Try an interactive 3D lip sync demo directly in your browser. Preview 8 mouth shapes, 6 facial expressions, and learn how TALK3D maps Hindi or English audio at 60fps.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "weekly",
       "priority": "0.9",
       "breadcrumbLabel": "AI Lip Sync",
       "ogType": "website",
-      "h1": "Real-Time 60fps Audio-to-3D Lip Sync for Hindi, English & Any Voice",
-      "lead": "TALK3D analyzes recorded microphone audio and uploaded MP3, WAV, M4A, or WebM tracks directly inside your browser to drive 8 distinct 3D viseme mouth shapes at 60 frames per second.",
+      "h1": "Real-Time 3D Lip Sync Online – Make Your Avatar Talk",
+      "lead": "Preview an interactive 3D character speaking, changing expressions, and demonstrating 8 mouth shapes right in your browser—then open TALK3D Studio for real audio-driven 60fps lip sync and HD video export.",
       "sections": [
         {
-          "heading": "Formant & Energy Viseme Mapping on Device",
-          "body": "Audio is decoded via Web Audio API and mapped into rest, AA, EE, IH, OH, OU, FV, and MBP viseme weights, driving jaw articulation, lips, animal beaks, and subtle head motion with no server rendering queue."
+          "heading": "Try Our Interactive 3D Lip Sync Demo",
+          "body": "Explore automatic silent talking animation, 6 facial emotions (Happy, Sad, Angry, Surprised, Thinking, Laughing), 8 interactive mouth shapes, and an optional on-device audio-reactive visual preview."
         },
         {
-          "heading": "Works With Voice Effects, Duets & Timed Subtitles",
-          "body": "Apply Original, Cute Kid, Cartoon, Chipmunk, or Deep Bass voice effects, automatically re-sync the lip timeline, and optionally generate timed Hindi or English subtitles."
+          "heading": "How Audio-to-3D Lip Sync Works",
+          "body": "Audio is decoded via Web Audio API and mapped into rest, AA, EE, IH, OH, OU, FV, and MBP viseme weights using 1024-point FFT energy and formant analysis to drive smooth jaw, lip, and head motion at 60fps."
+        },
+        {
+          "heading": "Explore Different 3D Mouth Shapes",
+          "body": "Inspect all 8 speech visemes: rest, AA, EE, IH, OH, OU, FV, and MBP. Inside Studio, voice pitch effects (Original, Cute Kid, Cartoon, Chipmunk, Deep Bass) automatically re-sync the lip timeline."
+        },
+        {
+          "heading": "Supported Audio Formats",
+          "body": "Upload MP3, WAV, M4A, OGG, or WebM clips, record via microphone, or generate Hindi and English AI Text-to-Speech directly inside TALK3D Studio."
         }
       ]
     },

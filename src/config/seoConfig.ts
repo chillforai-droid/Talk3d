@@ -56,6 +56,8 @@ export const SITE_NAME = seoManifest.siteName;
 export const SITE_SUPPORT_EMAIL = seoManifest.supportEmail;
 export const SITE_SUPPORT_PHONE = seoManifest.supportPhone || '+91 9835410429';
 export const FAQ_SEO_ITEMS: SeoFaqItem[] = seoManifest.faqItems;
+export const AI_LIP_SYNC_FAQ_ITEMS: SeoFaqItem[] =
+  (seoManifest as { aiLipSyncFaqItems?: SeoFaqItem[] }).aiLipSyncFaqItems ?? [];
 
 export const SEO_ROUTES: SeoRouteDefinition[] = seoManifest.routes as SeoRouteDefinition[];
 export const NOT_FOUND_SEO_ROUTE: SeoRouteDefinition = seoManifest.notFound as SeoRouteDefinition;
@@ -253,6 +255,21 @@ export function buildClientJsonLdGraph(page: AppPage): Record<string, unknown> |
       '@type': 'FAQPage',
       '@id': `${canonicalUrl}#faq`,
       mainEntity: FAQ_SEO_ITEMS.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.a,
+        },
+      })),
+    });
+  }
+
+  if (page === 'ai-lip-sync' && canonicalUrl && AI_LIP_SYNC_FAQ_ITEMS.length > 0) {
+    graph.push({
+      '@type': 'FAQPage',
+      '@id': `${canonicalUrl}#faq`,
+      mainEntity: AI_LIP_SYNC_FAQ_ITEMS.map((item) => ({
         '@type': 'Question',
         name: item.q,
         acceptedAnswer: {

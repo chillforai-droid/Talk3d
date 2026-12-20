@@ -30,6 +30,15 @@ import {
 } from '../config/appConfig';
 import { getPathForPage, type AppPage } from '../config/seoConfig';
 import type { CharacterConfig } from '../types/talk3d';
+import {
+  AiLipSyncDemoSection,
+  LipSyncPipelineTimeline,
+} from './AiLipSyncDemoSection';
+import {
+  AI_LIP_SYNC_FAQS,
+  LIP_SYNC_PRODUCTION_VISEMES,
+  type DemoMouthShapeId,
+} from '../data/lipSyncDemoConfig';
 
 interface SeoPageCommonProps {
   onNavigate: (page: AppPage) => void;
@@ -597,22 +606,36 @@ export const TalkingAnimalCharactersView: React.FC<SeoPageCommonProps> = ({
    4. /ai-lip-sync
    ========================================================= */
 export const AiLipSyncSeoView: React.FC<SeoPageCommonProps> = ({ onNavigate }) => {
-  const visemes: Array<{ code: string; desc: string }> = [
-    { code: 'rest', desc: 'Closed relaxed mouth during silence or pauses' },
-    { code: 'AA', desc: 'Wide open vowel articulation for strong open syllables' },
-    { code: 'EE', desc: 'Wide horizontal smile shape for high front vowels' },
-    { code: 'IH', desc: 'Medium open articulation for short vowels' },
-    { code: 'OH', desc: 'Rounded open jaw for mid-back vowel sounds' },
-    { code: 'OU', desc: 'Tight rounded lip protrusion for O/U sounds' },
-    { code: 'FV', desc: 'Upper-teeth-to-lip contact for F and V fricatives' },
-    { code: 'MBP', desc: 'Full lip press for bilabial M, B, and P consonants' },
+  const [externalMouthSelect, setExternalMouthSelect] = React.useState<{
+    id: DemoMouthShapeId;
+    tick: number;
+  } | null>(null);
+  const [pipelineStep, setPipelineStep] = React.useState(0);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => {
+      setPipelineStep((prev) => (prev + 1) % 5);
+    }, 2400);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const audioFormats = [
+    { name: 'MP3', desc: 'Compact voiceovers, dialogues, and songs exported from phone or desktop recorders.' },
+    { name: 'WAV', desc: 'Uncompressed high-clarity audio for crisp formant detection and timing.' },
+    { name: 'M4A / AAC', desc: 'Default iPhone Voice Memos and modern Android recorder format.' },
+    { name: 'WebM / OGG', desc: 'Browser-recorded voice tracks and lightweight web audio clips.' },
+    { name: 'Live Microphone', desc: 'Record straight inside your browser in TALK3D Studio with permission.' },
+    { name: 'AI Text-to-Speech', desc: 'Generate Hindi, Hinglish, or English dialogue voices inside Studio & Story Mode.' },
   ];
 
   return (
-    <div className="mx-auto w-full max-w-5xl overflow-x-clip px-4 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
+    <div className="mx-auto w-full max-w-6xl overflow-x-clip px-4 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
       <BreadcrumbBar currentLabel="AI Lip Sync" onNavigate={onNavigate} />
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+      {/* HERO */}
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-8">
         <p className="text-xs font-bold tracking-wide text-[#FF4D3D] uppercase">
           60fps Browser Audio-to-Viseme Engine
         </p>
@@ -620,95 +643,215 @@ export const AiLipSyncSeoView: React.FC<SeoPageCommonProps> = ({ onNavigate }) =
           className="mt-2 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl"
           style={{ textWrap: 'balance' }}
         >
-          Real-Time 60fps Audio-to-3D Lip Sync for Hindi, English &amp; Any Voice
+          Real-Time 3D Lip Sync Online – Make Your Avatar Talk
         </h1>
         <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-600 sm:text-base">
-          {APP_CONFIG.APP_NAME} analyzes voice energy and spectral formants directly inside your
-          browser via the Web Audio API to drive smooth 3D jaw, lip, and beak animation at 60 frames
-          per second—supporting live microphone capture, uploaded MP3/WAV/M4A/WebM audio, and
-          optional timed subtitles.
+          Explore how {APP_CONFIG.APP_NAME} animates 3D jaw, lip, eyebrow, and facial motion with
+          smooth transitions directly in your browser. Try the interactive 3D preview below—no
+          login needed—or launch TALK3D Studio to drive real voice recordings, uploaded audio, or
+          AI Text-to-Speech.
         </p>
-        <div className="mt-6 flex flex-wrap gap-3">
+        <div className="mt-5 flex flex-wrap gap-2.5">
           <SpaLink
             page="studio"
             onNavigate={onNavigate}
-            className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-5 text-sm font-bold text-white hover:bg-[#EA3E2E]"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-5 text-sm font-bold text-white hover:bg-[#EA3E2E]"
           >
             <Volume2 className="h-4 w-4" />
-            Test Lip Sync in Studio
+            Try Real Lip Sync
           </SpaLink>
           <SpaLink
-            page="ai-talking-avatar"
+            page="plans"
             onNavigate={onNavigate}
-            className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
           >
-            Explore Talking Avatars
+            View Subscription Plans
           </SpaLink>
         </div>
       </section>
 
-      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-        <h2 className="text-lg font-extrabold text-slate-900">
-          8 Real-Time 3D Viseme Shapes Driven by Your Audio
+      {/* SECTION: INTERACTIVE 3D DEMO */}
+      <section id="interactive-demo" className="mt-8">
+        <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+          Try Our Interactive 3D Lip Sync Demo
+        </h2>
+        <p className="mt-1.5 text-sm text-slate-600">
+          Play the automatic silent talking sequence, switch between 6 facial expressions, click
+          any of the 8 mouth shapes, or test an optional on-device audio-reactive preview.
+        </p>
+        <AiLipSyncDemoSection externalMouthSelect={externalMouthSelect} />
+      </section>
+
+      {/* SECTION: ANIMATED 5-STEP WORKFLOW */}
+      <section className="mt-10 rounded-3xl border border-indigo-900/40 bg-gradient-to-br from-[#080C1E] via-[#0F1738] to-[#1D123D] p-5 text-white sm:p-7">
+        <h2 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+          How Audio-to-3D Lip Sync Works
+        </h2>
+        <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+          In production inside TALK3D Studio, your audio clip stays in your browser while Web Audio
+          API runs a 1024-point FFT analysis to turn volume and frequency bands into smoothed 3D
+          mouth animations at 60fps.
+        </p>
+        <LipSyncPipelineTimeline
+          activeStep={pipelineStep}
+          onSelectStep={setPipelineStep}
+        />
+      </section>
+
+      {/* SECTION: 8 TECHNICAL VISEMES */}
+      <section className="mt-10 rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
+        <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+          Explore Different 3D Mouth Shapes
         </h2>
         <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-          Instead of simple on/off jaw flapping, TALK3D computes smoothed weights across 8 speech
-          visemes for every frame of your voice recording:
+          Instead of simple on/off jaw flapping, TALK3D&rsquo;s production lip-sync engine computes
+          smoothed weights across 8 speech visemes for every frame. Click any shape mapped to the
+          preview to jump the 3D avatar directly to it:
         </p>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {visemes.map((v) => (
-            <div key={v.code} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-              <h3 className="font-mono-tabular text-sm font-extrabold text-[#FF4D3D]">{v.code}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">{v.desc}</p>
-            </div>
+          {LIP_SYNC_PRODUCTION_VISEMES.map((v) => {
+            const clickable = Boolean(v.demoShape);
+            return (
+              <button
+                key={v.code}
+                type="button"
+                disabled={!clickable}
+                onClick={() => {
+                  if (v.demoShape) {
+                    setExternalMouthSelect({ id: v.demoShape, tick: Date.now() });
+                  }
+                }}
+                className={`flex flex-col rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 text-left transition-colors ${
+                  clickable ? 'hover:border-[#FF4D3D] hover:bg-white cursor-pointer' : 'cursor-default'
+                }`}
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="font-mono-tabular text-sm font-extrabold text-[#FF4D3D]">
+                    {v.code}
+                  </span>
+                  {clickable && (
+                    <span className="text-[10px] font-semibold text-indigo-600">Preview →</span>
+                  )}
+                </div>
+                <h3 className="mt-1 text-xs font-bold text-slate-900">{v.title}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">{v.desc}</p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* SECTION: CONNECT DEMO TO REAL TALK3D PRODUCT */}
+      <section className="mt-10 rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
+        <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+          Create Talking 3D Avatar Videos with TALK3D
+        </h2>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600">
+          The interactive demo above is an educational preview showcasing facial motion and mouth
+          shapes. Real talking-avatar video production—combining 32 3D characters, 10 real outfits,
+          10 scenic 3D worlds, Story Mode vehicles, voice pitch effects, timed subtitles, and HD
+          MP4 export—runs inside TALK3D Studio using standard account and subscription checks.
+        </p>
+
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <SpaLink
+            page="studio"
+            onNavigate={onNavigate}
+            className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-4 text-sm font-bold text-white hover:bg-[#EA3E2E]"
+          >
+            <Mic className="h-4 w-4 shrink-0" />
+            Try Real Lip Sync
+          </SpaLink>
+          <SpaLink
+            page="home"
+            onNavigate={onNavigate}
+            className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800"
+          >
+            <Users className="h-4 w-4 shrink-0" />
+            Create Your Talking Avatar
+          </SpaLink>
+          <SpaLink
+            page="studio"
+            onNavigate={onNavigate}
+            className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 hover:bg-slate-50"
+          >
+            <Sparkles className="h-4 w-4 shrink-0 text-[#FF4D3D]" />
+            Open TALK3D Studio
+          </SpaLink>
+          <SpaLink
+            page="plans"
+            onNavigate={onNavigate}
+            className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 hover:bg-slate-50"
+          >
+            <ArrowRight className="h-4 w-4 shrink-0 text-[#FF4D3D]" />
+            View Subscription Plans
+          </SpaLink>
+        </div>
+
+        <ul className="mt-5 grid grid-cols-1 gap-2 text-xs text-slate-700 sm:grid-cols-3 sm:text-sm">
+          <li className="flex items-start gap-2">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
+            <span>Language-agnostic acoustic analysis works across Hindi, Hinglish, English, and more.</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
+            <span>Apply {VOICE_EFFECT_PRESETS.map((v) => v.label).join(', ')} effects with automatic re-sync.</span>
+          </li>
+          <li className="flex items-start gap-2">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
+            <span>Separate Left &amp; Right timelines in 2-Model Duet mode keep the right avatar talking.</span>
+          </li>
+        </ul>
+      </section>
+
+      {/* SECTION: SUPPORTED AUDIO FORMATS */}
+      <section className="mt-10 rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
+        <div className="flex items-center gap-2">
+          <Upload className="h-5 w-5 text-[#FF4D3D]" />
+          <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+            Supported Audio Formats
+          </h2>
+        </div>
+        <p className="mt-1.5 text-xs text-slate-600 sm:text-sm">
+          Audio decoding and lip-sync analysis run locally inside your browser—choose the input
+          method that fits your workflow:
+        </p>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {audioFormats.map((fmt) => (
+            <article key={fmt.name} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <h3 className="text-sm font-extrabold text-slate-900">{fmt.name}</h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">{fmt.desc}</p>
+            </article>
           ))}
         </div>
       </section>
 
-      <section className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center gap-2 text-slate-900">
-            <Upload className="h-5 w-5 text-[#FF4D3D]" />
-            <h2 className="text-base font-extrabold">Microphone &amp; Audio File Upload</h2>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-slate-600">
-            Record directly in the browser or import pre-recorded MP3, WAV, M4A, or WebM voice
-            clips. Audio decoding and lip-sync timeline analysis run locally on your device.
-          </p>
-        </article>
-
-        <article className="rounded-2xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center gap-2 text-slate-900">
-            <Wand2 className="h-5 w-5 text-[#FF4D3D]" />
-            <h2 className="text-base font-extrabold">Voice Pitch FX + Re-Synced Lip Movement</h2>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-slate-600">
-            Apply {VOICE_EFFECT_PRESETS.map((v) => v.label).join(', ')} voice effects and TALK3D
-            automatically recomputes the viseme timeline so lip movement stays aligned with the
-            processed audio speed.
-          </p>
-        </article>
-      </section>
-
-      <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-        <h2 className="text-base font-extrabold text-slate-900">Supported Lip-Sync Workflow</h2>
-        <ul className="mt-3 space-y-2 text-xs text-slate-700 sm:text-sm">
-          <li className="flex items-start gap-2">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
-            <span>Language-agnostic acoustic analysis works across Hindi, Hinglish, English, and regional languages.</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
-            <span>Separate Left &amp; Right speaker timeline tracking in 2-Model Duet mode ensures only the active character moves their lips.</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
-            <span>Optional server-assisted auto-transcription generates editable timed subtitles in Hindi or English.</span>
-          </li>
-        </ul>
-        <div className="mt-5 flex flex-wrap gap-3 text-xs font-bold">
+      {/* SECTION: FAQ */}
+      <section className="mt-10 rounded-3xl border border-slate-200 bg-white p-5 sm:p-7">
+        <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+          Frequently Asked Questions
+        </h2>
+        <div className="mt-4 divide-y divide-slate-200">
+          {AI_LIP_SYNC_FAQS.map((item) => (
+            <details key={item.q} className="group py-3.5 first:pt-0 last:pb-0">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-slate-900">
+                <span>{item.q}</span>
+                <span className="shrink-0 text-lg font-medium text-[#FF4D3D] transition-transform group-open:rotate-45">
+                  +
+                </span>
+              </summary>
+              <p className="mt-2 pr-6 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                {item.a}
+              </p>
+            </details>
+          ))}
+        </div>
+        <div className="mt-5 flex flex-wrap gap-4 border-t border-slate-100 pt-4 text-xs font-bold">
           <SpaLink page="faq" onNavigate={onNavigate} className="text-[#FF4D3D] hover:underline">
-            Lip-Sync &amp; Mic Troubleshooting FAQ →
+            General TALK3D FAQ →
+          </SpaLink>
+          <SpaLink page="image-to-3d" onNavigate={onNavigate} className="text-slate-700 hover:underline">
+            Image-to-3D Auto-Rigging →
           </SpaLink>
           <SpaLink page="contact" onNavigate={onNavigate} className="text-slate-700 hover:underline">
             Contact Support →
