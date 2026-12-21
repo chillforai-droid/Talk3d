@@ -190,6 +190,7 @@ interface StudioViewProps {
   onSubmitFeedback: (payload: FeedbackSubmitPayload) => Promise<void> | void;
   onOpenFeedbackPage: () => void;
   customModels?: CustomRigModel[];
+  remoteModels?: CharacterConfig[];
   onSaveCustomModel?: (model: CustomRigModel) => Promise<void> | void;
   onDeleteCustomModel?: (modelId: string) => void;
   scenePresets?: ScenePresetRecord[];
@@ -229,6 +230,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onSubmitFeedback,
   onOpenFeedbackPage,
   customModels = [],
+  remoteModels = [],
   onSaveCustomModel,
   onDeleteCustomModel,
   scenePresets = [],
@@ -250,8 +252,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
     useState<ExportFeedbackContext | null>(null);
 
   const allAvailableCharacters = React.useMemo(
-    () => [...customModels.map(customRigToCharacterConfig), ...CHARACTERS],
-    [customModels]
+    () => [...customModels.map(customRigToCharacterConfig), ...remoteModels, ...CHARACTERS],
+    [customModels, remoteModels]
   );
   // Recording state
   const recorderRef = useRef<VoiceRecorderSession | null>(null);
@@ -4390,7 +4392,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             }
                             className="mt-1 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900"
                           >
-                            {CHARACTERS.map((c) => (
+                            {allAvailableCharacters.map((c) => (
                               <option key={c.id} value={c.id}>
                                 {c.name} · {c.emotionLabel}
                               </option>

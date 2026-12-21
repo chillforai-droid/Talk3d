@@ -43,6 +43,7 @@ interface DashboardViewProps {
   scenePresets?: ScenePresetRecord[];
   favoriteIds: string[];
   recentIds: string[];
+  remoteModels?: CharacterConfig[];
   exportCount: number;
   onSignIn: () => void;
   onSignOut: () => void;
@@ -75,6 +76,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   scenePresets = [],
   favoriteIds,
   recentIds,
+  remoteModels = [],
   exportCount,
   onSignIn,
   onSignOut,
@@ -110,16 +112,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const exportedVideos = useMemo(() => projects.filter((p) => p.exported), [projects]);
   const downloadedItems = useMemo(() => projects.filter((p) => p.downloaded), [projects]);
+  const allCatalogChars = useMemo(
+    () => [...remoteModels, ...CHARACTERS],
+    [remoteModels]
+  );
   const favoriteChars = useMemo(
-    () => CHARACTERS.filter((c) => favoriteIds.includes(c.id)),
-    [favoriteIds]
+    () => allCatalogChars.filter((c) => favoriteIds.includes(c.id)),
+    [allCatalogChars, favoriteIds]
   );
   const recentChars = useMemo(
     () =>
       recentIds
-        .map((id) => CHARACTERS.find((c) => c.id === id))
+        .map((id) => allCatalogChars.find((c) => c.id === id))
         .filter((c): c is CharacterConfig => Boolean(c)),
-    [recentIds]
+    [allCatalogChars, recentIds]
   );
 
   const handlePlayLocalVideo = async (project: ProjectRecord) => {

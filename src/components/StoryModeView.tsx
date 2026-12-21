@@ -25,6 +25,7 @@ import {
 import type {
   ActionType,
   AspectRatio,
+  CharacterConfig,
   CharacterStagePlacement,
   CreditWalletState,
   CustomBackgroundConfig,
@@ -86,6 +87,7 @@ type InspectorTab = 'scene' | 'cast' | 'objects' | 'dialogues' | 'audio';
 
 export interface StoryModeViewProps {
   customModels: CustomRigModel[];
+  remoteModels?: CharacterConfig[];
   wallet: CreditWalletState | null;
   onWalletUpdated: (wallet: CreditWalletState) => void;
   onOpenPlans: () => void;
@@ -140,6 +142,7 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
 
 export const StoryModeView: React.FC<StoryModeViewProps> = ({
   customModels,
+  remoteModels = [],
   wallet,
   onWalletUpdated,
   onOpenPlans,
@@ -198,8 +201,8 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
 
   const allCharacters = useMemo(() => {
     const customChars = customModels.map(customRigToCharacterConfig);
-    return [...CHARACTERS, ...customChars];
-  }, [customModels]);
+    return [...remoteModels, ...CHARACTERS, ...customChars];
+  }, [customModels, remoteModels]);
 
   const activeScene = useMemo(
     () => project.scenes.find((s) => s.id === activeSceneId) ?? project.scenes[0],

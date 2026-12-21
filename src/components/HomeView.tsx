@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Heart, Mic, Search, Check, Upload, Users, Wand2, Trash2, Crown, Film } from 'lucide-react';
+import { Heart, Mic, Search, Check, Upload, Users, Wand2, Trash2, Crown, Film, RefreshCw } from 'lucide-react';
 import {
   APP_CONFIG,
   CHARACTERS,
@@ -22,6 +22,10 @@ interface HomeViewProps {
   favoriteIds: string[];
   recentIds: string[];
   customModels?: CustomRigModel[];
+  remoteModels?: CharacterConfig[];
+  remoteModelsConfigured?: boolean;
+  syncingRemoteModels?: boolean;
+  onRefreshRemoteModels?: () => void;
   isSubscribed?: boolean;
   onOpenPlans?: () => void;
   onSelectCharacter: (char: CharacterConfig) => void;
@@ -41,6 +45,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   favoriteIds,
   recentIds,
   customModels = [],
+  remoteModels = [],
+  remoteModelsConfigured = false,
+  syncingRemoteModels = false,
+  onRefreshRemoteModels,
   isSubscribed = false,
   onOpenPlans,
   onSelectCharacter,
@@ -124,9 +132,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
     };
   }, [customCharacters]);
 
+  const libraryCharacters = useMemo(
+    () => [...remoteModels, ...CHARACTERS],
+    [remoteModels]
+  );
+
   const filteredCharacters = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return CHARACTERS.filter((c) => {
+    return libraryCharacters.filter((c) => {
       const species = c.speciesGroup ?? 'human';
       const matchesCat =
         activeCategory === 'all' ||
@@ -143,17 +156,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
         (c.searchKeywords ?? []).some((kw) => kw.toLowerCase().includes(q));
       return matchesCat && matchesQuery;
     });
-  }, [activeCategory, searchQuery]);
+  }, [libraryCharacters, activeCategory, searchQuery]);
 
   const recentCharacters = useMemo(
     () =>
       recentIds
-        .map((id) => CHARACTERS.find((c) => c.id === id))
+        .map((id) => libraryCharacters.find((c) => c.id === id))
         .filter((c): c is CharacterConfig => Boolean(c)),
-    [recentIds]
+    [libraryCharacters, recentIds]
   );
 
-  const featuredCharacters = useMemo(() => CHARACTERS.filter((c) => c.featured), []);
+  const featuredCharacters = useMemo(
+    () => libraryCharacters.filter((c) => c.featured),
+    [libraryCharacters]
+  );
   const activeReactionInfo = useMemo(() => getReactionPreset(selectedReaction), [selectedReaction]);
 
   const heroBg = useMemo(() => {
@@ -497,22 +513,35 @@ export const HomeView: React.FC<HomeViewProps> = ({
               3D Character Library
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              {featuredCharacters.length} featured · {CHARACTERS.length} ready-made animated 3D
-              characters with real facial blendshapes
+              {featuredCharacters.length} featured · {libraryCharacters.length} ready-made animated 3D
+              characters{remoteModels.length > 0 ? ` (includes ${remoteModels.length} auto-synced GitHub GLB)` : ''}
             </p>
           </div>
 
-          {/* Search Input */}
-          <div className="relative w-full md:w-72">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search मुर्गा, बकरी, तोता, बिल्ली, गाय, cat, dog..."
-              aria-label="Search characters"
-              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
-            />
+          <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center md:w-auto">
+            {(remoteModelsConfigured || remoteModels.length > 0) && onRefreshRemoteModels && (
+              <button
+                type="button"
+                onClick={onRefreshRemoteModels}
+                disabled={syncingRemoteModels}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncingRemoteModels ? 'animate-spin' : ''}`} />
+                {syncingRemoteModels ? 'Syncing...' : 'Sync Models'}
+              </button>
+            )}
+            {/* Search Input */}
+            <div className="relative w-full md:w-72">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search मुर्गा, बकरी, तोता, बिल्ली, गाय, cat, dog..."
+                aria-label="Search characters"
+                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+              />
+            </div>
           </div>
         </div>
 
@@ -557,7 +586,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             {filteredCharacters.map((char) => {
               const isSelected = selectedCharacter.id === char.id;
               const isFav = favoriteIds.includes(char.id);
-              const snap = snapshots[char.id];
+              const snap = char.thumbnailUrl || snapshots[char.id];
 
               return (
                 <article
@@ -582,6 +611,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         decoding="async"
                         className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
                       />
+                    ) : char.source === 'github' ? (
+                      <div className="flex flex-col items-center justify-center gap-1.5 text-center text-white">
+                        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 text-2xl font-extrabold ring-1 ring-white/25">
+                          {char.name.charAt(0).toUpperCase()}
+                        </div>
+                        <span className="rounded-md bg-slate-950/50 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                          3D GLB · Ready
+                        </span>
+                      </div>
                     ) : (
                       <div className="text-xs font-medium text-white/80">Loading 3D model...</div>
                     )}

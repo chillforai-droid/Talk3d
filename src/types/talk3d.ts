@@ -439,6 +439,12 @@ export interface CharacterConfig {
   searchKeywords?: string[];
   /** Optional external GLB URL if using custom GLTF avatar override */
   glbUrl?: string;
+  /** Optional preview thumbnail URL (e.g. sibling image next to remote GitHub GLB) */
+  thumbnailUrl?: string;
+  /** Origin of character entry */
+  source?: 'builtin' | 'custom' | 'github';
+  /** Relative repository path when loaded from external GitHub catalog */
+  sourcePath?: string;
   /** Optional layered real 3D outfit preset */
   realOutfitId?: RealOutfitId;
   /** Optional custom Image-to-3D auto-rigged model spec */

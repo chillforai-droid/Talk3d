@@ -19,6 +19,10 @@ import {
   createNotificationsEngine,
   registerNotificationRoutes,
 } from './server-notifications.mjs';
+import {
+  createModelsCatalogEngine,
+  registerModelCatalogRoutes,
+} from './server-models.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,9 +54,11 @@ app.use((_req, res, next) => {
 
 const billingEngine = createBillingEngine();
 const notificationsEngine = createNotificationsEngine();
-// Mount Razorpay webhook (raw body) and credit wallet / payment routes BEFORE global JSON parser
+const modelsCatalogEngine = createModelsCatalogEngine();
+// Mount Razorpay webhook (raw body), credit wallet / payment routes, notifications, and GitHub model catalog BEFORE global JSON parser
 registerBillingRoutes(app, billingEngine, express);
 registerNotificationRoutes(app, notificationsEngine, express);
+registerModelCatalogRoutes(app, modelsCatalogEngine);
 
 // Keep global JSON limit small for low-RAM production safety
 app.use((req, res, next) => {

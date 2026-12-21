@@ -19,6 +19,7 @@ import {
   getCharacterById,
   isSubscriptionActive,
   setRegisteredCustomCharacters,
+  setRegisteredRemoteCharacters,
   SUBSCRIPTION_PLANS,
 } from './config/appConfig';
 import type {
@@ -100,6 +101,7 @@ import {
   type NotificationStatus,
 } from './services/notificationService';
 import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_HREF } from './components/ContactView';
+import { fetchRemoteModelsCatalog } from './services/remoteModelsService';
 
 const StudioView = lazy(() =>
   import('./components/StudioView').then((m) => ({ default: m.StudioView }))
@@ -277,6 +279,35 @@ export default function App() {
   const [recentIds, setRecentIds] = useState<string[]>(() => loadLocalRecents());
   const [exportCount, setExportCount] = useState<number>(() => loadLocalExportCount());
   const [customModels, setCustomModels] = useState<CustomRigModel[]>([]);
+  const [remoteModels, setRemoteModels] = useState<CharacterConfig[]>([]);
+  const [remoteModelsConfigured, setRemoteModelsConfigured] = useState(false);
+  const [syncingRemoteModels, setSyncingRemoteModels] = useState(false);
+
+  const syncRemoteModels = async (forceRefresh = false) => {
+    setSyncingRemoteModels(true);
+    try {
+      const catalog = await fetchRemoteModelsCatalog(forceRefresh);
+      setRemoteModelsConfigured(catalog.configured);
+      setRegisteredRemoteCharacters(catalog.models);
+      setRemoteModels(catalog.models);
+    } finally {
+      setSyncingRemoteModels(false);
+    }
+  };
+
+  // Auto-sync external GitHub 3D GLB model repository on mount (zero code changes needed!)
+  useEffect(() => {
+    let active = true;
+    void fetchRemoteModelsCatalog(false).then((catalog) => {
+      if (!active) return;
+      setRemoteModelsConfigured(catalog.configured);
+      setRegisteredRemoteCharacters(catalog.models);
+      setRemoteModels(catalog.models);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Load saved custom Image-to-3D rigged models from IndexedDB & keep registry synced
   useEffect(() => {
@@ -836,6 +867,10 @@ export default function App() {
               favoriteIds={favoriteIds}
               recentIds={recentIds}
               customModels={customModels}
+              remoteModels={remoteModels}
+              remoteModelsConfigured={remoteModelsConfigured}
+              syncingRemoteModels={syncingRemoteModels}
+              onRefreshRemoteModels={() => void syncRemoteModels(true)}
               isSubscribed={isSubscriptionActive(wallet)}
               onOpenPlans={() => navigateTo('plans')}
               onSelectCharacter={(c) => {
@@ -901,6 +936,7 @@ export default function App() {
               onSubmitFeedback={handleSubmitFeedback}
               onOpenFeedbackPage={() => navigateTo('feedback')}
               customModels={customModels}
+              remoteModels={remoteModels}
               onSaveCustomModel={handleSaveCustomModel}
               onDeleteCustomModel={handleDeleteCustomModel}
               scenePresets={scenePresets}
@@ -914,6 +950,7 @@ export default function App() {
           {page === 'story' && (
             <StoryModeView
               customModels={customModels}
+              remoteModels={remoteModels}
               wallet={wallet}
               onWalletUpdated={(nextWallet) => {
                 setWallet(nextWallet);
@@ -926,6 +963,7 @@ export default function App() {
           {page === 'motion-mimic' && (
             <MotionMimicView
               customModels={customModels}
+              remoteModels={remoteModels}
               wallet={wallet}
               onOpenPlans={() => navigateTo('plans')}
               onOpenStudio={(char) => handleStartRecordingForCharacter(char)}
@@ -944,6 +982,7 @@ export default function App() {
               scenePresets={scenePresets}
               favoriteIds={favoriteIds}
               recentIds={recentIds}
+              remoteModels={remoteModels}
               exportCount={exportCount}
               onSignIn={handleSignIn}
               onSignOut={handleSignOut}

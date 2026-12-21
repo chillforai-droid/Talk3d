@@ -59,6 +59,7 @@ import {
 
 interface MotionMimicViewProps {
   customModels: CustomRigModel[];
+  remoteModels?: CharacterConfig[];
   wallet: CreditWalletState | null;
   onOpenPlans: () => void;
   onOpenStudio?: (char: CharacterConfig) => void;
@@ -129,6 +130,7 @@ function drawSkeletonOverlay(
 
 export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
   customModels,
+  remoteModels = [],
   wallet,
   onOpenPlans,
 }) => {
@@ -136,8 +138,8 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
 
   const allCharacters = useMemo(() => {
     const customs = customModels.map((m) => customRigToCharacterConfig(m));
-    return [...customs, ...CHARACTERS];
-  }, [customModels]);
+    return [...customs, ...remoteModels, ...CHARACTERS];
+  }, [customModels, remoteModels]);
 
   const demoDance = useMemo(() => createDemoMotionClip('dance'), []);
   const demoActing = useMemo(() => createDemoMotionClip('acting'), []);

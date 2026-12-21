@@ -176,8 +176,10 @@ export function updateActionPose(
 
     leftHipX = stride * 0.68;
     rightHipX = -stride * 0.68;
-    leftKneeX = Math.max(0, Math.cos(t * freq)) * 0.72 + 0.08;
-    rightKneeX = Math.max(0, -Math.cos(t * freq)) * 0.72 + 0.08;
+    // Lift knee during forward swing (cos < 0 -> hipX moving from +back to -front)
+    // and keep planted foot extended during backward stance (cos > 0 -> pushing body forward)
+    leftKneeX = Math.max(0, -Math.cos(t * freq)) * 0.72 + 0.08;
+    rightKneeX = Math.max(0, Math.cos(t * freq)) * 0.72 + 0.08;
 
     armOverrideBlend = 0.68;
     leftArmAddX = -stride * 0.62 - 0.12;
@@ -199,8 +201,8 @@ export function updateActionPose(
 
     leftHipX = stride * 1.02 - 0.12;
     rightHipX = -stride * 1.02 - 0.12;
-    leftKneeX = Math.max(0, Math.cos(t * freq)) * 1.25 + 0.18;
-    rightKneeX = Math.max(0, -Math.cos(t * freq)) * 1.25 + 0.18;
+    leftKneeX = Math.max(0, -Math.cos(t * freq)) * 1.25 + 0.18;
+    rightKneeX = Math.max(0, Math.cos(t * freq)) * 1.25 + 0.18;
 
     armOverrideBlend = 0.85;
     leftArmAddX = -stride * 0.95 - 0.25;

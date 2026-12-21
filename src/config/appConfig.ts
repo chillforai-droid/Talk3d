@@ -449,9 +449,10 @@ export const CHARACTERS: CharacterConfig[] = [
     archetype: 'hen',
     speciesGroup: 'animal',
     emotionLabel: 'Hen · मुर्गी',
-    tagline: 'Warm speckled feathers, cute coral comb, fluttering lashes & expressive clucks',
+    tagline: 'Textured brown 3D chicken GLB with talking beak, wing flap & tail wag',
     description:
-      'Charming plump 3D hen with speckled cream-and-cinnamon plumage, rosy cheeks, animated talking beak, fluttering wings, and ruffled tail feathers.',
+      'Lightweight rigged brown chicken GLB (MIT, Microsoft) with WebP color/normal feather textures, animated talking beak, flapping wings, and wagging tail.',
+    glbUrl: '/models/chicken-brown.glb',
     featured: true,
     planTier: 'free',
     accentColor: '#EA580C',
@@ -462,7 +463,7 @@ export const CHARACTERS: CharacterConfig[] = [
     hairColor: '#E11D48',
     eyeColor: '#7C2D12',
     cheekColor: '#FB7185',
-    searchKeywords: ['hen', 'chicken', 'murgi', 'मुर्गी', 'bird', 'animal', 'जानवर', 'cute', 'funny', 'sad'],
+    searchKeywords: ['hen', 'chicken', 'murgi', 'मुर्गी', 'bird', 'animal', 'जानवर', 'cute', 'funny', 'sad', 'glb', '3d'],
   },
   {
     id: 'chintu-goat',
@@ -1803,6 +1804,8 @@ export function customRigToCharacterConfig(rig: CustomRigModel): CharacterConfig
   };
 }
 
+let registeredRemoteCharacters: CharacterConfig[] = [];
+
 export function setRegisteredCustomCharacters(models: CustomRigModel[]): void {
   registeredCustomCharacters = models.map(customRigToCharacterConfig);
 }
@@ -1811,9 +1814,18 @@ export function getRegisteredCustomCharacters(): CharacterConfig[] {
   return registeredCustomCharacters;
 }
 
+export function setRegisteredRemoteCharacters(models: CharacterConfig[]): void {
+  registeredRemoteCharacters = models;
+}
+
+export function getRegisteredRemoteCharacters(): CharacterConfig[] {
+  return registeredRemoteCharacters;
+}
+
 export function getCharacterById(id: string): CharacterConfig {
   return (
     registeredCustomCharacters.find((c) => c.id === id) ??
+    registeredRemoteCharacters.find((c) => c.id === id) ??
     CHARACTERS.find((c) => c.id === id) ??
     CHARACTERS[1]
   );
