@@ -286,14 +286,17 @@ function buildPrerenderedBodyHtml(route, manifest) {
       : '';
 
   const navHtml = navLinks
-    .map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
+    .map(
+      (l) =>
+        `<a href="${escapeHtml(l.href)}" style="color:#475569;text-decoration:none;font-size:13px;font-weight:500;">${escapeHtml(l.label)}</a>`
+    )
     .join(' · ');
 
   return [
-    '<div data-prerendered-route="' + escapeHtml(route.page) + '" style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;line-height:1.6;">',
-    `<header><p><strong>${escapeHtml(manifest.siteName)}</strong> — ${escapeHtml(manifest.siteTagline)}</p><nav aria-label="Primary navigation">${navHtml}</nav></header>`,
-    `<main><h1>${escapeHtml(route.h1 || route.title)}</h1><p>${escapeHtml(route.lead || route.description)}</p>${sectionsHtml}${faqHtml}<p><a href="/studio">Open TALK3D Voice &amp; Duet Studio</a></p></main>`,
-    `<footer><p>Contact: <a href="mailto:${escapeHtml(manifest.supportEmail)}">${escapeHtml(manifest.supportEmail)}</a>${manifest.supportPhone ? ` · <a href="tel:${escapeHtml(String(manifest.supportPhone).replace(/\s+/g, ''))}">${escapeHtml(manifest.supportPhone)}</a>` : ''} · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a> · <a href="/refund-policy">Refund Policy</a> · <a href="/shipping-policy">Digital Delivery</a></p></footer>`,
+    '<div data-prerendered-route="' + escapeHtml(route.page) + '" style="min-height:100vh;background:#f8f9fb;color:#0f172a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.6;">',
+    `<header style="background:#ffffff;border-bottom:1px solid #e2e8f0;padding:12px 20px;"><div style="max-width:960px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;"><p style="margin:0;font-size:16px;"><strong style="color:#111827;">${escapeHtml(manifest.siteName)}</strong> <span style="color:#64748b;font-size:13px;">— ${escapeHtml(manifest.siteTagline)}</span></p><span style="display:inline-block;background:#fff1ef;color:#ff4d3d;border:1px solid #ffd4cf;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;">Loading 3D Studio...</span></div><nav aria-label="Primary navigation" style="max-width:960px;margin:8px auto 0;color:#cbd5e1;font-size:12px;">${navHtml}</nav></header>`,
+    `<main style="max-width:960px;margin:0 auto;padding:28px 20px;"><div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;"><h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;color:#0f172a;">${escapeHtml(route.h1 || route.title)}</h1><p style="margin:0 0 18px;font-size:15px;color:#475569;">${escapeHtml(route.lead || route.description)}</p>${sectionsHtml}${faqHtml}<p style="margin:20px 0 0;"><a href="/studio" style="display:inline-block;background:#ff4d3d;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:10px 18px;border-radius:10px;">Open TALK3D Voice &amp; Duet Studio</a></p></div></main>`,
+    `<footer style="max-width:960px;margin:0 auto;padding:0 20px 28px;font-size:12px;color:#64748b;"><p style="margin:0;">Contact: <a href="mailto:${escapeHtml(manifest.supportEmail)}" style="color:#ff4d3d;text-decoration:none;">${escapeHtml(manifest.supportEmail)}</a>${manifest.supportPhone ? ` · <a href="tel:${escapeHtml(String(manifest.supportPhone).replace(/\s+/g, ''))}" style="color:#475569;text-decoration:none;">${escapeHtml(manifest.supportPhone)}</a>` : ''} · <a href="/privacy" style="color:#475569;">Privacy Policy</a> · <a href="/terms" style="color:#475569;">Terms of Service</a> · <a href="/refund-policy" style="color:#475569;">Refund Policy</a> · <a href="/shipping-policy" style="color:#475569;">Digital Delivery</a></p></footer>`,
     '</div>',
   ].join('');
 }

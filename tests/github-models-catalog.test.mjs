@@ -215,3 +215,90 @@ test('thumbnailRenderer auto-snapshots GitHub GLB models and chicken-brown.glb w
   assert.ok(homeSrc.includes('shouldUseGlbThumbnail'));
   assert.ok(homeSrc.includes('[customCharacters, remoteModels]'));
 });
+
+test('buildRemoteCatalogFromTree disambiguates duplicate numbered names while keeping unique names clean', () => {
+  const config = parseModelsRepoConfig({ GITHUB_MODELS_REPO: 'chillforai-droid/talk3d-models' });
+  const tree = [
+    { type: 'blob', path: 'human/Business_Female_01.glb' },
+    { type: 'blob', path: 'human/Business_Female_02.glb' },
+    { type: 'blob', path: 'human/Business_Male_01.glb' },
+    { type: 'blob', path: 'human/Business_Male_02.glb' },
+    { type: 'blob', path: 'human/Teacher_Man.glb' },
+  ];
+
+  const models = buildRemoteCatalogFromTree(tree, config, {});
+  const namesByPath = Object.fromEntries(models.map((m) => [m.sourcePath, m.name]));
+
+  assert.equal(namesByPath['human/Business_Female_01.glb'], 'Business Female 01');
+  assert.equal(namesByPath['human/Business_Female_02.glb'], 'Business Female 02');
+  assert.equal(namesByPath['human/Business_Male_01.glb'], 'Business Male 01');
+  assert.equal(namesByPath['human/Business_Male_02.glb'], 'Business Male 02');
+  assert.equal(namesByPath['human/Teacher_Man.glb'], 'Teacher Man');
+});
+
+test('resolveGlbBones maps Rocketbox Bip01 human facial/body bones and adapter uses upright anchors', async () => {
+  const THREE = await import('three');
+  const { resolveGlbBones } = await import('../src/engine/gltfCharacterAdapter.ts');
+
+  const root = new THREE.Group();
+  const boneNames = [
+    'Bip01_Pelvis',
+    'Bip01_Spine',
+    'Bip01_Spine2',
+    'Bip01_Neck',
+    'Bip01_Head',
+    'Bip01_MJaw',
+    'Bip01_MBottomLip',
+    'Bip01_MUpperLip',
+    'Bip01_LMouthCorner',
+    'Bip01_RMouthCorner',
+    'Bip01_LEye',
+    'Bip01_REye',
+    'Bip01_LEyeBlinkTop',
+    'Bip01_REyeBlinkTop',
+    'Bip01_LInnerEyebrow',
+    'Bip01_RInnerEyebrow',
+    'Bip01_L_UpperArm',
+    'Bip01_L_Forearm',
+    'Bip01_L_Hand',
+    'Bip01_R_UpperArm',
+    'Bip01_R_Forearm',
+    'Bip01_R_Hand',
+    'Bip01_R_Finger2',
+    'Bip01_L_Thigh',
+    'Bip01_L_Calf',
+    'Bip01_R_Thigh',
+    'Bip01_R_Calf',
+  ];
+  for (const name of boneNames) {
+    const bone = new THREE.Bone();
+    bone.name = name;
+    root.add(bone);
+  }
+  root.updateMatrixWorld(true);
+
+  const bones = resolveGlbBones(root);
+  assert.equal(bones.jaw?.node.name, 'Bip01_MJaw');
+  assert.equal(bones.bottomLip?.node.name, 'Bip01_MBottomLip');
+  assert.equal(bones.upperLip?.node.name, 'Bip01_MUpperLip');
+  assert.equal(bones.leftMouthCorner?.node.name, 'Bip01_LMouthCorner');
+  assert.equal(bones.rightMouthCorner?.node.name, 'Bip01_RMouthCorner');
+  assert.equal(bones.leftEye?.node.name, 'Bip01_LEye');
+  assert.equal(bones.rightEye?.node.name, 'Bip01_REye');
+  assert.equal(bones.leftEyeBlinkTop?.node.name, 'Bip01_LEyeBlinkTop');
+  assert.equal(bones.rightEyeBlinkTop?.node.name, 'Bip01_REyeBlinkTop');
+  assert.equal(bones.leftInnerBrow?.node.name, 'Bip01_LInnerEyebrow');
+  assert.equal(bones.rightInnerBrow?.node.name, 'Bip01_RInnerEyebrow');
+  assert.equal(bones.leftArm?.node.name, 'Bip01_L_UpperArm');
+  assert.equal(bones.rightHand?.node.name, 'Bip01_R_Hand');
+  assert.equal(bones.rightFinger?.node.name, 'Bip01_R_Finger2');
+  assert.equal(bones.leftUpLeg?.node.name, 'Bip01_L_Thigh');
+  assert.equal(bones.leftLowLeg?.node.name, 'Bip01_L_Calf');
+
+  const adapterSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/engine/gltfCharacterAdapter.ts'), 'utf8');
+  assert.ok(adapterSrc.includes('GlbHeadPropAnchor'));
+  assert.ok(adapterSrc.includes('GlbRightHandPropAnchor'));
+  assert.ok(adapterSrc.includes('applyBoneAdditivePos'));
+  assert.ok(adapterSrc.includes('HAND_HOLD_POSES'));
+});
+

@@ -329,24 +329,34 @@ export default function App() {
     };
   }, []);
 
-  // Load public community feedback from Firestore and merge with local feedback
+  // Load public community feedback from Firestore (only when viewing feedback or after idle delay)
   useEffect(() => {
     let active = true;
-    void listPublicFeedback().then((cloudFeedback) => {
-      if (!active || cloudFeedback.length === 0) return;
-      setFeedbackList((prev) => {
-        const byId = new Map<string, FeedbackEntry>();
-        for (const f of prev) byId.set(f.id, f);
-        for (const f of cloudFeedback) byId.set(f.id, f);
-        return Array.from(byId.values())
-          .sort((a, b) => b.createdAtMs - a.createdAtMs)
-          .slice(0, 50);
+    const loadFeedback = () => {
+      void listPublicFeedback().then((cloudFeedback) => {
+        if (!active || cloudFeedback.length === 0) return;
+        setFeedbackList((prev) => {
+          const byId = new Map<string, FeedbackEntry>();
+          for (const f of prev) byId.set(f.id, f);
+          for (const f of cloudFeedback) byId.set(f.id, f);
+          return Array.from(byId.values())
+            .sort((a, b) => b.createdAtMs - a.createdAtMs)
+            .slice(0, 50);
+        });
       });
-    });
+    };
+    if (page === 'feedback') {
+      loadFeedback();
+      return () => {
+        active = false;
+      };
+    }
+    const timer = window.setTimeout(loadFeedback, 5000);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, []);
+  }, [page]);
 
   // Subscribe to Firebase Auth & sync Firestore profile/projects + backend Credit Wallet
   useEffect(() => {

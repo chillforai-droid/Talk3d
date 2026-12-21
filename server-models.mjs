@@ -372,7 +372,42 @@ export function buildRemoteCatalogFromTree(treeItems, config, manifestMap = {}) 
       ...(thumbnailUrl ? { thumbnailUrl } : {}),
       source: 'github',
       sourcePath: glbPath,
+      _hasExplicitName: Boolean(override.name),
+      _fileName: fileName,
     });
+  }
+
+  // Disambiguate duplicate humanized names (e.g. Business_Female_01..04.glb)
+  // without altering humanizeModelName() for unique filenames.
+  const nameCounts = new Map();
+  for (const m of models) {
+    const key = String(m.name || '').trim().toLowerCase();
+    nameCounts.set(key, (nameCounts.get(key) || 0) + 1);
+  }
+  const usedNames = new Set();
+  const fallbackSeq = new Map();
+  for (const m of models) {
+    const key = String(m.name || '').trim().toLowerCase();
+    if (!m._hasExplicitName && (nameCounts.get(key) || 0) > 1) {
+      const baseFile = String(m._fileName || '').replace(/\.glb$/i, '');
+      const suffixMatch = baseFile.match(/(?:[\s_-]|^)(\d{1,3})$/);
+      let candidate = '';
+      if (suffixMatch) {
+        candidate = `${m.name} ${suffixMatch[1]}`;
+      }
+      if (!candidate || usedNames.has(candidate.toLowerCase())) {
+        let seq = (fallbackSeq.get(key) || 0) + 1;
+        while (usedNames.has(`${m.name} ${seq}`.toLowerCase())) {
+          seq++;
+        }
+        fallbackSeq.set(key, seq);
+        candidate = `${m.name} ${seq}`;
+      }
+      m.name = candidate;
+    }
+    usedNames.add(String(m.name || '').trim().toLowerCase());
+    delete m._hasExplicitName;
+    delete m._fileName;
   }
 
   return models;

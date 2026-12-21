@@ -117,7 +117,7 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Startup connectivity validation (single non-blocking probe on boot)
+// Startup connectivity validation (deferred so it never competes with initial mobile page load)
 async function testConnection() {
   if (!db) return;
   try {
@@ -128,7 +128,11 @@ async function testConnection() {
     }
   }
 }
-void testConnection();
+if (typeof window !== 'undefined') {
+  window.setTimeout(() => {
+    void testConnection();
+  }, 4500);
+}
 
 export function subscribeToAuth(cb: (user: User | null) => void): () => void {
   if (!auth) {

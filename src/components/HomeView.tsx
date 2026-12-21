@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Heart, Mic, Search, Check, Upload, Users, Wand2, Trash2, Crown, Film, RefreshCw } from 'lucide-react';
 import {
   APP_CONFIG,
@@ -11,15 +11,23 @@ import {
   REACTION_PRESETS,
 } from '../config/appConfig';
 import type { CharacterConfig, CharacterFilterId, CustomRigModel, ReactionType } from '../types/talk3d';
-import {
-  disposeThumbnailRenderer,
-  renderCharacter3DSnapshot,
-  renderGlbCharacter3DSnapshot,
-  shouldUseGlbThumbnail,
-} from '../engine/thumbnailRenderer';
-import { TalkingStage3D } from './TalkingStage3D';
+
+const TalkingStage3D = lazy(() =>
+  import('./TalkingStage3D').then((m) => ({ default: m.TalkingStage3D }))
+);
 
 const THUMBNAIL_SNAPSHOT_CACHE = new Map<string, string>();
+const GLB_THUMB_STORAGE_PREFIX = 'talk3d:glb-thumb-v1:';
+
+function readCachedGlbThumbSync(c: CharacterConfig): string | null {
+  if (!c.glbUrl || typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(`${GLB_THUMB_STORAGE_PREFIX}${c.id}|${c.glbUrl}`);
+    return raw && raw.startsWith('data:image/') ? raw : null;
+  } catch {
+    return null;
+  }
+}
 
 interface HomeViewProps {
   selectedCharacter: CharacterConfig;
@@ -71,97 +79,138 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [snapshots, setSnapshots] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
     for (const c of [...remoteModels, ...CHARACTERS]) {
-      const cached = THUMBNAIL_SNAPSHOT_CACHE.get(getCharacterAppearanceKey(c));
-      if (cached) initial[c.id] = cached;
+      const mem = THUMBNAIL_SNAPSHOT_CACHE.get(getCharacterAppearanceKey(c));
+      if (mem) {
+        initial[c.id] = mem;
+      } else if (c.glbUrl) {
+        const persisted = readCachedGlbThumbSync(c);
+        if (persisted) {
+          THUMBNAIL_SNAPSHOT_CACHE.set(getCharacterAppearanceKey(c), persisted);
+          initial[c.id] = persisted;
+        }
+      }
     }
     return initial;
   });
   const [glbThumbFailed, setGlbThumbFailed] = useState<Record<string, boolean>>({});
+  const activeRunRef = useRef(0);
 
   const customCharacters = useMemo(
     () => customModels.map(customRigToCharacterConfig),
     [customModels]
   );
 
-  // Staggered non-blocking 3D WebGL snapshot queue with persistent module-level cache.
-  // Renders procedural portraits first, then automatically snapshots real .glb models
-  // (GitHub auto-synced models + chicken-brown.glb) with zero manual image uploads!
+  // Lazy, idle-scheduled 3D WebGL snapshot queue.
+  // 1. Dynamically imports thumbnailRenderer so Three.js never blocks initial page load.
+  // 2. Prioritizes persisted localStorage hits (0ms, 0 KB) and renders fresh GLB thumbnails
+  //    (GitHub auto-synced models + chicken-brown.glb) FIRST before procedural portraits.
+  // 3. Yields between renders with setTimeout so scrolling & taps stay responsive on mobile.
   useEffect(() => {
+    const runId = ++activeRunRef.current;
     const allChars = [...customCharacters, ...remoteModels, ...CHARACTERS];
     const cachedBatch: Record<string, string> = {};
-    const proceduralQueue: CharacterConfig[] = [];
-    const glbQueue: CharacterConfig[] = [];
+    const pendingChars: CharacterConfig[] = [];
 
     for (const c of allChars) {
       if (c.thumbnailUrl) continue;
       const cacheKey = getCharacterAppearanceKey(c);
-      const hit = THUMBNAIL_SNAPSHOT_CACHE.get(cacheKey);
+      const hit = THUMBNAIL_SNAPSHOT_CACHE.get(cacheKey) || readCachedGlbThumbSync(c);
       if (hit) {
+        THUMBNAIL_SNAPSHOT_CACHE.set(cacheKey, hit);
         cachedBatch[c.id] = hit;
-      } else if (shouldUseGlbThumbnail(c)) {
-        glbQueue.push(c);
       } else {
-        proceduralQueue.push(c);
+        pendingChars.push(c);
       }
     }
 
     if (Object.keys(cachedBatch).length > 0) {
       setSnapshots((prev) => ({ ...prev, ...cachedBatch }));
     }
-    if (proceduralQueue.length === 0 && glbQueue.length === 0) return;
+    if (pendingChars.length === 0) return;
 
     let cancelled = false;
-    let rafId = 0;
-    let idx = 0;
+    let timerId = 0;
+    let idleId = 0;
+    let disposeFn: (() => void) | null = null;
 
-    const processGlbQueue = async () => {
+    const scheduleIdle = (cb: () => void) => {
+      const win = window as Window & {
+        requestIdleCallback?: (fn: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof win.requestIdleCallback === 'function') {
+        idleId = win.requestIdleCallback(cb, { timeout: 1400 });
+      } else {
+        timerId = window.setTimeout(cb, 750);
+      }
+    };
+
+    const startQueue = async () => {
+      if (cancelled || runId !== activeRunRef.current) return;
+      const thumbMod = await import('../engine/thumbnailRenderer');
+      if (cancelled || runId !== activeRunRef.current) return;
+
+      const {
+        disposeThumbnailRenderer,
+        renderCharacter3DSnapshot,
+        renderGlbCharacter3DSnapshot,
+        shouldUseGlbThumbnail,
+      } = thumbMod;
+      disposeFn = disposeThumbnailRenderer;
+
+      const glbQueue = pendingChars.filter((c) => shouldUseGlbThumbnail(c));
+      const proceduralQueue = pendingChars.filter((c) => !shouldUseGlbThumbnail(c));
+
+      // Render real GLB models first (Chicken White, Rani, any GitHub GLB)
       for (const c of glbQueue) {
-        if (cancelled) break;
+        if (cancelled || runId !== activeRunRef.current) return;
         const url = await renderGlbCharacter3DSnapshot(c);
-        if (cancelled) break;
+        if (cancelled || runId !== activeRunRef.current) return;
         if (url) {
           THUMBNAIL_SNAPSHOT_CACHE.set(getCharacterAppearanceKey(c), url);
           setSnapshots((prev) => ({ ...prev, [c.id]: url }));
         } else {
           setGlbThumbFailed((prev) => ({ ...prev, [c.id]: true }));
         }
+        await new Promise<void>((resolve) => {
+          timerId = window.setTimeout(resolve, 40);
+        });
       }
-      if (!cancelled) {
+
+      // Yielded 1-by-1 procedural portrait queue so mobile UI never freezes
+      for (let i = 0; i < proceduralQueue.length; i++) {
+        if (cancelled || runId !== activeRunRef.current) return;
+        const c = proceduralQueue[i];
+        const url = renderCharacter3DSnapshot(c);
+        if (url) {
+          THUMBNAIL_SNAPSHOT_CACHE.set(getCharacterAppearanceKey(c), url);
+          setSnapshots((prev) => ({ ...prev, [c.id]: url }));
+        }
+        await new Promise<void>((resolve) => {
+          timerId = window.setTimeout(resolve, 28);
+        });
+      }
+
+      if (!cancelled && runId === activeRunRef.current) {
         disposeThumbnailRenderer();
       }
     };
 
-    const processBatch = () => {
-      if (cancelled) return;
-      if (idx < proceduralQueue.length) {
-        const chunk: Record<string, string> = {};
-        const limit = Math.min(idx + 2, proceduralQueue.length);
-        for (; idx < limit; idx++) {
-          const c = proceduralQueue[idx];
-          const url = renderCharacter3DSnapshot(c);
-          if (url) {
-            THUMBNAIL_SNAPSHOT_CACHE.set(getCharacterAppearanceKey(c), url);
-            chunk[c.id] = url;
-          }
-        }
-        if (Object.keys(chunk).length > 0) {
-          setSnapshots((prev) => ({ ...prev, ...chunk }));
-        }
-      }
-      if (idx < proceduralQueue.length) {
-        rafId = requestAnimationFrame(processBatch);
-      } else if (glbQueue.length > 0) {
-        void processGlbQueue();
-      } else {
-        disposeThumbnailRenderer();
-      }
-    };
+    scheduleIdle(() => {
+      void startQueue();
+    });
 
-    rafId = requestAnimationFrame(processBatch);
     return () => {
       cancelled = true;
-      cancelAnimationFrame(rafId);
-      disposeThumbnailRenderer();
+      window.clearTimeout(timerId);
+      const win = window as Window & { cancelIdleCallback?: (id: number) => void };
+      if (idleId && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+      // Only force-dispose WebGL context when component actually unmounts, not on mid-flight remoteModels updates
+      if (runId === activeRunRef.current && disposeFn) {
+        disposeFn();
+      }
     };
   }, [customCharacters, remoteModels]);
 
@@ -320,14 +369,29 @@ export const HomeView: React.FC<HomeViewProps> = ({
         {/* Live Interactive 3D Preview Anchor */}
         <div className="flex flex-col justify-between lg:col-span-6">
           <div className="relative">
-            <TalkingStage3D
-              character={selectedCharacter}
-              reaction={selectedReaction}
-              background={heroBg}
-              aspectRatio="1:1"
-              isPlaying={false}
-              compact
-            />
+            <Suspense
+              fallback={
+                <div
+                  className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-3xl border border-slate-200/80 p-6 text-center text-white shadow-sm"
+                  style={{ background: selectedCharacter.stageBackdrop }}
+                >
+                  <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white/15 text-3xl font-extrabold ring-1 ring-white/25">
+                    {selectedCharacter.name.charAt(0).toUpperCase()}
+                  </div>
+                  <p className="text-sm font-bold">{selectedCharacter.name}</p>
+                  <p className="text-xs text-white/80">Preparing 3D stage...</p>
+                </div>
+              }
+            >
+              <TalkingStage3D
+                character={selectedCharacter}
+                reaction={selectedReaction}
+                background={heroBg}
+                aspectRatio="1:1"
+                isPlaying={false}
+                compact
+              />
+            </Suspense>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
               <div className="text-sm text-slate-600">
                 <span className="font-semibold text-slate-900">{selectedCharacter.name}</span>
@@ -654,9 +718,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         </span>
                       </div>
                     ) : (
-                      <div className="flex flex-col items-center gap-2 text-xs font-medium text-white/85">
-                        <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                        <span>Loading 3D preview...</span>
+                      <div className="flex flex-col items-center justify-center gap-2 text-center text-white/90">
+                        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 text-2xl font-extrabold ring-1 ring-white/20">
+                          {char.name.charAt(0).toUpperCase()}
+                        </div>
+                        <span className="text-[11px] font-medium text-white/80">
+                          {char.glbUrl ? '3D Preview' : char.emotionLabel}
+                        </span>
                       </div>
                     )}
 

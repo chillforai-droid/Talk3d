@@ -2,13 +2,68 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { CharacterConfig } from '../types/talk3d';
 import { buildTalkingCharacter } from './characterRig';
-import { loadCustomGlbCharacter } from './gltfCharacterAdapter';
+import { loadGlbModelForThumbnail } from './gltfCharacterAdapter';
 import { createRestVisemes } from './lipSyncEngine';
 import { detectSoftwareWebGL, isWebGlAvailable } from './webglDetect';
+
+const THUMB_WIDTH = 280;
+const THUMB_HEIGHT = 308;
+const GLB_THUMB_STORAGE_PREFIX = 'talk3d:glb-thumb-v1:';
+const GLB_THUMB_STORAGE_MAX = 24;
+const GLB_THUMB_TIMEOUT_MS = 10_000;
 
 export function shouldUseGlbThumbnail(config: CharacterConfig): boolean {
   if (!config.glbUrl || config.thumbnailUrl) return false;
   return config.source === 'github' || config.glbUrl === '/models/chicken-brown.glb';
+}
+
+function getGlbThumbCacheKey(config: CharacterConfig): string {
+  return `${config.id}|${config.glbUrl ?? ''}`;
+}
+
+export function readPersistedGlbThumbnail(config: CharacterConfig): string | null {
+  if (!config.glbUrl) return null;
+  const cacheKey = getGlbThumbCacheKey(config);
+  const mem = snapshotCache.get(cacheKey);
+  if (mem) return mem;
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(GLB_THUMB_STORAGE_PREFIX + cacheKey);
+    if (raw && raw.startsWith('data:image/')) {
+      snapshotCache.set(cacheKey, raw);
+      return raw;
+    }
+  } catch {
+    // Ignore storage access errors in private/restricted iframes
+  }
+  return null;
+}
+
+function persistGlbThumbnail(cacheKey: string, dataUrl: string): void {
+  if (typeof window === 'undefined' || dataUrl.length > 180_000) return;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith(GLB_THUMB_STORAGE_PREFIX)) keys.push(k);
+    }
+    if (keys.length >= GLB_THUMB_STORAGE_MAX) {
+      window.localStorage.removeItem(keys[0]);
+    }
+    window.localStorage.setItem(GLB_THUMB_STORAGE_PREFIX + cacheKey, dataUrl);
+  } catch {
+    // Ignore quota errors gracefully
+  }
+}
+
+function encodeSnapshotDataUrl(canvas: HTMLCanvasElement): string {
+  try {
+    const webp = canvas.toDataURL('image/webp', 0.8);
+    if (webp.startsWith('data:image/webp')) return webp;
+  } catch {
+    // Fallback to PNG below
+  }
+  return canvas.toDataURL('image/png');
 }
 
 function isObjectVisibleInHierarchy(obj: THREE.Object3D, stopAt: THREE.Object3D): boolean {
@@ -54,8 +109,8 @@ function ensureRenderer(): { renderer: THREE.WebGLRenderer; env: THREE.Texture }
     try {
       const isSoftware = detectSoftwareWebGL();
       const canvas = document.createElement('canvas');
-      canvas.width = 400;
-      canvas.height = 440;
+      canvas.width = THUMB_WIDTH;
+      canvas.height = THUMB_HEIGHT;
       sharedRenderer = new THREE.WebGLRenderer({
         canvas,
         antialias: !isSoftware,
@@ -63,7 +118,7 @@ function ensureRenderer(): { renderer: THREE.WebGLRenderer; env: THREE.Texture }
         preserveDrawingBuffer: true,
         powerPreference: 'default',
       });
-      sharedRenderer.setSize(400, 440, false);
+      sharedRenderer.setSize(THUMB_WIDTH, THUMB_HEIGHT, false);
       sharedRenderer.setPixelRatio(1);
       sharedRenderer.outputColorSpace = THREE.SRGBColorSpace;
       sharedRenderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -206,7 +261,7 @@ export function renderCharacter3DSnapshot(config: CharacterConfig): string | nul
               : 0.14;
 
   const isStudioHero = archetype.startsWith('studio-');
-  const camera = new THREE.PerspectiveCamera(32, 400 / 440, 0.1, 30);
+  const camera = new THREE.PerspectiveCamera(32, THUMB_WIDTH / THUMB_HEIGHT, 0.1, 30);
   if (isStudioHero) {
     camera.position.set(0, 1.54, 2.85);
     camera.lookAt(0, 1.36, 0);
@@ -216,26 +271,58 @@ export function renderCharacter3DSnapshot(config: CharacterConfig): string | nul
   }
 
   renderer.render(scene, camera);
-  const url = renderer.domElement.toDataURL('image/png');
+  const url = encodeSnapshotDataUrl(renderer.domElement);
 
   rig.dispose();
   snapshotCache.set(config.id, url);
   return url;
 }
 
+function loadGlbWithTimeout(glbUrl: string, timeoutMs: number) {
+  return new Promise<Awaited<ReturnType<typeof loadGlbModelForThumbnail>>>((resolve, reject) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(new Error(`GLB thumbnail load timed out after ${timeoutMs}ms`));
+      }
+    }, timeoutMs);
+
+    loadGlbModelForThumbnail(glbUrl).then(
+      (handle) => {
+        window.clearTimeout(timer);
+        if (settled) {
+          handle.dispose();
+        } else {
+          settled = true;
+          resolve(handle);
+        }
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        if (!settled) {
+          settled = true;
+          reject(err);
+        }
+      }
+    );
+  });
+}
+
 /**
  * Automatically renders a real 3D WebGL thumbnail directly from any .glb model URL
  * (local or jsDelivr CDN GitHub model) with zero manual image uploads required.
+ * Uses a lightweight loader, WebP compression, timeout guard, and localStorage caching.
  */
 export async function renderGlbCharacter3DSnapshot(config: CharacterConfig): Promise<string | null> {
   if (!config.glbUrl) return null;
-  const cacheKey = `${config.id}|${config.glbUrl}`;
-  const cached = snapshotCache.get(cacheKey);
-  if (cached) return cached;
+  const cacheKey = getGlbThumbCacheKey(config);
+  const persisted = readPersistedGlbThumbnail(config);
+  if (persisted) return persisted;
 
-  let rig: Awaited<ReturnType<typeof loadCustomGlbCharacter>> | null = null;
+  let handle: Awaited<ReturnType<typeof loadGlbModelForThumbnail>> | null = null;
   try {
-    rig = await loadCustomGlbCharacter(config.glbUrl);
+    handle = await loadGlbWithTimeout(config.glbUrl, GLB_THUMB_TIMEOUT_MS);
     const ctx = ensureRenderer();
     if (!ctx) return null;
 
@@ -263,23 +350,10 @@ export async function renderGlbCharacter3DSnapshot(config: CharacterConfig): Pro
     scene.add(rimViolet);
 
     // Three-quarter showcase angle so beaks, wings, tails, faces & profiles read cleanly
-    rig.root.rotation.y = config.speciesGroup === 'animal' ? 0.52 : 0.22;
-    scene.add(rig.root);
+    handle.root.rotation.y = config.speciesGroup === 'animal' ? 0.52 : 0.22;
+    scene.add(handle.root);
 
-    rig.update(
-      {
-        timeSec: 0.4,
-        isSpeaking: false,
-        energy: 0,
-        onsetStrength: 0,
-        visemes: createRestVisemes(),
-        reaction: config.defaultReaction ?? 'funny',
-        hideStool: true,
-      },
-      0.016
-    );
-
-    const box = computeVisibleBounds(rig.root);
+    const box = computeVisibleBounds(handle.root);
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();
     if (box.isEmpty()) {
@@ -290,7 +364,7 @@ export async function renderGlbCharacter3DSnapshot(config: CharacterConfig): Pro
       box.getCenter(center);
     }
 
-    const camera = new THREE.PerspectiveCamera(32, 400 / 440, 0.05, 40);
+    const camera = new THREE.PerspectiveCamera(32, THUMB_WIDTH / THUMB_HEIGHT, 0.05, 40);
     const maxSpan = Math.max(size.y, size.x * 1.08, size.z * 0.6, 0.5);
     const fovRad = THREE.MathUtils.degToRad(32);
     const dist = (maxSpan * 0.72) / Math.tan(fovRad / 2);
@@ -298,15 +372,16 @@ export async function renderGlbCharacter3DSnapshot(config: CharacterConfig): Pro
     camera.lookAt(center.x, center.y, center.z);
 
     renderer.render(scene, camera);
-    const url = renderer.domElement.toDataURL('image/png');
+    const url = encodeSnapshotDataUrl(renderer.domElement);
     snapshotCache.set(cacheKey, url);
+    persistGlbThumbnail(cacheKey, url);
     return url;
   } catch (err) {
     console.warn('[thumbnailRenderer] GLB thumbnail render failed:', config.name, err);
     return null;
   } finally {
     try {
-      rig?.dispose();
+      handle?.dispose();
     } catch {
       // Ignore disposal errors
     }
