@@ -10,7 +10,7 @@ import {
   LIP_SYNC_PIPELINE_STEPS,
   LIP_SYNC_PRODUCTION_VISEMES,
   AI_LIP_SYNC_FAQS,
-} from '../src/data/lipSyncDemoConfig.ts';
+} from '../src/config/lipSyncDemoConfig.ts';
 import { buildClientJsonLdGraph } from '../src/config/seoConfig.ts';
 import { buildJsonLdGraph, renderRouteHtml } from '../seo-prerender.mjs';
 

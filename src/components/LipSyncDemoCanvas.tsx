@@ -12,7 +12,7 @@ import {
   type DemoEmotionId,
   type DemoMode,
   type DemoMouthShapeId,
-} from '../data/lipSyncDemoConfig';
+} from '../config/lipSyncDemoConfig';
 
 export interface LipSyncDemoCanvasProps {
   mode: DemoMode;

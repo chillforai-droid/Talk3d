@@ -38,7 +38,7 @@ import {
   AI_LIP_SYNC_FAQS,
   LIP_SYNC_PRODUCTION_VISEMES,
   type DemoMouthShapeId,
-} from '../data/lipSyncDemoConfig';
+} from '../config/lipSyncDemoConfig';
 
 interface SeoPageCommonProps {
   onNavigate: (page: AppPage) => void;

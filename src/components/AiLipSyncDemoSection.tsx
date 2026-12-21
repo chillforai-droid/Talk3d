@@ -22,7 +22,7 @@ import {
   type DemoEmotionId,
   type DemoMode,
   type DemoMouthShapeId,
-} from '../data/lipSyncDemoConfig';
+} from '../config/lipSyncDemoConfig';
 
 const LazyLipSyncDemoCanvas = lazy(() => import('./LipSyncDemoCanvas'));
 
