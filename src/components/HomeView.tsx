@@ -11,7 +11,12 @@ import {
   REACTION_PRESETS,
 } from '../config/appConfig';
 import type { CharacterConfig, CharacterFilterId, CustomRigModel, ReactionType } from '../types/talk3d';
-import { disposeThumbnailRenderer, renderCharacter3DSnapshot } from '../engine/thumbnailRenderer';
+import {
+  disposeThumbnailRenderer,
+  renderCharacter3DSnapshot,
+  renderGlbCharacter3DSnapshot,
+  shouldUseGlbThumbnail,
+} from '../engine/thumbnailRenderer';
 import { TalkingStage3D } from './TalkingStage3D';
 
 const THUMBNAIL_SNAPSHOT_CACHE = new Map<string, string>();
@@ -65,60 +70,88 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [snapshots, setSnapshots] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
-    for (const c of CHARACTERS) {
+    for (const c of [...remoteModels, ...CHARACTERS]) {
       const cached = THUMBNAIL_SNAPSHOT_CACHE.get(getCharacterAppearanceKey(c));
       if (cached) initial[c.id] = cached;
     }
     return initial;
   });
+  const [glbThumbFailed, setGlbThumbFailed] = useState<Record<string, boolean>>({});
 
   const customCharacters = useMemo(
     () => customModels.map(customRigToCharacterConfig),
     [customModels]
   );
 
-  // Staggered non-blocking 3D WebGL snapshot queue with persistent module-level cache
+  // Staggered non-blocking 3D WebGL snapshot queue with persistent module-level cache.
+  // Renders procedural portraits first, then automatically snapshots real .glb models
+  // (GitHub auto-synced models + chicken-brown.glb) with zero manual image uploads!
   useEffect(() => {
-    const allChars = [...customCharacters, ...CHARACTERS];
+    const allChars = [...customCharacters, ...remoteModels, ...CHARACTERS];
     const cachedBatch: Record<string, string> = {};
-    const queue: CharacterConfig[] = [];
+    const proceduralQueue: CharacterConfig[] = [];
+    const glbQueue: CharacterConfig[] = [];
 
     for (const c of allChars) {
+      if (c.thumbnailUrl) continue;
       const cacheKey = getCharacterAppearanceKey(c);
       const hit = THUMBNAIL_SNAPSHOT_CACHE.get(cacheKey);
       if (hit) {
         cachedBatch[c.id] = hit;
+      } else if (shouldUseGlbThumbnail(c)) {
+        glbQueue.push(c);
       } else {
-        queue.push(c);
+        proceduralQueue.push(c);
       }
     }
 
     if (Object.keys(cachedBatch).length > 0) {
       setSnapshots((prev) => ({ ...prev, ...cachedBatch }));
     }
-    if (queue.length === 0) return;
+    if (proceduralQueue.length === 0 && glbQueue.length === 0) return;
 
     let cancelled = false;
     let rafId = 0;
     let idx = 0;
 
-    const processBatch = () => {
-      if (cancelled) return;
-      const chunk: Record<string, string> = {};
-      const limit = Math.min(idx + 2, queue.length);
-      for (; idx < limit; idx++) {
-        const c = queue[idx];
-        const url = renderCharacter3DSnapshot(c);
+    const processGlbQueue = async () => {
+      for (const c of glbQueue) {
+        if (cancelled) break;
+        const url = await renderGlbCharacter3DSnapshot(c);
+        if (cancelled) break;
         if (url) {
           THUMBNAIL_SNAPSHOT_CACHE.set(getCharacterAppearanceKey(c), url);
-          chunk[c.id] = url;
+          setSnapshots((prev) => ({ ...prev, [c.id]: url }));
+        } else {
+          setGlbThumbFailed((prev) => ({ ...prev, [c.id]: true }));
         }
       }
-      if (Object.keys(chunk).length > 0) {
-        setSnapshots((prev) => ({ ...prev, ...chunk }));
+      if (!cancelled) {
+        disposeThumbnailRenderer();
       }
-      if (idx < queue.length) {
+    };
+
+    const processBatch = () => {
+      if (cancelled) return;
+      if (idx < proceduralQueue.length) {
+        const chunk: Record<string, string> = {};
+        const limit = Math.min(idx + 2, proceduralQueue.length);
+        for (; idx < limit; idx++) {
+          const c = proceduralQueue[idx];
+          const url = renderCharacter3DSnapshot(c);
+          if (url) {
+            THUMBNAIL_SNAPSHOT_CACHE.set(getCharacterAppearanceKey(c), url);
+            chunk[c.id] = url;
+          }
+        }
+        if (Object.keys(chunk).length > 0) {
+          setSnapshots((prev) => ({ ...prev, ...chunk }));
+        }
+      }
+      if (idx < proceduralQueue.length) {
         rafId = requestAnimationFrame(processBatch);
+      } else if (glbQueue.length > 0) {
+        void processGlbQueue();
       } else {
         disposeThumbnailRenderer();
       }
@@ -130,7 +163,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       cancelAnimationFrame(rafId);
       disposeThumbnailRenderer();
     };
-  }, [customCharacters]);
+  }, [customCharacters, remoteModels]);
 
   const libraryCharacters = useMemo(
     () => [...remoteModels, ...CHARACTERS],
@@ -611,7 +644,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         decoding="async"
                         className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
                       />
-                    ) : char.source === 'github' ? (
+                    ) : char.source === 'github' && glbThumbFailed[char.id] ? (
                       <div className="flex flex-col items-center justify-center gap-1.5 text-center text-white">
                         <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 text-2xl font-extrabold ring-1 ring-white/25">
                           {char.name.charAt(0).toUpperCase()}
@@ -621,7 +654,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         </span>
                       </div>
                     ) : (
-                      <div className="text-xs font-medium text-white/80">Loading 3D model...</div>
+                      <div className="flex flex-col items-center gap-2 text-xs font-medium text-white/85">
+                        <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                        <span>Loading 3D preview...</span>
+                      </div>
                     )}
 
                     {/* Favorite Button */}

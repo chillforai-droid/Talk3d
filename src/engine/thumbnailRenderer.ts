@@ -2,8 +2,39 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { CharacterConfig } from '../types/talk3d';
 import { buildTalkingCharacter } from './characterRig';
+import { loadCustomGlbCharacter } from './gltfCharacterAdapter';
 import { createRestVisemes } from './lipSyncEngine';
 import { detectSoftwareWebGL, isWebGlAvailable } from './webglDetect';
+
+export function shouldUseGlbThumbnail(config: CharacterConfig): boolean {
+  if (!config.glbUrl || config.thumbnailUrl) return false;
+  return config.source === 'github' || config.glbUrl === '/models/chicken-brown.glb';
+}
+
+function isObjectVisibleInHierarchy(obj: THREE.Object3D, stopAt: THREE.Object3D): boolean {
+  let curr: THREE.Object3D | null = obj;
+  while (curr && curr !== stopAt) {
+    if (!curr.visible) return false;
+    curr = curr.parent;
+  }
+  return Boolean(stopAt.visible);
+}
+
+function computeVisibleBounds(root: THREE.Object3D): THREE.Box3 {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const meshBox = new THREE.Box3();
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.isMesh && mesh.geometry && isObjectVisibleInHierarchy(mesh, root)) {
+      meshBox.setFromObject(mesh);
+      if (!meshBox.isEmpty()) {
+        box.union(meshBox);
+      }
+    }
+  });
+  return box;
+}
 
 const snapshotCache = new Map<string, string>();
 let sharedRenderer: THREE.WebGLRenderer | null = null;
@@ -190,4 +221,94 @@ export function renderCharacter3DSnapshot(config: CharacterConfig): string | nul
   rig.dispose();
   snapshotCache.set(config.id, url);
   return url;
+}
+
+/**
+ * Automatically renders a real 3D WebGL thumbnail directly from any .glb model URL
+ * (local or jsDelivr CDN GitHub model) with zero manual image uploads required.
+ */
+export async function renderGlbCharacter3DSnapshot(config: CharacterConfig): Promise<string | null> {
+  if (!config.glbUrl) return null;
+  const cacheKey = `${config.id}|${config.glbUrl}`;
+  const cached = snapshotCache.get(cacheKey);
+  if (cached) return cached;
+
+  let rig: Awaited<ReturnType<typeof loadCustomGlbCharacter>> | null = null;
+  try {
+    rig = await loadCustomGlbCharacter(config.glbUrl);
+    const ctx = ensureRenderer();
+    if (!ctx) return null;
+
+    const { renderer, env } = ctx;
+    const scene = new THREE.Scene();
+    scene.environment = env;
+
+    const hemi = new THREE.HemisphereLight(0xdce7ff, 0x262040, 1.05);
+    scene.add(hemi);
+
+    const key = new THREE.DirectionalLight(0xfff4e4, 2.2);
+    key.position.set(2.4, 3.6, 3.8);
+    scene.add(key);
+
+    const fill = new THREE.DirectionalLight(0xd6d3ff, 0.72);
+    fill.position.set(-2.4, 1.6, 2.8);
+    scene.add(fill);
+
+    const rimCyan = new THREE.DirectionalLight(0x38bdf8, 1.25);
+    rimCyan.position.set(-2.8, 2.3, -2.2);
+    scene.add(rimCyan);
+
+    const rimViolet = new THREE.DirectionalLight(0xa78bfa, 1.05);
+    rimViolet.position.set(2.6, 2.0, -2.4);
+    scene.add(rimViolet);
+
+    // Three-quarter showcase angle so beaks, wings, tails, faces & profiles read cleanly
+    rig.root.rotation.y = config.speciesGroup === 'animal' ? 0.52 : 0.22;
+    scene.add(rig.root);
+
+    rig.update(
+      {
+        timeSec: 0.4,
+        isSpeaking: false,
+        energy: 0,
+        onsetStrength: 0,
+        visemes: createRestVisemes(),
+        reaction: config.defaultReaction ?? 'funny',
+        hideStool: true,
+      },
+      0.016
+    );
+
+    const box = computeVisibleBounds(rig.root);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    if (box.isEmpty()) {
+      size.set(1.2, 1.8, 1.2);
+      center.set(0, 0.9, 0);
+    } else {
+      box.getSize(size);
+      box.getCenter(center);
+    }
+
+    const camera = new THREE.PerspectiveCamera(32, 400 / 440, 0.05, 40);
+    const maxSpan = Math.max(size.y, size.x * 1.08, size.z * 0.6, 0.5);
+    const fovRad = THREE.MathUtils.degToRad(32);
+    const dist = (maxSpan * 0.72) / Math.tan(fovRad / 2);
+    camera.position.set(center.x, center.y + size.y * 0.08, center.z + dist);
+    camera.lookAt(center.x, center.y, center.z);
+
+    renderer.render(scene, camera);
+    const url = renderer.domElement.toDataURL('image/png');
+    snapshotCache.set(cacheKey, url);
+    return url;
+  } catch (err) {
+    console.warn('[thumbnailRenderer] GLB thumbnail render failed:', config.name, err);
+    return null;
+  } finally {
+    try {
+      rig?.dispose();
+    } catch {
+      // Ignore disposal errors
+    }
+  }
 }

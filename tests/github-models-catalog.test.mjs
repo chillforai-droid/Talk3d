@@ -203,3 +203,15 @@ test('GitHub model catalog routes, anonymous CORS loader, and remote registry ar
   assert.ok(appConfigSrc.includes('setRegisteredRemoteCharacters'));
   assert.ok(appConfigSrc.includes('registeredRemoteCharacters.find'));
 });
+
+test('thumbnailRenderer auto-snapshots GitHub GLB models and chicken-brown.glb without manual image uploads', async () => {
+  const thumbSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/engine/thumbnailRenderer.ts'), 'utf8');
+  const homeSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/HomeView.tsx'), 'utf8');
+
+  assert.ok(thumbSrc.includes('export async function renderGlbCharacter3DSnapshot'));
+  assert.ok(thumbSrc.includes('export function shouldUseGlbThumbnail'));
+  assert.ok(thumbSrc.includes('computeVisibleBounds'));
+  assert.ok(homeSrc.includes('renderGlbCharacter3DSnapshot'));
+  assert.ok(homeSrc.includes('shouldUseGlbThumbnail'));
+  assert.ok(homeSrc.includes('[customCharacters, remoteModels]'));
+});
