@@ -161,4 +161,8 @@ test('NotificationPromptModal uses soft prompt only and DashboardView exposes ON
   const swSrc = read('public/firebase-messaging-sw.js');
   assert.match(swSrc, /addEventListener\('push'/);
   assert.match(swSrc, /addEventListener\('notificationclick'/);
+
+  const vercelApiSrc = read('api/index.mjs');
+  assert.match(vercelApiSrc, /registerNotificationRoutes/);
+  assert.match(vercelApiSrc, /createNotificationsEngine/);
 });

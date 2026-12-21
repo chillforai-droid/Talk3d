@@ -8,6 +8,10 @@ import {
   createBillingEngine,
   registerBillingRoutes,
 } from '../server-billing.mjs';
+import {
+  createNotificationsEngine,
+  registerNotificationRoutes,
+} from '../server-notifications.mjs';
 
 const MAX_AUDIO_BASE64_CHARS = 5.5 * 1024 * 1024;
 const MAX_IMAGE_BASE64_CHARS = 5.5 * 1024 * 1024;
@@ -30,16 +34,20 @@ app.use((_req, res, next) => {
 });
 
 const billingEngine = createBillingEngine();
+const notificationsEngine = createNotificationsEngine();
 
-// Mount Razorpay raw-body webhook and billing/credit routes BEFORE global express.json()
+// Mount Razorpay raw-body webhook, billing/credit routes, and daily FCM notification routes BEFORE global express.json()
 registerBillingRoutes(app, billingEngine, express);
+registerNotificationRoutes(app, notificationsEngine, express);
 
 // Keep global JSON limit small for low-RAM production safety
 app.use((req, res, next) => {
   if (
     req.path === '/api/transcribe' ||
     req.path === '/api/image-to-3d' ||
-    req.path === '/api/razorpay/webhook'
+    req.path === '/api/razorpay/webhook' ||
+    req.path === '/api/notifications/preferences' ||
+    req.path === '/api/cron/daily-notifications'
   ) {
     next();
     return;
