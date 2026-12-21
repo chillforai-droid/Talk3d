@@ -48,6 +48,7 @@ export const ANIMAL_ARCHETYPES: ReadonlySet<AnimalArchetype> = new Set<AnimalArc
   'lion',
   'elephant',
   'frog',
+  'snake',
 ]);
 
 export function isAnimalArchetype(archetype: CharacterArchetype): archetype is AnimalArchetype {

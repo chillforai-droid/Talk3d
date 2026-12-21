@@ -13,6 +13,8 @@ import {
   Share2,
   Bookmark,
   Check,
+  Bell,
+  BellOff,
 } from 'lucide-react';
 import type {
   CharacterConfig,
@@ -24,6 +26,10 @@ import type {
 } from '../types/talk3d';
 import { CHARACTERS, getBackgroundById, getCharacterById } from '../config/appConfig';
 import { loadMediaBlob } from '../services/localMediaStore';
+import type {
+  BrowserNotifPermission,
+  NotificationStatus,
+} from '../services/notificationService';
 import { CreditWalletCard } from './CreditWallet';
 
 interface DashboardViewProps {
@@ -49,6 +55,11 @@ interface DashboardViewProps {
   onDeleteScenePreset?: (presetId: string) => void;
   onSelectCharacterForStudio: (char: CharacterConfig) => void;
   onToggleFavorite: (charId: string) => void;
+  notificationStatus?: NotificationStatus | null;
+  notificationPermission?: BrowserNotifPermission;
+  notificationBusy?: boolean;
+  notificationMessage?: string | null;
+  onToggleDailyNotifications?: (enable: boolean) => void;
 }
 
 type DashTab = 'videos' | 'recordings' | 'presets' | 'downloads' | 'characters' | 'settings';
@@ -76,6 +87,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onDeleteScenePreset,
   onSelectCharacterForStudio,
   onToggleFavorite,
+  notificationStatus = null,
+  notificationPermission = 'default',
+  notificationBusy = false,
+  notificationMessage = null,
+  onToggleDailyNotifications,
 }) => {
   const [tab, setTab] = useState<DashTab>('videos');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -576,6 +592,80 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     )}
                   </div>
                 </form>
+
+                <div className="border-t border-slate-100 pt-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                        {notificationStatus?.enabled ? (
+                          <Bell className="h-4 w-4 text-[#FF4D3D]" />
+                        ) : (
+                          <BellOff className="h-4 w-4 text-slate-400" />
+                        )}
+                        Daily Notifications (6:00 AM &amp; 6:00 PM IST)
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                        सुबह 6 बजे और शाम 6 बजे 3D Reel आइडिया और क्रिएटर रिमाइंडर।
+                      </p>
+                      <p className="mt-1.5 text-[11px] font-semibold text-slate-500">
+                        Browser permission:{' '}
+                        <span
+                          className={
+                            notificationPermission === 'granted'
+                              ? 'text-emerald-700'
+                              : notificationPermission === 'denied'
+                                ? 'text-rose-600'
+                                : 'text-slate-700'
+                          }
+                        >
+                          {notificationPermission === 'granted'
+                            ? 'Allowed'
+                            : notificationPermission === 'denied'
+                              ? 'Blocked in browser'
+                              : notificationPermission === 'unsupported'
+                                ? 'Not supported'
+                                : 'Not enabled'}
+                        </span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(notificationStatus?.enabled)}
+                      aria-label="Toggle daily 6 AM and 6 PM notifications"
+                      disabled={notificationBusy || notificationPermission === 'unsupported'}
+                      onClick={() =>
+                        onToggleDailyNotifications?.(!notificationStatus?.enabled)
+                      }
+                      className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                        notificationStatus?.enabled ? 'bg-[#FF4D3D]' : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                          notificationStatus?.enabled ? 'translate-x-6' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-1 gap-2 text-[11px] text-slate-600 sm:grid-cols-2">
+                    <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+                      <span className="font-bold text-slate-800">Morning · 6:00 AM IST</span>
+                      <p className="mt-0.5">नया वायरल 3D Reel व Story आइडिया</p>
+                    </div>
+                    <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+                      <span className="font-bold text-slate-800">Evening · 6:00 PM IST</span>
+                      <p className="mt-0.5">प्राइम-टाइम Shorts बनाने का रिमाइंडर</p>
+                    </div>
+                  </div>
+
+                  {notificationMessage && (
+                    <p className="mt-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                      {notificationMessage}
+                    </p>
+                  )}
+                </div>
 
                 <div className="border-t border-slate-100 pt-4">
                   <button

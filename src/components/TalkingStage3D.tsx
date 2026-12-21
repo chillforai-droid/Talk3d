@@ -94,6 +94,7 @@ export interface TalkingStage3DProps {
   subtitles?: SubtitleSegment[];
   subtitleSettings?: SubtitleSettings;
   compact?: boolean;
+  stageClassName?: string;
   paused?: boolean;
   stageObjects?: StageObjectPlacement[];
   interactiveObjects?: boolean;
@@ -136,6 +137,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   subtitles = [],
   subtitleSettings,
   compact = false,
+  stageClassName,
   paused = false,
   stageObjects,
   interactiveObjects = false,
@@ -1129,7 +1131,8 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     <div
       ref={containerRef}
       className={`relative w-full overflow-hidden rounded-2xl border border-slate-200/80 select-none ${
-        compact ? 'h-[320px] sm:h-[380px]' : 'h-[390px] sm:h-[470px] lg:h-[520px]'
+        stageClassName ||
+        (compact ? 'h-[320px] sm:h-[380px]' : 'h-[390px] sm:h-[470px] lg:h-[520px]')
       }`}
       style={
         background.type === 'transparent'

@@ -44,7 +44,12 @@ import {
   BadgeCheck,
   Lock,
   Shirt,
+  Maximize2,
+  Minimize2,
+  Pin,
+  PinOff,
 } from 'lucide-react';
+import { StudioAccordion } from './StudioAccordion';
 import {
   ACTION_PRESETS,
   APP_CONFIG,
@@ -285,6 +290,54 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [activeTab, setActiveTab] = useState<
     'export' | 'look' | 'director' | 'background' | 'subtitles' | 'audio'
   >('export');
+
+  type StudioSectionKey =
+    | 'models'
+    | 'templates'
+    | 'action'
+    | 'props'
+    | 'reaction'
+    | 'voice'
+    | 'tts'
+    | 'tools';
+
+  const stageWrapperRef = useRef<HTMLDivElement | null>(null);
+  const [mobileStagePinned, setMobileStagePinned] = useState(true);
+  const [mobileStageExpanded, setMobileStageExpanded] = useState(false);
+  const [openSections, setOpenSections] = useState<Record<StudioSectionKey, boolean>>(() => {
+    const isDesktop = typeof window !== 'undefined' ? window.innerWidth >= 1024 : true;
+    return {
+      models: isDesktop,
+      templates: isDesktop,
+      action: isDesktop,
+      props: isDesktop,
+      reaction: isDesktop,
+      voice: isDesktop,
+      tts: isDesktop,
+      tools: isDesktop,
+    };
+  });
+  const toggleSection = useCallback((key: StudioSectionKey) => {
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
+  const expandAllOrCollapseMobile = useCallback((expand: boolean) => {
+    setOpenSections({
+      models: expand,
+      templates: expand,
+      action: expand,
+      props: expand,
+      reaction: expand,
+      voice: expand,
+      tts: expand,
+      tools: expand,
+    });
+  }, []);
+  const revealMobilePreviewIfNeeded = useCallback(() => {
+    if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
+    if (!mobileStagePinned) {
+      stageWrapperRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [mobileStagePinned]);
   const [action, setAction] = useState<ActionType>('stand');
   const [prop, setProp] = useState<PropType>('none');
   const [cameraShot, setCameraShot] = useState<CameraShotType>('medium');
@@ -1983,8 +2036,37 @@ export const StudioView: React.FC<StudioViewProps> = ({
           />
         </div>
 
+        {/* Mobile-friendly collapsible arrow toggle for all 20+ models & duet strip */}
+        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+          <button
+            type="button"
+            onClick={() => toggleSection('models')}
+            aria-expanded={openSections.models}
+            className="flex min-h-[38px] flex-1 items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-1.5 text-left text-xs font-bold text-slate-800 hover:bg-slate-100"
+          >
+            <span className="truncate">
+              All Models &amp; Quick Switch · सभी मॉडल ({allAvailableCharacters.length})
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+                openSections.models ? 'rotate-180 text-slate-900' : ''
+              }`}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const anyOpen = Object.values(openSections).some(Boolean);
+              expandAllOrCollapseMobile(!anyOpen);
+            }}
+            className="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-600 hover:bg-slate-50 lg:hidden"
+          >
+            {Object.values(openSections).some(Boolean) ? 'Close All' : 'Open All'}
+          </button>
+        </div>
+
         {/* Dedicated Inline Model 1 & Model 2 Dropdown Row when Duet Mode is Active */}
-        {duet.enabled && (
+        {openSections.models && duet.enabled && (
           <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 sm:grid-cols-2">
             <div className="flex items-center gap-2">
               <span className="shrink-0 rounded-md bg-slate-900 px-2 py-1 text-[10px] font-bold text-white">
@@ -2048,6 +2130,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         )}
 
         {/* Scrollable 20-Model Quick Strip (Picks Model 1 OR Model 2 depending on selected slot!) */}
+        {openSections.models && (
         <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
           {duet.enabled && (
             <button
@@ -2115,116 +2198,205 @@ export const StudioView: React.FC<StudioViewProps> = ({
             );
           })}
         </div>
-      </div>
-
-      {/* 1-Tap Viral Templates Strip (Breaking News, 2-Model Fight, Thug Life, Chai Shayari, Sad Status) */}
-      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Flame className="h-4 w-4 text-[#FF4D3D]" />
-            <span className="text-xs font-extrabold tracking-tight text-slate-900">
-              1-Tap Viral Templates · वायरल मोड्स
-            </span>
-          </div>
-          {activeTemplateId && (
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTemplateId(null);
-                setSuggestedScript(null);
-                setViralOverlay((v) => ({ ...v, mode: 'none' }));
-                setDuet((d) => ({ ...d, enabled: false }));
-                setProp('none');
-              }}
-              className="text-[11px] font-semibold text-slate-500 hover:text-slate-900"
-            >
-              Reset Mode
-            </button>
-          )}
-        </div>
-        <div className="mt-2.5 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {VIRAL_TEMPLATES.map((tpl) => {
-            const active = activeTemplateId === tpl.id;
-            return (
-              <button
-                key={tpl.id}
-                type="button"
-                onClick={() => handleApplyViralTemplate(tpl)}
-                className={`shrink-0 rounded-xl border px-3 py-2 text-left transition-colors ${
-                  active
-                    ? 'border-[#FF4D3D] bg-[#FF4D3D] text-white shadow-sm'
-                    : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-900 hover:bg-white'
-                }`}
-              >
-                <div className="text-xs font-bold whitespace-nowrap">{tpl.hindiTitle}</div>
-                <div
-                  className={`text-[10px] whitespace-nowrap ${
-                    active ? 'text-white/85' : 'text-slate-500'
-                  }`}
-                >
-                  {tpl.title}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-        {suggestedScript && (
-          <div className="mt-2.5 flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-            <div>
-              <span className="font-bold">Viral Script Idea (बोलकर रिकॉर्ड करें): </span>
-              <span>“{suggestedScript}”</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSuggestedScript(null)}
-              aria-label="Dismiss script"
-              className="shrink-0 text-amber-700 hover:text-amber-950"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
         )}
       </div>
 
-      {/* Main Studio Split: 3D Stage (Left) + Voice, Playback & Export Controls (Right) */}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-6">
-        {/* Left Column: Live 3D Stage + Action/Props Bar + Reaction Bar + Playback Bar */}
-        <div className="min-w-0 lg:col-span-7">
-          <TalkingStage3D
-            character={effectivePrimaryCharacter}
-            reaction={reaction}
-            action={action}
-            prop={prop}
-            duet={duet}
-            partnerAppearanceOverride={partnerAppearanceOverride}
-            viralOverlay={viralOverlay}
-            cameraShot={cameraShot}
-            timelineCues={timelineCues}
-            cameraFx={cameraFx}
-            channelBranding={channelBranding}
-            isPaidUser={isPaidUser}
-            sfxEvents={sfxEvents}
-            customGlbUrl={customGlbUrl}
-            background={selectedBackground}
-            customBackground={customBackground}
-            aspectRatio={aspectRatio}
-            qualityMode={renderQuality}
-            paused={isExporting || isGeneratingPoster}
-            isPlaying={isPlaying}
-            isRecording={recState === 'recording'}
-            recordingSpeaker={recordingForSpeaker ?? 'left'}
-            liveMicLevel={liveMicLevel}
-            getPlaybackTimeSec={getPlaybackTimeSec}
-            visemeTimeline={visemeTimeline}
-            subtitles={subtitles}
-            subtitleSettings={subtitleSettings}
-            onRigReady={(root) => {
-              activeRigRootRef.current = root;
-            }}
-          />
+      {/* Main Studio Split: 3D Stage (Left, Sticky on Mobile) + Arrow-Accordion Controls */}
+      <div className="grid grid-cols-1 items-start gap-3 sm:gap-5 lg:grid-cols-12 lg:gap-6">
+        {/* Left Column: Live 3D Stage (Pinned Sticky on Mobile!) + Clean Arrow Accordions */}
+        <div className="min-w-0 space-y-3 sm:space-y-4 lg:col-span-7">
+          <div
+            ref={stageWrapperRef}
+            className={`${
+              mobileStagePinned ? 'sticky top-14 z-20 lg:static' : ''
+            } -mx-3 bg-[#F8F9FB]/95 px-3 pt-1 pb-2 backdrop-blur-sm sm:mx-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-0 sm:backdrop-blur-none`}
+          >
+            <TalkingStage3D
+              character={effectivePrimaryCharacter}
+              reaction={reaction}
+              action={action}
+              prop={prop}
+              duet={duet}
+              partnerAppearanceOverride={partnerAppearanceOverride}
+              viralOverlay={viralOverlay}
+              cameraShot={cameraShot}
+              timelineCues={timelineCues}
+              cameraFx={cameraFx}
+              channelBranding={channelBranding}
+              isPaidUser={isPaidUser}
+              sfxEvents={sfxEvents}
+              customGlbUrl={customGlbUrl}
+              background={selectedBackground}
+              customBackground={customBackground}
+              aspectRatio={aspectRatio}
+              qualityMode={renderQuality}
+              paused={isExporting || isGeneratingPoster}
+              isPlaying={isPlaying}
+              isRecording={recState === 'recording'}
+              recordingSpeaker={recordingForSpeaker ?? 'left'}
+              liveMicLevel={liveMicLevel}
+              getPlaybackTimeSec={getPlaybackTimeSec}
+              visemeTimeline={visemeTimeline}
+              subtitles={subtitles}
+              subtitleSettings={subtitleSettings}
+              stageClassName={
+                mobileStageExpanded
+                  ? 'h-[380px] sm:h-[460px] lg:h-[520px]'
+                  : 'h-[240px] sm:h-[310px] lg:h-[520px]'
+              }
+              onRigReady={(root) => {
+                activeRigRootRef.current = root;
+              }}
+            />
 
-          {/* Full-Body Action Director, Camera Shots & 3D Viral Props Bar (Works on Model 1 & Model 2 Independently!) */}
-          <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
+            {/* Compact Mobile Preview Bar (Pin/Scroll, Mini/Full, Quick Play/Pause) */}
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-xs lg:hidden">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setMobileStagePinned((v) => !v)}
+                  className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
+                    mobileStagePinned
+                      ? 'bg-slate-900 text-white'
+                      : 'border border-slate-200 bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  {mobileStagePinned ? (
+                    <Pin className="h-3.5 w-3.5" />
+                  ) : (
+                    <PinOff className="h-3.5 w-3.5" />
+                  )}
+                  <span>{mobileStagePinned ? 'Pinned' : 'Pin Top'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileStageExpanded((v) => !v)}
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  {mobileStageExpanded ? (
+                    <Minimize2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>{mobileStageExpanded ? 'Mini' : 'Full'}</span>
+                </button>
+              </div>
+              {audioBuffer && audioUrl ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    revealMobilePreviewIfNeeded();
+                    if (isPlaying) handlePausePlayback();
+                    else void handlePlay();
+                  }}
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg bg-[#FF4D3D] px-3 text-[11px] font-bold text-white"
+                >
+                  {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  <span>{isPlaying ? 'Pause' : 'Preview'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setOpenSections((prev) => ({ ...prev, voice: true }))}
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#FF4D3D]/10 px-2.5 text-[11px] font-bold text-[#FF4D3D]"
+                >
+                  <Mic className="h-3.5 w-3.5" />
+                  <span>Add Voice</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* 1-Tap Viral Templates Accordion (Breaking News, 2-Model Fight, Thug Life, Chai Shayari, Sad Status) */}
+          <StudioAccordion
+            icon={<Flame className="h-4 w-4" />}
+            accent="coral"
+            title="Viral Templates · वायरल मोड्स"
+            subtitle="1-Tap Breaking News, Fight, Shayari & Status presets"
+            badge={
+              activeTemplateId
+                ? VIRAL_TEMPLATES.find((t) => t.id === activeTemplateId)?.title || 'Active'
+                : `${VIRAL_TEMPLATES.length} Modes`
+            }
+            open={openSections.templates}
+            onToggle={() => toggleSection('templates')}
+            headerRight={
+              activeTemplateId ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTemplateId(null);
+                    setSuggestedScript(null);
+                    setViralOverlay((v) => ({ ...v, mode: 'none' }));
+                    setDuet((d) => ({ ...d, enabled: false }));
+                    setProp('none');
+                  }}
+                  className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Reset
+                </button>
+              ) : undefined
+            }
+          >
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              {VIRAL_TEMPLATES.map((tpl) => {
+                const active = activeTemplateId === tpl.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      handleApplyViralTemplate(tpl);
+                      revealMobilePreviewIfNeeded();
+                    }}
+                    className={`shrink-0 rounded-xl border px-3 py-2 text-left transition-colors ${
+                      active
+                        ? 'border-[#FF4D3D] bg-[#FF4D3D] text-white shadow-sm'
+                        : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-900 hover:bg-white'
+                    }`}
+                  >
+                    <div className="text-xs font-bold whitespace-nowrap">{tpl.hindiTitle}</div>
+                    <div
+                      className={`text-[10px] whitespace-nowrap ${
+                        active ? 'text-white/85' : 'text-slate-500'
+                      }`}
+                    >
+                      {tpl.title}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {suggestedScript && (
+              <div className="mt-2.5 flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                <div>
+                  <span className="font-bold">Viral Script Idea (बोलकर रिकॉर्ड करें): </span>
+                  <span>“{suggestedScript}”</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSuggestedScript(null)}
+                  aria-label="Dismiss script"
+                  className="shrink-0 text-amber-700 hover:text-amber-950"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </StudioAccordion>
+
+          {/* Full-Body Action Director & Camera Shots Accordion */}
+          <StudioAccordion
+            icon={<Footprints className="h-4 w-4" />}
+            title={`Body Action & Camera · एक्शन`}
+            subtitle={isEditingPartner ? `Editing Right 2 · ${partnerCharacter.name}` : `Editing ${character.name}`}
+            badge={`${getActionPreset(controlledAction).label} · ${
+              CAMERA_SHOT_PRESETS.find((s) => s.id === cameraShot)?.label || cameraShot
+            }`}
+            open={openSections.action}
+            onToggle={() => toggleSection('action')}
+          >
+            <div>
             {duet.enabled && (
               <div className="mb-3 flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-[11px] font-bold text-slate-700">
@@ -2359,9 +2531,20 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 )}
               </div>
             )}
+          </div>
+          </StudioAccordion>
 
-            {/* 3D Funny Props & Hand-Held Work Tools Row */}
-            <div className="mt-3.5 border-t border-slate-100 pt-3">
+          {/* 3D Funny Props & Hand-Held Work Tools Accordion */}
+          <StudioAccordion
+            icon={<Crown className="h-4 w-4" />}
+            accent="amber"
+            title="3D Props & Tools · औजार व प्रॉप्स"
+            subtitle={`For ${isEditingPartner ? partnerCharacter.name : character.name}`}
+            badge={PROP_PRESETS.find((p) => p.id === controlledProp)?.label || 'None'}
+            open={openSections.props}
+            onToggle={() => toggleSection('props')}
+          >
+            <div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-800">
                 <div className="flex items-center gap-1.5">
                   <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" />
@@ -2425,22 +2608,20 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 })}
               </div>
             </div>
-          </div>
+          </StudioAccordion>
 
-          {/* Live 10-Reaction Picker (Works on Model 1 & Model 2 Independently!) */}
-          <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <Sparkles className="h-4 w-4 shrink-0 text-[#FF4D3D]" />
-                <h2 className="truncate text-sm font-bold text-slate-900">
-                  Reaction · रिएक्शन ({isEditingPartner ? partnerCharacter.name : character.name})
-                </h2>
-              </div>
-              <span className="text-xs font-medium text-slate-500">
-                {getReactionPreset(controlledReaction).shortDesc}
-              </span>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {/* Live 10-Reaction Picker Accordion (Works on Model 1 & Model 2 Independently!) */}
+          <StudioAccordion
+            icon={<Sparkles className="h-4 w-4" />}
+            accent="coral"
+            title="Reaction · रिएक्शन"
+            subtitle={getReactionPreset(controlledReaction).shortDesc}
+            badge={getReactionPreset(controlledReaction).label}
+            open={openSections.reaction}
+            onToggle={() => toggleSection('reaction')}
+          >
+            <div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {REACTION_PRESETS.map((r) => {
                 const active = controlledReaction === r.id;
                 return (
@@ -2466,8 +2647,32 @@ export const StudioView: React.FC<StudioViewProps> = ({
               })}
             </div>
           </div>
+          </StudioAccordion>
 
-          {/* Voice Recording, Separate 2-Model Dialogue Builder & Audio Upload Deck */}
+          {/* Voice Recording, Separate 2-Model Dialogue Builder & Audio Upload Accordion */}
+          <StudioAccordion
+            icon={<Mic className="h-4 w-4" />}
+            accent="coral"
+            title={
+              duet.enabled
+                ? 'Duet Dialogues & Voice · अलग-अलग डायलॉग'
+                : 'Voice & Audio Input · आवाज़ रिकॉर्ड करें'
+            }
+            subtitle={
+              recState === 'ready'
+                ? 'Audio synced & ready to preview'
+                : `Record up to ${maxRecordingSec}s or upload MP3/WAV/M4A`
+            }
+            badge={
+              recState === 'recording'
+                ? 'REC'
+                : recState === 'ready'
+                  ? `Ready ${formatTimer(durationSec)}`
+                  : 'Mic / File'
+            }
+            open={openSections.voice}
+            onToggle={() => toggleSection('voice')}
+          >
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -2475,8 +2680,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
             }}
             onDragLeave={() => setIsDraggingAudio(false)}
             onDrop={handleAudioDrop}
-            className={`mt-4 rounded-2xl border bg-white p-3.5 transition-colors sm:p-5 ${
-              isDraggingAudio ? 'border-[#FF4D3D] bg-[#FF4D3D]/5' : 'border-slate-200'
+            className={`rounded-xl border p-1 transition-colors ${
+              isDraggingAudio ? 'border-[#FF4D3D] bg-[#FF4D3D]/5' : 'border-transparent'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3076,58 +3281,110 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             )}
           </div>
+          </StudioAccordion>
 
-          {/* Premium HostStack TTS: Text to Talking 3D Avatar */}
-          <TextToSpeechAvatarPanel
-            isSignedIn={Boolean(userUid)}
-            wallet={wallet}
-            characters={allAvailableCharacters}
-            selectedCharacter={character}
-            reaction={reaction}
-            onSelectCharacter={(chosen) => {
-              setCustomGlbUrl(undefined);
-              onSelectCharacter(chosen);
-              setEditingSlot('primary');
-            }}
-            onOpenModelPicker={() => openModelPicker('primary')}
-            onOpenPlans={onOpenPlans}
-            onAudioGenerated={async (mp3Blob, meta) => {
-              handleStopPlayback();
-              recorderRef.current?.discard();
-              recorderRef.current = null;
-              if (duet.enabled && duetAudioMode === 'separate') {
-                setDuetAudioMode('single');
-                setDuet((prev) => ({ ...prev, dialogueSpans: undefined }));
-              }
-              setActiveAudioSource('tts');
-              await ingestAudioBlob(mp3Blob, 0, '', true, {
-                autoPlayLipSync: true,
-              });
-              setProjectTitle(`${character.name} · ${meta.voiceName}`);
-            }}
-            hasAudioReady={Boolean(audioBuffer && audioUrl)}
-            activeAudioSource={activeAudioSource}
-            isPlaying={isPlaying}
-            playbackTime={playbackTime}
-            durationSec={durationSec}
-            playbackError={micError}
-            onPlay={() => void handlePlay()}
-            onPause={handlePausePlayback}
-            onRestart={() => void handleRestartPlayback()}
-            onSeek={handleSeek}
-            isExporting={isExporting}
-            exportProgress={exportProgress}
-            hasEnoughVideoCredits={hasEnoughVideoCredits}
-            videoCreditCost={videoCreditCost}
-            onExportVideo={() => void handleGenerateVideo()}
-            exportedVideoUrl={exportedVideoUrl}
-            exportedExtension={exportedVideo?.extension}
-            onDownloadVideo={handleDownloadVideo}
-          />
+          {/* Premium HostStack TTS: Text to Talking 3D Avatar Accordion */}
+          <StudioAccordion
+            icon={<MessageSquare className="h-4 w-4" />}
+            accent="indigo"
+            title="AI Voice (TTS) · लिखकर बुलवाएं"
+            subtitle="Hindi, Hinglish & English AI talking avatar voices"
+            badge={activeAudioSource === 'tts' ? 'Ready' : 'AI Voice'}
+            open={openSections.tts}
+            onToggle={() => toggleSection('tts')}
+          >
+            <div className="-mx-1">
+              <TextToSpeechAvatarPanel
+                isSignedIn={Boolean(userUid)}
+                wallet={wallet}
+                characters={allAvailableCharacters}
+                selectedCharacter={character}
+                reaction={reaction}
+                onSelectCharacter={(chosen) => {
+                  setCustomGlbUrl(undefined);
+                  onSelectCharacter(chosen);
+                  setEditingSlot('primary');
+                }}
+                onOpenModelPicker={() => openModelPicker('primary')}
+                onOpenPlans={onOpenPlans}
+                onAudioGenerated={async (mp3Blob, meta) => {
+                  handleStopPlayback();
+                  recorderRef.current?.discard();
+                  recorderRef.current = null;
+                  if (duet.enabled && duetAudioMode === 'separate') {
+                    setDuetAudioMode('single');
+                    setDuet((prev) => ({ ...prev, dialogueSpans: undefined }));
+                  }
+                  setActiveAudioSource('tts');
+                  await ingestAudioBlob(mp3Blob, 0, '', true, {
+                    autoPlayLipSync: true,
+                  });
+                  setProjectTitle(`${character.name} · ${meta.voiceName}`);
+                  revealMobilePreviewIfNeeded();
+                }}
+                hasAudioReady={Boolean(audioBuffer && audioUrl)}
+                activeAudioSource={activeAudioSource}
+                isPlaying={isPlaying}
+                playbackTime={playbackTime}
+                durationSec={durationSec}
+                playbackError={micError}
+                onPlay={() => {
+                  revealMobilePreviewIfNeeded();
+                  void handlePlay();
+                }}
+                onPause={handlePausePlayback}
+                onRestart={() => {
+                  revealMobilePreviewIfNeeded();
+                  void handleRestartPlayback();
+                }}
+                onSeek={handleSeek}
+                isExporting={isExporting}
+                exportProgress={exportProgress}
+                hasEnoughVideoCredits={hasEnoughVideoCredits}
+                videoCreditCost={videoCreditCost}
+                onExportVideo={() => void handleGenerateVideo()}
+                exportedVideoUrl={exportedVideoUrl}
+                exportedExtension={exportedVideo?.extension}
+                onDownloadVideo={handleDownloadVideo}
+              />
+            </div>
+          </StudioAccordion>
         </div>
 
-        {/* Right Column: Studio Controls (Export, Backgrounds, Subtitles, Audio/3D) */}
+        {/* Right Column: Studio Controls (Export, Look/FX, Director, Scene, Captions, Audio) */}
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white lg:col-span-5">
+          {/* Mobile Accordion Header for Studio Pro Tools */}
+          <button
+            type="button"
+            onClick={() => toggleSection('tools')}
+            aria-expanded={openSections.tools}
+            className="flex min-h-[52px] w-full items-center gap-2.5 px-3 py-2.5 text-left hover:bg-slate-50 lg:hidden"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+              <SlidersHorizontal className="h-4 w-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-bold text-slate-900">
+                Export, Outfit, Scene &amp; Audio Tools
+              </span>
+              <span className="block truncate text-[11px] text-slate-500">
+                MP4 Export · Clothes · Background · Captions · FX
+              </span>
+            </span>
+            <span className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-700">
+              {activeTab}
+            </span>
+            <span
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-600 transition-transform duration-200 ${
+                openSections.tools ? 'rotate-180 border-slate-900 bg-slate-900 text-white' : ''
+              }`}
+              aria-hidden="true"
+            >
+              <ChevronDown className="h-4 w-4" />
+            </span>
+          </button>
+
+          <div className={`${openSections.tools ? 'block border-t border-slate-100 lg:border-t-0' : 'hidden lg:block'}`}>
           {/* Segmented Studio Panel Tabs */}
           <div className="grid grid-cols-3 gap-1 border-b border-slate-200 p-1.5 sm:grid-cols-6 sm:p-2">
             {(
@@ -5205,6 +5462,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
               </div>
             )}
+          </div>
           </div>
         </div>
       </div>

@@ -16,6 +16,7 @@ import {
   updateActionPose,
 } from './actionAnimator';
 import { getSharedHairBumpTexture, getSharedSoulfulEyeTexture } from './charStudio/sharedTextures';
+import { buildSnakeCharacter } from './snakeRig';
 
 const ZERO_VISEMES: VisemeWeights = {
   rest: 1,
@@ -309,6 +310,9 @@ export function buildAnimalCharacter(
   isSoftwareGl = false
 ): TalkingRigHandle {
   const archetype = config.archetype as AnimalArchetype;
+  if (archetype === 'snake') {
+    return buildSnakeCharacter(config, isSoftwareGl);
+  }
   const defaultReaction: ReactionType = config.defaultReaction ?? config.emotion;
   const disposables: Array<{ dispose: () => void }> = [];
   const seg = isSoftwareGl ? 18 : 28;

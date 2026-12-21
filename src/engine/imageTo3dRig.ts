@@ -1002,7 +1002,7 @@ function buildCutout3DRig(
     return { w: worldW, h: worldH };
   };
 
-  drawCutoutToCanvas(cachedImg);
+  const cutoutSize = drawCutoutToCanvas(cachedImg);
   const cutoutTex = track(new THREE.CanvasTexture(planeCanvas));
   cutoutTex.colorSpace = THREE.SRGBColorSpace;
   cutoutTex.anisotropy = 4;
@@ -1012,28 +1012,29 @@ function buildCutout3DRig(
     new THREE.MeshBasicMaterial({
       map: cutoutTex,
       transparent: true,
-      alphaTest: 0.08,
+      alphaTest: 0.06,
       side: THREE.DoubleSide,
     })
   );
   const depthMat = track(
     new THREE.MeshBasicMaterial({
       map: cutoutTex,
-      color: new THREE.Color(0x1f2937),
+      color: new THREE.Color(0x94a3b8),
       transparent: true,
+      opacity: 0.86,
       alphaTest: 0.14,
       side: THREE.DoubleSide,
     })
   );
 
-  const planeGeo = track(new THREE.PlaneGeometry(1.68, 1.78));
-  planeGeo.translate(0, 0.89, 0);
+  const planeGeo = track(new THREE.PlaneGeometry(cutoutSize.w, cutoutSize.h));
+  planeGeo.translate(0, cutoutSize.h * 0.5, 0);
 
-  // Layered extruded depth slices so the cutout reads as a crisp 3D figurine
+  // Subtle beveled depth layers so unsupported creature/object cutouts read with volume instead of flat black cards
   const sliceCount = isSoftwareGl ? 3 : 6;
   for (let i = sliceCount; i >= 1; i--) {
     const slice = new THREE.Mesh(planeGeo, depthMat);
-    slice.position.z = -i * 0.018;
+    slice.position.z = -i * 0.015;
     bodyPivot.add(slice);
   }
   const frontMesh = new THREE.Mesh(planeGeo, frontMat);

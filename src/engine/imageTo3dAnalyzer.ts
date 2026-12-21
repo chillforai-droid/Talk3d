@@ -148,6 +148,9 @@ export async function normalizeUploadedImageFile(file: File): Promise<{
     hiResCanvas.height = hiH;
     const hiCtx = hiResCanvas.getContext('2d');
     if (!hiCtx) throw new Error('Canvas 2D context unavailable.');
+    // Fill clean white backdrop before JPEG export so transparent PNGs never turn solid black
+    hiCtx.fillStyle = '#FFFFFF';
+    hiCtx.fillRect(0, 0, hiW, hiH);
     hiCtx.drawImage(img, 0, 0, hiW, hiH);
     const hiResDataUrl = hiResCanvas.toDataURL('image/jpeg', 0.94);
 
@@ -237,10 +240,18 @@ export async function extractCutoutFromOriginal(
   const data = imageData.data;
 
   let transparentEdgeCount = 0;
+  let edgeSamples = 0;
   for (let x = 0; x < w; x += 4) {
+    edgeSamples += 2;
     if (data[x * 4 + 3] < 32) transparentEdgeCount++;
+    if (data[((h - 1) * w + x) * 4 + 3] < 32) transparentEdgeCount++;
   }
-  const hasNativeAlpha = transparentEdgeCount > w / 16;
+  for (let y = 0; y < h; y += 4) {
+    edgeSamples += 2;
+    if (data[y * w * 4 + 3] < 32) transparentEdgeCount++;
+    if (data[(y * w + (w - 1)) * 4 + 3] < 32) transparentEdgeCount++;
+  }
+  const hasNativeAlpha = transparentEdgeCount > Math.max(4, edgeSamples * 0.12);
 
   if (!hasNativeAlpha) {
     // Compare each pixel against its neighboring border seed palette (adaptive local flood-fill)
@@ -975,6 +986,7 @@ const VALID_ANIMAL_ARCHETYPES = new Set<AnimalArchetype>([
   'lion',
   'elephant',
   'frog',
+  'snake',
 ]);
 
 const VALID_OUTFIT_TYPES = new Set<CustomOutfitType>([
@@ -1034,6 +1046,7 @@ const ANIMAL_FILENAME_KEYWORDS: Array<{ pattern: RegExp; archetype: AnimalArchet
   { pattern: /\b(lion|tiger|sher|bagh|panther|leopard)\b/i, archetype: 'lion' },
   { pattern: /\b(elephant|hathi|ele)\b/i, archetype: 'elephant' },
   { pattern: /\b(frog|toad|mendhak)\b/i, archetype: 'frog' },
+  { pattern: /\b(snake|serpent|cobra|python|viper|anaconda|naag|nag|saamp|samp|reptile)\b/i, archetype: 'snake' },
 ];
 
 const OBJECT_FILENAME_KEYWORDS = /\b(car|bike|truck|bus|train|plane|logo|icon|apple|mango|banana|fruit|burger|pizza|robot|teddy|toy|flower|tree|house|building|chair|table|phone|laptop|shoe|watch|bottle|cup|cake|bread|vegetable|tomato|potato|onion)\b/i;
@@ -1086,6 +1099,62 @@ function estimateUpperFaceSkinCoverage(
     }
   }
   return total > 0 ? skinCount / total : 0;
+}
+
+/**
+ * Samples dominant opaque body (upper/mid) and belly/snout (warm/lower) colors directly
+ * from a transparent cutout or creature image so fallback 3D animals match photo colors.
+ */
+function sampleDominantCreatureColors(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+): { bodyColor: string; bellyColor: string } | null {
+  const data = ctx.getImageData(0, 0, width, height).data;
+  const bodyBins = new Map<string, { r: number; g: number; b: number; n: number }>();
+  const bellyBins = new Map<string, { r: number; g: number; b: number; n: number }>();
+  const step = Math.max(1, Math.floor((width * height) / 3600));
+
+  for (let i = 0; i < width * height; i += step) {
+    const p4 = i * 4;
+    if (data[p4 + 3] < 160) continue;
+    const r = data[p4];
+    const g = data[p4 + 1];
+    const b = data[p4 + 2];
+    // Skip near-white backdrop & deep shadows
+    const maxC = Math.max(r, g, b);
+    const minC = Math.min(r, g, b);
+    if (minC > 232 || maxC < 26) continue;
+    const sat = maxC - minC;
+    if (sat < 18) continue;
+
+    const key = `${Math.floor(r / 32)}-${Math.floor(g / 32)}-${Math.floor(b / 32)}`;
+    const y = Math.floor(i / width) / Math.max(1, height);
+    const isWarmYellowTan = r > b + 28 && g > b + 16 && r >= g - 18;
+    const target = y > 0.56 || isWarmYellowTan ? bellyBins : bodyBins;
+    const cur = target.get(key) ?? { r: 0, g: 0, b: 0, n: 0 };
+    cur.r += r;
+    cur.g += g;
+    cur.b += b;
+    cur.n += 1;
+    target.set(key, cur);
+  }
+
+  const pickTop = (bins: Map<string, { r: number; g: number; b: number; n: number }>) => {
+    let best: { r: number; g: number; b: number; n: number } | null = null;
+    for (const v of bins.values()) {
+      if (!best || v.n > best.n) best = v;
+    }
+    return best && best.n >= 6 ? rgbToHex(best.r / best.n, best.g / best.n, best.b / best.n) : null;
+  };
+
+  const body = pickTop(bodyBins);
+  const belly = pickTop(bellyBins);
+  if (!body && !belly) return null;
+  return {
+    bodyColor: body ?? '#8DB642',
+    bellyColor: belly ?? '#F3BA63',
+  };
 }
 
 function cleanFallbackName(rawFileName: string): string {
@@ -1153,9 +1222,12 @@ export async function convertImageToRigged3DModel(
     aiCanvas.height = aiH;
     const aiCtx = aiCanvas.getContext('2d');
     if (aiCtx) {
+      // Composite transparent PNGs onto crisp white so Gemini sees accurate silhouette & colors
+      aiCtx.fillStyle = '#FFFFFF';
+      aiCtx.fillRect(0, 0, aiW, aiH);
       aiCtx.drawImage(canvas, 0, 0, aiW, aiH);
     }
-    const jpegBase64 = (aiCtx ? aiCanvas : canvas).toDataURL('image/jpeg', 0.85).split(',')[1] || '';
+    const jpegBase64 = (aiCtx ? aiCanvas : canvas).toDataURL('image/jpeg', 0.88).split(',')[1] || '';
 
     const resp = await fetch('/api/image-to-3d', {
       method: 'POST',
@@ -1232,7 +1304,9 @@ export async function convertImageToRigged3DModel(
     subjectKind === 'object'
       ? true
       : subjectKind === 'animal'
-        ? Boolean(aiSpec?.useOriginalCutout) || !animalArchetype
+        ? animalArchetype === 'snake'
+          ? false
+          : Boolean(aiSpec?.useOriginalCutout) || !animalArchetype
         : false;
 
   const objectLabel =
@@ -1358,12 +1432,21 @@ export async function convertImageToRigged3DModel(
 
   const resolvedHairColor = normalizeHex(aiSpec?.hairColor, localEst.palette.hairColor);
 
+  const creatureColors =
+    subjectKind === 'animal' ? sampleDominantCreatureColors(workCtx, width, height) : null;
+
   const palette: CustomRigPalette = {
-    skinColor: normalizeHex(aiSpec?.skinColor, localEst.palette.skinColor),
+    skinColor: normalizeHex(
+      aiSpec?.skinColor,
+      creatureColors?.bodyColor ?? localEst.palette.skinColor
+    ),
     hairColor: resolvedHairColor,
     browColor: resolvedHairColor,
     beardColor: normalizeHex(aiSpec?.beardColor, resolvedHairColor),
-    outfitColor: normalizeHex(aiSpec?.outfitColor, localEst.palette.outfitColor),
+    outfitColor: normalizeHex(
+      aiSpec?.outfitColor,
+      creatureColors?.bellyColor ?? localEst.palette.outfitColor
+    ),
     outfitSecondaryColor: normalizeHex(
       aiSpec?.outfitSecondaryColor,
       localEst.palette.outfitSecondaryColor || '#FFFFFF'

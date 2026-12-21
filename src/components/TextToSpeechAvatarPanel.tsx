@@ -323,7 +323,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
   return (
     <section
       aria-labelledby="talk3d-tts-heading"
-      className="mt-4 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5"
+      className="bg-white px-1 py-0.5 sm:px-1.5"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">

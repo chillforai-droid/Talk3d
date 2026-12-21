@@ -15,6 +15,10 @@ import {
   createBillingEngine,
   registerBillingRoutes,
 } from './server-billing.mjs';
+import {
+  createNotificationsEngine,
+  registerNotificationRoutes,
+} from './server-notifications.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -45,15 +49,19 @@ app.use((_req, res, next) => {
 });
 
 const billingEngine = createBillingEngine();
+const notificationsEngine = createNotificationsEngine();
 // Mount Razorpay webhook (raw body) and credit wallet / payment routes BEFORE global JSON parser
 registerBillingRoutes(app, billingEngine, express);
+registerNotificationRoutes(app, notificationsEngine, express);
 
 // Keep global JSON limit small for low-RAM production safety
 app.use((req, res, next) => {
   if (
     req.path === '/api/transcribe' ||
     req.path === '/api/image-to-3d' ||
-    req.path === '/api/razorpay/webhook'
+    req.path === '/api/razorpay/webhook' ||
+    req.path === '/api/notifications/preferences' ||
+    req.path === '/api/cron/daily-notifications'
   ) {
     next();
     return;
@@ -363,7 +371,7 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
               `STEP 1 — SUBJECT CLASSIFICATION (MOST IMPORTANT! NEVER turn animals or objects into humans!):\n` +
               `- Set subjectKind to:\n` +
               `  * "human": ONLY if the main subject is a real human person or human-like avatar/boy/girl/man/woman.\n` +
-              `  * "animal": if the main subject is ANY real or cartoon animal, pet, farm animal, wildlife, bird, or frog. Set species="animal" and pick the closest animalArchetype from ONLY: rooster, hen, goat, parrot, mouse, cat, cow, dog, monkey, lion, elephant, frog. If the animal is a completely different creature (e.g. shark, snake, bear, fish, dinosaur, eagle, unicorn), ALSO set useOriginalCutout=true so we animate its exact photo instead of a mismatched rig.\n` +
+              `  * "animal": if the main subject is ANY real or cartoon animal, pet, farm animal, wildlife, bird, frog, or snake/reptile. Set species="animal" and pick the closest animalArchetype from ONLY: rooster, hen, goat, parrot, mouse, cat, cow, dog, monkey, lion, elephant, frog, snake. For snakes, cobras, pythons, vipers, or serpents, ALWAYS pick animalArchetype="snake" and set useOriginalCutout=false (extract body/scale color into skinColor and belly/snout color into outfitColor). If the animal is a completely different creature (e.g. shark, bear, fish, dinosaur, eagle, unicorn), ALSO set useOriginalCutout=true so we animate its exact photo instead of a mismatched rig.\n` +
               `  * "object": if the main subject is ANY non-human non-animal thing (car, bike, toy, doll, plush, robot, food, fruit, vegetable, product, logo, tree, plant, building, cartoon mascot, abstract item). Set species="animal", useOriginalCutout=true, and set objectLabel to a short 1-3 word name.\n` +
               `STEP 2 — COORDINATES (0.0 to 1.0 floats, top-left origin):\n` +
               `- subjectBox: tight box around the main subject only (exclude walls/background).\n` +
@@ -407,6 +415,7 @@ app.post('/api/image-to-3d', imageTo3dJsonParser, async (req, res) => {
                   'lion',
                   'elephant',
                   'frog',
+                  'snake',
                   'other',
                 ],
               },

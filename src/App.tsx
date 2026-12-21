@@ -8,6 +8,8 @@ import {
   LogOut,
   User as UserIcon,
   Film,
+  Bell,
+  X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -83,6 +85,20 @@ import {
 import { preloadCutoutImage } from './engine/imageTo3dAnalyzer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomeView } from './components/HomeView';
+import { NotificationPromptModal } from './components/NotificationPromptModal';
+import {
+  disableDailyNotifications,
+  enableDailyNotifications,
+  fetchNotificationStatus,
+  getBrowserNotificationPermission,
+  hasDismissedNotificationPrompt,
+  isWebPushEnvironmentSupported,
+  markNotificationPromptDismissed,
+  subscribeForegroundNotifications,
+  type BrowserNotifPermission,
+  type ForegroundNotificationPayload,
+  type NotificationStatus,
+} from './services/notificationService';
 import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_HREF } from './components/ContactView';
 
 const StudioView = lazy(() =>
@@ -211,6 +227,16 @@ export default function App() {
   const [walletError, setWalletError] = useState<string | null>(null);
   const walletReqSeqRef = useRef(0);
 
+  // Daily FCM Push Notifications state (6:00 AM & 6:00 PM IST)
+  const [notifStatus, setNotifStatus] = useState<NotificationStatus | null>(null);
+  const [notifPermission, setNotifPermission] = useState<BrowserNotifPermission>(() =>
+    getBrowserNotificationPermission()
+  );
+  const [notifBusy, setNotifBusy] = useState(false);
+  const [notifMessage, setNotifMessage] = useState<string | null>(null);
+  const [showNotifPrompt, setShowNotifPrompt] = useState(false);
+  const [foregroundToast, setForegroundToast] = useState<ForegroundNotificationPayload | null>(null);
+
   const refreshWallet = async () => {
     const reqId = ++walletReqSeqRef.current;
     setWalletLoading(true);
@@ -302,9 +328,14 @@ export default function App() {
         setFavoriteIds(loadLocalFavorites());
         setRecentIds(loadLocalRecents());
         setExportCount(loadLocalExportCount());
+        setNotifStatus(null);
+        setNotifMessage(null);
         void refreshWallet();
         return;
       }
+      void fetchNotificationStatus(user).then((status) => {
+        if (status) setNotifStatus(status);
+      });
 
       try {
         // Safely migrate any active guest credits without duplicating free allowances
@@ -370,6 +401,63 @@ export default function App() {
     });
     return unsub;
   }, []);
+
+  // Show gentle first-visit in-app soft prompt (never native browser permission on load)
+  useEffect(() => {
+    if (!isWebPushEnvironmentSupported()) return;
+    if (getBrowserNotificationPermission() !== 'default') return;
+    if (hasDismissedNotificationPrompt()) return;
+    const timer = window.setTimeout(() => {
+      setShowNotifPrompt(true);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Listen for foreground FCM messages and display clean in-app toast
+  useEffect(() => {
+    let cleanup: (() => void) | null = null;
+    let cancelled = false;
+    void subscribeForegroundNotifications((payload) => {
+      if (!cancelled) setForegroundToast(payload);
+    }).then((unsub) => {
+      if (cancelled) unsub();
+      else cleanup = unsub;
+    });
+    return () => {
+      cancelled = true;
+      if (cleanup) cleanup();
+    };
+  }, []);
+
+  const handleToggleDailyNotifications = async (enable: boolean) => {
+    if (!authUser) {
+      setShowNotifPrompt(false);
+      await handleSignIn();
+      return;
+    }
+    setNotifBusy(true);
+    setNotifMessage(null);
+    try {
+      if (enable) {
+        const res = await enableDailyNotifications(authUser);
+        setNotifPermission(res.permission);
+        if (res.status) setNotifStatus(res.status);
+        setNotifMessage(res.message);
+        if (res.ok) setShowNotifPrompt(false);
+      } else {
+        const res = await disableDailyNotifications(authUser);
+        if (res.status) setNotifStatus(res.status);
+        setNotifMessage(res.message);
+      }
+    } finally {
+      setNotifBusy(false);
+    }
+  };
+
+  const handleDismissNotifPrompt = () => {
+    markNotificationPromptDismissed();
+    setShowNotifPrompt(false);
+  };
 
   const handleSignIn = async () => {
     setAuthError(null);
@@ -872,6 +960,11 @@ export default function App() {
               onDeleteScenePreset={handleDeleteScenePreset}
               onSelectCharacterForStudio={handleStartRecordingForCharacter}
               onToggleFavorite={handleToggleFavorite}
+              notificationStatus={notifStatus}
+              notificationPermission={notifPermission}
+              notificationBusy={notifBusy}
+              notificationMessage={notifMessage}
+              onToggleDailyNotifications={handleToggleDailyNotifications}
             />
           )}
 
@@ -1163,6 +1256,52 @@ export default function App() {
             })}
           </div>
         </nav>
+
+        <NotificationPromptModal
+          open={showNotifPrompt && !foregroundToast}
+          isSignedIn={Boolean(authUser)}
+          busy={notifBusy}
+          onEnable={() => void handleToggleDailyNotifications(true)}
+          onDismiss={handleDismissNotifPrompt}
+        />
+
+        {foregroundToast && (
+          <div
+            role="status"
+            className="fixed top-16 right-3 left-3 z-50 mx-auto max-w-sm rounded-2xl border border-slate-200 bg-white p-3.5 shadow-[0_14px_34px_rgba(15,23,42,0.18)] sm:right-5 sm:left-auto"
+          >
+            <div className="flex items-start gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FFF0EE] text-[#FF4D3D]">
+                <Bell className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-extrabold text-slate-900">{foregroundToast.title}</p>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
+                  {foregroundToast.body}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = resolvePageFromPath(foregroundToast.url);
+                    setForegroundToast(null);
+                    navigateTo(target === 'not-found' ? 'home' : target);
+                  }}
+                  className="mt-1.5 text-[11px] font-bold text-[#FF4D3D] hover:underline"
+                >
+                  Open now →
+                </button>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss notification"
+                onClick={() => setForegroundToast(null)}
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </ErrorBoundary>
   );

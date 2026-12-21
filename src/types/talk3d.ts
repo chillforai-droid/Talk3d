@@ -24,7 +24,8 @@ export type AnimalArchetype =
   | 'monkey'
   | 'lion'
   | 'elephant'
-  | 'frog';
+  | 'frog'
+  | 'snake';
 
 export type HumanArchetype =
   | 'studio-host'

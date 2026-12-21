@@ -1,0 +1,48 @@
+name: TALK3D Daily Notifications (6 AM & 6 PM IST)
+
+on:
+  schedule:
+    # 00:30 UTC = 06:00 AM IST
+    - cron: '30 0 * * *'
+    # 12:30 UTC = 06:00 PM IST
+    - cron: '30 12 * * *'
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'Notification slot (morning or evening)'
+        required: true
+        default: 'morning'
+        type: choice
+        options:
+          - morning
+          - evening
+
+jobs:
+  send-daily-notifications:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger TALK3D daily notification cron endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          MANUAL_SLOT: ${{ github.event.inputs.slot }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Set APP_URL and CRON_SECRET repository secrets first."
+            exit 1
+          fi
+          SLOT="$MANUAL_SLOT"
+          if [ -z "$SLOT" ]; then
+            if [ "$EVENT_SCHEDULE" = "30 0 * * *" ]; then
+              SLOT="morning"
+            else
+              SLOT="evening"
+            fi
+          fi
+          BASE_URL="${APP_URL%/}"
+          curl --fail-with-body -sS -X POST \
+            "${BASE_URL}/api/cron/daily-notifications?slot=${SLOT}" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            -d "{\"slot\":\"${SLOT}\"}"
