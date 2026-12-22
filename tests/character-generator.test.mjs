@@ -211,6 +211,35 @@ test('generated head morph targets stay aligned in root space and shoulders/shoe
       `${kind} shoulder socket (${shoulderX.toFixed(3)}) detached from torso edge (${torsoMaxX.toFixed(3)})`
     );
 
+    if (kind === 'human') {
+      let maxZ = -1;
+      for (let i = 0; i < pos.count; i++) maxZ = Math.max(maxZ, pos.getZ(i));
+      assert.ok(
+        maxZ < 0.25,
+        `human head max Z (${maxZ.toFixed(3)}m) looks like an accidental animal snout!`
+      );
+    }
+
+    const legMesh = rig.skinnedMeshes.find((m) => m.name === 'Left_UpperLeg');
+    assert.ok(legMesh, `${kind} missing Left_UpperLeg`);
+    const lp = legMesh.geometry.attributes.position;
+    const ln = legMesh.geometry.attributes.normal;
+    legMesh.geometry.computeBoundingBox();
+    const legCenter = legMesh.geometry.boundingBox.getCenter(rig.root.position.clone());
+    let dotSum = 0;
+    let dotCount = 0;
+    for (let i = 0; i < lp.count; i++) {
+      const rx = lp.getX(i) - legCenter.x;
+      const rz = lp.getZ(i) - legCenter.z;
+      const rLen = Math.hypot(rx, rz);
+      if (rLen > 0.03) {
+        dotSum += (rx / rLen) * ln.getX(i) + (rz / rLen) * ln.getZ(i);
+        dotCount++;
+      }
+    }
+    const avgDot = dotSum / Math.max(1, dotCount);
+    assert.ok(avgDot > 0.6, `${kind} Left_UpperLeg normals are inverted/inside-out (dot=${avgDot.toFixed(3)})`);
+
     rig.dispose();
   }
 });

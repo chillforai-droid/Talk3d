@@ -84,10 +84,10 @@ export function buildSculptedHeadGeometry(options: {
   }
   baseGeo.computeVertexNormals();
 
-  // 2. Build all 14 real vertex-deforming morph targets
+  // 2. Build all 14 real vertex-deforming morph targets (restrained, natural anatomy so lip-sync never swallows nose/lips)
   const mouthY = snoutLength > 0.001 ? snoutCenterY * radiusY - 0.032 : -0.34 * radiusY;
-  const mouthHalfW = radiusX * (snoutLength > 0.001 ? 0.38 : 0.32);
-  const mouthFrontZ = radiusZ * 0.25;
+  const mouthHalfW = radiusX * (snoutLength > 0.001 ? 0.36 : 0.28);
+  const mouthFrontZ = radiusZ * 0.42;
 
   const morphTargets: THREE.Float32BufferAttribute[] = [];
 
@@ -98,15 +98,23 @@ export function buildSculptedHeadGeometry(options: {
       const vy = pos.getY(i);
       const vz = pos.getZ(i);
 
-      const frontMask = smoothstep(mouthFrontZ * 0.2, mouthFrontZ + snoutLength * 0.35 + radiusZ * 0.4, vz);
-      const xMask = 1 - smoothstep(mouthHalfW * 0.55, mouthHalfW * 1.9, Math.abs(vx));
-      const yLowerMask = 1 - smoothstep(mouthY - 0.005, mouthY + radiusY * 0.14, vy);
-      const yUpperMask = smoothstep(mouthY - radiusY * 0.06, mouthY + radiusY * 0.16, vy) *
-        (1 - smoothstep(mouthY + radiusY * 0.16, mouthY + radiusY * 0.38, vy));
-      const cornerMask = Math.exp(-Math.pow((Math.abs(vx) - mouthHalfW * 0.92) / (mouthHalfW * 0.42), 2)) *
-        Math.exp(-Math.pow((vy - mouthY) / (radiusY * 0.18), 2)) *
+      const frontMask = smoothstep(mouthFrontZ * 0.35, mouthFrontZ + snoutLength * 0.35 + radiusZ * 0.35, vz);
+      const xMask = 1 - smoothstep(mouthHalfW * 0.65, mouthHalfW * 1.45, Math.abs(vx));
+      // Bell-shaped lower jaw zone so only the chin/lower lip moves (never stretching the whole lower face downward!)
+      const yLowerMask =
+        (1 - smoothstep(mouthY - radiusY * 0.02, mouthY + radiusY * 0.08, vy)) *
+        smoothstep(mouthY - radiusY * 0.46, mouthY - radiusY * 0.08, vy);
+      const yUpperMask =
+        smoothstep(mouthY - radiusY * 0.04, mouthY + radiusY * 0.08, vy) *
+        (1 - smoothstep(mouthY + radiusY * 0.1, mouthY + radiusY * 0.22, vy));
+      const cornerMask =
+        Math.exp(-Math.pow((Math.abs(vx) - mouthHalfW * 0.85) / (mouthHalfW * 0.36), 2)) *
+        Math.exp(-Math.pow((vy - mouthY) / (radiusY * 0.12), 2)) *
         frontMask;
-      const lipRingMask = Math.exp(-Math.pow((vy - mouthY) / (radiusY * 0.22), 2)) * xMask * frontMask;
+      const lipRingMask =
+        Math.exp(-Math.pow((vy - mouthY) / (radiusY * 0.12), 2)) *
+        xMask *
+        frontMask;
       const jawWeight = yLowerMask * xMask * frontMask;
       const upperLipW = yUpperMask * xMask * frontMask;
 
@@ -117,55 +125,55 @@ export function buildSculptedHeadGeometry(options: {
 
       switch (name) {
         case 'jawOpen':
-          dy = -jawWeight * s * 0.26;
-          dz = -jawWeight * s * 0.06;
+          dy = -jawWeight * s * 0.105;
+          dz = -jawWeight * s * 0.024;
           break;
         case 'mouthOpen':
         case 'viseme_aa':
-          dy = -jawWeight * s * 0.24 + upperLipW * s * 0.075;
-          dz = -jawWeight * s * 0.04;
+          dy = -jawWeight * s * 0.095 + upperLipW * s * 0.032;
+          dz = -jawWeight * s * 0.018;
           break;
         case 'viseme_E':
-          dy = -jawWeight * s * 0.1 + upperLipW * s * 0.05;
-          dx = Math.sign(vx) * cornerMask * s * 0.095;
+          dy = -jawWeight * s * 0.045 + upperLipW * s * 0.022;
+          dx = Math.sign(vx) * cornerMask * s * 0.048;
           break;
         case 'viseme_I':
-          dy = -jawWeight * s * 0.065 + upperLipW * s * 0.035;
-          dx = Math.sign(vx) * cornerMask * s * 0.12;
+          dy = -jawWeight * s * 0.03 + upperLipW * s * 0.018;
+          dx = Math.sign(vx) * cornerMask * s * 0.06;
           break;
         case 'viseme_O':
-          dy = -jawWeight * s * 0.18 + upperLipW * s * 0.06;
-          dx = -Math.sign(vx) * lipRingMask * s * 0.065;
-          dz = lipRingMask * s * 0.09;
+          dy = -jawWeight * s * 0.068 + upperLipW * s * 0.024;
+          dx = -Math.sign(vx) * lipRingMask * s * 0.032;
+          dz = lipRingMask * s * 0.028;
           break;
         case 'viseme_U':
         case 'mouthPucker':
-          dy = -jawWeight * s * 0.06;
-          dx = -Math.sign(vx) * lipRingMask * s * 0.11;
-          dz = lipRingMask * s * 0.125;
+          dy = -jawWeight * s * 0.028;
+          dx = -Math.sign(vx) * lipRingMask * s * 0.046;
+          dz = lipRingMask * s * 0.034;
           break;
         case 'mouthFunnel':
-          dy = -jawWeight * s * 0.14 + upperLipW * s * 0.06;
-          dx = -Math.sign(vx) * lipRingMask * s * 0.085;
-          dz = lipRingMask * s * 0.1;
+          dy = -jawWeight * s * 0.05 + upperLipW * s * 0.024;
+          dx = -Math.sign(vx) * lipRingMask * s * 0.036;
+          dz = lipRingMask * s * 0.028;
           break;
         case 'viseme_FF':
-          dy = jawWeight * s * 0.055 - upperLipW * s * 0.025;
-          dz = -jawWeight * s * 0.035;
+          dy = jawWeight * s * 0.026 - upperLipW * s * 0.014;
+          dz = -jawWeight * s * 0.018;
           break;
         case 'viseme_PP':
         case 'mouthClose':
-          dy = jawWeight * s * 0.045 - upperLipW * s * 0.04;
-          dz = lipRingMask * s * 0.02;
+          dy = jawWeight * s * 0.022 - upperLipW * s * 0.022;
+          dz = lipRingMask * s * 0.01;
           break;
         case 'viseme_TH':
-          dy = -jawWeight * s * 0.085 + upperLipW * s * 0.035;
-          dz = upperLipW * s * 0.025;
+          dy = -jawWeight * s * 0.038 + upperLipW * s * 0.016;
+          dz = upperLipW * s * 0.012;
           break;
         case 'mouthSmile':
-          dy = cornerMask * s * 0.115 + upperLipW * s * 0.025;
-          dx = Math.sign(vx) * cornerMask * s * 0.09;
-          dz = cornerMask * s * 0.025;
+          dy = cornerMask * s * 0.058 + upperLipW * s * 0.014;
+          dx = Math.sign(vx) * cornerMask * s * 0.048;
+          dz = cornerMask * s * 0.012;
           break;
       }
 
@@ -188,7 +196,9 @@ export function buildSculptedHeadGeometry(options: {
 /**
  * Builds a smooth rounded anatomical limb geometry centered along the local -Y axis
  * starting from the joint origin (y = 0) down to (y = -length), with hemispherical
- * ball-joint caps overlapping slightly into neighboring sockets so joints stay seamless.
+ * ball-joint caps overlapping slightly into neighboring sockets.
+ *
+ * Points are ordered strictly BOTTOM -> TOP so Three.js LatheGeometry emits outward normals.
  */
 export function buildOrganicLimbGeometry(
   topRadius: number,
@@ -200,26 +210,25 @@ export function buildOrganicLimbGeometry(
   const pts: THREE.Vector2[] = [];
   const capSteps = 5;
 
-  // Top hemispherical ball-joint cap centered at y = 0 (protrudes gently into socket)
-  for (let i = 0; i <= capSteps; i++) {
-    const a = (i / capSteps) * (Math.PI / 2); // 0 = pole (+topRadius), PI/2 = equator
-    const r = Math.max(0.002, Math.sin(a) * topRadius);
-    const y = Math.cos(a) * topRadius * 0.72;
+  // Bottom hemispherical ball-joint cap (y = -length - r -> -length)
+  for (let i = capSteps; i >= 0; i--) {
+    const a = (i / capSteps) * (Math.PI / 2); // PI/2 = bottom pole, 0 = equator
+    const r = Math.max(0.002, Math.cos(a) * botRadius);
+    const y = -length - Math.sin(a) * botRadius * 0.72;
     pts.push(new THREE.Vector2(r, y));
   }
 
-  // Smooth muscular shaft taper along limb length
-  pts.push(new THREE.Vector2(topRadius * 0.99, -length * 0.18));
-  pts.push(new THREE.Vector2(midRadius * 1.03, -length * 0.42));
-  pts.push(new THREE.Vector2(midRadius * 0.98, -length * 0.64));
+  // Smooth muscular shaft taper going upward toward joint origin
   pts.push(new THREE.Vector2(botRadius * 1.03, -length * 0.84));
-  pts.push(new THREE.Vector2(botRadius, -length));
+  pts.push(new THREE.Vector2(midRadius * 0.98, -length * 0.64));
+  pts.push(new THREE.Vector2(midRadius * 1.03, -length * 0.42));
+  pts.push(new THREE.Vector2(topRadius * 0.99, -length * 0.18));
 
-  // Bottom hemispherical ball-joint cap centered at y = -length (overlaps next joint)
-  for (let i = 1; i <= capSteps; i++) {
-    const a = (i / capSteps) * (Math.PI / 2); // 0 = equator, PI/2 = bottom pole
-    const r = Math.max(0.002, Math.cos(a) * botRadius);
-    const y = -length - Math.sin(a) * botRadius * 0.72;
+  // Top hemispherical ball-joint cap (y = 0 -> +r)
+  for (let i = capSteps; i >= 0; i--) {
+    const a = (i / capSteps) * (Math.PI / 2); // PI/2 = equator, 0 = top pole
+    const r = Math.max(0.002, Math.sin(a) * topRadius);
+    const y = Math.cos(a) * topRadius * 0.72;
     pts.push(new THREE.Vector2(r, y));
   }
 

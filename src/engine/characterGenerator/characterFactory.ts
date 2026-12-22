@@ -241,11 +241,13 @@ export function buildGeneratedCharacter(
       color: isAnimal ? new THREE.Color(spec.furSecondaryColor) : undefined,
       bumpMap: hairSet?.bumpMap,
       roughnessMap: hairSet?.roughnessMap,
-      bumpScale: 0.0038,
-      roughness: 0.62,
-      sheen: 0.14,
-      sheenRoughness: 0.68,
-      sheenColor: new THREE.Color(spec.hairColor).lerp(new THREE.Color('#FFF1E6'), 0.12),
+      bumpScale: 0.0028,
+      roughness: 0.84,
+      metalness: 0.0,
+      sheen: 0.06,
+      sheenRoughness: 0.82,
+      sheenColor: new THREE.Color(spec.hairColor).lerp(new THREE.Color('#6B4423'), 0.14),
+      envMapIntensity: 0.42,
     })
   );
 
@@ -345,12 +347,13 @@ export function buildGeneratedCharacter(
     skinnedMeshes.push(torsoMesh);
     track(torsoGeo);
 
-    // Waist hem / belt band to cleanly separate shirt/hoodie from trousers
+    // Waist hem / belt band to cleanly separate shirt/hoodie from trousers (snug, subtle trim)
     if (hasOutfit && spec.outfitStyle !== 'saree' && spec.outfitStyle !== 'dress') {
-      const hemGeo = new THREE.CylinderGeometry(wBottom * 1.03, wBottom * 1.05, 0.048, radialSeg + 4);
-      hemGeo.scale(1.0, 1.0, 0.76);
-      hemGeo.translate(0, -0.02, 0);
-      attachSkinned('Outfit_WaistHem', hemGeo, spec.outfitStyle === 'hoodie' ? outfitAccentMat : pantsMat, 'Hips');
+      const hemGeo = new THREE.TorusGeometry(wBottom * 0.99, 0.018, 10, radialSeg + 4);
+      hemGeo.rotateX(Math.PI / 2);
+      hemGeo.scale(1.0, 1.0, 0.74);
+      hemGeo.translate(0, -0.025, 0);
+      attachSkinned('Outfit_WaistHem', hemGeo, spec.outfitStyle === 'hoodie' ? outfitMat : pantsMat, 'Hips');
     }
 
     // Separate layered clothing accents (saree pallu, hoodie collar, jacket lapels, kurta placket)
@@ -443,11 +446,12 @@ export function buildGeneratedCharacter(
     );
     attachSkinned(`${side}_ForeArm`, faGeo, bodySurfaceMat, `${side}ForeArm`);
 
-    // Smooth wrist/sleeve cuff on outfitted arms
+    // Snug rounded wrist/sleeve trim hugging the bottom of the upper-arm sleeve
     if (hasOutfit && spec.outfitStyle !== 'dress') {
-      const cuffGeo = new THREE.CylinderGeometry(0.055 * mult.limbScale, 0.053 * mult.limbScale, 0.032, 16);
-      cuffGeo.translate(0, -upperArmLen + 0.015, 0);
-      attachSkinned(`${side}_SleeveCuff`, cuffGeo, outfitAccentMat, `${side}UpperArm`);
+      const cuffGeo = new THREE.TorusGeometry(0.050 * mult.limbScale, 0.011 * mult.limbScale, 10, 20);
+      cuffGeo.rotateX(Math.PI / 2);
+      cuffGeo.translate(0, -upperArmLen + 0.022, 0);
+      attachSkinned(`${side}_SleeveCuff`, cuffGeo, outfitMat, `${side}UpperArm`);
     }
 
     // Rounded sculpted palm
@@ -540,8 +544,9 @@ export function buildGeneratedCharacter(
   const hasSnout =
     isAnimal &&
     ['donkey', 'fox', 'dog', 'lion', 'cow', 'goat', 'monkey', 'panda', 'cat'].includes(spec.species);
-  const snoutLen =
-    spec.species === 'donkey'
+  const snoutLen = !isAnimal
+    ? 0
+    : spec.species === 'donkey'
       ? 0.18
       : spec.species === 'fox'
         ? 0.165
@@ -569,39 +574,53 @@ export function buildGeneratedCharacter(
   // Subtle face details mounted directly on the Head bone so they ride every nod, tilt & turn
   const headGroup = bones.head;
 
-  // Inner mouth cavity + teeth + tongue (attached to head & jaw)
-  const cavityGeo = track(new THREE.SphereGeometry(headRadius * 0.22, 14, 10));
-  cavityGeo.scale(1.22, 0.68, 0.5);
+  // --- Sculpted Face Features (positioned cleanly IN FRONT OF measured head surface z = 0.95..1.00 * R) ---
+  const mouthAnchorY = isAnimal ? -headRadius * 0.34 : -headRadius * 0.325;
+  const mouthSurfaceZ = isAnimal ? headRadius * 0.72 + snoutLen * 0.76 : headRadius * 0.945;
+
+  // Inner dark mouth opening seated flush on front surface (never buried inside head!)
+  const cavityGeo = track(new THREE.SphereGeometry(headRadius * 0.175, 16, 12));
+  cavityGeo.scale(1.26, 0.68, 0.32);
   const cavityMesh = new THREE.Mesh(cavityGeo, darkCavityMat);
-  cavityMesh.position.set(0, -headRadius * 0.34, headRadius * 0.66 + snoutLen * 0.72);
-  cavityMesh.scale.setScalar(0.22);
+  cavityMesh.position.set(0, mouthAnchorY, mouthSurfaceZ);
+  cavityMesh.scale.set(0.88, 0.22, 1.0);
   headGroup.add(cavityMesh);
 
-  const upperTeethGeo = track(new THREE.BoxGeometry(headRadius * 0.3, headRadius * 0.07, 0.022));
+  // Clean white upper teeth arch peeking neatly inside the smiling/talking mouth
+  const upperTeethGeo = track(new THREE.BoxGeometry(headRadius * 0.24, headRadius * 0.052, 0.016));
   const upperTeeth = new THREE.Mesh(upperTeethGeo, teethMat);
-  upperTeeth.position.set(0, -headRadius * 0.26, headRadius * 0.74 + snoutLen * 0.74);
+  upperTeeth.position.set(0, mouthAnchorY + headRadius * 0.042, mouthSurfaceZ + 0.012);
   headGroup.add(upperTeeth);
 
-  const tongueGeo = track(new THREE.SphereGeometry(headRadius * 0.13, 12, 10));
-  tongueGeo.scale(1.12, 0.38, 1.3);
+  // Plump rounded coral tongue nestled cleanly inside lower mouth opening
+  const tongueGeo = track(new THREE.SphereGeometry(headRadius * 0.105, 14, 10));
+  tongueGeo.scale(1.18, 0.42, 0.85);
   const tongueMesh = new THREE.Mesh(tongueGeo, tongueMat);
-  tongueMesh.position.set(0, -0.055, headRadius * 0.32 + snoutLen * 0.6);
-  bones.jaw.add(tongueMesh);
+  tongueMesh.position.set(0, mouthAnchorY - headRadius * 0.045, mouthSurfaceZ + 0.010);
+  headGroup.add(tongueMesh);
 
-  // Subtle resting stylized lips so closed/smiling mouths read cleanly
+  // Sculpted upper & lower stylized lips clearly proud of the face surface
   const lipColor = isAnimal
     ? new THREE.Color(spec.furSecondaryColor).multiplyScalar(0.65)
-    : new THREE.Color(spec.skinTone).lerp(new THREE.Color('#D96B78'), isFemale ? 0.52 : 0.28);
+    : new THREE.Color(spec.skinTone).lerp(new THREE.Color('#C85A68'), isFemale ? 0.62 : 0.44);
   const lipMat = track(new THREE.MeshStandardMaterial({ color: lipColor, roughness: 0.42 }));
+  let lowerLipMesh: THREE.Mesh | null = null;
   if (!isAnimal) {
-    const upperLipGeo = track(new THREE.TorusGeometry(headRadius * 0.135, headRadius * 0.022, 8, 18, Math.PI));
-    upperLipGeo.scale(1.15, 0.42, 0.65);
-    upperLipGeo.rotateZ(Math.PI);
+    const upperLipGeo = track(new THREE.CapsuleGeometry(headRadius * 0.028, headRadius * 0.20, 6, 12));
+    upperLipGeo.rotateZ(Math.PI / 2);
     const upperLip = new THREE.Mesh(upperLipGeo, lipMat);
-    upperLip.position.set(0, -headRadius * 0.31, headRadius * 0.87);
+    upperLip.scale.set(1.0, 0.86, 0.72);
+    upperLip.position.set(0, mouthAnchorY + headRadius * 0.068, mouthSurfaceZ + 0.018);
     headGroup.add(upperLip);
 
-    // Subtle soft cheek blush tint
+    const lowerLipGeo = track(new THREE.CapsuleGeometry(headRadius * 0.032, headRadius * 0.17, 6, 12));
+    lowerLipGeo.rotateZ(Math.PI / 2);
+    lowerLipMesh = new THREE.Mesh(lowerLipGeo, lipMat);
+    lowerLipMesh.scale.set(1.0, 0.92, 0.78);
+    lowerLipMesh.position.set(0, mouthAnchorY - headRadius * 0.068, mouthSurfaceZ + 0.012);
+    headGroup.add(lowerLipMesh);
+
+    // Subtle soft rosy cheek blush pads on outer cheeks
     const blushMat = track(
       new THREE.MeshBasicMaterial({
         color: '#F48C8C',
@@ -611,10 +630,10 @@ export function buildGeneratedCharacter(
       })
     );
     for (const s of [-1, 1]) {
-      const blush = new THREE.Mesh(track(new THREE.SphereGeometry(headRadius * 0.14, 12, 8)), blushMat);
-      blush.scale.set(1.2, 0.72, 0.28);
-      blush.position.set(s * headRadius * 0.48, -headRadius * 0.12, headRadius * 0.78);
-      blush.rotation.y = s * 0.42;
+      const blush = new THREE.Mesh(track(new THREE.SphereGeometry(headRadius * 0.135, 12, 8)), blushMat);
+      blush.scale.set(1.18, 0.72, 0.26);
+      blush.position.set(s * headRadius * 0.49, -headRadius * 0.11, headRadius * 0.86);
+      blush.rotation.y = s * 0.48;
       headGroup.add(blush);
     }
 
@@ -626,26 +645,57 @@ export function buildGeneratedCharacter(
       ear.position.set(s * headRadius * 0.91, -headRadius * 0.02, -headRadius * 0.02);
       headGroup.add(ear);
     }
+  } else {
+    // Animal jaw tongue stays on bones.jaw too for wide animal open-mouth animation
+    tongueMesh.position.set(0, mouthAnchorY - headRadius * 0.05, mouthSurfaceZ + 0.008);
   }
 
-  // Soft stylized human nose / animal wet button nose
+  // Cute sculpted human nose (bridge + rounded tip + nostrils CLEARLY proud of z = 0.99*R!) / animal wet button nose
   if (isAnimal) {
     const noseGeo = track(new THREE.SphereGeometry(headRadius * 0.15, 16, 12));
     noseGeo.scale(1.25, 0.85, 0.9);
     const nose = new THREE.Mesh(noseGeo, spec.species === 'cow' || spec.species === 'cat' ? pinkMat : noseDarkMat);
-    nose.position.set(0, -headRadius * 0.12, headRadius * 0.94 + snoutLen * 0.95);
+    nose.position.set(0, -headRadius * 0.12, headRadius * 0.98 + snoutLen * 0.98);
     headGroup.add(nose);
   } else {
-    const noseBridge = new THREE.Mesh(
-      track(new THREE.CapsuleGeometry(headRadius * 0.048, headRadius * 0.14, 5, 10)),
-      bodySurfaceMat
+    const noseShadeMat = track(
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(spec.skinTone).multiplyScalar(0.94),
+        roughness: 0.56,
+      })
     );
-    noseBridge.position.set(0, -headRadius * 0.01, headRadius * 0.91);
-    noseBridge.rotation.x = -0.22;
-    const noseTip = new THREE.Mesh(track(new THREE.SphereGeometry(headRadius * 0.078, 14, 12)), bodySurfaceMat);
-    noseTip.scale.set(1.12, 0.86, 1.0);
-    noseTip.position.set(0, -headRadius * 0.105, headRadius * 0.96);
+    const noseBridge = new THREE.Mesh(
+      track(new THREE.CapsuleGeometry(headRadius * 0.044, headRadius * 0.145, 6, 12)),
+      noseShadeMat
+    );
+    noseBridge.position.set(0, 0.005 * headRadius, headRadius * 0.995);
+    noseBridge.rotation.x = -0.26;
+
+    const noseTip = new THREE.Mesh(
+      track(new THREE.SphereGeometry(headRadius * 0.082, 16, 14)),
+      noseShadeMat
+    );
+    noseTip.scale.set(1.16, 0.88, 1.04);
+    noseTip.position.set(0, -0.095 * headRadius, headRadius * 1.055);
+
+    const nostrilPitMat = track(
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(spec.skinTone).multiplyScalar(0.45),
+        roughness: 0.82,
+      })
+    );
     headGroup.add(noseBridge, noseTip);
+    for (const s of [-1, 1]) {
+      const wing = new THREE.Mesh(track(new THREE.SphereGeometry(headRadius * 0.048, 12, 10)), noseShadeMat);
+      wing.scale.set(1.05, 0.82, 0.9);
+      wing.position.set(s * headRadius * 0.068, -0.118 * headRadius, headRadius * 1.015);
+      headGroup.add(wing);
+
+      const pit = new THREE.Mesh(track(new THREE.SphereGeometry(headRadius * 0.020, 8, 8)), nostrilPitMat);
+      pit.scale.set(1.1, 0.65, 0.7);
+      pit.position.set(s * headRadius * 0.044, -0.132 * headRadius, headRadius * 1.042);
+      headGroup.add(pit);
+    }
   }
 
   // Panda eye patches / Monkey face mask
@@ -716,13 +766,13 @@ export function buildGeneratedCharacter(
   const leftEyeParts = makeEye(bones.leftEye);
   const rightEyeParts = makeEye(bones.rightEye);
 
-  // Expressive sculpted curved Eyebrows seated cleanly above eyes
-  const browGeo = track(new THREE.CapsuleGeometry(headRadius * 0.036, headRadius * 0.25, 4, 10));
+  // Expressive sculpted curved Eyebrows seated cleanly proud of forehead surface
+  const browGeo = track(new THREE.CapsuleGeometry(headRadius * 0.032, headRadius * 0.24, 4, 10));
   browGeo.rotateZ(Math.PI / 2);
   const browL = new THREE.Mesh(browGeo, hairMat);
-  browL.position.set(headRadius * 0.34, headRadius * 0.40, headRadius * 0.89);
+  browL.position.set(headRadius * 0.34, headRadius * 0.41, headRadius * 0.965);
   const browR = new THREE.Mesh(browGeo, hairMat);
-  browR.position.set(-headRadius * 0.34, headRadius * 0.40, headRadius * 0.89);
+  browR.position.set(-headRadius * 0.34, headRadius * 0.41, headRadius * 0.965);
   headGroup.add(browL, browR);
 
   // --- Human Layered Hairstyles (tilted BACK cleanly above eyebrows so face is 100% visible) ---
@@ -1006,43 +1056,53 @@ export function buildGeneratedCharacter(
     });
 
     const jawOpen = THREE.MathUtils.clamp(
-      smoothedVisemes.AA * 0.95 +
-        smoothedVisemes.OH * 0.72 +
-        smoothedVisemes.EE * 0.45 +
-        smoothedVisemes.IH * 0.35 +
-        smoothedVisemes.OU * 0.3 +
-        smoothedEnergy * 0.14,
+      smoothedVisemes.AA * 0.72 +
+        smoothedVisemes.OH * 0.56 +
+        smoothedVisemes.EE * 0.36 +
+        smoothedVisemes.IH * 0.28 +
+        smoothedVisemes.OU * 0.24 +
+        smoothedEnergy * 0.1,
       0,
-      1
+      0.78
     );
 
-    // Real vertex-deforming morph targets driven every frame
-    setMorph('viseme_aa', smoothedVisemes.AA);
-    setMorph('viseme_E', smoothedVisemes.EE);
-    setMorph('viseme_I', smoothedVisemes.IH);
-    setMorph('viseme_O', smoothedVisemes.OH);
-    setMorph('viseme_U', smoothedVisemes.OU);
-    setMorph('viseme_FF', smoothedVisemes.FV);
-    setMorph('viseme_PP', smoothedVisemes.MBP);
-    setMorph('viseme_TH', smoothedVisemes.IH * 0.55);
-    setMorph('jawOpen', jawOpen);
-    setMorph('mouthOpen', jawOpen * 0.92);
-    setMorph('mouthClose', smoothedVisemes.MBP);
-    setMorph('mouthFunnel', smoothedVisemes.OH * 0.85);
-    setMorph('mouthPucker', smoothedVisemes.OU * 0.9);
+    // Real vertex-deforming morph targets driven cleanly without excessive additive stacking
+    setMorph('viseme_aa', smoothedVisemes.AA * 0.65);
+    setMorph('viseme_E', smoothedVisemes.EE * 0.65);
+    setMorph('viseme_I', smoothedVisemes.IH * 0.65);
+    setMorph('viseme_O', smoothedVisemes.OH * 0.55);
+    setMorph('viseme_U', smoothedVisemes.OU * 0.55);
+    setMorph('viseme_FF', smoothedVisemes.FV * 0.65);
+    setMorph('viseme_PP', smoothedVisemes.MBP * 0.65);
+    setMorph('viseme_TH', smoothedVisemes.IH * 0.38);
+    setMorph('jawOpen', jawOpen * 0.65);
+    setMorph('mouthOpen', jawOpen * 0.32);
+    setMorph('mouthClose', smoothedVisemes.MBP * 0.65);
+    setMorph('mouthFunnel', smoothedVisemes.OH * 0.30);
+    setMorph('mouthPucker', smoothedVisemes.OU * 0.30);
     const rx = state.reaction ?? expressionToReaction(currentExpr);
     const smileVal =
       rx === 'funny' || rx === 'laughing' || rx === 'love' || rx === 'party'
-        ? 0.78
+        ? 0.58
         : currentExpr === 'happy'
-          ? 0.72
+          ? 0.55
           : 0.08;
     setMorph('mouthSmile', smileVal * (1 - smoothedVisemes.OU * 0.5));
 
-    // Real physical Jaw bone rotation + cavity reveal
-    bones.jaw.rotation.x = jawOpen * 0.44;
-    cavityMesh.scale.set(0.75 + jawOpen * 0.5, 0.18 + jawOpen * 0.95, 0.55);
-    upperTeeth.visible = jawOpen > 0.16;
+    // Real physical Jaw bone rotation + clean surface-mounted cavity/teeth/tongue/lower lip motion
+    bones.jaw.rotation.x = jawOpen * 0.36;
+    cavityMesh.scale.set(
+      0.86 + smoothedVisemes.EE * 0.22 - smoothedVisemes.OU * 0.36 - smoothedVisemes.OH * 0.18,
+      0.16 + jawOpen * 0.92,
+      1.0
+    );
+    upperTeeth.visible = jawOpen > 0.14;
+    tongueMesh.visible = jawOpen > 0.12;
+    tongueMesh.position.y = mouthAnchorY - headRadius * (0.032 + jawOpen * 0.055);
+    if (lowerLipMesh) {
+      lowerLipMesh.position.y = mouthAnchorY - headRadius * (0.068 + jawOpen * 0.11);
+      lowerLipMesh.scale.x = 1.0 - smoothedVisemes.OU * 0.22 + smoothedVisemes.EE * 0.12;
+    }
 
     // Automatic eye blinking
     const blinkCycle = t % 3.6;

@@ -80,34 +80,34 @@ export function createHairPbrTextures(hairHex: string): PbrTextureSet {
   const rand = makeRng(`hair:${hairHex}`);
 
   const base = new THREE.Color(hairHex);
-  const highlight = base.clone().lerp(new THREE.Color('#FFFFFF'), 0.22);
-  const shadow = base.clone().multiplyScalar(0.65);
+  const highlight = base.clone().lerp(new THREE.Color('#6B4423'), 0.16);
+  const shadow = base.clone().multiplyScalar(0.72);
 
   albedo.ctx.fillStyle = hairHex;
   albedo.ctx.fillRect(0, 0, size, size);
-  bump.ctx.fillStyle = '#7C7C7C';
+  bump.ctx.fillStyle = '#808080';
   bump.ctx.fillRect(0, 0, size, size);
-  rough.ctx.fillStyle = '#7A7A7A';
+  rough.ctx.fillStyle = '#C8C8C8';
   rough.ctx.fillRect(0, 0, size, size);
 
   for (let x = 0; x < size; x += 2) {
-    const isLight = rand() > 0.62;
+    const isLight = rand() > 0.64;
     albedo.ctx.strokeStyle = isLight ? `#${highlight.getHexString()}` : `#${shadow.getHexString()}`;
-    albedo.ctx.globalAlpha = 0.28 + rand() * 0.28;
-    albedo.ctx.lineWidth = 1.4 + rand() * 1.4;
+    albedo.ctx.globalAlpha = 0.22 + rand() * 0.18;
+    albedo.ctx.lineWidth = 1.4 + rand() * 1.2;
     albedo.ctx.beginPath();
     albedo.ctx.moveTo(x, 0);
     albedo.ctx.bezierCurveTo(x + (rand() - 0.5) * 8, size * 0.35, x + (rand() - 0.5) * 8, size * 0.65, x, size);
     albedo.ctx.stroke();
 
-    bump.ctx.strokeStyle = isLight ? '#B6B6B6' : '#4C4C4C';
+    bump.ctx.strokeStyle = isLight ? '#9A9A9A' : '#646464';
     bump.ctx.lineWidth = 1.5;
     bump.ctx.beginPath();
     bump.ctx.moveTo(x, 0);
     bump.ctx.lineTo(x, size);
     bump.ctx.stroke();
 
-    rough.ctx.strokeStyle = isLight ? '#565656' : '#8A8A8A';
+    rough.ctx.strokeStyle = isLight ? '#B8B8B8' : '#DCDCDC';
     rough.ctx.lineWidth = 1.2;
     rough.ctx.beginPath();
     rough.ctx.moveTo(x, 0);
