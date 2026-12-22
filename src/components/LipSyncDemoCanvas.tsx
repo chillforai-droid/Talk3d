@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildCharacterRig, type CharacterRig } from '../engine/charStudio/characterBuilder';
-import { isWebGlAvailable, detectSoftwareWebGL } from '../engine/webglDetect';
+import { createResilientWebGLRenderer, isWebGlAvailable, detectSoftwareWebGL } from '../engine/webglDetect';
 import {
   AUTO_DEMO_DURATION_SEC,
   AUTO_TALKING_SEQUENCE,
@@ -189,11 +189,16 @@ export const LipSyncDemoCanvas: React.FC<LipSyncDemoCanvasProps> = ({
       const width = Math.max(260, container.clientWidth || 420);
       const height = Math.max(300, container.clientHeight || 420);
 
-      renderer = new THREE.WebGLRenderer({
+      const created = createResilientWebGLRenderer({
         antialias: !isSoftware,
         alpha: true,
         powerPreference: 'default',
       });
+      if (!created) {
+        setFallbackReason('WebGL is unavailable on this device, showing lightweight animated fallback.');
+        return;
+      }
+      renderer = created;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftware ? 1 : 1.75));
       renderer.setSize(width, height, false);
       renderer.outputColorSpace = THREE.SRGBColorSpace;

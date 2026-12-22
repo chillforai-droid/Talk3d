@@ -25,30 +25,30 @@ export const AboutView: React.FC<{
 }> = ({ onOpenStudio, onOpenContact }) => {
   return (
     <div className="mx-auto w-full max-w-4xl overflow-x-clip px-3 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 dark:border-slate-800/80 dark:bg-[#131B31]">
         <p className="text-xs font-bold text-[#FF4D3D]">About {APP_CONFIG.APP_NAME}</p>
         <h1
-          className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl"
+          className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-white"
           style={{ textWrap: 'balance' }}
         >
           Built for Everyday Creators to Make Expressive 3D Talking Videos in Seconds
         </h1>
-        <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
+        <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
           {APP_CONFIG.APP_NAME} एक आधुनिक ब्राउज़र-आधारित 3D टॉकिंग अवतार और वायरल वीडियो स्टूडियो है।
           हमारा मकसद यह है कि कोई भी क्रिएटर—चाहे वह मोबाइल पर हो या लैपटॉप पर—बिना भारी 3D सॉफ्टवेयर
           सीखे अपनी आवाज़ से मज़ेदार 3D कार्टून, जानवरों की कॉमेडी, ब्रेकिंग न्यूज़ और 2-मॉडल डुएट वीडियो
           बना सके।
         </p>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 border-t border-slate-100 pt-6 sm:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 gap-4 border-t border-slate-100 pt-6 sm:grid-cols-3 dark:border-slate-800">
           <div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-[#7C3AED]">
               <Users className="h-5 w-5" />
             </div>
-            <h2 className="mt-3 text-sm font-extrabold text-slate-900">
+            <h2 className="mt-3 text-sm font-extrabold text-slate-900 dark:text-white">
               {CHARACTERS.length} Expressive 3D Models
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
               12 animated 3D animals (Rooster, Hen, Goat, Parrot, Mouse, Cat, Cow, Dog, Monkey,
               Lion, Elephant, Frog) and 14 human &amp; cartoon characters with 10 real 3D outfits.
             </p>
@@ -57,29 +57,29 @@ export const AboutView: React.FC<{
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FF4D3D] text-white">
               <Mic className="h-5 w-5" />
             </div>
-            <h2 className="mt-3 text-sm font-extrabold text-slate-900">
+            <h2 className="mt-3 text-sm font-extrabold text-slate-900 dark:text-white">
               60fps Lip Sync, AI TTS &amp; Duets
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
               Real-time formant lip synchronization, Text-to-Talking 3D Avatar AI voices, separate
               dialogues for Left &amp; Right characters, and built-in Voice FX.
             </p>
           </div>
           <div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-[#7C3AED]">
               <Film className="h-5 w-5" />
             </div>
-            <h2 className="mt-3 text-sm font-extrabold text-slate-900">
+            <h2 className="mt-3 text-sm font-extrabold text-slate-900 dark:text-white">
               3D Sets, Tools &amp; Pro HD Export
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
               Creator Subscriptions unlock 10 scenic 3D environments (Chabutra, Farm, Charpai,
               Palang), 12 hand-held work tools, Image-to-3D, and watermark-free HD MP4 export.
             </p>
           </div>
         </div>
 
-        <div className="mt-7 flex flex-col gap-2.5 border-t border-slate-100 pt-6 sm:flex-row sm:items-center">
+        <div className="mt-7 flex flex-col gap-2.5 border-t border-slate-100 pt-6 sm:flex-row sm:items-center dark:border-slate-800">
           <button
             type="button"
             onClick={onOpenStudio}
@@ -91,7 +91,7 @@ export const AboutView: React.FC<{
           <button
             type="button"
             onClick={onOpenContact}
-            className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]"
           >
             <Mail className="h-4 w-4" />
             Contact ({SUPPORT_EMAIL})
@@ -118,12 +118,12 @@ export const FaqView: React.FC<{
       <div className="max-w-2xl">
         <p className="text-xs font-bold text-[#FF4D3D]">Frequently Asked Questions · सवाल-जवाब</p>
         <h1
-          className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl"
+          className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-white"
           style={{ textWrap: 'balance' }}
         >
           Common Questions &amp; Troubleshooting
         </h1>
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           {APP_CONFIG.APP_NAME} के फीचर्स, Duet डायलॉग, मोबाइल एक्सपोर्ट और यूज़ से जुड़े सबसे ज़रूरी सवाल।
         </p>
       </div>
@@ -134,13 +134,13 @@ export const FaqView: React.FC<{
           return (
             <div
               key={item.q}
-              className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
+              className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#131B31]"
             >
               <button
                 type="button"
                 onClick={() => setOpenIdx(isOpen ? null : idx)}
                 aria-expanded={isOpen}
-                className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left text-sm font-bold text-slate-900 hover:bg-slate-50 sm:px-5"
+                className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left text-sm font-bold text-slate-900 hover:bg-slate-50 sm:px-5 dark:text-white dark:hover:bg-[#18223D]"
               >
                 <span>{item.q}</span>
                 {isOpen ? (
@@ -150,7 +150,7 @@ export const FaqView: React.FC<{
                 )}
               </button>
               {isOpen && (
-                <div className="border-t border-slate-100 px-4 py-3.5 text-xs leading-relaxed text-slate-600 sm:px-5 sm:text-sm">
+                <div className="border-t border-slate-100 px-4 py-3.5 text-xs leading-relaxed text-slate-600 sm:px-5 sm:text-sm dark:border-slate-800 dark:text-slate-300">
                   {item.a}
                 </div>
               )}
@@ -159,18 +159,18 @@ export const FaqView: React.FC<{
         })}
       </div>
 
-      <div className="mt-8 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-8 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800/80 dark:bg-[#131B31]">
         <div>
-          <p className="text-sm font-bold text-slate-900">Still need help?</p>
-          <p className="text-xs text-slate-500">
-            Email us anytime at <span className="font-semibold text-slate-800">{SUPPORT_EMAIL}</span>
+          <p className="text-sm font-bold text-slate-900 dark:text-white">Still need help?</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Email us anytime at <span className="font-semibold text-slate-800 dark:text-slate-100">{SUPPORT_EMAIL}</span>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={onOpenGuide}
-            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50"
+            className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]"
           >
             Full How-to-Use Guide
           </button>
@@ -193,21 +193,21 @@ export const FaqView: React.FC<{
 export const PrivacyPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onOpenContact }) => {
   return (
     <div className="mx-auto w-full max-w-4xl overflow-x-clip px-3 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
-      <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+      <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 dark:border-slate-800/80 dark:bg-[#131B31]">
         <div className="flex items-center gap-2 text-[#FF4D3D]">
           <Shield className="h-5 w-5" />
           <span className="text-xs font-bold">Privacy Policy</span>
         </div>
-        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
           {APP_CONFIG.APP_NAME} Privacy Policy
         </h1>
-        <p className="mt-1 font-mono-tabular text-xs text-slate-500">
+        <p className="mt-1 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
           Last updated: December 2026 · Contact: {SUPPORT_EMAIL}
         </p>
 
-        <div className="mt-6 space-y-5 text-sm leading-relaxed text-slate-700">
+        <div className="mt-6 space-y-5 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
           <section>
-            <h2 className="text-base font-bold text-slate-900">1. Privacy-First Local Processing</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">1. Privacy-First Local Processing</h2>
             <p className="mt-1.5">
               {APP_CONFIG.APP_NAME} processes your 3D character rendering, lip-sync analysis, custom
               background photos, voice effects, and MP4/WebM video encoding directly inside your own
@@ -218,7 +218,7 @@ export const PrivacyPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onO
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">2. Microphone &amp; File Access</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">2. Microphone &amp; File Access</h2>
             <p className="mt-1.5">
               Microphone access is requested only when you actively press Record inside the Studio.
               Audio files and background images you choose to upload are read locally by your
@@ -227,7 +227,7 @@ export const PrivacyPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onO
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">3. Optional Account &amp; Cloud Sync</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">3. Optional Account &amp; Cloud Sync</h2>
             <p className="mt-1.5">
               Signing in with Google is optional. If you sign in, we use Firebase Authentication and
               Firestore strictly to store your display name, email address, favorite characters,
@@ -237,7 +237,7 @@ export const PrivacyPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onO
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">4. Optional Auto-Subtitle Transcription</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">4. Optional Auto-Subtitle Transcription</h2>
             <p className="mt-1.5">
               If you explicitly click &ldquo;Auto-Generate Subtitles&rdquo; in the Captions tab, your
               audio clip is sent securely to our transcription endpoint solely to return timed
@@ -247,7 +247,7 @@ export const PrivacyPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onO
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">5. Payments &amp; Razorpay Security</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">5. Payments &amp; Razorpay Security</h2>
             <p className="mt-1.5">
               Subscription payments for both domestic (India) and international customers are
               processed securely through Razorpay. {APP_CONFIG.APP_NAME} never stores your credit
@@ -258,7 +258,7 @@ export const PrivacyPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onO
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">6. Data Deletion &amp; Contact</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">6. Data Deletion &amp; Contact</h2>
             <p className="mt-1.5">
               You can delete any saved project directly from your Dashboard at any time, or clear
               browser storage to remove all local files. For any privacy inquiry or account deletion
@@ -281,11 +281,11 @@ export const PrivacyPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onO
           </section>
         </div>
 
-        <div className="mt-7 border-t border-slate-100 pt-5">
+        <div className="mt-7 border-t border-slate-100 pt-5 dark:border-slate-800">
           <button
             type="button"
             onClick={onOpenContact}
-            className="min-h-[42px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800"
+            className="min-h-[42px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
           >
             Contact Privacy Support ({SUPPORT_EMAIL})
           </button>
@@ -301,21 +301,21 @@ export const PrivacyPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onO
 export const TermsOfServiceView: React.FC<{ onOpenContact: () => void }> = ({ onOpenContact }) => {
   return (
     <div className="mx-auto w-full max-w-4xl overflow-x-clip px-3 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
-      <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+      <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 dark:border-slate-800/80 dark:bg-[#131B31]">
         <div className="flex items-center gap-2 text-[#FF4D3D]">
           <FileText className="h-5 w-5" />
           <span className="text-xs font-bold">Terms of Service</span>
         </div>
-        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
           {APP_CONFIG.APP_NAME} Terms of Use
         </h1>
-        <p className="mt-1 font-mono-tabular text-xs text-slate-500">
+        <p className="mt-1 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
           Last updated: December 2026 · Contact: {SUPPORT_EMAIL}
         </p>
 
-        <div className="mt-6 space-y-5 text-sm leading-relaxed text-slate-700">
+        <div className="mt-6 space-y-5 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
           <section>
-            <h2 className="text-base font-bold text-slate-900">1. Acceptance of Terms</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">1. Acceptance of Terms</h2>
             <p className="mt-1.5">
               By using {APP_CONFIG.APP_NAME}, you agree to follow these Terms of Use and all
               applicable local laws. {APP_CONFIG.APP_NAME} provides live 3D stage previews alongside
@@ -325,7 +325,7 @@ export const TermsOfServiceView: React.FC<{ onOpenContact: () => void }> = ({ on
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">2. Your Content &amp; Usage Rights</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">2. Your Content &amp; Usage Rights</h2>
             <p className="mt-1.5">
               You retain ownership of the voice recordings, uploaded audio, background images, and
               videos you create using {APP_CONFIG.APP_NAME}. You are free to download and share your
@@ -335,7 +335,7 @@ export const TermsOfServiceView: React.FC<{ onOpenContact: () => void }> = ({ on
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">3. Responsible Use</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">3. Responsible Use</h2>
             <p className="mt-1.5">
               You agree not to use {APP_CONFIG.APP_NAME} to create abusive, harassing, fraudulent,
               defamatory, hateful, or illegal content, or to impersonate real individuals with
@@ -344,7 +344,7 @@ export const TermsOfServiceView: React.FC<{ onOpenContact: () => void }> = ({ on
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">4. Service Availability</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">4. Service Availability</h2>
             <p className="mt-1.5">
               Because 3D rendering and video export run inside your browser using WebGL and
               WebCodecs/MediaRecorder, performance depends on your device hardware and browser
@@ -353,7 +353,7 @@ export const TermsOfServiceView: React.FC<{ onOpenContact: () => void }> = ({ on
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               5. Billing, Subscriptions &amp; International Payments
             </h2>
             <p className="mt-1.5">
@@ -366,7 +366,7 @@ export const TermsOfServiceView: React.FC<{ onOpenContact: () => void }> = ({ on
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">6. Contact Information</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">6. Contact Information</h2>
             <p className="mt-1.5">
               If you have questions regarding these Terms, copyright notices, billing, or business
               licensing, please email{' '}
@@ -388,11 +388,11 @@ export const TermsOfServiceView: React.FC<{ onOpenContact: () => void }> = ({ on
           </section>
         </div>
 
-        <div className="mt-7 border-t border-slate-100 pt-5">
+        <div className="mt-7 border-t border-slate-100 pt-5 dark:border-slate-800">
           <button
             type="button"
             onClick={onOpenContact}
-            className="min-h-[42px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800"
+            className="min-h-[42px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
           >
             Contact Us ({SUPPORT_EMAIL} · {SUPPORT_PHONE})
           </button>
@@ -408,21 +408,21 @@ export const TermsOfServiceView: React.FC<{ onOpenContact: () => void }> = ({ on
 export const RefundPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onOpenContact }) => {
   return (
     <div className="mx-auto w-full max-w-4xl overflow-x-clip px-3 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
-      <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+      <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 dark:border-slate-800/80 dark:bg-[#131B31]">
         <div className="flex items-center gap-2 text-[#FF4D3D]">
           <RotateCcw className="h-5 w-5" />
           <span className="text-xs font-bold">Refund &amp; Cancellation Policy</span>
         </div>
-        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
           {APP_CONFIG.APP_NAME} Refund &amp; Cancellation Policy
         </h1>
-        <p className="mt-1 font-mono-tabular text-xs text-slate-500">
+        <p className="mt-1 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
           Last updated: December 2026 · {SUPPORT_EMAIL} · {SUPPORT_PHONE}
         </p>
 
-        <div className="mt-6 space-y-5 text-sm leading-relaxed text-slate-700">
+        <div className="mt-6 space-y-5 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
           <section>
-            <h2 className="text-base font-bold text-slate-900">1. Automatic Failure Credit Refunds</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">1. Automatic Failure Credit Refunds</h2>
             <p className="mt-1.5">
               Whenever a Video Generation or Image-to-3D job fails or is cancelled before
               completion, the 20-credit reservation is automatically released back to your account
@@ -431,7 +431,7 @@ export const RefundPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onOp
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               2. Duplicate or Failed Razorpay Payments
             </h2>
             <p className="mt-1.5">
@@ -444,7 +444,7 @@ export const RefundPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onOp
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">3. Subscription Cancellations</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">3. Subscription Cancellations</h2>
             <p className="mt-1.5">
               {APP_CONFIG.APP_NAME} plans are prepaid for a fixed cycle (30 days Monthly or 365 days
               Yearly) and do not auto-debit your card without your approval. You may simply stop
@@ -454,7 +454,7 @@ export const RefundPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onOp
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               4. Refund Requests for Digital Services
             </h2>
             <p className="mt-1.5">
@@ -466,7 +466,7 @@ export const RefundPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onOp
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">5. Billing Support Contact</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">5. Billing Support Contact</h2>
             <p className="mt-1.5">
               Email{' '}
               <a
@@ -487,11 +487,11 @@ export const RefundPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onOp
           </section>
         </div>
 
-        <div className="mt-7 border-t border-slate-100 pt-5">
+        <div className="mt-7 border-t border-slate-100 pt-5 dark:border-slate-800">
           <button
             type="button"
             onClick={onOpenContact}
-            className="min-h-[42px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800"
+            className="min-h-[42px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
           >
             Contact Billing Support ({SUPPORT_PHONE})
           </button>
@@ -507,21 +507,21 @@ export const RefundPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onOp
 export const ShippingPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onOpenContact }) => {
   return (
     <div className="mx-auto w-full max-w-4xl overflow-x-clip px-3 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
-      <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+      <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 dark:border-slate-800/80 dark:bg-[#131B31]">
         <div className="flex items-center gap-2 text-[#FF4D3D]">
           <Globe className="h-5 w-5" />
           <span className="text-xs font-bold">Shipping &amp; Digital Delivery Policy</span>
         </div>
-        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
           {APP_CONFIG.APP_NAME} Digital Delivery Policy
         </h1>
-        <p className="mt-1 font-mono-tabular text-xs text-slate-500">
+        <p className="mt-1 font-mono-tabular text-xs text-slate-500 dark:text-slate-400">
           Last updated: December 2026 · {SUPPORT_EMAIL} · {SUPPORT_PHONE}
         </p>
 
-        <div className="mt-6 space-y-5 text-sm leading-relaxed text-slate-700">
+        <div className="mt-6 space-y-5 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
           <section>
-            <h2 className="text-base font-bold text-slate-900">1. No Physical Shipping</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">1. No Physical Shipping</h2>
             <p className="mt-1.5">
               {APP_CONFIG.APP_NAME} is a 100% online, browser-based software service (SaaS). We do
               not sell or ship any physical products, boxes, or merchandise, and zero shipping or
@@ -530,7 +530,7 @@ export const ShippingPolicyView: React.FC<{ onOpenContact: () => void }> = ({ on
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">2. Instant Digital Activation</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">2. Instant Digital Activation</h2>
             <p className="mt-1.5">
               Upon successful payment confirmation from Razorpay, your Creator Subscription (1,000
               monthly credits, 3D outfits, scenic backgrounds, tools, AI voices, and HD MP4 export)
@@ -540,7 +540,7 @@ export const ShippingPolicyView: React.FC<{ onOpenContact: () => void }> = ({ on
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">3. Global Access</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">3. Global Access</h2>
             <p className="mt-1.5">
               All digital features are accessible worldwide through a modern web browser on mobile
               and desktop devices immediately after activation.
@@ -548,7 +548,7 @@ export const ShippingPolicyView: React.FC<{ onOpenContact: () => void }> = ({ on
           </section>
 
           <section>
-            <h2 className="text-base font-bold text-slate-900">4. Delayed Activation Support</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">4. Delayed Activation Support</h2>
             <p className="mt-1.5">
               If your subscription does not appear active within 15 minutes of a successful Razorpay
               payment, refresh the page or reach out with your Order ID at{' '}
@@ -570,11 +570,11 @@ export const ShippingPolicyView: React.FC<{ onOpenContact: () => void }> = ({ on
           </section>
         </div>
 
-        <div className="mt-7 border-t border-slate-100 pt-5">
+        <div className="mt-7 border-t border-slate-100 pt-5 dark:border-slate-800">
           <button
             type="button"
             onClick={onOpenContact}
-            className="min-h-[42px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800"
+            className="min-h-[42px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
           >
             Contact Support ({SUPPORT_PHONE})
           </button>

@@ -4,17 +4,25 @@ import type { CharacterConfig } from '../types/talk3d';
 import { buildTalkingCharacter } from './characterRig';
 import { loadGlbModelForThumbnail } from './gltfCharacterAdapter';
 import { createRestVisemes } from './lipSyncEngine';
-import { detectSoftwareWebGL, isWebGlAvailable } from './webglDetect';
+import {
+  createResilientWebGLRenderer,
+  detectSoftwareWebGL,
+  isWebGlAvailable,
+} from './webglDetect';
 
 const THUMB_WIDTH = 280;
 const THUMB_HEIGHT = 308;
-const GLB_THUMB_STORAGE_PREFIX = 'talk3d:glb-thumb-v1:';
+const GLB_THUMB_STORAGE_PREFIX = 'talk3d:glb-thumb-v2:';
 const GLB_THUMB_STORAGE_MAX = 24;
 const GLB_THUMB_TIMEOUT_MS = 10_000;
 
 export function shouldUseGlbThumbnail(config: CharacterConfig): boolean {
   if (!config.glbUrl || config.thumbnailUrl) return false;
-  return config.source === 'github' || config.glbUrl === '/models/chicken-brown.glb';
+  return (
+    config.source === 'github' ||
+    config.glbUrl === '/models/chicken-brown.glb' ||
+    config.glbUrl === '/models/donkey.glb'
+  );
 }
 
 function getGlbThumbCacheKey(config: CharacterConfig): string {
@@ -103,7 +111,10 @@ export function invalidateCharacterSnapshot(characterId: string): void {
   snapshotCache.delete(characterId);
 }
 
+let rendererRetryAfterMs = 0;
+
 function ensureRenderer(): { renderer: THREE.WebGLRenderer; env: THREE.Texture } | null {
+  if (Date.now() < rendererRetryAfterMs) return null;
   if (!isWebGlAvailable()) return null;
   if (!sharedRenderer) {
     try {
@@ -111,13 +122,26 @@ function ensureRenderer(): { renderer: THREE.WebGLRenderer; env: THREE.Texture }
       const canvas = document.createElement('canvas');
       canvas.width = THUMB_WIDTH;
       canvas.height = THUMB_HEIGHT;
-      sharedRenderer = new THREE.WebGLRenderer({
+      const created = createResilientWebGLRenderer({
         canvas,
         antialias: !isSoftware,
         alpha: true,
         preserveDrawingBuffer: true,
         powerPreference: 'default',
       });
+      if (!created) {
+        rendererRetryAfterMs = Date.now() + 30_000;
+        return null;
+      }
+      sharedRenderer = created;
+      sharedRenderer.domElement.addEventListener(
+        'webglcontextlost',
+        (ev) => {
+          ev.preventDefault();
+          disposeThumbnailRenderer();
+        },
+        false
+      );
       sharedRenderer.setSize(THUMB_WIDTH, THUMB_HEIGHT, false);
       sharedRenderer.setPixelRatio(1);
       sharedRenderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -132,6 +156,7 @@ function ensureRenderer(): { renderer: THREE.WebGLRenderer; env: THREE.Texture }
       pmrem.dispose();
     } catch (err) {
       console.warn('[thumbnailRenderer] WebGL thumbnail initialization failed:', err);
+      rendererRetryAfterMs = Date.now() + 30_000;
       disposeThumbnailRenderer();
       return null;
     }

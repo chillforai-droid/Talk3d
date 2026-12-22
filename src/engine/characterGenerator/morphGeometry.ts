@@ -1,0 +1,254 @@
+import * as THREE from 'three';
+import { REQUIRED_MORPH_TARGETS, type GeneratorFaceShape } from './types';
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0 || 1e-6)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Builds a smooth sculpted stylized head / muzzle BufferGeometry with ALL 14
+ * real vertex-deforming ARKit/Oculus lip-sync & expression morph targets.
+ *
+ * Every morph target genuinely moves lip, jaw, cheek, and mouth-corner vertices
+ * so talking lip-sync, smiling, funneling, puckering, and jaw drops are real 3D deformation.
+ */
+export function buildSculptedHeadGeometry(options: {
+  radiusX: number;
+  radiusY: number;
+  radiusZ: number;
+  faceShape: GeneratorFaceShape;
+  snoutLength?: number;
+  snoutWidth?: number;
+  snoutCenterY?: number;
+  widthSegments?: number;
+  heightSegments?: number;
+}): THREE.BufferGeometry {
+  const wSeg = options.widthSegments ?? 32;
+  const hSeg = options.heightSegments ?? 24;
+  const baseGeo = new THREE.SphereGeometry(1, wSeg, hSeg);
+  const pos = baseGeo.attributes.position as THREE.BufferAttribute;
+  const vertCount = pos.count;
+
+  const {
+    radiusX,
+    radiusY,
+    radiusZ,
+    faceShape,
+    snoutLength = 0,
+    snoutWidth = 0.42,
+    snoutCenterY = -0.22,
+  } = options;
+
+  // 1. Sculpt stylized anatomical head silhouette (cheeks, forehead, chin, jaw, optional snout)
+  for (let i = 0; i < vertCount; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+
+    const isFront = smoothstep(-0.1, 0.5, z);
+    const absX = Math.abs(x);
+
+    // Subtle cheek fullness for appealing animated-movie face shape
+    const cheekBand = Math.exp(-Math.pow((y + 0.14) / 0.34, 2));
+    const cheekWidth = Math.exp(-Math.pow((absX - 0.55) / 0.35, 2));
+    const cheekPush = cheekBand * cheekWidth * isFront * (faceShape === 'round' ? 0.14 : 0.085);
+
+    // Chin & jaw taper
+    const lowerMask = smoothstep(-0.08, -0.82, y);
+    let jawScaleX = 1.0;
+    if (faceShape === 'heart') jawScaleX = 1 - lowerMask * 0.28;
+    else if (faceShape === 'oval') jawScaleX = 1 - lowerMask * 0.16;
+    else if (faceShape === 'square') jawScaleX = 1 - lowerMask * 0.04;
+    else jawScaleX = 1 - lowerMask * 0.08;
+
+    // Gentle brow ridge & slight flattened temples
+    const browRidge = Math.exp(-Math.pow((y - 0.28) / 0.18, 2)) * isFront * 0.045;
+
+    x = x * jawScaleX * radiusX;
+    y = y * radiusY;
+    z = (z + cheekPush + browRidge) * radiusZ;
+
+    // Sculpted animal muzzle/snout seamlessly blended from the face
+    if (snoutLength > 0.001 && z > 0) {
+      const sy = (pos.getY(i) - snoutCenterY) / 0.38;
+      const sx = pos.getX(i) / snoutWidth;
+      const r2 = sx * sx + sy * sy;
+      const mask = Math.max(0, 1 - r2);
+      const snoutProfile = mask * mask * smoothstep(0.1, 0.65, pos.getZ(i));
+      z += snoutProfile * snoutLength;
+      y -= snoutProfile * snoutLength * 0.08;
+    }
+
+    pos.setXYZ(i, x, y, z);
+  }
+  baseGeo.computeVertexNormals();
+
+  // 2. Build all 14 real vertex-deforming morph targets
+  const mouthY = snoutLength > 0.001 ? snoutCenterY * radiusY - 0.032 : -0.34 * radiusY;
+  const mouthHalfW = radiusX * (snoutLength > 0.001 ? 0.38 : 0.32);
+  const mouthFrontZ = radiusZ * 0.25;
+
+  const morphTargets: THREE.Float32BufferAttribute[] = [];
+
+  for (const name of REQUIRED_MORPH_TARGETS) {
+    const arr = new Float32Array(vertCount * 3);
+    for (let i = 0; i < vertCount; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+
+      const frontMask = smoothstep(mouthFrontZ * 0.2, mouthFrontZ + snoutLength * 0.35 + radiusZ * 0.4, vz);
+      const xMask = 1 - smoothstep(mouthHalfW * 0.55, mouthHalfW * 1.9, Math.abs(vx));
+      const yLowerMask = 1 - smoothstep(mouthY - 0.005, mouthY + radiusY * 0.14, vy);
+      const yUpperMask = smoothstep(mouthY - radiusY * 0.06, mouthY + radiusY * 0.16, vy) *
+        (1 - smoothstep(mouthY + radiusY * 0.16, mouthY + radiusY * 0.38, vy));
+      const cornerMask = Math.exp(-Math.pow((Math.abs(vx) - mouthHalfW * 0.92) / (mouthHalfW * 0.42), 2)) *
+        Math.exp(-Math.pow((vy - mouthY) / (radiusY * 0.18), 2)) *
+        frontMask;
+      const lipRingMask = Math.exp(-Math.pow((vy - mouthY) / (radiusY * 0.22), 2)) * xMask * frontMask;
+      const jawWeight = yLowerMask * xMask * frontMask;
+      const upperLipW = yUpperMask * xMask * frontMask;
+
+      let dx = 0;
+      let dy = 0;
+      let dz = 0;
+      const s = radiusY;
+
+      switch (name) {
+        case 'jawOpen':
+          dy = -jawWeight * s * 0.26;
+          dz = -jawWeight * s * 0.06;
+          break;
+        case 'mouthOpen':
+        case 'viseme_aa':
+          dy = -jawWeight * s * 0.24 + upperLipW * s * 0.075;
+          dz = -jawWeight * s * 0.04;
+          break;
+        case 'viseme_E':
+          dy = -jawWeight * s * 0.1 + upperLipW * s * 0.05;
+          dx = Math.sign(vx) * cornerMask * s * 0.095;
+          break;
+        case 'viseme_I':
+          dy = -jawWeight * s * 0.065 + upperLipW * s * 0.035;
+          dx = Math.sign(vx) * cornerMask * s * 0.12;
+          break;
+        case 'viseme_O':
+          dy = -jawWeight * s * 0.18 + upperLipW * s * 0.06;
+          dx = -Math.sign(vx) * lipRingMask * s * 0.065;
+          dz = lipRingMask * s * 0.09;
+          break;
+        case 'viseme_U':
+        case 'mouthPucker':
+          dy = -jawWeight * s * 0.06;
+          dx = -Math.sign(vx) * lipRingMask * s * 0.11;
+          dz = lipRingMask * s * 0.125;
+          break;
+        case 'mouthFunnel':
+          dy = -jawWeight * s * 0.14 + upperLipW * s * 0.06;
+          dx = -Math.sign(vx) * lipRingMask * s * 0.085;
+          dz = lipRingMask * s * 0.1;
+          break;
+        case 'viseme_FF':
+          dy = jawWeight * s * 0.055 - upperLipW * s * 0.025;
+          dz = -jawWeight * s * 0.035;
+          break;
+        case 'viseme_PP':
+        case 'mouthClose':
+          dy = jawWeight * s * 0.045 - upperLipW * s * 0.04;
+          dz = lipRingMask * s * 0.02;
+          break;
+        case 'viseme_TH':
+          dy = -jawWeight * s * 0.085 + upperLipW * s * 0.035;
+          dz = upperLipW * s * 0.025;
+          break;
+        case 'mouthSmile':
+          dy = cornerMask * s * 0.115 + upperLipW * s * 0.025;
+          dx = Math.sign(vx) * cornerMask * s * 0.09;
+          dz = cornerMask * s * 0.025;
+          break;
+      }
+
+      arr[i * 3] = vx + dx;
+      arr[i * 3 + 1] = vy + dy;
+      arr[i * 3 + 2] = vz + dz;
+    }
+
+    const attr = new THREE.Float32BufferAttribute(arr, 3);
+    attr.name = name;
+    morphTargets.push(attr);
+  }
+
+  baseGeo.morphAttributes.position = morphTargets;
+  baseGeo.morphTargetsRelative = false;
+
+  return baseGeo;
+}
+
+/**
+ * Builds a smooth beveled capsule/lathe limb geometry centered along the local -Y axis
+ * starting from the joint origin (y = 0) down to (y = -length).
+ */
+export function buildOrganicLimbGeometry(
+  topRadius: number,
+  midRadius: number,
+  botRadius: number,
+  length: number,
+  radialSegments = 16
+): THREE.BufferGeometry {
+  const pts: THREE.Vector2[] = [
+    new THREE.Vector2(0.002, 0),
+    new THREE.Vector2(topRadius * 0.78, -length * 0.04),
+    new THREE.Vector2(topRadius, -length * 0.16),
+    new THREE.Vector2(midRadius, -length * 0.48),
+    new THREE.Vector2(botRadius * 1.06, -length * 0.8),
+    new THREE.Vector2(botRadius, -length * 0.94),
+    new THREE.Vector2(0.002, -length),
+  ];
+  const geo = new THREE.LatheGeometry(pts, radialSegments);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Binds any BufferGeometry rigidly to a single bone index with valid normalized weights
+ * (strictly sum = 1.0) so GLTFExporter writes valid SkinnedMesh skinning data.
+ */
+export function bindGeometrySingleBone(geo: THREE.BufferGeometry, boneIndex: number): THREE.BufferGeometry {
+  const count = geo.attributes.position.count;
+  const skinIndices = new Uint16Array(count * 4);
+  const skinWeights = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    skinIndices[i * 4] = boneIndex;
+    skinWeights[i * 4] = 1.0;
+  }
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+  return geo;
+}
+
+/**
+ * Binds a geometry smoothly between two bone indices along local Y (yStart -> boneA, yEnd -> boneB).
+ */
+export function bindGeometryDualBoneY(
+  geo: THREE.BufferGeometry,
+  boneA: number,
+  boneB: number,
+  yStart: number,
+  yEnd: number
+): THREE.BufferGeometry {
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const count = pos.count;
+  const skinIndices = new Uint16Array(count * 4);
+  const skinWeights = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    const t = smoothstep(yStart, yEnd, pos.getY(i));
+    skinIndices[i * 4] = boneA;
+    skinIndices[i * 4 + 1] = boneB;
+    skinWeights[i * 4] = 1 - t;
+    skinWeights[i * 4 + 1] = t;
+  }
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+  geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+  return geo;
+}

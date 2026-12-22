@@ -18,8 +18,8 @@ function readWorkspaceFile(relPath) {
   return fs.readFileSync(path.join(process.cwd(), relPath), 'utf8');
 }
 
-test('6 official TALK3D Style Guide characters are registered and mapped (32 total)', () => {
-  assert.equal(CHARACTERS.length, 32, 'Expected 32 total built-in characters (6 Style Stars + 12 Animals + 14 Humans)');
+test('6 official TALK3D Style Guide characters are registered and mapped (33 total)', () => {
+  assert.equal(CHARACTERS.length, 33, 'Expected 33 total built-in characters (6 Style Stars + 13 Animals + 20 Humans)');
 
   for (const arch of EXPECTED_STUDIO_ARCHETYPES) {
     assert.equal(isStudioArchetype(arch), true, `Expected ${arch} to pass isStudioArchetype`);
@@ -33,7 +33,7 @@ test('6 official TALK3D Style Guide characters are registered and mapped (32 tot
   const allTab = EMOTION_CATEGORIES.find((c) => c.id === 'all');
   const styleTab = EMOTION_CATEGORIES.find((c) => c.id === 'style-stars');
   const humanTab = EMOTION_CATEGORIES.find((c) => c.id === 'human');
-  assert.ok(allTab?.label.includes('32'), 'All filter label should reflect 32 characters');
+  assert.ok(allTab?.label.includes('33'), 'All filter label should reflect 33 characters');
   assert.ok(styleTab?.label.includes('6'), 'Style Stars filter label should reflect 6 characters');
   assert.ok(humanTab?.label.includes('20'), 'Humans filter label should reflect 20 characters');
 });

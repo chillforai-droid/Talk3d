@@ -213,7 +213,7 @@ test('thumbnailRenderer auto-snapshots GitHub GLB models and chicken-brown.glb w
   assert.ok(thumbSrc.includes('computeVisibleBounds'));
   assert.ok(homeSrc.includes('renderGlbCharacter3DSnapshot'));
   assert.ok(homeSrc.includes('shouldUseGlbThumbnail'));
-  assert.ok(homeSrc.includes('[customCharacters, remoteModels]'));
+  assert.ok(homeSrc.includes('[customCharacters, generatedCharacters, remoteModels]'));
 });
 
 test('buildRemoteCatalogFromTree disambiguates duplicate numbered names while keeping unique names clean', () => {

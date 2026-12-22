@@ -9,6 +9,7 @@ import type {
 } from '../types/talk3d';
 import { getRealOutfitPreset, hasCustomSeatFurniture, isAnimalArchetype } from '../config/appConfig';
 import { buildAnimalCharacter } from './animalRig';
+import { buildGeneratedCharacter } from './characterGenerator/characterFactory';
 import { buildImageTo3dRig } from './imageTo3dRig';
 import { buildIronDoomCharacter } from './ironDoomRig';
 import { buildFiveStarsCharacter, isFiveStarArchetype } from './fiveStarsRig';
@@ -551,6 +552,9 @@ export function buildTalkingCharacter(
   config: CharacterConfig,
   isSoftwareGl: boolean
 ): TalkingRigHandle {
+  if (config.generatedSpec) {
+    return buildGeneratedCharacter(config.generatedSpec, config, isSoftwareGl);
+  }
   if (config.customRig) {
     return buildImageTo3dRig(config, isSoftwareGl);
   }

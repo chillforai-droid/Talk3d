@@ -817,9 +817,9 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
   return (
     <div className="mx-auto w-full max-w-[1380px] space-y-5 px-3 py-4 sm:px-6 sm:py-6">
       {/* Top Bar: Title + Ratio + Save + Play Full + Export */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between dark:border-slate-800/80 dark:bg-[#131B31]">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-[#7C3AED]">
             <Film className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
@@ -828,9 +828,9 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
               value={project.title}
               onChange={(e) => setProject((p) => ({ ...p, title: e.target.value, updatedAtMs: Date.now() }))}
               placeholder="कहानी का नाम लिखें…"
-              className="w-full max-w-sm rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-900 focus:border-[#FF4D3D] focus:bg-white focus:outline-none"
+              className="w-full max-w-sm rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-bold text-slate-900 focus:border-[#FF4D3D] focus:bg-white focus:outline-none dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-white"
             />
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {project.scenes.length} Scenes · {activeScene.objects.length} Objects · Vehicles &amp; Drag-and-Drop
             </p>
           </div>
@@ -841,7 +841,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             aria-label="Aspect Ratio"
             value={project.aspectRatio}
             onChange={(e) => setProject((p) => ({ ...p, aspectRatio: e.target.value as AspectRatio }))}
-            className="min-h-[38px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800"
+            className="min-h-[38px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100"
           >
             <option value="9:16">9:16 Reels/Shorts</option>
             <option value="16:9">16:9 YouTube</option>
@@ -852,7 +852,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             aria-label="Export Quality"
             value={project.quality}
             onChange={(e) => setProject((p) => ({ ...p, quality: e.target.value as ExportQuality }))}
-            className="min-h-[38px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800"
+            className="min-h-[38px] rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100"
           >
             <option value="720p">720p HD</option>
             <option value="1080p">1080p Full HD</option>
@@ -861,7 +861,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
           <button
             type="button"
             onClick={handleSaveDraft}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]"
           >
             <Save className="h-3.5 w-3.5" />
             <span>Save</span>
@@ -870,7 +870,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
           <button
             type="button"
             onClick={() => (isPlayingPreview ? stopPreview() : void playSceneAudio(activeScene, true))}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap shrink-0 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
           >
             {isPlayingPreview && previewPlayingFull ? (
               <>
@@ -913,33 +913,33 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
 
       {/* Starter Story Templates */}
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-semibold text-slate-600">रेडीमेड टेम्पलेट्स:</span>
+        <span className="font-semibold text-slate-600 dark:text-slate-300">रेडीमेड टेम्पलेट्स:</span>
         {STORY_TEMPLATES.map((tpl) => (
           <button
             key={tpl.id}
             type="button"
             onClick={() => handleLoadTemplate(tpl.id)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 transition-colors hover:border-[#FF4D3D] hover:text-[#FF4D3D] whitespace-nowrap shrink-0"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 transition-colors hover:border-[#FF4D3D] hover:text-[#FF4D3D] whitespace-nowrap shrink-0 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200"
           >
             {tpl.hindiLabel}
           </button>
         ))}
-        {saveToast && <span className="ml-auto font-semibold text-emerald-700">{saveToast}</span>}
+        {saveToast && <span className="ml-auto font-semibold text-emerald-700 dark:text-emerald-300">{saveToast}</span>}
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-800">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
           {errorMsg}
         </div>
       )}
 
       {isExporting && (
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800/80 dark:bg-[#131B31]">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-slate-100">
             <span>{exportStage}</span>
             <span className="tabular-nums">{exportPct}%</span>
           </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#18223D]">
             <div
               className="h-full rounded-full bg-[#FF4D3D] transition-all duration-300"
               style={{ width: `${exportPct}%` }}
@@ -949,10 +949,10 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
       )}
 
       {exportUrl && (
-        <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center dark:border-emerald-500/30 dark:bg-emerald-500/10">
           <div>
-            <p className="text-sm font-bold text-emerald-900">आपकी पूरी कहानी वीडियो तैयार है!</p>
-            <p className="text-xs text-emerald-700">Format: {exportExt.toUpperCase()} · {project.scenes.length} Scenes</p>
+            <p className="text-sm font-bold text-emerald-900 dark:text-emerald-200">आपकी पूरी कहानी वीडियो तैयार है!</p>
+            <p className="text-xs text-emerald-700 dark:text-emerald-300">Format: {exportExt.toUpperCase()} · {project.scenes.length} Scenes</p>
           </div>
           <a
             href={exportUrl}
@@ -1017,7 +1017,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             onMoveStageObject={(id, x, z) => handleUpdateObject(id, { x, z })}
             isPaidUser={isSubscribed}
           />
-          <p className="text-center text-xs text-slate-500">
+          <p className="text-center text-xs text-slate-500 dark:text-slate-400">
             मॉडल या किसी भी ऑब्जेक्ट को सीधे 3D स्टेज पर <strong>Drag &amp; Drop</strong> करें, या नीचे स्लाइडर से कहीं भी सटीक फिट करें।
           </p>
 
@@ -1039,7 +1039,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             const mountedPreset = mountedObj ? getStageObjectPreset(mountedObj.type) : null;
 
             return (
-              <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800/80 dark:bg-[#131B31]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
@@ -1051,7 +1051,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                         activeRole === 'lead'
                           ? 'bg-sky-600 text-white'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#18223D] dark:text-slate-200 dark:hover:bg-slate-700'
                       }`}
                     >
                       Model 1
@@ -1066,7 +1066,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                           activeRole === 'partner'
                             ? 'bg-sky-600 text-white'
-                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#18223D] dark:text-slate-200 dark:hover:bg-slate-700'
                         }`}
                       >
                         Model 2
@@ -1079,7 +1079,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                           !activeRole && selectedObj
                             ? 'bg-[#FF4D3D] text-white'
-                            : 'bg-red-50 text-[#FF4D3D] hover:bg-red-100'
+                            : 'bg-red-50 text-[#FF4D3D] hover:bg-red-100 dark:bg-red-500/10'
                         }`}
                       >
                         {getStageObjectPreset(selectedObj.type).hindiLabel}
@@ -1096,7 +1096,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           onChange={(e) => {
                             if (e.target.value) handleMountCharacter(activeRole, e.target.value);
                           }}
-                          className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-800"
+                          className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-800 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-100"
                         >
                           <option value="">Fit in Vehicle / Seat…</option>
                           {seatableObjects.map((o) => (
@@ -1110,7 +1110,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleMountCharacter(activeRole, null)}
-                          className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+                          className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-200"
                         >
                           Unmount (उतारें)
                         </button>
@@ -1118,7 +1118,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleResetCharacterPlacement(activeRole)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
                       >
                         Reset
                       </button>
@@ -1129,12 +1129,12 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                 {/* Actor Mounted Fine-Tune Seat Fit Controls */}
                 {activeRole && activePlacement && mountedObj && mountedPreset && (
                   <div className="space-y-2 rounded-xl border border-sky-200/80 bg-sky-50/50 p-2.5">
-                    <p className="text-[11px] font-bold text-sky-900">
+                    <p className="text-[11px] font-bold text-sky-900 dark:text-sky-200">
                       Seat Fit Adjustment ({mountedPreset.hindiLabel})
                     </p>
                     <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-4">
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Seat X ({(activePlacement.offsetX ?? 0).toFixed(2)})
                         </span>
                         <input
@@ -1152,7 +1152,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Height Y ({(activePlacement.offsetY ?? 0).toFixed(2)})
                         </span>
                         <input
@@ -1170,7 +1170,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Front/Back ({(activePlacement.offsetZ ?? 0).toFixed(2)})
                         </span>
                         <input
@@ -1188,7 +1188,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Size ({(activePlacement.scale ?? 1).toFixed(2)}×)
                         </span>
                         <input
@@ -1214,7 +1214,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                   <div className="space-y-2">
                     <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-5">
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Left/Right X ({activePlacement.x.toFixed(2)})
                         </span>
                         <input
@@ -1232,7 +1232,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Height Y ({(activePlacement.y ?? 0).toFixed(2)})
                         </span>
                         <input
@@ -1250,7 +1250,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Front/Back Z ({activePlacement.z.toFixed(2)})
                         </span>
                         <input
@@ -1268,7 +1268,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Rotate ({Math.round((activePlacement.rotY * 180) / Math.PI)}°)
                         </span>
                         <input
@@ -1286,7 +1286,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Size ({(activePlacement.scale ?? 1).toFixed(2)}×)
                         </span>
                         <input
@@ -1305,7 +1305,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       </label>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10px] font-bold text-slate-500">Face:</span>
+                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Face:</span>
                       {(
                         [
                           { label: 'Front', rad: 0 },
@@ -1320,7 +1320,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           onClick={() =>
                             handleUpdateCharacterPlacement(activeRole, { rotY: f.rad })
                           }
-                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:border-sky-500 hover:text-sky-700"
+                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:border-sky-500 hover:text-sky-700 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200"
                         >
                           {f.label}
                         </button>
@@ -1334,7 +1334,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                   <div className="space-y-2">
                     <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-4">
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Left/Right X ({selectedObj.x.toFixed(2)})
                         </span>
                         <input
@@ -1350,7 +1350,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Front/Back Z ({selectedObj.z.toFixed(2)})
                         </span>
                         <input
@@ -1366,7 +1366,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Rotate ({Math.round((selectedObj.rotationY * 180) / Math.PI)}°)
                         </span>
                         <input
@@ -1382,7 +1382,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-0.5">
-                        <span className="text-[10px] font-semibold text-slate-600">
+                        <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                           Size ({selectedObj.scale.toFixed(2)}×)
                         </span>
                         <input
@@ -1403,7 +1403,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleMountCharacter('lead', selectedObj.id)}
-                          className="rounded-md bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800"
+                          className="rounded-md bg-slate-900 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                         >
                           Fit Model 1
                         </button>
@@ -1426,7 +1426,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           className={`rounded-md px-2.5 py-1 text-[10px] font-semibold ${
                             selectedObj.driving
                               ? 'bg-emerald-600 text-white'
-                              : 'border border-slate-300 bg-white text-slate-800'
+                              : 'border border-slate-300 bg-white text-slate-800 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-100'
                           }`}
                         >
                           {selectedObj.driving ? 'Driving ON' : 'Start Drive'}
@@ -1440,13 +1440,13 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
           })()}
 
           {/* Scene Timeline Strip */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800/80 dark:bg-[#131B31]">
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-xs font-bold text-slate-800">Scenes Timeline ({project.scenes.length})</h2>
+              <h2 className="text-xs font-bold text-slate-800 dark:text-slate-100">Scenes Timeline ({project.scenes.length})</h2>
               <button
                 type="button"
                 onClick={handleAddScene}
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add Scene</span>
@@ -1461,7 +1461,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                     className={`min-w-[164px] shrink-0 rounded-xl border p-2.5 transition-colors ${
                       active
                         ? 'border-[#FF4D3D] bg-red-50/50'
-                        : 'border-slate-200 bg-slate-50 hover:border-slate-300'
+                        : 'border-slate-200 bg-slate-50 hover:border-slate-300 dark:border-slate-800/80 dark:bg-[#0E1528] dark:hover:border-slate-600'
                     }`}
                   >
                     <button
@@ -1472,8 +1472,8 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       }}
                       className="w-full text-left"
                     >
-                      <p className="truncate text-xs font-bold text-slate-900">{sc.title || `Scene ${idx + 1}`}</p>
-                      <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                      <p className="truncate text-xs font-bold text-slate-900 dark:text-white">{sc.title || `Scene ${idx + 1}`}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
                         {sc.objects.length} obj · {sc.dialogues.length} lines
                       </p>
                     </button>
@@ -1483,7 +1483,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         aria-label="Move scene left"
                         disabled={idx === 0}
                         onClick={() => handleMoveScene(sc.id, -1)}
-                        className="rounded p-1 text-slate-500 hover:bg-white disabled:opacity-30"
+                        className="rounded p-1 text-slate-500 hover:bg-white disabled:opacity-30 dark:text-slate-400 dark:hover:bg-[#18223D]"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" />
                       </button>
@@ -1492,7 +1492,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         aria-label="Move scene right"
                         disabled={idx === project.scenes.length - 1}
                         onClick={() => handleMoveScene(sc.id, 1)}
-                        className="rounded p-1 text-slate-500 hover:bg-white disabled:opacity-30"
+                        className="rounded p-1 text-slate-500 hover:bg-white disabled:opacity-30 dark:text-slate-400 dark:hover:bg-[#18223D]"
                       >
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
@@ -1500,7 +1500,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         type="button"
                         aria-label="Duplicate scene"
                         onClick={() => handleDuplicateScene(sc.id)}
-                        className="rounded p-1 text-slate-500 hover:bg-white"
+                        className="rounded p-1 text-slate-500 hover:bg-white dark:text-slate-400 dark:hover:bg-[#18223D]"
                       >
                         <Copy className="h-3.5 w-3.5" />
                       </button>
@@ -1508,7 +1508,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         type="button"
                         aria-label="Delete scene"
                         onClick={() => handleDeleteScene(sc.id)}
-                        className="ml-auto rounded p-1 text-red-500 hover:bg-red-50"
+                        className="ml-auto rounded p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-500/15"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1521,9 +1521,9 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
         </div>
 
         {/* Right: 5-Tab Scene Inspector */}
-        <div className="rounded-2xl border border-slate-200 bg-white lg:col-span-5">
+        <div className="rounded-2xl border border-slate-200 bg-white lg:col-span-5 dark:border-slate-800/80 dark:bg-[#131B31]">
           {/* Inspector Tabs */}
-          <div className="grid grid-cols-5 border-b border-slate-200 bg-slate-50 p-1">
+          <div className="grid grid-cols-5 border-b border-slate-200 bg-slate-50 p-1 dark:border-slate-800/80 dark:bg-[#0E1528]">
             {(
               [
                 { id: 'objects', label: 'Objects', icon: Car },
@@ -1541,7 +1541,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                   type="button"
                   onClick={() => setInspectorTab(tab.id)}
                   className={`flex min-h-[40px] flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
-                    active ? 'bg-white text-[#FF4D3D] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                    active ? 'bg-white text-[#FF4D3D] shadow-sm dark:bg-[#131B31]' : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -1571,8 +1571,8 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       onClick={() => setObjectCategory(cat.id)}
                       className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
                         objectCategory === cat.id
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#18223D] dark:text-slate-200 dark:hover:bg-slate-700'
                       }`}
                     >
                       {cat.label}
@@ -1586,13 +1586,13 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       key={preset.id}
                       type="button"
                       onClick={() => handleAddObject(preset.id)}
-                      className="flex flex-col items-start rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left transition-colors hover:border-[#FF4D3D] hover:bg-white"
+                      className="flex flex-col items-start rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left transition-colors hover:border-[#FF4D3D] hover:bg-white dark:border-slate-800/80 dark:bg-[#0E1528] dark:hover:bg-[#18223D]"
                     >
-                      <span className="flex items-center gap-1 text-xs font-bold text-slate-900">
-                        {preset.isVehicle ? <Car className="h-3.5 w-3.5 text-[#FF4D3D]" /> : <Sofa className="h-3.5 w-3.5 text-slate-500" />}
+                      <span className="flex items-center gap-1 text-xs font-bold text-slate-900 dark:text-white">
+                        {preset.isVehicle ? <Car className="h-3.5 w-3.5 text-[#FF4D3D]" /> : <Sofa className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />}
                         <span className="truncate">{preset.hindiLabel}</span>
                       </span>
-                      <span className="truncate text-[10px] text-slate-500">
+                      <span className="truncate text-[10px] text-slate-500 dark:text-slate-400">
                         {preset.label}{preset.isSeatable ? ' · Fit' : ''}
                       </span>
                     </button>
@@ -1603,7 +1603,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                 {selectedObj && (
                   <div className="space-y-3 rounded-xl border border-[#FF4D3D]/30 bg-red-50/40 p-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-900">
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">
                         Selected: {getStageObjectPreset(selectedObj.type).hindiLabel}
                       </span>
                       <button
@@ -1618,7 +1618,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
 
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <label className="space-y-1">
-                        <span className="text-[11px] font-semibold text-slate-600">Left/Right (X: {selectedObj.x})</span>
+                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Left/Right (X: {selectedObj.x})</span>
                         <input
                           type="range"
                           min={-3.5}
@@ -1630,7 +1630,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="text-[11px] font-semibold text-slate-600">Front/Back (Z: {selectedObj.z})</span>
+                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Front/Back (Z: {selectedObj.z})</span>
                         <input
                           type="range"
                           min={-2.5}
@@ -1642,7 +1642,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="text-[11px] font-semibold text-slate-600">Rotate ({Math.round((selectedObj.rotationY * 180) / Math.PI)}°)</span>
+                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Rotate ({Math.round((selectedObj.rotationY * 180) / Math.PI)}°)</span>
                         <input
                           type="range"
                           min={-Math.PI}
@@ -1654,7 +1654,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         />
                       </label>
                       <label className="space-y-1">
-                        <span className="text-[11px] font-semibold text-slate-600">Size ({selectedObj.scale.toFixed(2)}×)</span>
+                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Size ({selectedObj.scale.toFixed(2)}×)</span>
                         <input
                           type="range"
                           min={0.5}
@@ -1675,7 +1675,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           aria-label={`Color ${hex}`}
                           onClick={() => handleUpdateObject(selectedObj.id, { color: hex })}
                           className={`h-6 w-6 rounded-full border ${
-                            selectedObj.color === hex ? 'ring-2 ring-slate-900 ring-offset-1' : 'border-slate-300'
+                            selectedObj.color === hex ? 'ring-2 ring-slate-900 ring-offset-1' : 'border-slate-300 dark:border-slate-700'
                           }`}
                           style={{ backgroundColor: hex }}
                         />
@@ -1687,7 +1687,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleMountCharacter('lead', selectedObj.id)}
-                          className="rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-800"
+                          className="rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                         >
                           {getStageObjectPreset(selectedObj.type).isVehicle
                             ? 'Model 1 को गाड़ी में बैठाएँ'
@@ -1703,7 +1703,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold ${
                             selectedObj.driving
                               ? 'bg-emerald-600 text-white'
-                              : 'border border-slate-300 bg-white text-slate-800'
+                              : 'border border-slate-300 bg-white text-slate-800 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-100'
                           }`}
                         >
                           {selectedObj.driving ? 'Driving ON (पहिए घूम रहे हैं)' : 'Start Driving Animation'}
@@ -1716,7 +1716,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                 {/* List of objects currently on stage */}
                 {activeScene.objects.length > 0 && (
                   <div className="space-y-1.5">
-                    <p className="text-[11px] font-bold text-slate-600">स्टेज पर रखे Objects ({activeScene.objects.length}):</p>
+                    <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300">स्टेज पर रखे Objects ({activeScene.objects.length}):</p>
                     {activeScene.objects.map((o) => {
                       const pr = getStageObjectPreset(o.type);
                       return (
@@ -1726,7 +1726,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           className={`flex cursor-pointer items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs ${
                             selectedObjectId === o.id
                               ? 'border-[#FF4D3D] bg-red-50/50 font-semibold'
-                              : 'border-slate-200 bg-white'
+                              : 'border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#131B31]'
                           }`}
                         >
                           <span>{pr.hindiLabel} · ({o.x}, {o.z})</span>
@@ -1751,12 +1751,12 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             {/* TAB 2: CAST, OUTFITS & VEHICLE MOUNTING */}
             {inspectorTab === 'cast' && (
               <div className="space-y-4">
-                <div className="space-y-2.5 rounded-xl border border-slate-200 p-3">
-                  <p className="text-xs font-bold text-slate-900">Lead Character (Model 1)</p>
+                <div className="space-y-2.5 rounded-xl border border-slate-200 p-3 dark:border-slate-800/80">
+                  <p className="text-xs font-bold text-slate-900 dark:text-white">Lead Character (Model 1)</p>
                   <select
                     value={activeScene.leadCharacterId}
                     onChange={(e) => updateActiveScene((s) => ({ ...s, leadCharacterId: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold dark:border-slate-800/80 dark:bg-[#0E1528]"
                   >
                     {allCharacters.map((c) => (
                       <option key={c.id} value={c.id}>{c.name}</option>
@@ -1767,7 +1767,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       aria-label="Lead outfit"
                       value={activeScene.leadRealOutfitId || 'default'}
                       onChange={(e) => updateActiveScene((s) => ({ ...s, leadRealOutfitId: e.target.value as RealOutfitId }))}
-                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                     >
                       {REAL_OUTFIT_PRESETS.map((o) => (
                         <option key={o.id} value={o.id}>{o.hindiLabel}</option>
@@ -1777,7 +1777,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       aria-label="Lead action"
                       value={activeScene.leadAction}
                       onChange={(e) => updateActiveScene((s) => ({ ...s, leadAction: e.target.value as ActionType }))}
-                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                     >
                       {ACTION_PRESETS.map((a) => (
                         <option key={a.id} value={a.id}>{a.hindiLabel}</option>
@@ -1787,7 +1787,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       aria-label="Lead reaction"
                       value={activeScene.leadReaction}
                       onChange={(e) => updateActiveScene((s) => ({ ...s, leadReaction: e.target.value as ReactionType }))}
-                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                     >
                       {REACTION_PRESETS.map((r) => (
                         <option key={r.id} value={r.id}>{r.hindiLabel}</option>
@@ -1797,7 +1797,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       aria-label="Lead prop"
                       value={activeScene.leadProp}
                       onChange={(e) => updateActiveScene((s) => ({ ...s, leadProp: e.target.value as PropType }))}
-                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                     >
                       {PROP_PRESETS.map((p) => (
                         <option key={p.id} value={p.id}>{p.hindiLabel}</option>
@@ -1805,11 +1805,11 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                     </select>
                   </div>
                   <label className="block space-y-1">
-                    <span className="text-[11px] font-semibold text-slate-600">Fit on Vehicle / Seat:</span>
+                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Fit on Vehicle / Seat:</span>
                     <select
                       value={activeScene.leadPlacement.mountedObjectId || ''}
                       onChange={(e) => handleMountCharacter('lead', e.target.value || null)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                     >
                       <option value="">Free Standing (जमीन पर खड़ा)</option>
                       {seatableObjects.map((o) => (
@@ -1822,9 +1822,9 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                 </div>
 
                 {/* Partner Character */}
-                <div className="space-y-2.5 rounded-xl border border-slate-200 p-3">
+                <div className="space-y-2.5 rounded-xl border border-slate-200 p-3 dark:border-slate-800/80">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold text-slate-900">2nd Character (Duet / Dialogue)</p>
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">2nd Character (Duet / Dialogue)</p>
                     <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
                       <input
                         type="checkbox"
@@ -1840,7 +1840,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       <select
                         value={activeScene.partnerCharacterId}
                         onChange={(e) => updateActiveScene((s) => ({ ...s, partnerCharacterId: e.target.value }))}
-                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold"
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold dark:border-slate-800/80 dark:bg-[#0E1528]"
                       >
                         {allCharacters.map((c) => (
                           <option key={c.id} value={c.id}>{c.name}</option>
@@ -1856,7 +1856,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                               partnerRealOutfitId: e.target.value as RealOutfitId,
                             }))
                           }
-                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                         >
                           {REAL_OUTFIT_PRESETS.map((o) => (
                             <option key={o.id} value={o.id}>{o.hindiLabel}</option>
@@ -1866,7 +1866,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           aria-label="Partner action"
                           value={activeScene.partnerAction}
                           onChange={(e) => updateActiveScene((s) => ({ ...s, partnerAction: e.target.value as ActionType }))}
-                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                         >
                           {ACTION_PRESETS.map((a) => (
                             <option key={a.id} value={a.id}>{a.hindiLabel}</option>
@@ -1876,7 +1876,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           aria-label="Partner reaction"
                           value={activeScene.partnerReaction}
                           onChange={(e) => updateActiveScene((s) => ({ ...s, partnerReaction: e.target.value as ReactionType }))}
-                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                         >
                           {REACTION_PRESETS.map((r) => (
                             <option key={r.id} value={r.id}>{r.hindiLabel}</option>
@@ -1891,7 +1891,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                               partnerProp: e.target.value as PropType,
                             }))
                           }
-                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                         >
                           {PROP_PRESETS.map((p) => (
                             <option key={p.id} value={p.id}>{p.hindiLabel}</option>
@@ -1899,11 +1899,11 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         </select>
                       </div>
                       <label className="block space-y-1">
-                        <span className="text-[11px] font-semibold text-slate-600">Partner Fit on Vehicle / Seat:</span>
+                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Partner Fit on Vehicle / Seat:</span>
                         <select
                           value={activeScene.partnerPlacement.mountedObjectId || ''}
                           onChange={(e) => handleMountCharacter('partner', e.target.value || null)}
-                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                         >
                           <option value="">Free Standing (जमीन पर खड़ा)</option>
                           {seatableObjects.map((o) => (
@@ -1923,17 +1923,17 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             {inspectorTab === 'scene' && (
               <div className="space-y-4">
                 <label className="block space-y-1">
-                  <span className="text-xs font-bold text-slate-700">Scene Title</span>
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Scene Title</span>
                   <input
                     type="text"
                     value={activeScene.title}
                     onChange={(e) => updateActiveScene((s) => ({ ...s, title: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold dark:border-slate-800/80 dark:bg-[#0E1528]"
                   />
                 </label>
 
                 <div className="space-y-2">
-                  <span className="text-xs font-bold text-slate-700">अपना खुद का बैकग्राउंड अपलोड करें</span>
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">अपना खुद का बैकग्राउंड अपलोड करें</span>
                   <input
                     ref={bgFileInputRef}
                     type="file"
@@ -1949,7 +1949,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                     <button
                       type="button"
                       onClick={() => bgFileInputRef.current?.click()}
-                      className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:border-[#FF4D3D] hover:bg-white"
+                      className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:border-[#FF4D3D] hover:bg-white dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:bg-[#18223D]"
                     >
                       <Upload className="h-4 w-4 text-[#FF4D3D]" />
                       <span>{activeScene.customBgName || 'Upload Background Image'}</span>
@@ -1958,7 +1958,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       <button
                         type="button"
                         onClick={() => updateActiveScene((s) => ({ ...s, customBgDataUrl: null, customBgName: null }))}
-                        className="rounded-xl border border-slate-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
+                        className="rounded-xl border border-slate-200 px-3 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-slate-800/80 dark:hover:bg-red-500/15"
                       >
                         Clear
                       </button>
@@ -1968,11 +1968,11 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
 
                 <div className="grid grid-cols-2 gap-2">
                   <label className="space-y-1">
-                    <span className="text-[11px] font-bold text-slate-600">Camera Shot</span>
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">Camera Shot</span>
                     <select
                       value={activeScene.cameraShot}
                       onChange={(e) => updateActiveScene((s) => ({ ...s, cameraShot: e.target.value as StoryScene['cameraShot'] }))}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                     >
                       {CAMERA_SHOT_PRESETS.map((cs) => (
                         <option key={cs.id} value={cs.id}>{cs.hindiLabel} ({cs.label})</option>
@@ -1980,11 +1980,11 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                     </select>
                   </label>
                   <label className="space-y-1">
-                    <span className="text-[11px] font-bold text-slate-600">Transition</span>
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">Transition</span>
                     <select
                       value={activeScene.transition}
                       onChange={(e) => updateActiveScene((s) => ({ ...s, transition: e.target.value as 'cut' | 'fade' }))}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                     >
                       <option value="cut">Cut (तुरंत)</option>
                       <option value="fade">Fade (स्मूथ)</option>
@@ -1993,7 +1993,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <span className="text-xs font-bold text-slate-700">Built-in 3D &amp; Scenic Backgrounds</span>
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Built-in 3D &amp; Scenic Backgrounds</span>
                   <div className="grid grid-cols-2 gap-2">
                     {BACKGROUND_PRESETS.map((bg) => (
                       <button
@@ -2010,7 +2010,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         className={`flex items-center gap-2 rounded-xl border p-2 text-left text-xs transition-colors ${
                           activeScene.backgroundId === bg.id && !activeScene.customBgDataUrl
                             ? 'border-[#FF4D3D] bg-red-50/40 font-bold'
-                            : 'border-slate-200 bg-white hover:border-slate-300'
+                            : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800/80 dark:bg-[#131B31] dark:hover:border-slate-600'
                         }`}
                       >
                         <span
@@ -2046,10 +2046,10 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                   const isBusy = busyLineId === line.id;
                   const isRec = recordingLineId === line.id;
                   return (
-                    <div key={line.id} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                    <div key={line.id} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800/80 dark:bg-[#0E1528]/70">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-bold text-slate-500">Line {i + 1}</span>
+                          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Line {i + 1}</span>
                           <select
                             value={line.speaker}
                             onChange={(e) =>
@@ -2060,7 +2060,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                                 ),
                               }))
                             }
-                            className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold"
+                            className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold dark:border-slate-800/80 dark:bg-[#131B31]"
                           >
                             <option value="left">Model 1 (Left)</option>
                             <option value="right">Model 2 (Right)</option>
@@ -2092,7 +2092,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           }))
                         }
                         placeholder="यहाँ डायलॉग लिखें…"
-                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-[#FF4D3D] focus:outline-none"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-[#FF4D3D] focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white"
                       />
 
                       <div className="grid grid-cols-2 gap-1.5">
@@ -2107,7 +2107,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                               ),
                             }))
                           }
-                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px]"
+                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-800/80 dark:bg-[#131B31]"
                         >
                           {voices.map((v) => (
                             <option key={v.id} value={v.id}>{v.name}</option>
@@ -2124,7 +2124,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                               ),
                             }))
                           }
-                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px]"
+                          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-800/80 dark:bg-[#131B31]"
                         >
                           {REACTION_PRESETS.map((r) => (
                             <option key={r.id} value={r.id}>{r.hindiLabel}</option>
@@ -2137,7 +2137,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleGenerateLineTts(line)}
-                          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-slate-900 px-2.5 text-[11px] font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-slate-900 px-2.5 text-[11px] font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                         >
                           {isBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Volume2 className="h-3 w-3" />}
                           <span>AI Voice</span>
@@ -2148,7 +2148,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold ${
                             isRec
                               ? 'bg-red-600 text-white'
-                              : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-100'
+                              : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#1E293B]'
                           }`}
                         >
                           {isRec ? <Square className="h-3 w-3" /> : <Mic className="h-3 w-3" />}
@@ -2160,13 +2160,13 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                             pendingUploadLineIdRef.current = line.id;
                             lineAudioInputRef.current?.click();
                           }}
-                          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#1E293B]"
                         >
                           <Upload className="h-3 w-3" />
                           <span>Upload</span>
                         </button>
                         {hasAudio && (
-                          <span className="ml-auto text-[11px] font-semibold text-emerald-700">
+                          <span className="ml-auto text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                             Ready ({line.durationSec ?? 0}s)
                           </span>
                         )}
@@ -2195,7 +2195,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       ],
                     }))
                   }
-                  className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-700 hover:border-[#FF4D3D] hover:text-[#FF4D3D]"
+                  className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-700 hover:border-[#FF4D3D] hover:text-[#FF4D3D] dark:border-slate-700 dark:text-slate-200"
                 >
                   <Plus className="h-4 w-4" />
                   <span>Add Dialogue Line</span>
@@ -2206,7 +2206,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             {/* TAB 5: AUDIO & SUBTITLES */}
             {inspectorTab === 'audio' && (
               <div className="space-y-4">
-                <label className="flex items-center justify-between rounded-xl border border-slate-200 p-3 text-xs font-bold">
+                <label className="flex items-center justify-between rounded-xl border border-slate-200 p-3 text-xs font-bold dark:border-slate-800/80">
                   <span>Show Subtitles in Story Video</span>
                   <input
                     type="checkbox"
@@ -2217,11 +2217,11 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-bold text-slate-700">Subtitle Style</span>
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Subtitle Style</span>
                   <select
                     value={project.subtitleStyle}
                     onChange={(e) => setProject((p) => ({ ...p, subtitleStyle: e.target.value as SubtitleStyle }))}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-800/80 dark:bg-[#131B31]"
                   >
                     <option value="bold-reel">Bold Reel (Shorts Style)</option>
                     <option value="karaoke">Karaoke Highlight</option>
@@ -2230,11 +2230,11 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-bold text-slate-700">Scene Background Music</span>
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Scene Background Music</span>
                   <select
                     value={activeScene.musicMood}
                     onChange={(e) => updateActiveScene((s) => ({ ...s, musicMood: e.target.value as MusicMood }))}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold dark:border-slate-800/80 dark:bg-[#131B31]"
                   >
                     <option value="none">No Music</option>
                     <option value="comedy">Comedy</option>
@@ -2247,7 +2247,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void playSceneAudio(activeScene, false)}
-                  className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 text-xs font-bold text-white hover:bg-slate-800"
+                  className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 text-xs font-bold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                 >
                   <Play className="h-4 w-4" />
                   <span>Preview Active Scene</span>

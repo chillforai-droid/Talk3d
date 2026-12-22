@@ -36,7 +36,13 @@ import { loadCustomGlbCharacter } from '../engine/gltfCharacterAdapter';
 import { preloadCutoutImage } from '../engine/imageTo3dAnalyzer';
 import { drawBackgroundTo2DContext } from '../engine/stageBackground';
 import { createRestVisemes, sampleVisemeTimeline } from '../engine/lipSyncEngine';
-import { detectSoftwareWebGL, isWebGlAvailable, scheduleAfterDraw } from '../engine/webglDetect';
+import {
+  createResilientWebGLRenderer,
+  detectSoftwareWebGL,
+  isWebGlAvailable,
+  scheduleAfterDraw,
+} from '../engine/webglDetect';
+import { disposeThumbnailRenderer } from '../engine/thumbnailRenderer';
 import { computeCameraShotPose, resolveDirectorStateAtTime } from '../engine/actionAnimator';
 import { createSceneEnvironment3D } from '../engine/sceneEnvironment3D';
 import {
@@ -280,6 +286,10 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     const container = containerRef.current;
     if (!mount || !container) return;
 
+    // Free the offscreen thumbnail renderer first so constrained mobile GPUs (Mali/ANGLE)
+    // never fail with "BindToCurrentSequence failed" due to concurrent WebGL contexts.
+    disposeThumbnailRenderer();
+
     if (!isWebGlAvailable()) {
       setWebglError('WebGL is unavailable on this device. Try enabling hardware acceleration.');
       return;
@@ -288,17 +298,16 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     const isSoftware = detectSoftwareWebGL();
     const useLowQuality = qualityMode === 'low' || isSoftware;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !useLowQuality,
-        alpha: true,
-        powerPreference: qualityMode === 'low' ? 'low-power' : 'high-performance',
-      });
-    } catch {
+    const createdRenderer = createResilientWebGLRenderer({
+      antialias: !useLowQuality,
+      alpha: true,
+      powerPreference: qualityMode === 'low' ? 'low-power' : 'default',
+    });
+    if (!createdRenderer) {
       setWebglError('WebGL could not start on this browser. Enable hardware acceleration or switch to Low Power mode.');
       return;
     }
+    const renderer: THREE.WebGLRenderer = createdRenderer;
     setWebglError(null);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;

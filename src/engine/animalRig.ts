@@ -107,119 +107,360 @@ function createAnimalIrisTexture(
   return tex;
 }
 
-function createAnimalCoatTexture(
+interface AnimalCoatTextureSet {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+}
+
+function drawScallopedFeather(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  fillTop: string,
+  fillBottom: string,
+  strokeCol: string
+) {
+  const g = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry);
+  g.addColorStop(0, fillTop);
+  g.addColorStop(1, fillBottom);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = strokeCol;
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  // Central rachis shaft
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - ry * 0.8);
+  ctx.lineTo(cx, cy + ry * 0.8);
+  ctx.stroke();
+}
+
+function createAnimalCoatTextures(
   archetype: AnimalArchetype,
   primaryHex: string,
   secondaryHex: string,
   accentHex: string
-): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
+): AnimalCoatTextureSet {
+  const size = 512;
+  const cMap = document.createElement('canvas');
+  cMap.width = size;
+  cMap.height = size;
+  const ctx = cMap.getContext('2d')!;
 
-  ctx.fillStyle = primaryHex;
+  const cBump = document.createElement('canvas');
+  cBump.width = size;
+  cBump.height = size;
+  const bCtx = cBump.getContext('2d')!;
+
+  const cRough = document.createElement('canvas');
+  cRough.width = size;
+  cRough.height = size;
+  const rCtx = cRough.getContext('2d')!;
+
+  // Deterministic pseudo-random helper for repeatable rich textures
+  let seed = 1337 + archetype.split('').reduce((s, ch) => s + ch.charCodeAt(0) * 31, 0);
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // Base albedo gradient (gentle vertical tonal richness so models never look flat)
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, size);
+  baseGrad.addColorStop(0, primaryHex);
+  baseGrad.addColorStop(1, primaryHex);
+  ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, size, size);
 
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, size, size);
+
+  const isFrog = archetype === 'frog';
+  const isEle = archetype === 'elephant';
+  const isBird = archetype === 'rooster' || archetype === 'hen' || archetype === 'parrot';
+  rCtx.fillStyle = isFrog ? '#383838' : isBird ? '#9A9A9A' : isEle ? '#DCDCDC' : '#C8C8C8';
+  rCtx.fillRect(0, 0, size, size);
+
+  // Species-specific rich pattern layers
   if (archetype === 'cow') {
-    // Organic Holstein cowhide dark patches
-    ctx.fillStyle = '#1E293B';
-    const spots: Array<[number, number, number, number, number]> = [
-      [52, 58, 44, 32, 0.35],
-      [192, 68, 46, 36, -0.4],
-      [124, 152, 54, 38, 0.2],
-      [34, 206, 38, 28, -0.25],
-      [216, 198, 40, 34, 0.5],
+    // Organic multi-lobe Holstein patches with soft hair edges
+    const clusters: Array<[number, number, number]> = [
+      [105, 118, 86],
+      [388, 134, 92],
+      [252, 304, 108],
+      [74, 412, 76],
+      [428, 392, 82],
     ];
-    spots.forEach(([x, y, rx, ry, rot]) => {
+    for (const [cx, cy, rad] of clusters) {
+      for (let k = 0; k < 5; k++) {
+        const ox = (rand() - 0.5) * rad * 0.72;
+        const oy = (rand() - 0.5) * rad * 0.65;
+        const rx = rad * (0.48 + rand() * 0.42);
+        const ry = rad * (0.42 + rand() * 0.36);
+        ctx.save();
+        ctx.translate(cx + ox, cy + oy);
+        ctx.rotate(rand() * Math.PI);
+        ctx.fillStyle = k === 0 ? '#18212F' : '#1F2A3A';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  } else if (archetype === 'cat') {
+    // Rich ginger mackerel tabby stripes with cream undertones
+    for (let y = 18; y < size; y += 38) {
+      const wave = 14 + rand() * 12;
+      ctx.fillStyle = accentHex;
+      ctx.globalAlpha = 0.48;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(size * 0.25, y + wave, size * 0.75, y - wave, size, y + 6);
+      ctx.lineTo(size, y + 18);
+      ctx.bezierCurveTo(size * 0.75, y - wave + 14, size * 0.25, y + wave + 14, 0, y + 13);
+      ctx.closePath();
+      ctx.fill();
+
+      // Thin warm highlight next to each stripe
+      ctx.strokeStyle = secondaryHex;
+      ctx.globalAlpha = 0.18;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  } else if (archetype === 'rooster' || archetype === 'hen' || archetype === 'parrot') {
+    // Layered scalloped plumage feathers with central rachis shafts + bump ridges
+    const stepY = 30;
+    const stepX = 38;
+    const topTint =
+      archetype === 'parrot'
+        ? '#4ADE80'
+        : archetype === 'rooster'
+          ? '#F97316'
+          : '#FDE68A';
+    const botTint =
+      archetype === 'parrot'
+        ? '#15803D'
+        : archetype === 'rooster'
+          ? '#991B1B'
+          : '#B45309';
+    const strokeCol =
+      archetype === 'parrot' ? 'rgba(220,252,231,0.28)' : 'rgba(69,26,3,0.28)';
+
+    for (let row = -1; row <= Math.ceil(size / stepY) + 1; row++) {
+      const ox = (row % 2) * (stepX * 0.5);
+      for (let col = -1; col <= Math.ceil(size / stepX) + 1; col++) {
+        const cx = col * stepX + ox;
+        const cy = row * stepY;
+        ctx.globalAlpha = 0.42;
+        drawScallopedFeather(ctx, cx, cy, 20, 22, topTint, botTint, strokeCol);
+        ctx.globalAlpha = 1;
+
+        // Feather bump ridge
+        const bg = bCtx.createRadialGradient(cx, cy - 4, 2, cx, cy, 22);
+        bg.addColorStop(0, '#BEBEBE');
+        bg.addColorStop(0.75, '#7E7E7E');
+        bg.addColorStop(1, '#4C4C4C');
+        bCtx.fillStyle = bg;
+        bCtx.beginPath();
+        bCtx.ellipse(cx, cy, 19, 21, 0, 0, Math.PI * 2);
+        bCtx.fill();
+
+        rCtx.fillStyle = col % 3 === 0 ? '#787878' : '#9E9E9E';
+        rCtx.beginPath();
+        rCtx.ellipse(cx, cy, 16, 18, 0, 0, Math.PI * 2);
+        rCtx.fill();
+      }
+    }
+  } else if (archetype === 'frog') {
+    // Moist emerald skin with ringed dark-green amphibian spots + specular variation
+    for (let i = 0; i < 42; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const rx = 10 + rand() * 18;
+      const ry = rx * (0.72 + rand() * 0.35);
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(rot);
+      ctx.rotate(rand() * Math.PI);
+      ctx.fillStyle = '#0F5C2E';
+      ctx.globalAlpha = 0.42;
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#BEF264';
+      ctx.globalAlpha = 0.28;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
       ctx.restore();
-    });
-  } else if (archetype === 'cat') {
-    // Ginger tabby stripes
-    ctx.fillStyle = accentHex;
-    ctx.globalAlpha = 0.42;
-    for (let y = 16; y < size; y += 26) {
+
+      rCtx.fillStyle = '#242424';
+      rCtx.beginPath();
+      rCtx.arc(x, y, rx * 0.75, 0, Math.PI * 2);
+      rCtx.fill();
+    }
+    // Micro skin pores
+    for (let i = 0; i < 360; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = 1.5 + rand() * 2.5;
+      bCtx.fillStyle = i % 2 === 0 ? '#9B9B9B' : '#646464';
+      bCtx.beginPath();
+      bCtx.arc(x, y, r, 0, Math.PI * 2);
+      bCtx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (archetype === 'elephant') {
+    // Authentic crinkled leathery hide with cross-hatched wrinkle network
+    for (let i = 0; i < 65; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const len = 40 + rand() * 130;
+      const ang = (rand() - 0.5) * 0.55;
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(30,41,59,0.28)' : 'rgba(203,213,225,0.16)';
+      ctx.lineWidth = 1.8 + rand() * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(
+        x + Math.cos(ang) * len * 0.5,
+        y + Math.sin(ang) * len * 0.5 + (rand() - 0.5) * 18,
+        x + Math.cos(ang) * len,
+        y + Math.sin(ang) * len
+      );
+      ctx.stroke();
+
+      bCtx.strokeStyle = i % 2 === 0 ? '#3E3E3E' : '#B0B0B0';
+      bCtx.lineWidth = 2.6;
+      bCtx.beginPath();
+      bCtx.moveTo(x, y);
+      bCtx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      bCtx.stroke();
+    }
+    // Fine pebbled skin grain
+    for (let i = 0; i < 1200; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      bCtx.fillStyle = rand() > 0.5 ? '#969696' : '#6A6A6A';
+      bCtx.fillRect(x, y, 2.5, 2.5);
+    }
+  } else if (archetype === 'goat') {
+    // Warm dappled patches + curly wool fleece swirls
+    for (let i = 0; i < 20; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rand() * Math.PI);
+      ctx.fillStyle = secondaryHex;
+      ctx.globalAlpha = 0.34;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 32 + rand() * 34, 18 + rand() * 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    // Curly fleece loops in bump
+    for (let i = 0; i < 420; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = 6 + rand() * 9;
+      bCtx.strokeStyle = i % 2 === 0 ? '#A8A8A8' : '#585858';
+      bCtx.lineWidth = 2.4;
+      bCtx.beginPath();
+      bCtx.arc(x, y, r, rand() * Math.PI, rand() * Math.PI + Math.PI * 1.3);
+      bCtx.stroke();
+    }
+  } else if (archetype === 'dog') {
+    // Warm golden retriever wavy feathered coat bands
+    for (let i = 0; i < 24; i++) {
+      const y = rand() * size;
+      ctx.strokeStyle = i % 2 === 0 ? accentHex : secondaryHex;
+      ctx.globalAlpha = 0.16;
+      ctx.lineWidth = 10 + rand() * 14;
       ctx.beginPath();
       ctx.moveTo(0, y);
-      ctx.bezierCurveTo(size * 0.33, y + 10, size * 0.66, y - 10, size, y + 4);
-      ctx.lineTo(size, y + 13);
-      ctx.bezierCurveTo(size * 0.66, y, size * 0.33, y + 19, 0, y + 9);
-      ctx.closePath();
-      ctx.fill();
+      ctx.bezierCurveTo(size * 0.3, y + 18, size * 0.7, y - 18, size, y);
+      ctx.stroke();
     }
     ctx.globalAlpha = 1;
-  } else if (archetype === 'hen' || archetype === 'rooster' || archetype === 'parrot') {
-    // Layered scalloped feather barb pattern
-    ctx.strokeStyle = archetype === 'parrot' ? 'rgba(255,255,255,0.16)' : 'rgba(120,53,15,0.18)';
-    ctx.lineWidth = 2;
-    for (let y = 12; y < size; y += 22) {
-      const offset = (Math.floor(y / 22) % 2) * 14;
-      for (let x = -14; x < size + 28; x += 28) {
-        ctx.beginPath();
-        ctx.arc(x + offset, y, 13, 0, Math.PI);
-        ctx.stroke();
-      }
-    }
-    if (archetype === 'hen') {
-      ctx.fillStyle = secondaryHex;
-      ctx.globalAlpha = 0.25;
-      for (let i = 0; i < 42; i++) {
-        const x = (i * 59) % size;
-        const y = (i * 97) % size;
-        ctx.beginPath();
-        ctx.ellipse(x, y, 5, 3, 0.3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    }
-  } else if (archetype === 'frog') {
-    // Glossy mottled emerald frog spots
-    ctx.fillStyle = '#15803D';
-    ctx.globalAlpha = 0.34;
-    for (let i = 0; i < 36; i++) {
-      const x = (i * 67 + 19) % size;
-      const y = (i * 103 + 11) % size;
-      const r = 4 + (i % 4) * 2.5;
+  } else if (archetype === 'lion') {
+    // Tawny golden coat with subtle warm shading & soft feline rosettes
+    for (let i = 0; i < 26; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      ctx.fillStyle = accentHex;
+      ctx.globalAlpha = 0.14;
       ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.ellipse(x, y, 18 + rand() * 14, 12 + rand() * 10, rand() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-  } else if (archetype === 'goat') {
-    // Dappled goat fur patches
-    ctx.fillStyle = secondaryHex;
-    ctx.globalAlpha = 0.26;
-    for (let i = 0; i < 16; i++) {
-      const x = (i * 79) % size;
-      const y = (i * 113) % size;
+  } else if (archetype === 'monkey') {
+    // Rich chestnut fur tufts with mahogany shadow depth
+    for (let i = 0; i < 220; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      ctx.fillStyle = i % 3 === 0 ? accentHex : secondaryHex;
+      ctx.globalAlpha = 0.16;
       ctx.beginPath();
-      ctx.ellipse(x, y, 24, 15, (i % 5) * 0.4, 0, Math.PI * 2);
+      ctx.ellipse(x, y, 8 + rand() * 10, 18 + rand() * 14, (rand() - 0.5) * 0.35, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  } else if (archetype === 'mouse' || archetype === 'donkey') {
+    // Soft velvety silver/slate dorsal mottling
+    for (let i = 0; i < 160; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 10 + rand() * 16, 6 + rand() * 10, rand() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
-  // Fine velvety fur/skin micro-strands on all animals so nothing looks plastic
-  for (let i = 0; i < 700; i++) {
-    const x = (i * 71) % size;
-    const y = (i * 131) % size;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)';
-    ctx.fillRect(x, y, 2, 4);
+  // Fine directional fur/skin micro-strands for tactile closeup realism on all animals
+  if (!isFrog && !isEle && !isBird) {
+    const strandCount = 2600;
+    for (let i = 0; i < strandCount; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const h = 7 + rand() * 11;
+      const tilt = (rand() - 0.5) * 3;
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(255,255,255,0.085)' : 'rgba(15,23,42,0.075)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + tilt, y + h);
+      ctx.stroke();
+
+      bCtx.strokeStyle = i % 2 === 0 ? '#A4A4A4' : '#5E5E5E';
+      bCtx.lineWidth = 1.2;
+      bCtx.beginPath();
+      bCtx.moveTo(x, y);
+      bCtx.lineTo(x + tilt, y + h);
+      bCtx.stroke();
+    }
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.needsUpdate = true;
-  return tex;
+  const configure = (canvas: HTMLCanvasElement, isSrgb: boolean) => {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = isSrgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  return {
+    map: configure(cMap, true),
+    bumpMap: configure(cBump, false),
+    roughnessMap: configure(cRough, false),
+  };
 }
 
 interface AnimalEyeAssembly {
@@ -337,28 +578,43 @@ export function buildAnimalCharacter(
   root.add(shadowDisc);
   disposables.push(shadowGeo, shadowMat);
 
-  // Core materials with varied PBR roughness & shared fur/feather bump depth (never tracked for disposal)
+  // Core materials with species-tailored 512px PBR albedo, bump, roughness, fur sheen, bird iridescence & wet clearcoat
   const furBumpShared = !isFrog ? (getSharedHairBumpTexture(isSoftwareGl ? 1 : 4) ?? undefined) : undefined;
-  const coatTex = createAnimalCoatTexture(
+  const coatSet = createAnimalCoatTextures(
     archetype,
     config.skinColor,
     config.outfitColor,
     config.hairColor
   );
-  const primaryMat = new THREE.MeshStandardMaterial({
-    map: coatTex,
-    bumpMap: furBumpShared,
-    bumpScale: isBird ? 0.0022 : 0.003,
-    roughness: isFrog ? 0.24 : isBird ? 0.72 : 0.84,
-    metalness: isFrog ? 0.05 : 0.02,
+  const coatTex = coatSet.map;
+  const isFurred = !isFrog && !isBird && archetype !== 'elephant';
+  const primaryMat = new THREE.MeshPhysicalMaterial({
+    map: coatSet.map,
+    bumpMap: coatSet.bumpMap,
+    roughnessMap: coatSet.roughnessMap,
+    bumpScale: archetype === 'elephant' ? 0.008 : isBird ? 0.0042 : isFrog ? 0.0028 : 0.0048,
+    roughness: isFrog ? 0.55 : isBird ? 0.76 : archetype === 'elephant' ? 0.92 : 0.86,
+    metalness: isFrog ? 0.06 : 0.02,
+    sheen: isFurred ? 0.36 : 0,
+    sheenRoughness: 0.62,
+    sheenColor: new THREE.Color(config.outfitColor).lerp(new THREE.Color('#FFFFFF'), 0.45),
+    clearcoat: isFrog ? 0.72 : 0,
+    clearcoatRoughness: 0.16,
+    iridescence: isBird ? 0.24 : 0,
+    iridescenceIOR: 1.36,
   });
-  const bellyMat = new THREE.MeshStandardMaterial({
+  const bellyMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(config.outfitColor),
-    bumpMap: furBumpShared,
-    bumpScale: 0.0018,
-    roughness: isFrog ? 0.34 : 0.86,
+    bumpMap: furBumpShared ?? coatSet.bumpMap,
+    bumpScale: isFrog ? 0.0014 : 0.0026,
+    roughness: isFrog ? 0.34 : 0.84,
     metalness: 0.02,
+    sheen: isFurred ? 0.28 : 0,
+    sheenRoughness: 0.68,
+    clearcoat: isFrog ? 0.42 : 0,
+    clearcoatRoughness: 0.22,
   });
+  disposables.push(coatSet.bumpMap, coatSet.roughnessMap);
   const accentMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(config.outfitAccent),
     roughness: 0.65,

@@ -171,15 +171,15 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Page Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end">
+      <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end dark:border-slate-800/80">
         <div>
           <p className="text-xs font-bold tracking-wider text-[#FF4D3D] uppercase">
             Feedback · यूजर फीडबैक
           </p>
-          <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
             अपना फीडबैक और सुझाव दें
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">
+          <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
             TALK3D को और बेहतर बनाने के लिए आपका अनुभव, नया 3D मॉडल आइडिया, Lip-Sync या Duet से जुड़ा
             कोई भी सुझाव यहाँ लिखें।
           </p>
@@ -188,7 +188,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
         <button
           type="button"
           onClick={onOpenStudio}
-          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition-colors hover:bg-slate-800"
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition-colors hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
         >
           <Video className="h-4 w-4 text-[#FF4D3D]" />
           Open Voice Studio
@@ -197,16 +197,16 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
 
       {/* Clean Single-Column Feedback Form */}
       <section className="mt-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800/80 dark:bg-[#131B31]">
             <div className="flex items-center gap-2.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FF4D3D]/10 text-[#FF4D3D]">
                 <MessageSquareHeart className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-base font-extrabold text-slate-900">
+                <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
                   Write Your Feedback · फीडबैक लिखें
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {isSignedIn
                     ? 'Synced to your TALK3D account & this device'
                     : 'Saved on this device · Sign in anytime to sync to cloud'}
@@ -215,14 +215,14 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
             </div>
 
             {lastSubmitted && (
-              <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+              <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/10">
                 <div className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-emerald-900">
+                    <p className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
                       धन्यवाद! आपका फीडबैक सेव हो गया है।
                     </p>
-                    <p className="mt-0.5 text-xs text-emerald-800">
+                    <p className="mt-0.5 text-xs text-emerald-800 dark:text-emerald-200">
                       Thank you for rating TALK3D {lastSubmitted.rating}★! Your feedback helps us
                       build better 3D models and lip-sync.
                     </p>
@@ -237,7 +237,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setLastSubmitted(null)}
-                        className="inline-flex min-h-[36px] items-center rounded-lg border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                        className="inline-flex min-h-[36px] items-center rounded-lg border border-emerald-300 bg-white px-3 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 dark:bg-[#131B31] dark:text-emerald-200 dark:hover:bg-emerald-500/20"
                       >
                         Dismiss
                       </button>
@@ -250,7 +250,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
             <form onSubmit={handleSubmit} className="mt-5 space-y-5">
               {/* 1. Star Rating */}
               <div>
-                <label className="block text-xs font-bold text-slate-800">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
                   1. Rating चुनें · Rate Your Experience
                 </label>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -265,7 +265,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
                           onMouseEnter={() => setHoverRating(star)}
                           onMouseLeave={() => setHoverRating(0)}
                           aria-label={`Rate ${star} out of 5 stars`}
-                          className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 transition-all hover:scale-105 hover:border-amber-300 hover:bg-amber-50"
+                          className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 transition-all hover:scale-105 hover:border-amber-300 hover:bg-amber-50 dark:border-slate-800/80 dark:bg-[#0E1528]"
                         >
                           <Star
                             className={`h-6 w-6 transition-colors ${
@@ -278,7 +278,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
                       );
                     })}
                   </div>
-                  <span className="text-xs font-bold text-slate-700">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
                     {RATING_LABELS[activeStars] || ''}
                   </span>
                 </div>
@@ -286,7 +286,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
 
               {/* 2. Category */}
               <div>
-                <label className="block text-xs font-bold text-slate-800">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
                   2. विषय चुनें · Feedback Topic
                 </label>
                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -299,12 +299,12 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
                         onClick={() => setCategory(cat.id)}
                         className={`flex min-h-[44px] flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-all ${
                           selected
-                            ? 'border-[#FF4D3D] bg-[#FF4D3D]/10 text-slate-900'
-                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                            ? 'border-[#FF4D3D] bg-[#FF4D3D]/10 text-slate-900 dark:text-white'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-[#18223D]'
                         }`}
                       >
                         <span className="text-xs font-bold leading-tight">{cat.label}</span>
-                        <span className="text-[11px] text-slate-500">{cat.hindiLabel}</span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">{cat.hindiLabel}</span>
                       </button>
                     );
                   })}
@@ -313,7 +313,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
 
               {/* 3. Quick Tags */}
               <div>
-                <label className="block text-xs font-bold text-slate-800">
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
                   3. Quick Tags (Optional · 1-Tap चुनें)
                 </label>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -326,8 +326,8 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
                         onClick={() => toggleTag(tag)}
                         className={`inline-flex min-h-[36px] items-center gap-1 rounded-xl border px-3 text-xs font-semibold transition-colors ${
                           active
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100'
+                            ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-[#1E293B]'
                         }`}
                       >
                         <ThumbsUp className="h-3 w-3" />
@@ -342,7 +342,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
               <div>
                 <label
                   htmlFor="feedback-name"
-                  className="block text-xs font-bold text-slate-800"
+                  className="block text-xs font-bold text-slate-800 dark:text-slate-100"
                 >
                   4. आपका नाम · Your Name (Optional)
                 </label>
@@ -353,7 +353,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
                   value={authorName}
                   onChange={(e) => setAuthorName(e.target.value)}
                   placeholder="e.g. Rahul, Priya, Creator..."
-                  className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-white dark:placeholder:text-slate-500 dark:focus:border-[#8B5CF6]"
                 />
               </div>
 
@@ -362,7 +362,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="feedback-message"
-                    className="block text-xs font-bold text-slate-800"
+                    className="block text-xs font-bold text-slate-800 dark:text-slate-100"
                   >
                     5. अपना फीडबैक लिखें · Your Message
                   </label>
@@ -377,12 +377,12 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="बताएं आपको वीडियो जनरेशन, Lip-Sync, Duet या नए 3D मॉडल के बारे में क्या अच्छा लगा या क्या नया फीचर चाहिए..."
-                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-white dark:placeholder:text-slate-500 dark:focus:border-[#8B5CF6]"
                 />
               </div>
 
               {formError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
                   {formError}
                 </div>
               )}
@@ -400,7 +400,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenContact}
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                 >
                   <Mail className="h-3.5 w-3.5" />
                   Direct Support ({SUPPORT_EMAIL})
@@ -413,7 +413,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
       {/* Clean Visible User Feedback Cards */}
       {feedbackList.length > 0 && (
         <section className="mt-8">
-          <h2 className="text-base font-extrabold text-slate-900">
+          <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
             User Feedback · यूज़र फीडबैक
           </h2>
           <div className="mt-4 space-y-3">
@@ -423,16 +423,16 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
               return (
                 <article
                   key={item.id}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 dark:border-slate-800/80 dark:bg-[#131B31]"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-extrabold text-white">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-extrabold text-white dark:bg-[#7C3AED]">
                         {initial}
                       </div>
                       <div>
-                        <p className="text-sm font-bold text-slate-900">{displayName}</p>
-                        <p className="text-[11px] font-medium text-slate-500">
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">{displayName}</p>
+                        <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                           {getCategoryLabel(item.category)}
                         </p>
                       </div>
@@ -462,7 +462,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
                       {item.quickTags.map((tag) => (
                         <span
                           key={tag}
-                          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+                          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200"
                         >
                           {tag}
                         </span>
@@ -471,7 +471,7 @@ export const FeedbackView: React.FC<FeedbackViewProps> = ({
                   )}
 
                   {item.message && (
-                    <p className="mt-2.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                    <p className="mt-2.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                       {item.message}
                     </p>
                   )}
@@ -580,9 +580,9 @@ export const PostExportFeedbackModal: React.FC<PostExportFeedbackModalProps> = (
       aria-labelledby="post-export-feedback-title"
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
     >
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl">
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl dark:border-slate-800/80 dark:bg-[#131B31]">
         {/* Top Success Banner */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-emerald-50/80 px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-emerald-50/80 px-5 py-4 dark:border-slate-800">
           <div className="flex items-start gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
               <CheckCircle2 className="h-5 w-5" />
@@ -590,11 +590,11 @@ export const PostExportFeedbackModal: React.FC<PostExportFeedbackModalProps> = (
             <div className="min-w-0">
               <h2
                 id="post-export-feedback-title"
-                className="text-sm font-extrabold text-emerald-950 sm:text-base"
+                className="text-sm font-extrabold text-emerald-950 sm:text-base dark:text-emerald-100"
               >
                 वीडियो तैयार है! · Video Generated!
               </h2>
-              <p className="mt-0.5 truncate text-xs font-medium text-emerald-800">
+              <p className="mt-0.5 truncate text-xs font-medium text-emerald-800 dark:text-emerald-200">
                 {context.characterName} · {context.aspectRatio} · {context.format.toUpperCase()} ·{' '}
                 {context.durationSec.toFixed(1)}s
               </p>
@@ -605,7 +605,7 @@ export const PostExportFeedbackModal: React.FC<PostExportFeedbackModalProps> = (
             type="button"
             onClick={onClose}
             aria-label="Close feedback prompt"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-white hover:text-slate-900"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-white hover:text-slate-900 dark:text-slate-400 dark:hover:bg-[#18223D] dark:hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
@@ -616,16 +616,16 @@ export const PostExportFeedbackModal: React.FC<PostExportFeedbackModalProps> = (
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600">
               <MessageSquareHeart className="h-7 w-7" />
             </div>
-            <h3 className="mt-3 text-lg font-extrabold text-slate-900">
+            <h3 className="mt-3 text-lg font-extrabold text-slate-900 dark:text-white">
               धन्यवाद! Feedback Saved
             </h3>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
               आपका फीडबैक मिल गया है। अब आप अपना वीडियो डाउनलोड या शेयर कर सकते हैं!
             </p>
             <button
               type="button"
               onClick={onClose}
-              className="mt-5 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-slate-900 px-6 text-xs font-bold text-white hover:bg-slate-800"
+              className="mt-5 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-slate-900 px-6 text-xs font-bold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
             >
               Back to Video Download
             </button>
@@ -633,15 +633,15 @@ export const PostExportFeedbackModal: React.FC<PostExportFeedbackModalProps> = (
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 p-5">
             <div>
-              <p className="text-sm font-extrabold text-slate-900">
+              <p className="text-sm font-extrabold text-slate-900 dark:text-white">
                 यह वीडियो जनरेशन कैसा लगा? अपना फीडबैक दें
               </p>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Rate this video generation — takes 5 seconds!
               </p>
 
               {/* Stars */}
-              <div className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 py-3">
+              <div className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-slate-100 bg-slate-50 py-3 dark:border-slate-800 dark:bg-[#0E1528]">
                 {[1, 2, 3, 4, 5].map((star) => {
                   const filled = star <= activeStars;
                   return (
@@ -666,7 +666,7 @@ export const PostExportFeedbackModal: React.FC<PostExportFeedbackModalProps> = (
                   );
                 })}
               </div>
-              <p className="mt-1.5 text-center text-xs font-bold text-slate-700">
+              <p className="mt-1.5 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
                 {activeStars > 0
                   ? RATING_LABELS[activeStars]
                   : '1 से 5 स्टार पर टैप करें (Tap a star to rate)'}
@@ -675,7 +675,7 @@ export const PostExportFeedbackModal: React.FC<PostExportFeedbackModalProps> = (
 
             {/* Quick Category Row */}
             <div>
-              <p className="text-[11px] font-bold text-slate-600">Topic · विषय</p>
+              <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300">Topic · विषय</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {FEEDBACK_CATEGORIES.map((cat) => (
                   <button
@@ -685,7 +685,7 @@ export const PostExportFeedbackModal: React.FC<PostExportFeedbackModalProps> = (
                     className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-bold transition-colors ${
                       category === cat.id
                         ? 'border-[#FF4D3D] bg-[#FF4D3D]/10 text-[#FF4D3D]'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:bg-[#18223D]'
                     }`}
                   >
                     {cat.label}
@@ -696,7 +696,7 @@ export const PostExportFeedbackModal: React.FC<PostExportFeedbackModalProps> = (
 
             {/* Quick Tags */}
             <div>
-              <p className="text-[11px] font-bold text-slate-600">Quick Tags (Optional)</p>
+              <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300">Quick Tags (Optional)</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {QUICK_FEEDBACK_TAGS.map((tag) => {
                   const active = selectedTags.includes(tag);
@@ -707,8 +707,8 @@ export const PostExportFeedbackModal: React.FC<PostExportFeedbackModalProps> = (
                       onClick={() => toggleTag(tag)}
                       className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold transition-colors ${
                         active
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:bg-[#1E293B]'
                       }`}
                     >
                       {tag}
@@ -726,12 +726,12 @@ export const PostExportFeedbackModal: React.FC<PostExportFeedbackModalProps> = (
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="कुछ लिखना चाहते हैं? (Lip-sync, quality या नया आइडिया बताएं...)"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-white dark:placeholder:text-slate-500 dark:focus:border-[#8B5CF6]"
               />
             </div>
 
             {error && (
-              <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+              <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
                 {error}
               </p>
             )}
@@ -749,20 +749,20 @@ export const PostExportFeedbackModal: React.FC<PostExportFeedbackModalProps> = (
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
               >
                 Later / Download Video
               </button>
             </div>
 
-            <div className="flex items-center justify-center border-t border-slate-100 pt-2.5">
+            <div className="flex items-center justify-center border-t border-slate-100 pt-2.5 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => {
                   onClose();
                   onOpenFeedbackPage();
                 }}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-slate-900"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               >
                 Open Full Feedback Page · पूरा फीडबैक पेज खोलें
                 <ArrowRight className="h-3 w-3" />

@@ -39,7 +39,8 @@ import { createSceneEnvironment3D } from '../engine/sceneEnvironment3D';
 import { createSceneBackgroundTexture } from '../engine/stageBackground';
 import { computeCameraShotPose } from '../engine/actionAnimator';
 import { createRestVisemes, sampleVisemeTimeline } from '../engine/lipSyncEngine';
-import { detectSoftwareWebGL } from '../engine/webglDetect';
+import { createResilientWebGLRenderer, detectSoftwareWebGL } from '../engine/webglDetect';
+import { disposeThumbnailRenderer } from '../engine/thumbnailRenderer';
 import {
   createDemoMotionClip,
   sampleMotionClip,
@@ -258,19 +259,19 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
     const host = stageHostRef.current;
     if (!host) return;
 
+    disposeThumbnailRenderer();
     const isSwGl = detectSoftwareWebGL();
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSwGl,
-        alpha: false,
-        preserveDrawingBuffer: true,
-        powerPreference: 'high-performance',
-      });
-    } catch {
+    const createdRenderer = createResilientWebGLRenderer({
+      antialias: !isSwGl,
+      alpha: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'default',
+    });
+    if (!createdRenderer) {
       setWebglError('3D WebGL preview is unavailable in this browser. Try Chrome or enable hardware acceleration.');
       return;
     }
+    const renderer: THREE.WebGLRenderer = createdRenderer;
     setWebglError(null);
 
     const initW = Math.max(240, host.clientWidth || 340);
@@ -758,10 +759,10 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
           <p className="text-xs font-bold tracking-wide text-[#FF4D3D] uppercase">
             On-Device AI Motion Mimic · Free Preview
           </p>
-          <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
             Video to 3D Dance &amp; Acting Mimic
           </h1>
-          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm">
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
             Upload any front-facing dance or acting video—AI tracks the body right inside your
             browser so any of our {allCharacters.length} 3D models mimics the exact moves. Upload,
             process &amp; preview freely; subscribe only when you want to download HD video.
@@ -770,7 +771,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
 
         <div className="flex items-center gap-2 shrink-0">
           {isSubscribed ? (
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700">
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-500/10 dark:border-emerald-500/30 dark:text-emerald-300">
               <Crown className="h-3.5 w-3.5" />
               Pro Unlocked
             </span>
@@ -778,7 +779,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
             <button
               type="button"
               onClick={onOpenPlans}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
             >
               <Crown className="h-3.5 w-3.5 text-[#FF4D3D]" />
               Export Plans (₹299/mo)
@@ -795,17 +796,17 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
           aria-labelledby="motion-sub-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800/80 dark:bg-[#131B31]">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FF4D3D]/10 text-[#FF4D3D]">
                   <Crown className="h-5 w-5" />
                 </span>
                 <div>
-                  <h2 id="motion-sub-modal-title" className="text-base font-extrabold text-slate-900">
+                  <h2 id="motion-sub-modal-title" className="text-base font-extrabold text-slate-900 dark:text-white">
                     HD Download के लिए Plan चुनें
                   </h2>
-                  <p className="text-[11px] font-semibold text-slate-500">
+                  <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                     Creator Subscription · Starting ₹299/month
                   </p>
                 </div>
@@ -814,12 +815,12 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                 type="button"
                 onClick={() => setShowSubPrompt(false)}
                 aria-label="Close subscription dialog"
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-800/80 dark:text-slate-400 dark:hover:bg-[#18223D]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-slate-600">
+            <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
               आप किसी भी वीडियो को <strong>free में upload, process और 3D model पर live preview</strong>{' '}
               कर सकते हैं। तैयार हुए वीडियो को HD (MP4/WebM) में बिना watermark download करने के लिए
               Creator Plan activate करें।
@@ -839,7 +840,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowSubPrompt(false)}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
               >
                 Continue Preview
               </button>
@@ -852,13 +853,13 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Live 3D Stage + Playback + Video Reference */}
         <div className="space-y-4 lg:col-span-7">
-          <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 dark:border-slate-800/80 dark:bg-[#131B31]">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-extrabold text-slate-900">
+                <span className="text-xs font-extrabold text-slate-900 dark:text-white">
                   {selectedChar.name}
                 </span>
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-[#18223D] dark:text-slate-300">
                   {activeClip.name}
                 </span>
               </div>
@@ -870,8 +871,8 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                     onClick={() => setAspectRatio(opt.id)}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
                       aspectRatio === opt.id
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                        : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:bg-[#18223D]'
                     }`}
                   >
                     {opt.id}
@@ -882,7 +883,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
 
             {/* WebGL 3D Canvas (isolated host layer so React overlays never touch canvas DOM) */}
             <div
-              className={`relative min-h-[340px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-800 ${aspectClass}`}
+              className={`relative min-h-[340px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-800 dark:border-slate-800/80 ${aspectClass}`}
             >
               <div ref={stageHostRef} className="absolute inset-0 h-full w-full" />
               {rigLoading && (
@@ -909,7 +910,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsPlaying((p) => !p)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
               >
                 {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                 {isPlaying ? 'Pause' : 'Play'}
@@ -921,7 +922,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                   setPlayTimeSec(0);
                 }}
                 aria-label="Restart motion"
-                className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
@@ -940,15 +941,15 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                 aria-label="Motion timeline scrubber"
                 className="min-w-[120px] flex-1 accent-[#FF4D3D]"
               />
-              <span className="font-mono-tabular text-[11px] font-semibold text-slate-600">
+              <span className="font-mono-tabular text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                 {playTimeSec.toFixed(1)}s / {clipDuration.toFixed(1)}s
               </span>
             </div>
 
             {/* Instant Preview Demo Chips + Camera */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-bold text-slate-500">Demo Preview:</span>
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Demo Preview:</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -961,7 +962,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                   className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
                     activeClip.id === demoDance.id
                       ? 'bg-[#FF4D3D] text-white'
-                      : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:bg-[#1E293B]'
                   }`}
                 >
                   Bollywood Groove
@@ -978,7 +979,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                   className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
                     activeClip.id === demoActing.id
                       ? 'bg-[#FF4D3D] text-white'
-                      : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:bg-[#1E293B]'
                   }`}
                 >
                   Acting &amp; Talk
@@ -993,8 +994,8 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                     onClick={() => setCameraShot(shot)}
                     className={`rounded-lg px-2 py-1 text-[11px] font-semibold capitalize ${
                       cameraShot === shot
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
+                        ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                        : 'border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-800/80 dark:text-slate-300 dark:hover:bg-[#18223D]'
                     }`}
                   >
                     {shot === 'fullbody' ? 'Full' : shot === 'closeup' ? 'Close' : 'Med'}
@@ -1005,13 +1006,13 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
           </div>
 
           {/* Export Card */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800/80 dark:bg-[#131B31]">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-sm font-extrabold text-slate-900">
+                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
                   Export 3D Motion Video ({aspectRatio})
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-600">
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
                   {isSubscribed
                     ? 'Saves MP4/WebM directly on your device with original audio when available.'
                     : 'Preview is free — Creator Subscription is only required when you download HD video.'}
@@ -1032,7 +1033,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
               </button>
             </div>
             {exportNotice && (
-              <p className="mt-2.5 rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+              <p className="mt-2.5 rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 dark:bg-[#0E1528] dark:text-slate-200">
                 {exportNotice}
               </p>
             )}
@@ -1042,23 +1043,23 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
         {/* Right: Video Upload, AI Process, Model & Tuning Controls */}
         <div className="space-y-4 lg:col-span-5">
           {/* 1. Upload Dance / Acting Video */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-4">
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800/80 dark:bg-[#131B31]">
             <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+              <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
                 <Video className="h-4 w-4 text-[#FF4D3D]" />
                 1. Upload Dance / Acting Video
               </h2>
-              <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+              <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
                 Private · On-Device
               </span>
             </div>
 
-            <label className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center transition-colors hover:border-[#FF4D3D] hover:bg-[#FF4D3D]/[0.03]">
+            <label className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-center transition-colors hover:border-[#FF4D3D] hover:bg-[#FF4D3D]/[0.03] dark:border-slate-800/80 dark:bg-[#0E1528]">
               <Upload className="h-6 w-6 text-[#FF4D3D]" />
-              <span className="mt-1.5 text-xs font-bold text-slate-900">
+              <span className="mt-1.5 text-xs font-bold text-slate-900 dark:text-white">
                 {uploadedFile ? uploadedFile.name : 'Tap to upload MP4 / WebM / MOV video'}
               </span>
-              <span className="mt-0.5 text-[11px] text-slate-500">
+              <span className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                 Front-facing, single person, clear lighting works best (up to 30s)
               </span>
               <input
@@ -1071,7 +1072,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
 
             {uploadedVideoUrl && (
               <div className="mt-3 space-y-2.5">
-                <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-950">
+                <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-950 dark:border-slate-800/80">
                   <video
                     key={uploadedVideoUrl}
                     ref={videoPreviewRef}
@@ -1113,7 +1114,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                   />
                 </div>
                 {videoError && (
-                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
                     {videoError}
                   </p>
                 )}
@@ -1121,7 +1122,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                 {uploadedDuration > 1 && (
                   <div className="grid grid-cols-2 gap-2.5 text-xs">
                     <label className="space-y-1">
-                      <span className="font-semibold text-slate-700">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
                         Start: {trimStartSec.toFixed(0)}s
                       </span>
                       <input
@@ -1135,7 +1136,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                       />
                     </label>
                     <label className="space-y-1">
-                      <span className="font-semibold text-slate-700">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
                         Length: {trimLengthSec}s
                       </span>
                       <input
@@ -1156,7 +1157,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                   value={clipNameInput}
                   onChange={(e) => setClipNameInput(e.target.value)}
                   placeholder="Clip name (e.g. Bhangra Hook Step)"
-                  className="min-h-[38px] w-full rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-900 focus:border-slate-900 focus:outline-none"
+                  className="min-h-[38px] w-full rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:text-white dark:focus:border-[#8B5CF6]"
                 />
               </div>
             )}
@@ -1170,8 +1171,8 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                   onClick={() => setMotionType(st)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-bold capitalize ${
                     motionType === st
-                      ? 'bg-slate-900 text-white'
-                      : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
+                      ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                      : 'border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:text-slate-200 dark:hover:bg-[#18223D]'
                   }`}
                 >
                   {st === 'dance' ? 'Dance Mode' : 'Acting Mode'}
@@ -1183,7 +1184,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                 className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold ${
                   mirrorX
                     ? 'bg-[#FF4D3D]/15 text-[#FF4D3D] border border-[#FF4D3D]/40'
-                    : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
+                    : 'border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:text-slate-200 dark:hover:bg-[#18223D]'
                 }`}
               >
                 <FlipHorizontal2 className="h-3.5 w-3.5" />
@@ -1194,8 +1195,8 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                 onClick={() => setUseVideoAudio((v) => !v)}
                 className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold ${
                   useVideoAudio
-                    ? 'bg-slate-900 text-white'
-                    : 'border border-slate-200 text-slate-600'
+                    ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                    : 'border border-slate-200 text-slate-600 dark:border-slate-800/80 dark:text-slate-300'
                 }`}
               >
                 {useVideoAudio ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
@@ -1220,7 +1221,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                 <button
                   type="button"
                   onClick={() => abortRef.current?.abort()}
-                  className="rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  className="rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
                 >
                   Cancel
                 </button>
@@ -1229,36 +1230,36 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
 
             {processing && (
               <div className="mt-2.5">
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#18223D]">
                   <div
                     className="h-full bg-[#FF4D3D] transition-all duration-200"
                     style={{ width: `${processPct}%` }}
                   />
                 </div>
-                <p className="mt-1 text-[11px] font-semibold text-slate-600">{processStage}</p>
+                <p className="mt-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">{processStage}</p>
               </div>
             )}
 
             {processError && (
-              <p className="mt-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+              <p className="mt-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                 {processError}
               </p>
             )}
           </section>
 
           {/* 2. Choose 3D Model, Scene & Motion Tuning */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3.5">
-            <h2 className="text-sm font-extrabold text-slate-900">
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3.5 dark:border-slate-800/80 dark:bg-[#131B31]">
+            <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
               2. Pick 3D Model &amp; Scene
             </h2>
 
             <div className="grid grid-cols-2 gap-2.5">
               <label className="space-y-1 text-xs">
-                <span className="font-bold text-slate-700">3D Character ({allCharacters.length})</span>
+                <span className="font-bold text-slate-700 dark:text-slate-200">3D Character ({allCharacters.length})</span>
                 <select
                   value={selectedChar.id}
                   onChange={(e) => setSelectedCharId(e.target.value)}
-                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900"
+                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white"
                 >
                   {allCharacters.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1269,11 +1270,11 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
               </label>
 
               <label className="space-y-1 text-xs">
-                <span className="font-bold text-slate-700">Background</span>
+                <span className="font-bold text-slate-700 dark:text-slate-200">Background</span>
                 <select
                   value={backgroundId}
                   onChange={(e) => setBackgroundId(e.target.value)}
-                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900"
+                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white"
                 >
                   {BACKGROUND_PRESETS.map((bg) => (
                     <option key={bg.id} value={bg.id}>
@@ -1285,7 +1286,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
             </div>
 
             <div>
-              <span className="text-xs font-bold text-slate-700">Face Expression</span>
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">Face Expression</span>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {REACTION_CHIPS.map((r) => (
                   <button
@@ -1294,8 +1295,8 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                     onClick={() => setReaction(r.id)}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
                       reaction === r.id
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
+                        ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                        : 'border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-800/80 dark:text-slate-300 dark:hover:bg-[#18223D]'
                     }`}
                   >
                     {r.label}
@@ -1306,7 +1307,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
 
             <div className="grid grid-cols-3 gap-2.5 text-[11px]">
               <label className="space-y-1">
-                <span className="font-bold text-slate-700">Strength {motionStrength.toFixed(1)}x</span>
+                <span className="font-bold text-slate-700 dark:text-slate-200">Strength {motionStrength.toFixed(1)}x</span>
                 <input
                   type="range"
                   min={0.5}
@@ -1318,7 +1319,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                 />
               </label>
               <label className="space-y-1">
-                <span className="font-bold text-slate-700">Smooth {smoothing.toFixed(2)}</span>
+                <span className="font-bold text-slate-700 dark:text-slate-200">Smooth {smoothing.toFixed(2)}</span>
                 <input
                   type="range"
                   min={0.2}
@@ -1330,7 +1331,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                 />
               </label>
               <label className="space-y-1">
-                <span className="font-bold text-slate-700">Speed {playbackSpeed.toFixed(1)}x</span>
+                <span className="font-bold text-slate-700 dark:text-slate-200">Speed {playbackSpeed.toFixed(1)}x</span>
                 <input
                   type="range"
                   min={0.5}
@@ -1346,8 +1347,8 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
 
           {/* 3. Saved Motions Library */}
           {savedClips.length > 0 && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-4">
-              <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800/80 dark:bg-[#131B31]">
+              <h2 className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
                 <Film className="h-4 w-4 text-[#FF4D3D]" />
                 Saved Motions ({savedClips.length})
               </h2>
@@ -1358,7 +1359,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                     className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
                       activeClip.id === clip.id
                         ? 'border-[#FF4D3D] bg-[#FF4D3D]/[0.05]'
-                        : 'border-slate-200 bg-slate-50'
+                        : 'border-slate-200 bg-slate-50 dark:border-slate-800/80 dark:bg-[#0E1528]'
                     }`}
                   >
                     <button
@@ -1372,8 +1373,8 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                       }}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <p className="truncate font-bold text-slate-900">{clip.name}</p>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="truncate font-bold text-slate-900 dark:text-white">{clip.name}</p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
                         {clip.motionType} · {clip.durationSec.toFixed(1)}s · {clip.frames.length} poses
                       </p>
                     </button>
@@ -1381,7 +1382,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
                       type="button"
                       onClick={() => void handleDeleteSaved(clip.id)}
                       aria-label={`Delete ${clip.name}`}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15 dark:hover:text-red-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

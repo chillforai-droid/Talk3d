@@ -987,6 +987,7 @@ const VALID_ANIMAL_ARCHETYPES = new Set<AnimalArchetype>([
   'elephant',
   'frog',
   'snake',
+  'donkey',
 ]);
 
 const VALID_OUTFIT_TYPES = new Set<CustomOutfitType>([

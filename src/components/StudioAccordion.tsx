@@ -16,10 +16,10 @@ export interface StudioAccordionProps {
 }
 
 const ACCENT_BG: Record<NonNullable<StudioAccordionProps['accent']>, string> = {
-  default: 'bg-slate-100 text-slate-800',
-  coral: 'bg-[#FFF0EE] text-[#FF4D3D]',
-  amber: 'bg-amber-50 text-amber-600',
-  indigo: 'bg-indigo-50 text-indigo-600',
+  default: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+  coral: 'bg-[#7C3AED]/12 text-[#7C3AED] dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD]',
+  amber: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400',
+  indigo: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400',
 };
 
 /**
@@ -41,8 +41,8 @@ export const StudioAccordion: React.FC<StudioAccordionProps> = ({
 }) => {
   return (
     <div
-      className={`overflow-hidden rounded-2xl border border-slate-200 bg-white transition-shadow ${
-        open ? 'shadow-[0_4px_18px_rgba(15,23,42,0.05)]' : ''
+      className={`overflow-hidden rounded-2xl border border-slate-200 bg-white transition-shadow dark:border-slate-800/80 dark:bg-[#131B31] ${
+        open ? 'shadow-[0_4px_18px_rgba(15,23,42,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.3)]' : ''
       } ${className}`}
     >
       <div className="flex items-center gap-2 pr-2">
@@ -50,7 +50,7 @@ export const StudioAccordion: React.FC<StudioAccordionProps> = ({
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 sm:px-4"
+          className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-slate-50/80 active:bg-slate-100/70 sm:px-4 dark:hover:bg-slate-800/40"
         >
           <span
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${ACCENT_BG[accent]}`}
@@ -59,24 +59,24 @@ export const StudioAccordion: React.FC<StudioAccordionProps> = ({
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
-              <span className="truncate text-[13px] font-bold text-slate-900 sm:text-sm">
+              <span className="truncate text-[13px] font-bold text-slate-900 sm:text-sm dark:text-white">
                 {title}
               </span>
             </span>
             {subtitle && (
-              <span className="mt-0.5 block truncate text-[11px] font-medium text-slate-500">
+              <span className="mt-0.5 block truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 {subtitle}
               </span>
             )}
           </span>
           {badge && (
-            <span className="max-w-[116px] shrink-0 truncate rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+            <span className="max-w-[116px] shrink-0 truncate rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-300">
               {badge}
             </span>
           )}
           <span
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-600 transition-transform duration-200 ${
-              open ? 'rotate-180 bg-slate-900 border-slate-900 text-white' : ''
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-600 transition-transform duration-200 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-300 ${
+              open ? 'rotate-180 bg-[#7C3AED] border-[#7C3AED] text-white dark:bg-[#7C3AED] dark:border-[#7C3AED]' : ''
             }`}
             aria-hidden="true"
           >
@@ -88,7 +88,7 @@ export const StudioAccordion: React.FC<StudioAccordionProps> = ({
 
       {open && (
         <div
-          className={`border-t border-slate-100 px-3 pt-3 pb-3.5 sm:px-4 sm:pb-4 ${bodyClassName}`}
+          className={`border-t border-slate-100 px-3 pt-3 pb-3.5 sm:px-4 sm:pb-4 dark:border-slate-800 ${bodyClassName}`}
         >
           {children}
         </div>

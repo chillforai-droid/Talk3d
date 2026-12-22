@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Home,
   Mic,
@@ -10,6 +10,9 @@ import {
   Film,
   Bell,
   X,
+  Menu,
+  Plus,
+  Users,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
@@ -42,6 +45,8 @@ import {
   migrateGuestWalletToUser,
 } from './services/billingService';
 import { CreditWalletChip } from './components/CreditWallet';
+import { Talk3dLogo } from './components/Talk3dLogo';
+import { useSystemTheme } from './hooks/useSystemTheme';
 import {
   deleteUserCustomModel,
   deleteUserProject,
@@ -130,6 +135,14 @@ const ImageTo3DWorkspace = lazy(() =>
 const MotionMimicView = lazy(() =>
   import('./components/MotionMimicView').then((m) => ({ default: m.MotionMimicView }))
 );
+const CharacterCreatorView = lazy(() =>
+  import('./components/CharacterCreatorView').then((m) => ({ default: m.CharacterCreatorView }))
+);
+import {
+  generatedSpecToCharacterConfig,
+  loadSavedGeneratedSpecs,
+} from './engine/characterGenerator/characterStore';
+import type { CharacterSpec } from './engine/characterGenerator/types';
 const AboutView = lazy(() =>
   import('./components/InfoPagesView').then((m) => ({ default: m.AboutView }))
 );
@@ -183,10 +196,15 @@ import { useRouteSeo } from './hooks/useRouteSeo';
 export default function App() {
   const [currentPath, setCurrentPath] = useState<string>(() => window.location.pathname || '/');
   const [page, setPage] = useState<AppPage>(() => resolvePageFromPath(window.location.pathname));
+  const [showCharacterCreator, setShowCharacterCreator] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { preference: themePreference, setPreference: setThemePreference } = useSystemTheme();
 
   useRouteSeo(page);
 
   const navigateTo = (nextPage: AppPage) => {
+    setShowCharacterCreator(false);
+    setMobileMenuOpen(false);
     const targetPath = getPathForPage(nextPage);
     setPage(nextPage);
     setCurrentPath(targetPath);
@@ -279,6 +297,11 @@ export default function App() {
   const [recentIds, setRecentIds] = useState<string[]>(() => loadLocalRecents());
   const [exportCount, setExportCount] = useState<number>(() => loadLocalExportCount());
   const [customModels, setCustomModels] = useState<CustomRigModel[]>([]);
+  const [generatedSpecs, setGeneratedSpecs] = useState<CharacterSpec[]>(() => loadSavedGeneratedSpecs());
+  const generatedCharacters = useMemo(
+    () => generatedSpecs.map(generatedSpecToCharacterConfig),
+    [generatedSpecs]
+  );
   const [remoteModels, setRemoteModels] = useState<CharacterConfig[]>([]);
   const [remoteModelsConfigured, setRemoteModelsConfigured] = useState(false);
   const [syncingRemoteModels, setSyncingRemoteModels] = useState(false);
@@ -726,84 +749,101 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="flex min-h-screen flex-col overflow-x-clip bg-[#F8F9FB] text-slate-900">
-        {/* Strict 3-Zone Top Navigation Bar */}
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
-          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-6 sm:px-6 lg:gap-8 lg:px-8">
-            {/* Zone 1: Brand Wordmark (single line) */}
-            <a
-              href={getPathForPage('home')}
-              onClick={(e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                e.preventDefault();
-                navigateTo('home');
-              }}
-              className="flex items-center gap-1.5 sm:gap-2 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
-            >
-              <svg
-                width="26"
-                height="26"
-                viewBox="0 0 32 32"
-                fill="none"
-                aria-hidden="true"
-                className="h-6 w-6 sm:h-[26px] sm:w-[26px] shrink-0"
+      <div className="flex min-h-screen flex-col overflow-x-clip bg-[#F7F8FC] text-[#0F172A] transition-colors dark:bg-[#0B1020] dark:text-[#F8FAFC]">
+        {/* Premium Responsive Top Navigation Bar (Preserves Exact Official TALK3D Logo) */}
+        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800/80 dark:bg-[#0B1020]/90">
+          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-5 sm:px-6 lg:gap-8 lg:px-8">
+            {/* Zone 1: Mobile Menu Trigger + Unmodified Official TALK3D Logo */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open navigation menu"
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 md:hidden dark:text-slate-200 dark:hover:bg-slate-800/70"
               >
-                <rect width="32" height="32" rx="9" fill="#111827" />
-                <circle cx="12" cy="13" r="2.2" fill="#FFFFFF" />
-                <circle cx="20" cy="13" r="2.2" fill="#FFFFFF" />
-                <path
-                  d="M10.5 19.5C11.8 22.3 14 23.5 16 23.5C18 23.5 20.2 22.3 21.5 19.5"
-                  stroke="#FF4D3D"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
-                {APP_CONFIG.APP_NAME}
-              </span>
-            </a>
+                <Menu className="h-5 w-5" />
+              </button>
+              <a
+                href={getPathForPage('home')}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  navigateTo('home');
+                }}
+                className="inline-flex items-center whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7C3AED]"
+              >
+                <Talk3dLogo size="md" />
+              </a>
+            </div>
 
-            {/* Zone 2: Clean Single-Line Nav Links (5 concise links) */}
+            {/* Zone 2: Clean Single-Line Laptop/Desktop Nav Links */}
             <nav
               aria-label="Primary navigation"
-              className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600"
+              className="hidden md:flex items-center gap-1 lg:gap-2 text-sm font-medium text-slate-600 dark:text-slate-300"
             >
               {(
                 [
-                  { id: 'home', label: 'Characters' },
+                  { id: 'home', label: 'Home' },
                   { id: 'studio', label: 'Studio' },
                   { id: 'story', label: 'Story' },
-                  { id: 'motion-mimic', label: 'Motion' },
-                  { id: 'guide', label: 'How to Use' },
-                  { id: 'contact', label: 'Contact' },
+                  { id: 'dashboard', label: 'My Creations' },
+                  { id: 'plans', label: 'Pricing' },
                 ] as const
-              ).map((item) => (
-                <a
-                  key={item.id}
-                  href={getPathForPage(item.id)}
-                  onClick={(e) => {
-                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                    e.preventDefault();
-                    navigateTo(item.id);
-                  }}
-                  className={`py-1 transition-colors whitespace-nowrap shrink-0 ${
-                    page === item.id
-                      ? 'font-semibold text-slate-900 underline decoration-[#FF4D3D] decoration-2 underline-offset-8'
-                      : 'hover:text-slate-900'
-                  }`}
-                >
-                  {item.label}
-                </a>
-              ))}
+              ).map((item) => {
+                const active = !showCharacterCreator && page === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={getPathForPage(item.id)}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      e.preventDefault();
+                      navigateTo(item.id);
+                    }}
+                    className={`rounded-xl px-3 py-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'bg-[#7C3AED] font-semibold text-white shadow-sm'
+                        : 'hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800/70 dark:hover:text-white'
+                    }`}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCharacterCreator(true);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className={`rounded-xl px-3 py-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                  showCharacterCreator
+                    ? 'bg-[#7C3AED] font-semibold text-white shadow-sm'
+                    : 'hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800/70 dark:hover:text-white'
+                }`}
+              >
+                Characters
+              </button>
             </nav>
 
-            {/* Zone 3: Credit Balance + Primary Action */}
+            {/* Zone 3: Wallet, Notifications, Profile & Sign In */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              <CreditWalletChip
-                wallet={wallet}
-                loading={walletLoading}
-                onClick={() => navigateTo('plans')}
-              />
+              <div className="hidden sm:block">
+                <CreditWalletChip
+                  wallet={wallet}
+                  loading={walletLoading}
+                  onClick={() => navigateTo('plans')}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => navigateTo('dashboard')}
+                aria-label="Notifications"
+                title="Notifications & Account"
+                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
+              >
+                <Bell className="h-4 w-4" />
+              </button>
               {authUser ? (
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
@@ -811,10 +851,10 @@ export default function App() {
                     onClick={() => navigateTo('dashboard')}
                     title={userProfile?.displayName || authUser.displayName || 'Account'}
                     aria-label="Account Dashboard"
-                    className="inline-flex min-h-[36px] sm:min-h-[40px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 sm:px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                    className="inline-flex min-h-[36px] sm:min-h-[40px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 sm:px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0 dark:border-slate-700/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]"
                   >
-                    <UserIcon className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[#FF4D3D] shrink-0" />
-                    <span className="hidden max-w-[96px] truncate sm:inline">
+                    <UserIcon className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-[#7C3AED] dark:text-[#A78BFA] shrink-0" />
+                    <span className="hidden max-w-[88px] truncate lg:inline">
                       {userProfile?.displayName || authUser.displayName || 'Account'}
                     </span>
                   </button>
@@ -823,17 +863,17 @@ export default function App() {
                     onClick={handleSignOut}
                     title="Logout"
                     aria-label="Logout"
-                    className="inline-flex min-h-[36px] sm:min-h-[40px] items-center gap-1 sm:gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 text-[11px] sm:text-xs font-bold text-red-700 transition-colors hover:bg-red-100 whitespace-nowrap shrink-0"
+                    className="hidden sm:inline-flex min-h-[36px] sm:min-h-[40px] items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 whitespace-nowrap shrink-0 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300 dark:hover:bg-red-500/25"
                   >
                     <LogOut className="h-3.5 w-3.5 shrink-0" />
-                    <span>Logout</span>
+                    <span className="hidden lg:inline">Logout</span>
                   </button>
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={handleSignIn}
-                  className="inline-flex min-h-[36px] sm:min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-3 sm:px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap shrink-0"
+                  className="t3d-btn-primary inline-flex min-h-[36px] sm:min-h-[40px] items-center gap-1.5 rounded-xl px-3 sm:px-4 text-xs font-semibold whitespace-nowrap shrink-0"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   Sign In
@@ -843,9 +883,113 @@ export default function App() {
           </div>
         </header>
 
+        {/* Responsive Mobile Navigation Drawer */}
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 flex md:hidden">
+            <div
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-hidden="true"
+            />
+            <aside className="relative z-10 flex h-full w-72 max-w-[82vw] flex-col justify-between border-r border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-[#0E1528]">
+              <div>
+                <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
+                  <Talk3dLogo size="md" />
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-label="Close navigation menu"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                <nav className="mt-4 space-y-1 text-sm font-medium">
+                  {(
+                    [
+                      { id: 'home', label: 'Home' },
+                      { id: 'studio', label: 'Voice Studio' },
+                      { id: 'story', label: 'Story Mode' },
+                      { id: 'motion-mimic', label: 'Video → 3D Motion' },
+                      { id: 'image-to-3d', label: 'Photo → 3D Model' },
+                      { id: 'dashboard', label: 'My Creations' },
+                      { id: 'plans', label: 'Pricing & Credits' },
+                      { id: 'guide', label: 'How to Use' },
+                      { id: 'contact', label: 'Contact Support' },
+                    ] as const
+                  ).map((item) => {
+                    const active = !showCharacterCreator && page === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => navigateTo(item.id)}
+                        className={`flex w-full items-center rounded-xl px-3.5 py-2.5 text-left transition-colors ${
+                          active
+                            ? 'bg-[#7C3AED] font-semibold text-white'
+                            : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/70'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setShowCharacterCreator(true);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className={`flex w-full items-center rounded-xl px-3.5 py-2.5 text-left transition-colors ${
+                      showCharacterCreator
+                        ? 'bg-[#7C3AED] font-semibold text-white'
+                        : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800/70'
+                    }`}
+                  >
+                    3D Character Creator
+                  </button>
+                </nav>
+              </div>
+              <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                <CreditWalletChip
+                  wallet={wallet}
+                  loading={walletLoading}
+                  onClick={() => navigateTo('plans')}
+                />
+                {authUser ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleSignOut();
+                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-2.5 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Logout
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      handleSignIn();
+                    }}
+                    className="t3d-btn-primary flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    Sign in with Google
+                  </button>
+                )}
+              </div>
+            </aside>
+          </div>
+        )}
+
         {authError && (
           <div className="mx-auto mt-3 max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+            <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
               <span>{authError}</span>
               <button
                 type="button"
@@ -862,21 +1006,33 @@ export default function App() {
         <main className="flex-1">
           <Suspense
             fallback={
-              <div className="mx-auto flex min-h-[50vh] max-w-7xl items-center justify-center px-4 py-16">
-                <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-xs">
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#FF4D3D] border-t-transparent" />
+              <div className="mx-auto flex min-h-[55vh] max-w-7xl flex-col items-center justify-center gap-4 px-4 py-16">
+                <Talk3dLogo size="lg" />
+                <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-xs dark:border-slate-800 dark:bg-[#131B31] dark:text-slate-200">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#7C3AED] border-t-transparent" />
                   Loading TALK3D workspace...
                 </div>
               </div>
             }
           >
-          {page === 'home' && (
+          {showCharacterCreator && (
+            <CharacterCreatorView
+              onSavedCharactersChange={(specs) => setGeneratedSpecs(specs)}
+              onUseCharacterInStudio={(char) => {
+                setShowCharacterCreator(false);
+                handleStartRecordingForCharacter(char);
+              }}
+            />
+          )}
+
+          {!showCharacterCreator && page === 'home' && (
             <HomeView
               selectedCharacter={selectedCharacter}
               selectedReaction={selectedReaction}
               favoriteIds={favoriteIds}
               recentIds={recentIds}
               customModels={customModels}
+              generatedCharacters={generatedCharacters}
               remoteModels={remoteModels}
               remoteModelsConfigured={remoteModelsConfigured}
               syncingRemoteModels={syncingRemoteModels}
@@ -895,10 +1051,17 @@ export default function App() {
               onToggleFavorite={handleToggleFavorite}
               onOpenImageTo3d={() => navigateTo('image-to-3d')}
               onOpenMotionMimic={() => navigateTo('motion-mimic')}
+              onOpenCharacterCreator={() => {
+                setShowCharacterCreator(true);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onOpenDashboard={() => navigateTo('dashboard')}
               onDeleteCustomModel={handleDeleteCustomModel}
             />
           )}
 
+          {!showCharacterCreator && (
+          <>
           {page === 'image-to-3d' && (
             <ImageTo3DWorkspace
               customModels={customModels}
@@ -1014,6 +1177,8 @@ export default function App() {
               notificationBusy={notifBusy}
               notificationMessage={notifMessage}
               onToggleDailyNotifications={handleToggleDailyNotifications}
+              themePreference={themePreference}
+              onChangeThemePreference={setThemePreference}
             />
           )}
 
@@ -1135,26 +1300,26 @@ export default function App() {
           {page === 'not-found' && (
             <NotFoundView missingPath={currentPath} onNavigate={navigateTo} />
           )}
+          </>
+          )}
           </Suspense>
         </main>
 
-        {/* Clean Responsive Footer (Accessible on both Mobile & Desktop) */}
-        <footer className="border-t border-slate-200 bg-white pt-8 pb-24 md:py-8">
+        {/* Clean Responsive Footer with Unmodified Official TALK3D Logo */}
+        <footer className="border-t border-slate-200 bg-white pt-10 pb-24 transition-colors md:py-10 dark:border-slate-800/80 dark:bg-[#0D1326]">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-5">
               <div className="sm:col-span-2 lg:col-span-2">
-                <p className="font-display text-base font-extrabold text-slate-900">
-                  {APP_CONFIG.APP_NAME}
-                </p>
-                <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-600">
+                <Talk3dLogo size="md" />
+                <p className="mt-2.5 max-w-md text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                   {APP_CONFIG.APP_TAGLINE}. Create 3D talking avatar &amp; 2-model duet videos with
                   synchronized lip movement directly in your browser.
                 </p>
-                <p className="mt-2.5 text-xs text-slate-600">
+                <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">
                   Support Gmail:{' '}
                   <a
                     href={`mailto:${SUPPORT_EMAIL}`}
-                    className="font-semibold text-[#FF4D3D] hover:underline"
+                    className="font-semibold text-[#7C3AED] hover:underline dark:text-[#A78BFA]"
                   >
                     {SUPPORT_EMAIL}
                   </a>
@@ -1162,8 +1327,8 @@ export default function App() {
               </div>
 
               <div>
-                <p className="text-xs font-bold text-slate-900">Features</p>
-                <ul className="mt-2.5 space-y-2 text-xs text-slate-600">
+                <p className="text-xs font-bold text-slate-900 dark:text-white">Features</p>
+                <ul className="mt-3 space-y-2 text-xs text-slate-600 dark:text-slate-400">
                   {(
                     [
                       { id: 'ai-talking-avatar', label: 'AI Talking Avatar' },
@@ -1183,7 +1348,7 @@ export default function App() {
                           e.preventDefault();
                           navigateTo(link.id);
                         }}
-                        className="hover:text-slate-900 hover:underline"
+                        className="hover:text-slate-900 hover:underline dark:hover:text-white"
                       >
                         {link.label}
                       </a>
@@ -1193,8 +1358,8 @@ export default function App() {
               </div>
 
               <div>
-                <p className="text-xs font-bold text-slate-900">Studio &amp; Guide</p>
-                <ul className="mt-2.5 space-y-2 text-xs text-slate-600">
+                <p className="text-xs font-bold text-slate-900 dark:text-white">Studio &amp; Guide</p>
+                <ul className="mt-3 space-y-2 text-xs text-slate-600 dark:text-slate-400">
                   {(
                     [
                       { id: 'home', label: `3D Characters (${CHARACTERS.length})` },
@@ -1203,7 +1368,7 @@ export default function App() {
                       { id: 'comparisons', label: 'TALK3D Comparisons' },
                       { id: 'guide', label: 'How to Use · पूरा गाइड' },
                       { id: 'plans', label: 'Subscription Plans' },
-                      { id: 'dashboard', label: 'My Dashboard' },
+                      { id: 'dashboard', label: 'My Creations' },
                     ] as const
                   ).map((link) => (
                     <li key={link.id}>
@@ -1214,7 +1379,7 @@ export default function App() {
                           e.preventDefault();
                           navigateTo(link.id);
                         }}
-                        className="hover:text-slate-900 hover:underline"
+                        className="hover:text-slate-900 hover:underline dark:hover:text-white"
                       >
                         {link.label}
                       </a>
@@ -1224,8 +1389,8 @@ export default function App() {
               </div>
 
               <div>
-                <p className="text-xs font-bold text-slate-900">Help &amp; Legal</p>
-                <ul className="mt-2.5 space-y-2 text-xs text-slate-600">
+                <p className="text-xs font-bold text-slate-900 dark:text-white">Help &amp; Legal</p>
+                <ul className="mt-3 space-y-2 text-xs text-slate-600 dark:text-slate-400">
                   {(
                     [
                       { id: 'feedback', label: 'Feedback · फीडबैक दें' },
@@ -1246,7 +1411,7 @@ export default function App() {
                           e.preventDefault();
                           navigateTo(link.id);
                         }}
-                        className="hover:text-slate-900 hover:underline"
+                        className="hover:text-slate-900 hover:underline dark:hover:text-white"
                       >
                         {link.label}
                       </a>
@@ -1256,15 +1421,15 @@ export default function App() {
               </div>
             </div>
 
-            <div className="mt-6 flex flex-col items-start justify-between gap-2 border-t border-slate-100 pt-4 text-[11px] text-slate-500 sm:flex-row sm:items-center">
+            <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-slate-200/80 pt-5 text-[11px] text-slate-500 sm:flex-row sm:items-center dark:border-slate-800 dark:text-slate-400">
               <span>© {new Date().getFullYear()} {APP_CONFIG.APP_NAME}. All rights reserved.</span>
               <span>
                 Contact:{' '}
-                <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-slate-900 hover:underline">
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-slate-900 hover:underline dark:hover:text-white">
                   {SUPPORT_EMAIL}
                 </a>{' '}
                 ·{' '}
-                <a href={SUPPORT_PHONE_HREF} className="hover:text-slate-900 hover:underline">
+                <a href={SUPPORT_PHONE_HREF} className="hover:text-slate-900 hover:underline dark:hover:text-white">
                   {SUPPORT_PHONE}
                 </a>
               </span>
@@ -1272,37 +1437,75 @@ export default function App() {
           </div>
         </footer>
 
-        {/* Compact Mobile Bottom Tab Bar (<= 15% combined sticky height cap) */}
+        {/* Compact Mobile Bottom Tab Bar (Matches Reference Layout, <= 15% Viewport Height) */}
         <nav
           aria-label="Mobile navigation"
-          className="fixed right-0 bottom-0 left-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-sm pb-safe md:hidden"
+          className="fixed right-0 bottom-0 left-0 z-30 border-t border-slate-200/90 bg-white/95 backdrop-blur-md pb-safe md:hidden dark:border-slate-800 dark:bg-[#0B1020]/95"
         >
           <div className="grid h-14 grid-cols-5 items-center">
-            {(
-              [
-                { id: 'home', label: 'Models', icon: Home },
-                { id: 'studio', label: 'Studio', icon: Mic },
-                { id: 'story', label: 'Story', icon: Film },
-                { id: 'guide', label: 'Guide', icon: BookOpen },
-                { id: 'contact', label: 'Contact', icon: Mail },
-              ] as const
-            ).map((item) => {
-              const Icon = item.icon;
-              const active = page === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigateTo(item.id)}
-                  className={`flex h-full min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold transition-colors ${
-                    active ? 'text-[#FF4D3D]' : 'text-slate-500'
-                  }`}
-                >
-                  <Icon className="h-5 w-5 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              onClick={() => navigateTo('home')}
+              className={`flex h-full min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold transition-colors ${
+                !showCharacterCreator && page === 'home'
+                  ? 'text-[#7C3AED] dark:text-[#A78BFA]'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Home className="h-5 w-5 shrink-0" />
+              <span className="truncate">Home</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('studio')}
+              className={`flex h-full min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold transition-colors ${
+                !showCharacterCreator && page === 'studio'
+                  ? 'text-[#7C3AED] dark:text-[#A78BFA]'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Mic className="h-5 w-5 shrink-0" />
+              <span className="truncate">Studio</span>
+            </button>
+            <div className="flex items-center justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCharacterCreator(true);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                aria-label="Create 3D Character"
+                className="t3d-btn-primary -mt-3 flex h-11 w-11 items-center justify-center rounded-full shadow-lg"
+              >
+                <Plus className="h-5 w-5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowCharacterCreator(false);
+                navigateTo('home');
+                window.setTimeout(() => {
+                  document.getElementById('character-library')?.scrollIntoView({ behavior: 'smooth' });
+                }, 120);
+              }}
+              className="flex h-full min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold text-slate-500 transition-colors dark:text-slate-400"
+            >
+              <Users className="h-5 w-5 shrink-0" />
+              <span className="truncate">Characters</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('dashboard')}
+              className={`flex h-full min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold transition-colors ${
+                !showCharacterCreator && page === 'dashboard'
+                  ? 'text-[#7C3AED] dark:text-[#A78BFA]'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <UserIcon className="h-5 w-5 shrink-0" />
+              <span className="truncate">Profile</span>
+            </button>
           </div>
         </nav>
 
@@ -1317,15 +1520,15 @@ export default function App() {
         {foregroundToast && (
           <div
             role="status"
-            className="fixed top-16 right-3 left-3 z-50 mx-auto max-w-sm rounded-2xl border border-slate-200 bg-white p-3.5 shadow-[0_14px_34px_rgba(15,23,42,0.18)] sm:right-5 sm:left-auto"
+            className="fixed top-16 right-3 left-3 z-50 mx-auto max-w-sm rounded-2xl border border-slate-200 bg-white p-3.5 shadow-[0_14px_34px_rgba(15,23,42,0.18)] sm:right-5 sm:left-auto dark:border-slate-800 dark:bg-[#131B31]"
           >
             <div className="flex items-start gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FFF0EE] text-[#FF4D3D]">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#7C3AED]/10 text-[#7C3AED] dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD]">
                 <Bell className="h-4 w-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-extrabold text-slate-900">{foregroundToast.title}</p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
+                <p className="text-xs font-extrabold text-slate-900 dark:text-white">{foregroundToast.title}</p>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
                   {foregroundToast.body}
                 </p>
                 <button
@@ -1335,7 +1538,7 @@ export default function App() {
                     setForegroundToast(null);
                     navigateTo(target === 'not-found' ? 'home' : target);
                   }}
-                  className="mt-1.5 text-[11px] font-bold text-[#FF4D3D] hover:underline"
+                  className="mt-1.5 text-[11px] font-bold text-[#7C3AED] hover:underline dark:text-[#A78BFA]"
                 >
                   Open now →
                 </button>
@@ -1344,7 +1547,7 @@ export default function App() {
                 type="button"
                 aria-label="Dismiss notification"
                 onClick={() => setForegroundToast(null)}
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-[#18223D] dark:hover:text-white"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

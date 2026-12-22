@@ -122,17 +122,17 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
   return (
     <div className="mx-auto w-full max-w-5xl overflow-x-clip px-3 pt-6 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
       {/* Header Section */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 dark:border-slate-800/80 dark:bg-[#131B31]">
         <p className="text-xs font-bold text-[#FF4D3D]">
           {APP_CONFIG.APP_NAME} Complete Guide · पूरा ट्यूटोरियल
         </p>
         <h1
-          className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl"
+          className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-white"
           style={{ textWrap: 'balance' }}
         >
           How to Create Viral 3D Talking &amp; Duet Videos
         </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
           {APP_CONFIG.APP_NAME} से कुछ ही सेकंड में मज़ेदार 3D बोलने वाले कार्टून, जानवरों की कॉमेडी,
           ब्रेकिंग न्यूज़ और 2-मॉडल डुएट वीडियो कैसे बनाएं—यहाँ हर फीचर की आसान स्टेप-बाय-स्टेप गाइड है।
         </p>
@@ -149,7 +149,7 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
           <button
             type="button"
             onClick={onBrowseCharacters}
-            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-900 hover:bg-slate-50 sm:w-auto"
+            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-900 hover:bg-slate-50 sm:w-auto dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:hover:bg-[#18223D]"
           >
             Browse All 26 Models
             <ArrowRight className="h-4 w-4" />
@@ -164,10 +164,10 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
           return (
             <section
               key={step.num}
-              className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6"
+              className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-800/80 dark:bg-[#131B31]"
             >
               <div className="flex items-start gap-3.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-[#7C3AED]">
                   <Icon className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -175,18 +175,18 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
                     <span className="font-mono-tabular text-xs font-bold text-[#FF4D3D]">
                       STEP {step.num}
                     </span>
-                    <h2 className="text-base font-extrabold text-slate-900 sm:text-lg">
+                    <h2 className="text-base font-extrabold text-slate-900 sm:text-lg dark:text-white">
                       {step.title}
                     </h2>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
                     {step.summary}
                   </p>
-                  <ul className="mt-3.5 space-y-2 border-t border-slate-100 pt-3">
+                  <ul className="mt-3.5 space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                     {step.points.map((pt, i) => (
                       <li
                         key={i}
-                        className="flex items-start gap-2 text-xs leading-relaxed text-slate-700 sm:text-sm"
+                        className="flex items-start gap-2 text-xs leading-relaxed text-slate-700 sm:text-sm dark:text-slate-200"
                       >
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                         <span>{pt}</span>
@@ -201,7 +201,7 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
       </div>
 
       {/* Pro Tips for Viral Reels & Shorts */}
-      <section className="mt-8 rounded-2xl border border-slate-200 bg-slate-900 p-5 text-white sm:p-7">
+      <section className="mt-8 rounded-2xl border border-slate-200 bg-slate-900 p-5 text-white sm:p-7 dark:bg-[#7C3AED] dark:border-slate-800/80">
         <div className="flex items-center gap-2">
           <Volume2 className="h-5 w-5 text-[#FF4D3D]" />
           <h2 className="text-lg font-extrabold sm:text-xl">
@@ -226,13 +226,13 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
         <button
           type="button"
           onClick={onOpenFaq}
-          className="flex min-h-[64px] items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-slate-400"
+          className="flex min-h-[64px] items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-slate-400 dark:border-slate-800/80 dark:bg-[#131B31]"
         >
           <div className="flex items-center gap-3">
             <HelpCircle className="h-5 w-5 shrink-0 text-[#FF4D3D]" />
             <div>
-              <p className="text-sm font-bold text-slate-900">Have Questions? Read FAQ</p>
-              <p className="text-xs text-slate-500">ऑडियो, एक्सपोर्ट और मोबाइल से जुड़े सवाल-जवाब</p>
+              <p className="text-sm font-bold text-slate-900 dark:text-white">Have Questions? Read FAQ</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">ऑडियो, एक्सपोर्ट और मोबाइल से जुड़े सवाल-जवाब</p>
             </div>
           </div>
           <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
@@ -241,13 +241,13 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
         <button
           type="button"
           onClick={onOpenContact}
-          className="flex min-h-[64px] items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-slate-400"
+          className="flex min-h-[64px] items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-slate-400 dark:border-slate-800/80 dark:bg-[#131B31]"
         >
           <div className="flex items-center gap-3">
             <Mail className="h-5 w-5 shrink-0 text-[#FF4D3D]" />
             <div>
-              <p className="text-sm font-bold text-slate-900">Contact Support</p>
-              <p className="text-xs text-slate-500">सीधे chillforai@gmail.com पर संपर्क करें</p>
+              <p className="text-sm font-bold text-slate-900 dark:text-white">Contact Support</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">सीधे chillforai@gmail.com पर संपर्क करें</p>
             </div>
           </div>
           <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />

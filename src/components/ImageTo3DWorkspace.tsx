@@ -313,13 +313,13 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
   const content = (
     <div
       className={`flex flex-col ${
-        isModal ? 'max-h-[92vh] w-full max-w-6xl overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl' : 'mx-auto w-full max-w-7xl px-3 pt-5 pb-24 sm:px-6 lg:px-8'
+        isModal ? 'max-h-[92vh] w-full max-w-6xl overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-[#131B31]' : 'mx-auto w-full max-w-7xl px-3 pt-5 pb-24 sm:px-6 lg:px-8'
       }`}
     >
       {/* Top Bar */}
       <div
         className={`flex flex-wrap items-center justify-between gap-3 ${
-          isModal ? 'border-b border-slate-200 px-5 py-4' : 'mb-6 rounded-2xl border border-slate-200 bg-white p-5'
+          isModal ? 'border-b border-slate-200 px-5 py-4 dark:border-slate-800/80' : 'mb-6 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800/80 dark:bg-[#131B31]'
         }`}
       >
         <div>
@@ -329,18 +329,18 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
               IMAGE TO 3D AUTO-RIG
             </span>
             {targetSlotLabel && (
-              <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white">
+              <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white dark:bg-[#7C3AED]">
                 {targetSlotLabel}
               </span>
             )}
           </div>
-          <h1 className="mt-1.5 text-lg font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+          <h1 className="mt-1.5 text-lg font-extrabold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
             Photo से Animated 3D Model बनाएं (Auto-Rigging)
           </h1>
-          <p className="text-xs text-slate-600 sm:text-sm">
+          <p className="text-xs text-slate-600 sm:text-sm dark:text-slate-300">
             Upload any photo, cartoon, or animal image — convert into a rigged 3D character that can Walk, Run, Dance, Jump &amp; Lip-Sync Talk!
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
             Uses instant browser-based parametric reconstruction matching the TALK3D stylized PBR look (skin, hair, outfit &amp; eyes matched to your photo) with live lip-sync and .GLB export — no external GPU server required.
           </p>
         </div>
@@ -349,7 +349,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Image to 3D converter"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:bg-[#1E293B] dark:hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
@@ -362,23 +362,23 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
         <div className="space-y-4 lg:col-span-5">
           {/* Credit Cost & Balance Strip */}
           {wallet && (
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs">
-              <span className="font-semibold text-slate-700">
+            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs dark:border-slate-800/80 dark:bg-[#131B31]">
+              <span className="font-semibold text-slate-700 dark:text-slate-200">
                 Conversion cost: <strong className="font-mono-tabular">{imageTo3dCost} credits</strong>
               </span>
-              <span className="font-mono-tabular font-bold text-slate-900">
+              <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
                 Balance: {wallet.availableCredits} cr
               </span>
             </div>
           )}
 
           {!isSubscribed && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
               <div className="flex items-start gap-2.5">
                 <Crown className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                 <div className="flex-1">
                   <p className="font-extrabold">Creator Subscription Required for Photo → 3D</p>
-                  <p className="mt-1 text-[11px] text-amber-900">
+                  <p className="mt-1 text-[11px] text-amber-900 dark:text-amber-200">
                     Activate Monthly (₹299) or Yearly (₹2,999) subscription to turn your photos
                     into rigged 3D avatars, apply 10 real outfits, and export HD videos.
                   </p>
@@ -420,10 +420,10 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
             }}
             className={`rounded-2xl border-2 border-dashed p-4 text-center transition-colors ${
               !canGenerate
-                ? 'border-slate-200 bg-slate-100 opacity-85'
+                ? 'border-slate-200 bg-slate-100 opacity-85 dark:border-slate-800/80 dark:bg-[#18223D]'
                 : isDragging
                   ? 'border-[#FF4D3D] bg-[#FF4D3D]/5'
-                  : 'border-slate-300 bg-slate-50 hover:border-slate-400'
+                  : 'border-slate-300 bg-slate-50 hover:border-slate-400 dark:border-slate-700 dark:bg-[#0E1528]'
             }`}
           >
             <label
@@ -434,7 +434,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
               {isProcessing ? (
                 <Loader2 className="h-8 w-8 animate-spin text-[#FF4D3D]" />
               ) : !isSubscribed ? (
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:text-amber-300">
                   <Lock className="h-6 w-6" />
                 </div>
               ) : (
@@ -442,7 +442,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                   <Upload className="h-6 w-6" />
                 </div>
               )}
-              <span className="text-sm font-extrabold text-slate-900">
+              <span className="text-sm font-extrabold text-slate-900 dark:text-white">
                 {isProcessing
                   ? processingStage
                   : !isSubscribed
@@ -451,7 +451,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                       ? 'Upload Photo / Character Image'
                       : 'Not Enough Credits for New 3D Conversion'}
               </span>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 PNG, JPG, WEBP · Photo, Cartoon, Animal या Mascot अपलोड करें (20 credits)
               </span>
               <input
@@ -469,25 +469,25 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
+            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {noticeMsg && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
               {noticeMsg}
             </div>
           )}
 
           {/* Uploaded Photo Joint Overlay + Rig Tune Controls */}
           {draft && (
-            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800/80 dark:bg-[#131B31]">
               {/* Visual Cutout + Detected Head/Jaw Joint Box */}
               <div className="flex items-start gap-4">
                 <div
-                  className="relative h-32 w-28 shrink-0 overflow-hidden rounded-xl border border-slate-200"
+                  className="relative h-32 w-28 shrink-0 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800/80"
                   style={{
                     backgroundImage:
                       'linear-gradient(45deg, #E2E8F0 25%, transparent 25%), linear-gradient(-45deg, #E2E8F0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #E2E8F0 75%), linear-gradient(-45deg, transparent 75%, #E2E8F0 75%)',
@@ -519,7 +519,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
 
                 <div className="min-w-0 flex-1 space-y-2">
                   <label className="block">
-                    <span className="text-[11px] font-bold text-slate-600">Model Name · नाम</span>
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">Model Name · नाम</span>
                     <input
                       type="text"
                       value={draft.name}
@@ -527,12 +527,12 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                       onChange={(e) =>
                         updateDraftRig((p) => ({ ...p, name: e.target.value }))
                       }
-                      className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-900 focus:border-slate-900 focus:outline-none"
+                      className="mt-1 min-h-[38px] w-full rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:text-white dark:focus:border-[#8B5CF6]"
                     />
                   </label>
 
                   {/* Mode Switch: Photo Face Match / 3D Sculpted / Original Photo Cutout */}
-                  <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                  <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800/80 dark:bg-[#0E1528]">
                     <button
                       type="button"
                       onClick={() =>
@@ -545,7 +545,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                       className={`rounded-lg px-1.5 py-1.5 text-[10px] font-bold transition-colors ${
                         draft.mode === 'photo-3d' && !draft.traits.useOriginalCutout && getCustomRigSubjectKind(draft) === 'human'
                           ? 'bg-[#FF4D3D] text-white'
-                          : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                          : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#18223D] dark:hover:text-white'
                       }`}
                     >
                       Photo Face
@@ -562,7 +562,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                       className={`rounded-lg px-1.5 py-1.5 text-[10px] font-bold transition-colors ${
                         draft.mode === 'stylized-3d' && !draft.traits.useOriginalCutout
                           ? 'bg-[#FF4D3D] text-white'
-                          : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                          : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#18223D] dark:hover:text-white'
                       }`}
                     >
                       3D Sculpted
@@ -583,7 +583,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                       className={`rounded-lg px-1.5 py-1.5 text-[10px] font-bold transition-colors ${
                         draft.traits.useOriginalCutout || getCustomRigSubjectKind(draft) === 'object'
                           ? 'bg-[#FF4D3D] text-white'
-                          : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                          : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#18223D] dark:hover:text-white'
                       }`}
                     >
                       Exact Cutout
@@ -593,14 +593,14 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
               </div>
 
               {/* Fine-Tune Sliders */}
-              <div className="space-y-3 border-t border-slate-100 pt-3">
-                <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+              <div className="space-y-3 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-white">
                   <Sliders className="h-3.5 w-3.5 text-[#FF4D3D]" />
                   <span>Auto-Rig Joint Tuning · जॉइंट एडजस्ट करें</span>
                 </div>
 
                 <label className="block">
-                  <div className="flex justify-between text-[11px] font-semibold text-slate-700">
+                  <div className="flex justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                     <span>Mouth Joint (Lip-Sync Split) · मुँह की लाइन</span>
                     <span className="font-mono-tabular">{Math.round(draft.mouthSplitY * 100)}%</span>
                   </div>
@@ -619,7 +619,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
 
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block">
-                    <div className="flex justify-between text-[11px] font-semibold text-slate-700">
+                    <div className="flex justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                       <span>Head Size · सिर</span>
                       <span className="font-mono-tabular">{draft.proportions.headScale.toFixed(2)}x</span>
                     </div>
@@ -640,7 +640,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                   </label>
 
                   <label className="block">
-                    <div className="flex justify-between text-[11px] font-semibold text-slate-700">
+                    <div className="flex justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                       <span>Body Width · शरीर</span>
                       <span className="font-mono-tabular">{draft.proportions.torsoWidth.toFixed(2)}x</span>
                     </div>
@@ -662,9 +662,9 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                 </div>
 
                 {/* Background Removal & Tolerance */}
-                <div className="rounded-xl bg-slate-50 p-2.5">
+                <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-[#0E1528]">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-800">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
                       <input
                         type="checkbox"
                         checked={draft.bgRemovalEnabled}
@@ -676,7 +676,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                       Auto Remove Photo Background
                     </label>
                     {draft.bgRemovalEnabled && (
-                      <span className="font-mono-tabular text-[11px] font-semibold text-slate-500">
+                      <span className="font-mono-tabular text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                         Tol: {draft.bgTolerance}
                       </span>
                     )}
@@ -710,8 +710,8 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     }
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${
                       getCustomRigSubjectKind(draft) === 'human' && !draft.traits.useOriginalCutout
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700'
+                        ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                        : 'border border-slate-200 bg-white text-slate-700 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200'
                     }`}
                   >
                     <User className="h-3.5 w-3.5" />
@@ -734,8 +734,8 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     }
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${
                       getCustomRigSubjectKind(draft) === 'animal' && !draft.traits.useOriginalCutout
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700'
+                        ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                        : 'border border-slate-200 bg-white text-slate-700 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200'
                     }`}
                   >
                     <Cat className="h-3.5 w-3.5" />
@@ -753,8 +753,8 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     }
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${
                       getCustomRigSubjectKind(draft) === 'object' || draft.traits.useOriginalCutout
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700'
+                        ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                        : 'border border-slate-200 bg-white text-slate-700 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200'
                     }`}
                   >
                     <Box className="h-3.5 w-3.5" />
@@ -775,7 +775,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                           },
                         }))
                       }
-                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800"
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100"
                     >
                       {Array.from(ANIMAL_ARCHETYPES).map((anim) => (
                         <option key={anim} value={anim}>
@@ -796,7 +796,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                         ? 'female'
                         : 'male');
                     return (
-                      <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+                      <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-800/80 dark:bg-[#18223D]">
                         {(['female', 'male'] as CustomCharacterGender[]).map((g) => (
                           <button
                             key={g}
@@ -857,7 +857,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                             className={`rounded-md px-2.5 py-1 text-xs font-bold transition-colors ${
                               effectiveGender === g
                                 ? 'bg-[#FF4D3D] text-white shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900'
+                                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                             }`}
                           >
                             {g === 'female' ? 'Female · महिला' : 'Male · पुरुष'}
@@ -877,7 +877,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
                       draft.traits.hasGlasses
                         ? 'bg-amber-500 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700'
+                        : 'border border-slate-200 bg-white text-slate-700 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200'
                     }`}
                   >
                     {draft.traits.hasGlasses ? '✓ 3D Glasses' : '+ Glasses'}
@@ -895,8 +895,8 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     }
                     className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
                       draft.traits.headwear === 'cap'
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700'
+                        ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                        : 'border border-slate-200 bg-white text-slate-700 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200'
                     }`}
                   >
                     {draft.traits.headwear === 'cap' ? '✓ 3D Cap' : '+ Cap'}
@@ -912,7 +912,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                         },
                       }))
                     }
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
                   >
                     Sleeves: {draft.traits.sleeveStyle === 'long' ? 'Full' : 'Half'}
                   </button>
@@ -937,7 +937,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                         };
                       });
                     }}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
                   >
                     Outfit: {(draft.traits.outfitType ?? 'tshirt').replace(/_/g, ' ')}
                   </button>
@@ -978,7 +978,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                         };
                       });
                     }}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
                   >
                     Hair: {(draft.traits.hairPreset ?? 'short_side_part').replace(/_/g, ' ')}
                   </button>
@@ -1008,8 +1008,8 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     }}
                     className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
                       (draft.traits.beardStyle ?? 'none') !== 'none'
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700'
+                        ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                        : 'border border-slate-200 bg-white text-slate-700 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200'
                     }`}
                   >
                     Beard: {(draft.traits.beardStyle ?? 'none').replace(/_/g, ' ')}
@@ -1031,7 +1031,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                         };
                       });
                     }}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
                   >
                     Face: {draft.traits.faceShape ?? 'oval'}
                   </button>
@@ -1052,7 +1052,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
                       draft.traits.outfitPattern === 'horizontal_stripes'
                         ? 'bg-[#FF4D3D] text-white'
-                        : 'border border-slate-200 bg-white text-slate-700'
+                        : 'border border-slate-200 bg-white text-slate-700 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200'
                     }`}
                   >
                     {draft.traits.outfitPattern === 'horizontal_stripes'
@@ -1066,8 +1066,8 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
 
           {/* Previously Saved Custom Image-to-3D Models */}
           {customModels.length > 0 && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
-              <p className="text-xs font-extrabold text-slate-900">
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-slate-800/80 dark:bg-[#131B31]">
+              <p className="text-xs font-extrabold text-slate-900 dark:text-white">
                 Your Converted 3D Models ({customModels.length})
               </p>
               <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 scrollbar-none">
@@ -1079,7 +1079,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                       className={`group relative flex shrink-0 items-center gap-2 rounded-xl border p-1.5 pr-2.5 transition-colors ${
                         active
                           ? 'border-[#FF4D3D] bg-[#FF4D3D]/5'
-                          : 'border-slate-200 bg-slate-50 hover:bg-white'
+                          : 'border-slate-200 bg-slate-50 hover:bg-white dark:border-slate-800/80 dark:bg-[#0E1528] dark:hover:bg-[#18223D]'
                       }`}
                     >
                       <button
@@ -1093,13 +1093,13 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                         <img
                           src={m.cutoutImageDataUrl}
                           alt={m.name}
-                          className="h-9 w-9 rounded-lg bg-white object-contain"
+                          className="h-9 w-9 rounded-lg bg-white object-contain dark:bg-[#131B31]"
                         />
                         <div>
-                          <p className="max-w-[90px] truncate text-xs font-bold text-slate-900">
+                          <p className="max-w-[90px] truncate text-xs font-bold text-slate-900 dark:text-white">
                             {m.name}
                           </p>
-                          <p className="text-[10px] text-slate-500">{m.mode}</p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400">{m.mode}</p>
                         </div>
                       </button>
                       {onDeleteModel && (
@@ -1112,7 +1112,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                             }
                           }}
                           title="Delete custom model"
-                          className="rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          className="rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15 dark:hover:text-red-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1144,9 +1144,9 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
               />
 
               {/* Instant Test Controls: Walk, Run, Dance, Jump, Sit, Wave & Lip-Sync Talk */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800/80 dark:bg-[#131B31]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-extrabold text-slate-900">
+                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
                     Test Rig Animations · एनीमेशन टेस्ट करें
                   </p>
                   <button
@@ -1154,7 +1154,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     onClick={toggleTestTalk}
                     className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-colors ${
                       isTestingTalk
-                        ? 'bg-slate-900 text-white'
+                        ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
                         : 'bg-[#FF4D3D] text-white hover:bg-[#EA3E2E]'
                     }`}
                   >
@@ -1180,8 +1180,8 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                           onClick={() => setPreviewAction(a.id)}
                           className={`min-h-[36px] rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
                             previewAction === a.id
-                              ? 'bg-slate-900 text-white'
-                              : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                              ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                              : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:bg-[#1E293B]'
                           }`}
                         >
                           {a.label} · {a.hindiLabel}
@@ -1190,8 +1190,8 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     </div>
 
                     {draft && getCustomRigSubjectKind(draft) === 'human' && !draft.traits.useOriginalCutout && (
-                      <div className="mt-3 border-t border-slate-100 pt-2.5">
-                        <p className="text-[11px] font-bold text-slate-700">
+                      <div className="mt-3 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
                           Try 10 Real 3D Outfits · असली 3D कपड़े पहनाकर देखें
                         </p>
                         <div className="mt-1.5 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
@@ -1219,8 +1219,8 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                               }}
                               className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ${
                                 (draft.realOutfitId ?? 'default') === o.id
-                                  ? 'bg-slate-900 text-white'
-                                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                  ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]'
                               }`}
                             >
                               {o.label}
@@ -1240,7 +1240,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                       className={`min-h-[34px] shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                         previewReaction === r.id
                           ? 'bg-[#FF4D3D] text-white'
-                          : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                          : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:bg-[#18223D]'
                       }`}
                     >
                       {r.label} · {r.hindiLabel}
@@ -1249,7 +1249,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                 </div>
 
                 {/* Primary Save & Launch Actions */}
-                <div className="mt-4 flex flex-col gap-2.5 border-t border-slate-100 pt-4 sm:flex-row">
+                <div className="mt-4 flex flex-col gap-2.5 border-t border-slate-100 pt-4 sm:flex-row dark:border-slate-800">
                   <button
                     type="button"
                     onClick={() => void handleSaveAndUse()}
@@ -1267,7 +1267,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
                     type="button"
                     onClick={() => void handleDownloadGlb()}
                     disabled={isExportingGlb}
-                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                    className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]"
                   >
                     <Download className="h-4 w-4" />
                     {isExportingGlb ? 'Exporting...' : 'Download .GLB'}
@@ -1276,7 +1276,7 @@ export const ImageTo3DWorkspace: React.FC<ImageTo3DWorkspaceProps> = ({
               </div>
             </>
           ) : (
-            <div className="flex min-h-[380px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-900 p-8 text-center text-white">
+            <div className="flex min-h-[380px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-900 p-8 text-center text-white dark:bg-[#7C3AED] dark:border-slate-800/80">
               <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#FF4D3D]/20 text-[#FF4D3D]">
                 <Box className="h-8 w-8" />
               </div>

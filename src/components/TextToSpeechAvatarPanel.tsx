@@ -323,23 +323,23 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
   return (
     <section
       aria-labelledby="talk3d-tts-heading"
-      className="bg-white px-1 py-0.5 sm:px-1.5"
+      className="bg-white px-1 py-0.5 sm:px-1.5 dark:bg-[#131B31]"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2
               id="talk3d-tts-heading"
-              className="text-sm font-bold text-slate-900 sm:text-base"
+              className="text-sm font-bold text-slate-900 sm:text-base dark:text-white"
             >
               Text to Talking 3D Avatar
             </h2>
-            <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-200">
               <Crown className="h-3 w-3" />
               Premium · 0 extra credits
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             Type script in Hindi, English, or regional Indian languages, generate MP3 voice, preview 3D lip-sync, and export MP4.
           </p>
         </div>
@@ -347,19 +347,19 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
 
       {/* Premium Lock State (Frontend UX — HostStack backend verifies Firebase ID token & subscription independently) */}
       {!hasActivePremium ? (
-        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/90 p-4">
+        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/90 p-4 dark:border-amber-500/30">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2.5">
-              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
               <div>
-                <p className="text-xs font-bold text-amber-950">
+                <p className="text-xs font-bold text-amber-950 dark:text-amber-100">
                   {!isSignedIn
                     ? 'Sign in & Upgrade to Unlock Text to Talking 3D Avatar'
                     : isSubscriptionExpired
                       ? 'Your Premium Subscription Has Expired'
                       : 'Included with TALK3D Premium Plans'}
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-amber-900">
+                <p className="mt-1 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
                   {!isSignedIn
                     ? 'Text-to-Speech is available exclusively for signed-in Monthly (₹299) and Yearly (₹2,999) subscribers at no extra credit cost.'
                     : isSubscriptionExpired
@@ -372,7 +372,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
               <button
                 type="button"
                 onClick={onOpenPlans}
-                className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 whitespace-nowrap"
+                className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 whitespace-nowrap dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
               >
                 <Crown className="h-3.5 w-3.5 text-amber-400" />
                 {isSubscriptionExpired ? 'Renew Premium' : 'Upgrade Plan'}
@@ -386,23 +386,23 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
           {!configStatus.valid && (
             <div
               role="status"
-              className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950"
+              className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
               <span>{configStatus.errorMessage}</span>
             </div>
           )}
 
           {/* 2. Existing 3D Character Selection */}
-          <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3 sm:grid-cols-12 sm:items-center">
+          <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3 sm:grid-cols-12 sm:items-center dark:border-slate-800/80 dark:bg-[#0E1528]/80">
             <div className="sm:col-span-4">
               <label
                 htmlFor="tts-character-select"
-                className="block text-[11px] font-bold text-slate-700"
+                className="block text-[11px] font-bold text-slate-700 dark:text-slate-200"
               >
                 3D Character for Lip-Sync
               </label>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Expression: <span className="font-semibold capitalize">{reaction}</span>
               </p>
             </div>
@@ -414,7 +414,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                   const found = characters.find((c) => c.id === e.target.value);
                   if (found) onSelectCharacter(found);
                 }}
-                className="min-h-[40px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-slate-900 focus:outline-none"
+                className="min-h-[40px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:focus:border-[#8B5CF6]"
               >
                 {characters.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -425,7 +425,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
               <button
                 type="button"
                 onClick={onOpenModelPicker}
-                className="min-h-[40px] shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+                className="min-h-[40px] shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-100 whitespace-nowrap dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]"
               >
                 Browse All
               </button>
@@ -435,7 +435,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
           {/* 1. Text Input + Live Character Counter */}
           <div>
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="tts-script-input" className="text-xs font-bold text-slate-800">
+              <label htmlFor="tts-script-input" className="text-xs font-bold text-slate-800 dark:text-slate-100">
                 Dialogue Script
               </label>
               <div className="flex items-center gap-2">
@@ -446,7 +446,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                       setText('');
                       setTtsError(null);
                     }}
-                    className="text-[11px] font-semibold text-slate-500 hover:text-slate-900"
+                    className="text-[11px] font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                   >
                     Clear
                   </button>
@@ -457,7 +457,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                       ? 'text-red-600'
                       : rawLen >= maxTextChars * 0.9
                         ? 'text-amber-600'
-                        : 'text-slate-500'
+                        : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {rawLen} / {maxTextChars}
@@ -473,10 +473,10 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                 if (ttsError) setTtsError(null);
               }}
               placeholder="उदाहरण: नमस्कार, TALK3D में आपका स्वागत है! Write in Hindi, English, Bengali, Tamil, Telugu, Marathi, Gujarati, or Urdu..."
-              className={`mt-1.5 w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none ${
+              className={`mt-1.5 w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:bg-[#131B31] dark:text-white dark:placeholder:text-slate-500 ${
                 isOverCharLimit || hasNullChar
                   ? 'border-red-400 focus:border-red-600'
-                  : 'border-slate-200 focus:border-slate-900'
+                  : 'border-slate-200 focus:border-slate-900 dark:border-slate-800/80 dark:focus:border-[#8B5CF6]'
               }`}
             />
             {isOverCharLimit && (
@@ -487,9 +487,9 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
           </div>
 
           {/* 3, 4, 5. Dynamic Language, Gender & Voice Selectors */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800/80 dark:bg-[#0E1528]/70">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-800">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
                 Voice &amp; Language Selection
               </span>
               {configStatus.valid && (
@@ -497,7 +497,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                   type="button"
                   disabled={loadingVoices}
                   onClick={() => void loadBackendConfigAndVoices()}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:text-white"
                 >
                   <RefreshCw className={`h-3 w-3 ${loadingVoices ? 'animate-spin' : ''}`} />
                   Refresh Voices
@@ -506,12 +506,12 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
             </div>
 
             {loadingVoices ? (
-              <div className="mt-2.5 flex items-center gap-2 text-xs text-slate-600">
+              <div className="mt-2.5 flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
                 <Loader2 className="h-4 w-4 animate-spin text-[#FF4D3D]" />
                 <span>Loading supported languages and voices...</span>
               </div>
             ) : voicesError ? (
-              <div className="mt-2.5 flex items-start justify-between gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
+              <div className="mt-2.5 flex items-start justify-between gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
                 <span>{voicesError}</span>
                 <button
                   type="button"
@@ -527,7 +527,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                 <div>
                   <label
                     htmlFor="tts-language-select"
-                    className="block text-[11px] font-semibold text-slate-600"
+                    className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
                   >
                     Language
                   </label>
@@ -536,7 +536,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                     value={selectedLanguageCode}
                     disabled={languages.length === 0}
                     onChange={(e) => setSelectedLanguageCode(e.target.value)}
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:focus:border-[#8B5CF6]"
                   >
                     {languages.length === 0 ? (
                       <option value="">No languages loaded</option>
@@ -552,10 +552,10 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
 
                 {/* Male / Female Selector (where supported by backend voices) */}
                 <div>
-                  <span className="block text-[11px] font-semibold text-slate-600">
+                  <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                     Voice Gender
                   </span>
-                  <div className="mt-1 grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1">
+                  <div className="mt-1 grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800/80 dark:bg-[#131B31]">
                     {(['All', ...availableGenders] as string[]).slice(0, 3).map((g) => {
                       const active = selectedGender === g;
                       return (
@@ -566,8 +566,8 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                           onClick={() => setSelectedGender(g)}
                           className={`min-h-[30px] truncate rounded-lg px-1.5 text-[11px] font-bold transition-colors ${
                             active
-                              ? 'bg-slate-900 text-white'
-                              : 'text-slate-600 hover:bg-slate-100'
+                              ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#1E293B]'
                           }`}
                         >
                           {g}
@@ -581,7 +581,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                 <div>
                   <label
                     htmlFor="tts-voice-select"
-                    className="block text-[11px] font-semibold text-slate-600"
+                    className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300"
                   >
                     Voice
                   </label>
@@ -590,7 +590,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                     value={selectedVoiceId}
                     disabled={filteredVoices.length === 0}
                     onChange={(e) => setSelectedVoiceId(e.target.value)}
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900 focus:border-slate-900 focus:outline-none disabled:bg-slate-100"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900 focus:border-slate-900 focus:outline-none disabled:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:focus:border-[#8B5CF6]"
                   >
                     {filteredVoices.length === 0 ? (
                       <option value="">No matching voices</option>
@@ -608,10 +608,10 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
           </div>
 
           {/* 6. Backend-Supported Rate, Pitch & Volume Controls */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800/80 dark:bg-[#0E1528]/70">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                <Sliders className="h-3.5 w-3.5 text-slate-600" />
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                <Sliders className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
                 <span>Speech Speed, Pitch &amp; Volume</span>
               </div>
               {(rate !== 0 || pitch !== 0 || volume !== 0) && (
@@ -622,7 +622,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                     setPitch(0);
                     setVolume(0);
                   }}
-                  className="text-[11px] font-semibold text-slate-600 hover:text-slate-900"
+                  className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                 >
                   Reset
                 </button>
@@ -631,9 +631,9 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
 
             <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
-                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                   <label htmlFor="tts-rate-slider">Speed (Rate)</label>
-                  <span className="font-mono-tabular text-slate-900">
+                  <span className="font-mono-tabular text-slate-900 dark:text-white">
                     {rate > 0 ? `+${rate}%` : `${rate}%`}
                   </span>
                 </div>
@@ -650,9 +650,9 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
               </div>
 
               <div>
-                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                   <label htmlFor="tts-pitch-slider">Pitch</label>
-                  <span className="font-mono-tabular text-slate-900">
+                  <span className="font-mono-tabular text-slate-900 dark:text-white">
                     {pitch > 0 ? `+${pitch}` : `${pitch}`}
                   </span>
                 </div>
@@ -669,9 +669,9 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
               </div>
 
               <div>
-                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                   <label htmlFor="tts-volume-slider">Volume</label>
-                  <span className="font-mono-tabular text-slate-900">
+                  <span className="font-mono-tabular text-slate-900 dark:text-white">
                     {volume > 0 ? `+${volume}%` : `${volume}%`}
                   </span>
                 </div>
@@ -702,7 +702,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
               hasNullChar
             }
             onClick={() => void handleGenerateSpeech()}
-            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
           >
             {isSynthesizing ? (
               <>
@@ -721,7 +721,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
           {(ttsError || (activeAudioSource === 'tts' && playbackError)) && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
               <span>{ttsError || playbackError}</span>
@@ -729,7 +729,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
           )}
 
           {ttsStatusMsg && !ttsError && (
-            <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+            <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
               <span>{ttsStatusMsg}</span>
             </div>
@@ -737,9 +737,9 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
 
           {/* 8, 9, 10. Audio Playback, Existing 3D Character Lip-Sync Preview & MP4 Video Export */}
           {hasAudioReady && durationSec > 0 && (
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
                   <Volume2 className="h-4 w-4 text-[#FF4D3D]" />
                   <span>
                     {activeAudioSource === 'tts'
@@ -747,7 +747,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                       : `Stage Audio Ready · ${selectedCharacter.name}`}
                   </span>
                 </div>
-                <span className="font-mono-tabular font-semibold text-slate-600">
+                <span className="font-mono-tabular font-semibold text-slate-600 dark:text-slate-300">
                   {formatSec(playbackTime)} / {formatSec(durationSec)}
                 </span>
               </div>
@@ -787,7 +787,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                   onClick={onRestart}
                   title="Restart speech preview"
                   aria-label="Restart speech preview"
-                  className="flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                  className="flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]"
                 >
                   <RotateCcw className="h-4 w-4" />
                 </button>
@@ -796,7 +796,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                   type="button"
                   disabled={isExporting || !hasEnoughVideoCredits}
                   onClick={onExportVideo}
-                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 whitespace-nowrap"
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 whitespace-nowrap dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                 >
                   {isExporting ? (
                     <>
@@ -815,7 +815,7 @@ export const TextToSpeechAvatarPanel: React.FC<TextToSpeechAvatarPanelProps> = (
                   <button
                     type="button"
                     onClick={onDownloadVideo}
-                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 whitespace-nowrap"
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 whitespace-nowrap dark:bg-emerald-500/10 dark:text-emerald-200 dark:hover:bg-emerald-500/20"
                   >
                     Download {exportedExtension.toUpperCase()}
                   </button>

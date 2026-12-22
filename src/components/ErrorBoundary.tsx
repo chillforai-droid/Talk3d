@@ -71,21 +71,21 @@ export class ErrorBoundary extends React.Component<
       };
 
       return (
-        <div className="flex min-h-[70vh] flex-col items-center justify-center bg-[#F8F9FB] p-6 text-center">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex min-h-[70vh] flex-col items-center justify-center bg-[#F7F8FC] p-6 text-center dark:bg-[#0B1020]">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-[#131B31]">
             <AlertTriangle className="mx-auto mb-3 h-9 w-9 text-[#FF4D3D]" />
-            <h2 className="text-lg font-bold text-slate-900">{titles[this.state.category]}</h2>
-            <p className="mt-2 text-xs leading-relaxed text-slate-500">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">{titles[this.state.category]}</h2>
+            <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
               {hints[this.state.category]}
             </p>
-            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left font-mono text-xs break-words text-slate-700">
+            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left font-mono text-xs break-words text-slate-700 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-300">
               {this.state.message}
             </div>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={() => this.setState({ hasError: false, message: '', category: 'runtime' })}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800"
+                className="t3d-btn-primary inline-flex min-h-[44px] items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors"
               >
                 <RefreshCw className="h-4 w-4" />
                 Try again
@@ -93,7 +93,7 @@ export class ErrorBoundary extends React.Component<
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-100 dark:hover:bg-[#18223D]"
               >
                 <RotateCcw className="h-4 w-4" />
                 Reload page

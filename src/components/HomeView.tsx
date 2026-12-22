@@ -1,5 +1,22 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, Mic, Search, Check, Upload, Users, Wand2, Trash2, Crown, Film, RefreshCw } from 'lucide-react';
+import {
+  Heart,
+  Mic,
+  Search,
+  Check,
+  Upload,
+  Users,
+  Wand2,
+  Trash2,
+  Crown,
+  Film,
+  RefreshCw,
+  Play,
+  FolderOpen,
+  FileText,
+  ArrowRight,
+  Sliders,
+} from 'lucide-react';
 import {
   APP_CONFIG,
   CHARACTERS,
@@ -35,6 +52,7 @@ interface HomeViewProps {
   favoriteIds: string[];
   recentIds: string[];
   customModels?: CustomRigModel[];
+  generatedCharacters?: CharacterConfig[];
   remoteModels?: CharacterConfig[];
   remoteModelsConfigured?: boolean;
   syncingRemoteModels?: boolean;
@@ -49,6 +67,8 @@ interface HomeViewProps {
   onToggleFavorite: (charId: string) => void;
   onOpenImageTo3d?: () => void;
   onOpenMotionMimic?: () => void;
+  onOpenCharacterCreator?: () => void;
+  onOpenDashboard?: () => void;
   onDeleteCustomModel?: (modelId: string) => void;
 }
 
@@ -58,6 +78,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   favoriteIds,
   recentIds,
   customModels = [],
+  generatedCharacters = [],
   remoteModels = [],
   remoteModelsConfigured = false,
   syncingRemoteModels = false,
@@ -72,6 +93,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onToggleFavorite,
   onOpenImageTo3d,
   onOpenMotionMimic,
+  onOpenCharacterCreator,
+  onOpenDashboard,
   onDeleteCustomModel,
 }) => {
   const [activeCategory, setActiveCategory] = useState<CharacterFilterId>('all');
@@ -107,7 +130,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   // 3. Yields between renders with setTimeout so scrolling & taps stay responsive on mobile.
   useEffect(() => {
     const runId = ++activeRunRef.current;
-    const allChars = [...customCharacters, ...remoteModels, ...CHARACTERS];
+    const allChars = [...generatedCharacters, ...customCharacters, ...remoteModels, ...CHARACTERS];
     const cachedBatch: Record<string, string> = {};
     const pendingChars: CharacterConfig[] = [];
 
@@ -212,11 +235,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
         disposeFn();
       }
     };
-  }, [customCharacters, remoteModels]);
+  }, [customCharacters, generatedCharacters, remoteModels]);
 
   const libraryCharacters = useMemo(
-    () => [...remoteModels, ...CHARACTERS],
-    [remoteModels]
+    () => [...generatedCharacters, ...remoteModels, ...CHARACTERS],
+    [generatedCharacters, remoteModels]
   );
 
   const filteredCharacters = useMemo(() => {
@@ -267,192 +290,330 @@ export const HomeView: React.FC<HomeViewProps> = ({
   }, [selectedReaction]);
 
   return (
-    <div className="mx-auto w-full max-w-7xl overflow-x-clip px-3 pt-4 pb-24 sm:px-6 sm:pt-6 lg:px-8 lg:pb-14">
-      {/* Hero Stage Split: Clear Instructions + Live Interactive 3D Character */}
-      <section className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
-        <div className="flex flex-col justify-center lg:col-span-6">
-          <p className="text-sm font-semibold text-[#FF4D3D]">{APP_CONFIG.APP_TAGLINE}</p>
-          <h1
-            className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl"
-            style={{ textWrap: 'balance' }}
-          >
-            Turn your voice into a 3D talking reaction video in seconds.
-          </h1>
-          <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
-            Pick an expressive 3D character, dress them in 10 layered 3D outfits, set real 3D scenes
-            (Chabutra, Farm, Charpai, Bed, Home &amp; more) with hand-held tools, sync AI Voice or
-            recorded audio, and export HD Reels videos.
-          </p>
+    <div className="relative overflow-x-clip">
+      {/* Ambient Hero Background Glow (Light & Dark tuned separately) */}
+      <div className="t3d-hero-glow pointer-events-none absolute inset-x-0 top-0 h-[560px]" aria-hidden="true" />
 
-          {/* Primary Action */}
-          <div className="mt-6 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-            <button
-              type="button"
-              onClick={() => onStartRecordingForCharacter(selectedCharacter)}
-              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#FF4D3D] px-5 py-3 text-sm font-bold text-white shadow-sm transition-transform hover:bg-[#EA3E2E] active:scale-[0.98] whitespace-nowrap sm:w-auto sm:px-6"
+      <div className="relative mx-auto w-full max-w-7xl px-3 pt-5 pb-24 sm:px-6 sm:pt-8 lg:px-8 lg:pb-16">
+        {/* SECTION 2: Hero Split — Headline + CTAs + Live Interactive 3D Character */}
+        <section className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="flex flex-col justify-center lg:col-span-6">
+            <h1
+              className="text-3xl font-extrabold leading-[1.1] tracking-tight text-slate-900 sm:text-5xl xl:text-[54px] dark:text-white"
+              style={{ textWrap: 'balance' }}
             >
-              <Mic className="h-4 w-4 shrink-0" />
-              <span className="truncate">Open Studio with {selectedCharacter.name}</span>
-            </button>
-            <label className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap sm:w-auto">
-              <Upload className="h-4 w-4 shrink-0" />
-              Upload Audio
-              <input
-                type="file"
-                accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (file) onUploadAudioForCharacter(selectedCharacter, file);
-                }}
-                className="hidden"
-              />
-            </label>
-            {onOpenImageTo3d && (
+              Create Talking{' '}
+              <span className="bg-gradient-to-r from-[#7C3AED] via-[#6366F1] to-[#2563EB] bg-clip-text text-transparent">
+                3D Characters
+              </span>{' '}
+              with AI
+            </h1>
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
+              Bring your imagination to life. Choose a character, record your voice, and create
+              amazing talking 3D videos in seconds.
+            </p>
+
+            {/* Primary & Secondary CTAs */}
+            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               <button
                 type="button"
-                onClick={onOpenImageTo3d}
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[#FF4D3D]/40 bg-[#FF4D3D]/10 px-5 py-3 text-sm font-bold text-[#FF4D3D] transition-colors hover:bg-[#FF4D3D] hover:text-white whitespace-nowrap sm:w-auto"
+                onClick={() =>
+                  onOpenCharacterCreator
+                    ? onOpenCharacterCreator()
+                    : onStartRecordingForCharacter(selectedCharacter)
+                }
+                className="t3d-btn-primary inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-bold shadow-md whitespace-nowrap sm:w-auto"
               >
                 <Wand2 className="h-4 w-4 shrink-0" />
-                Photo → 3D Model
+                Create Your Character
               </button>
-            )}
-            {onOpenMotionMimic && (
-              <button
-                type="button"
-                onClick={onOpenMotionMimic}
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-900 shadow-xs transition-colors hover:border-[#FF4D3D] hover:bg-[#FF4D3D]/5 hover:text-[#FF4D3D] whitespace-nowrap sm:w-auto"
-              >
-                <Film className="h-4 w-4 shrink-0 text-[#FF4D3D]" />
-                Video → 3D Dance
-              </button>
-            )}
-            {!isSubscribed && onOpenPlans && (
-              <button
-                type="button"
-                onClick={onOpenPlans}
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-5 py-3 text-sm font-bold text-amber-900 transition-colors hover:bg-amber-100 whitespace-nowrap sm:w-auto"
-              >
-                <Crown className="h-4 w-4 shrink-0 text-amber-600" />
-                Unlock Pro ₹299/mo
-              </button>
-            )}
-          </div>
-
-          {/* Clear 3-Step Creator Subscription Workflow */}
-          <ol className="mt-8 grid grid-cols-1 gap-4 border-t border-slate-200 pt-6 sm:grid-cols-3">
-            <li>
-              <p className="font-mono-tabular text-xs font-semibold text-slate-400">01</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900">Character + Real 3D Outfit</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                6 Style Stars, 12 Animals &amp; 14 Humans + 10 real 3D outfits (Kurta, Saree, Police &amp; more).
-              </p>
-            </li>
-            <li>
-              <p className="font-mono-tabular text-xs font-semibold text-slate-400">02</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900">3D Scene, Tools &amp; Voice</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                Chabutra, Farm, Charpai &amp; Palang 3D sets, 12 hand-held tools, AI TTS &amp; lip-sync.
-              </p>
-            </li>
-            <li>
-              <p className="font-mono-tabular text-xs font-semibold text-slate-400">03</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900">Subscribe &amp; Export HD</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                Live preview is open anytime; Creator Subscription unlocks HD MP4 export &amp; all Pro tools.
-              </p>
-            </li>
-          </ol>
-        </div>
-
-        {/* Live Interactive 3D Preview Anchor */}
-        <div className="flex flex-col justify-between lg:col-span-6">
-          <div className="relative">
-            <Suspense
-              fallback={
-                <div
-                  className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-3xl border border-slate-200/80 p-6 text-center text-white shadow-sm"
-                  style={{ background: selectedCharacter.stageBackdrop }}
-                >
-                  <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white/15 text-3xl font-extrabold ring-1 ring-white/25">
-                    {selectedCharacter.name.charAt(0).toUpperCase()}
-                  </div>
-                  <p className="text-sm font-bold">{selectedCharacter.name}</p>
-                  <p className="text-xs text-white/80">Preparing 3D stage...</p>
-                </div>
-              }
-            >
-              <TalkingStage3D
-                character={selectedCharacter}
-                reaction={selectedReaction}
-                background={heroBg}
-                aspectRatio="1:1"
-                isPlaying={false}
-                compact
-              />
-            </Suspense>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
-              <div className="text-sm text-slate-600">
-                <span className="font-semibold text-slate-900">{selectedCharacter.name}</span>
-                <span aria-hidden="true" className="mx-2 text-slate-300">
-                  ·
-                </span>
-                <span>{selectedCharacter.emotionLabel}</span>
-                <span aria-hidden="true" className="mx-2 text-slate-300">
-                  ·
-                </span>
-                <span className="font-semibold text-[#FF4D3D]">
-                  {activeReactionInfo.label} ({activeReactionInfo.hindiLabel})
-                </span>
-              </div>
               <button
                 type="button"
                 onClick={() => onStartRecordingForCharacter(selectedCharacter)}
-                className="text-xs font-semibold text-[#FF4D3D] hover:underline whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50 whitespace-nowrap sm:w-auto dark:border-slate-700 dark:bg-[#131B31] dark:text-white dark:hover:bg-[#18223D]"
               >
-                Open Voice Studio →
+                <Play className="h-4 w-4 shrink-0 fill-current text-[#7C3AED] dark:text-[#A78BFA]" />
+                Watch Demo
               </button>
             </div>
 
-            {/* Live 10-Reaction Preview Switcher for Selected 3D Character */}
-            <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold text-slate-900">
-                  Try 10 Reactions on {selectedCharacter.name}
-                </p>
-                <span className="text-[11px] text-slate-500">Instant 3D live preview</span>
+            {/* Extra Real Workflow Shortcuts */}
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 hover:text-[#7C3AED] dark:hover:text-[#A78BFA]">
+                <Upload className="h-3.5 w-3.5" />
+                Upload Audio
+                <input
+                  type="file"
+                  accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (file) onUploadAudioForCharacter(selectedCharacter, file);
+                  }}
+                  className="hidden"
+                />
+              </label>
+              {onOpenImageTo3d && (
+                <button
+                  type="button"
+                  onClick={onOpenImageTo3d}
+                  className="inline-flex items-center gap-1.5 hover:text-[#7C3AED] dark:hover:text-[#A78BFA]"
+                >
+                  <Wand2 className="h-3.5 w-3.5" />
+                  Photo → 3D Model
+                </button>
+              )}
+              {onOpenMotionMimic && (
+                <button
+                  type="button"
+                  onClick={onOpenMotionMimic}
+                  className="inline-flex items-center gap-1.5 hover:text-[#7C3AED] dark:hover:text-[#A78BFA]"
+                >
+                  <Film className="h-3.5 w-3.5" />
+                  Video → 3D Dance
+                </button>
+              )}
+              {!isSubscribed && onOpenPlans && (
+                <button
+                  type="button"
+                  onClick={onOpenPlans}
+                  className="inline-flex items-center gap-1.5 text-amber-700 hover:underline dark:text-amber-400"
+                >
+                  <Crown className="h-3.5 w-3.5" />
+                  Pro ₹299/mo
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Live Interactive 3D Character Stage */}
+          <div className="flex flex-col justify-between lg:col-span-6">
+            <div className="relative">
+              <Suspense
+                fallback={
+                  <div
+                    className="flex aspect-[4/3] sm:aspect-square w-full flex-col items-center justify-center gap-3 rounded-3xl border border-slate-200/80 p-6 text-center text-white shadow-lg dark:border-slate-800"
+                    style={{ background: selectedCharacter.stageBackdrop }}
+                  >
+                    <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white/15 text-3xl font-extrabold ring-1 ring-white/25">
+                      {selectedCharacter.name.charAt(0).toUpperCase()}
+                    </div>
+                    <p className="text-sm font-bold">{selectedCharacter.name}</p>
+                    <p className="text-xs text-white/80">Preparing 3D stage...</p>
+                  </div>
+                }
+              >
+                <TalkingStage3D
+                  character={selectedCharacter}
+                  reaction={selectedReaction}
+                  background={heroBg}
+                  aspectRatio="1:1"
+                  isPlaying={false}
+                  compact
+                />
+              </Suspense>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
+                <div className="text-sm text-slate-600 dark:text-slate-300">
+                  <span className="font-semibold text-slate-900 dark:text-white">{selectedCharacter.name}</span>
+                  <span aria-hidden="true" className="mx-2 text-slate-300 dark:text-slate-600">·</span>
+                  <span>{selectedCharacter.emotionLabel}</span>
+                  <span aria-hidden="true" className="mx-2 text-slate-300 dark:text-slate-600">·</span>
+                  <span className="font-semibold text-[#7C3AED] dark:text-[#A78BFA]">
+                    {activeReactionInfo.label} ({activeReactionInfo.hindiLabel})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onStartRecordingForCharacter(selectedCharacter)}
+                  className="text-xs font-semibold text-[#7C3AED] hover:underline whitespace-nowrap shrink-0 dark:text-[#A78BFA]"
+                >
+                  Open Studio →
+                </button>
               </div>
-              <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                {REACTION_PRESETS.map((r) => {
-                  const active = selectedReaction === r.id;
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => onSelectReaction(r.id)}
-                      className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                        active
-                          ? 'bg-[#FF4D3D] text-white'
-                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      {r.label} · {r.hindiLabel}
-                    </button>
-                  );
-                })}
+
+              {/* Instant Live Reaction Preview Switcher */}
+              <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs dark:border-slate-800/80 dark:bg-[#131B31]">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-slate-900 dark:text-white">
+                    Try 10 Reactions on {selectedCharacter.name}
+                  </p>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Live 3D preview</span>
+                </div>
+                <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                  {REACTION_PRESETS.map((r) => {
+                    const active = selectedReaction === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => onSelectReaction(r.id)}
+                        className={`min-h-[36px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                          active
+                            ? 'bg-[#7C3AED] text-white'
+                            : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700/70 dark:bg-[#0E1528] dark:text-slate-300 dark:hover:bg-[#18223D]'
+                        }`}
+                      >
+                        {r.label} · {r.hindiLabel}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        {/* SECTION 3: Four Quick Action Cards (Matches Reference Layout) */}
+        <section className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <button
+            type="button"
+            onClick={() =>
+              onOpenCharacterCreator
+                ? onOpenCharacterCreator()
+                : onStartRecordingForCharacter(selectedCharacter)
+            }
+            className="group flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#7C3AED]/60 sm:p-5 dark:border-slate-800/80 dark:bg-[#131B31] dark:hover:border-[#8B5CF6]/70"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+              <Sliders className="h-5 w-5" />
+            </div>
+            <h2 className="mt-3 text-sm font-bold text-slate-900 sm:text-base dark:text-white">
+              Character Studio
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Customize and create 3D characters.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onStartRecordingForCharacter(selectedCharacter)}
+            className="group flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#7C3AED]/60 sm:p-5 dark:border-slate-800/80 dark:bg-[#131B31] dark:hover:border-[#8B5CF6]/70"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7C3AED]/12 text-[#7C3AED] dark:text-[#A78BFA]">
+              <FileText className="h-5 w-5" />
+            </div>
+            <h2 className="mt-3 text-sm font-bold text-slate-900 sm:text-base dark:text-white">
+              Text to Video
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Turn scripts into animated character videos.
+            </p>
+          </button>
+
+          <label className="group flex cursor-pointer flex-col items-start rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#7C3AED]/60 sm:p-5 dark:border-slate-800/80 dark:bg-[#131B31] dark:hover:border-[#8B5CF6]/70">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-fuchsia-500/12 text-fuchsia-600 dark:text-fuchsia-400">
+              <Mic className="h-5 w-5" />
+            </div>
+            <h2 className="mt-3 text-sm font-bold text-slate-900 sm:text-base dark:text-white">
+              Audio to Talk
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Upload or record audio for talking videos.
+            </p>
+            <input
+              type="file"
+              accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) onUploadAudioForCharacter(selectedCharacter, file);
+              }}
+              className="hidden"
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={() =>
+              onOpenDashboard
+                ? onOpenDashboard()
+                : onStartRecordingForCharacter(selectedCharacter)
+            }
+            className="group flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#7C3AED]/60 sm:p-5 dark:border-slate-800/80 dark:bg-[#131B31] dark:hover:border-[#8B5CF6]/70"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400">
+              <FolderOpen className="h-5 w-5" />
+            </div>
+            <h2 className="mt-3 text-sm font-bold text-slate-900 sm:text-base dark:text-white">
+              My Creations
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Manage your generated videos.
+            </p>
+          </button>
+        </section>
+
+        {/* SECTION 4A: Featured Characters Horizontal Row (Mobile-friendly + Desktop strip) */}
+        {featuredCharacters.length > 0 && (
+          <section className="mt-10">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
+                Featured Characters
+              </h2>
+              <a
+                href="#character-library"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C3AED] hover:underline dark:text-[#A78BFA]"
+              >
+                View All
+                <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+            <div className="mt-3.5 flex gap-3 overflow-x-auto pb-2 scrollbar-none">
+              {featuredCharacters.slice(0, 10).map((char) => {
+                const isSelected = selectedCharacter.id === char.id;
+                const snap = char.thumbnailUrl || snapshots[char.id];
+                return (
+                  <button
+                    key={char.id}
+                    type="button"
+                    onClick={() => onSelectCharacter(char)}
+                    className={`flex w-28 sm:w-32 shrink-0 flex-col overflow-hidden rounded-2xl border bg-white text-left transition-all dark:bg-[#131B31] ${
+                      isSelected
+                        ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
+                        : 'border-slate-200 hover:border-slate-300 dark:border-slate-800/80 dark:hover:border-slate-700'
+                    }`}
+                  >
+                    <div
+                      className="flex h-24 w-full items-center justify-center p-1.5 sm:h-28"
+                      style={{ background: char.stageBackdrop }}
+                    >
+                      {snap ? (
+                        <img
+                          src={snap}
+                          alt={`${char.name} preview`}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-contain"
+                        />
+                      ) : (
+                        <span className="text-2xl font-extrabold text-white/90">
+                          {char.name.charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-2">
+                      <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                        {char.name}
+                      </p>
+                      <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                        {char.speciesGroup === 'animal' ? 'Animal' : 'Human'}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
       {/* Recently Used Characters Strip (when available) */}
       {recentCharacters.length > 0 && (
-        <section className="mt-10 border-t border-slate-200 pt-7">
+        <section className="mt-10 border-t border-slate-200 pt-7 dark:border-slate-800/80">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-lg font-bold text-slate-900">Recently used</h2>
-            <span className="text-xs text-slate-500">{recentCharacters.length} characters</span>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Recently used</h2>
+            <span className="text-xs text-slate-500 dark:text-slate-400">{recentCharacters.length} characters</span>
           </div>
           <div className="mt-3 flex gap-3 overflow-x-auto pb-2 scrollbar-none">
             {recentCharacters.map((char) => (
@@ -460,7 +621,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={char.id}
                 type="button"
                 onClick={() => onStartRecordingForCharacter(char)}
-                className="flex min-h-[56px] shrink-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-left transition-colors hover:border-slate-300 hover:bg-slate-50"
+                className="flex min-h-[56px] shrink-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:hover:bg-[#18223D]"
               >
                 <div
                   className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg"
@@ -475,8 +636,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   )}
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">{char.name}</p>
-                  <p className="text-xs text-slate-500">{char.emotionLabel}</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{char.name}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{char.emotionLabel}</p>
                 </div>
               </button>
             ))}
@@ -486,13 +647,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* Custom Image-to-3D Rigged Models Section */}
       {customCharacters.length > 0 && (
-        <section className="mt-10 border-t border-slate-200 pt-7">
+        <section className="mt-10 border-t border-slate-200 pt-7 dark:border-slate-800/80">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 Your Photo-to-3D Models · आपके बनाए 3D मॉडल
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Auto-rigged from your uploaded images — ready for Walk, Run, Dance, Lip-Sync &amp; Duet!
               </p>
             </div>
@@ -500,9 +661,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenImageTo3d}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                className="t3d-btn-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
               >
-                <Wand2 className="h-3.5 w-3.5 text-[#FF4D3D]" />
+                <Wand2 className="h-3.5 w-3.5" />
                 Create Another 3D Model
               </button>
             )}
@@ -515,10 +676,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <article
                   key={char.id}
                   onClick={() => onSelectCharacter(char)}
-                  className={`flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white transition-all ${
+                  className={`flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white transition-all dark:bg-[#131B31] ${
                     isSelected
-                      ? 'border-[#FF4D3D] ring-2 ring-[#FF4D3D]/25 shadow-sm'
-                      : 'border-slate-200 hover:border-slate-300'
+                      ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/30 shadow-sm'
+                      : 'border-slate-200 hover:border-slate-300 dark:border-slate-800/80 dark:hover:border-slate-700'
                   }`}
                 >
                   <div
@@ -552,8 +713,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </span>
                   </div>
                   <div className="flex flex-1 flex-col p-3.5">
-                    <h3 className="truncate text-sm font-bold text-slate-900">{char.name}</h3>
-                    <p className="mt-1 line-clamp-2 flex-1 text-xs text-slate-500">{char.tagline}</p>
+                    <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">{char.name}</h3>
+                    <p className="mt-1 line-clamp-2 flex-1 text-xs text-slate-500 dark:text-slate-400">{char.tagline}</p>
                     <div className="mt-3 flex items-center gap-1.5">
                       <button
                         type="button"
@@ -563,8 +724,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         }}
                         className={`min-h-[40px] flex-1 rounded-xl px-2.5 text-xs font-semibold ${
                           isSelected
-                            ? 'bg-slate-900 text-white'
-                            : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                            ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                            : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-100 dark:hover:bg-[#18223D]'
                         }`}
                       >
                         {isSelected ? 'Model 1' : 'Select'}
@@ -576,7 +737,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             e.stopPropagation();
                             onStartDuetWithPartner(char);
                           }}
-                          className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[#FF4D3D]/40 bg-[#FF4D3D]/10 px-2.5 text-xs font-bold text-[#FF4D3D] hover:bg-[#FF4D3D] hover:text-white"
+                          className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 px-2.5 text-xs font-bold text-[#7C3AED] hover:bg-[#7C3AED] hover:text-white dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED] dark:hover:text-white"
                         >
                           <Users className="h-3.5 w-3.5" />
                           + Duet
@@ -589,7 +750,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                           onStartRecordingForCharacter(char);
                         }}
                         aria-label={`Record with ${char.name}`}
-                        className="flex h-[40px] w-[40px] items-center justify-center rounded-xl bg-[#FF4D3D] text-white hover:bg-[#EA3E2E]"
+                        className="t3d-btn-primary flex h-[40px] w-[40px] items-center justify-center rounded-xl"
                       >
                         <Mic className="h-4 w-4" />
                       </button>
@@ -603,13 +764,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
       )}
 
       {/* Character Selection Library */}
-      <section id="character-library" className="mt-12 border-t border-slate-200 pt-8">
+      <section id="character-library" className="mt-12 border-t border-slate-200 pt-8 dark:border-slate-800/80">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
               3D Character Library
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               {featuredCharacters.length} featured · {libraryCharacters.length} ready-made animated 3D
               characters{remoteModels.length > 0 ? ` (includes ${remoteModels.length} auto-synced GitHub GLB)` : ''}
             </p>
@@ -621,7 +782,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 onClick={onRefreshRemoteModels}
                 disabled={syncingRemoteModels}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap dark:border-slate-700/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${syncingRemoteModels ? 'animate-spin' : ''}`} />
                 {syncingRemoteModels ? 'Syncing...' : 'Sync Models'}
@@ -636,7 +797,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search मुर्गा, बकरी, तोता, बिल्ली, गाय, cat, dog..."
                 aria-label="Search characters"
-                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#7C3AED] focus:outline-none dark:border-slate-700/80 dark:bg-[#131B31] dark:text-white dark:placeholder:text-slate-500"
               />
             </div>
           </div>
@@ -651,10 +812,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => setActiveCategory(cat.id)}
-                className={`min-h-[40px] rounded-lg px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`min-h-[40px] rounded-xl px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   active
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'bg-[#7C3AED] text-white shadow-sm'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-[#131B31] dark:text-slate-300 dark:hover:bg-[#18223D] dark:hover:text-white'
                 }`}
               >
                 {cat.label}
@@ -665,15 +826,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         {/* Character Cards Grid */}
         {filteredCharacters.length === 0 ? (
-          <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-10 text-center">
-            <p className="text-sm font-semibold text-slate-900">No characters match "{searchQuery}"</p>
+          <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-10 text-center dark:border-slate-800/80 dark:bg-[#131B31]">
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">No characters match "{searchQuery}"</p>
             <button
               type="button"
               onClick={() => {
                 setSearchQuery('');
                 setActiveCategory('all');
               }}
-              className="mt-3 text-sm font-semibold text-[#FF4D3D] hover:underline"
+              className="mt-3 text-sm font-semibold text-[#7C3AED] hover:underline dark:text-[#A78BFA]"
             >
               Reset filters
             </button>
@@ -689,10 +850,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <article
                   key={char.id}
                   onClick={() => onSelectCharacter(char)}
-                  className={`group flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white transition-all ${
+                  className={`group flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white transition-all dark:bg-[#131B31] ${
                     isSelected
-                      ? 'border-[#FF4D3D] ring-2 ring-[#FF4D3D]/25 shadow-sm'
-                      : 'border-slate-200 hover:border-slate-300'
+                      ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/30 shadow-md'
+                      : 'border-slate-200 hover:border-slate-300 dark:border-slate-800/80 dark:hover:border-slate-700'
                   }`}
                 >
                   {/* 3D Character Portrait Stage */}
@@ -739,12 +900,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       className="absolute top-2.5 right-2.5 flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950/60 text-white transition-colors hover:bg-slate-950/80"
                     >
                       <Heart
-                        className={`h-4 w-4 ${isFav ? 'fill-[#FF4D3D] text-[#FF4D3D]' : 'text-white'}`}
+                        className={`h-4 w-4 ${isFav ? 'fill-rose-500 text-rose-500' : 'text-white'}`}
                       />
                     </button>
 
                     {isSelected && (
-                      <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded-md bg-[#FF4D3D] px-2 py-0.5 text-xs font-semibold text-white">
+                      <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded-md bg-[#7C3AED] px-2 py-0.5 text-xs font-semibold text-white">
                         <Check className="h-3.5 w-3.5" />
                         Selected
                       </div>
@@ -754,13 +915,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   {/* Clean Metadata + Actions */}
                   <div className="flex flex-1 flex-col p-4">
                     <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="text-base font-bold text-slate-900">{char.name}</h3>
-                      <span className="text-xs font-medium text-slate-500">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white">{char.name}</h3>
+                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                         {char.emotionLabel}
                         {char.featured ? ' · Featured' : ''}
                       </span>
                     </div>
-                    <p className="mt-1.5 flex-1 text-xs leading-relaxed text-slate-600">
+                    <p className="mt-1.5 flex-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                       {char.tagline}
                     </p>
 
@@ -773,8 +934,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         }}
                         className={`min-h-[44px] min-w-0 flex-1 truncate rounded-xl px-2.5 text-xs font-semibold transition-colors ${
                           isSelected
-                            ? 'bg-slate-900 text-white'
-                            : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                            ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                            : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-100 dark:hover:bg-[#18223D]'
                         }`}
                       >
                         {isSelected ? 'Model 1' : 'Select'}
@@ -787,7 +948,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             onStartDuetWithPartner(char);
                           }}
                           title={`Pair ${char.name} as 2nd model with ${selectedCharacter.name}`}
-                          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-[#FF4D3D]/40 bg-[#FF4D3D]/10 px-2.5 text-xs font-bold text-[#FF4D3D] transition-colors hover:bg-[#FF4D3D] hover:text-white whitespace-nowrap"
+                          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 px-2.5 text-xs font-bold text-[#7C3AED] transition-colors hover:bg-[#7C3AED] hover:text-white whitespace-nowrap dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED] dark:hover:text-white"
                         >
                           <Users className="h-3.5 w-3.5" />
                           + Duet
@@ -801,7 +962,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         }}
                         aria-label={`Record voice with ${char.name}`}
                         title={`Record voice with ${char.name}`}
-                        className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl bg-[#FF4D3D] text-white transition-colors hover:bg-[#EA3E2E]"
+                        className="t3d-btn-primary flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl"
                       >
                         <Mic className="h-4 w-4" />
                       </button>
@@ -813,6 +974,97 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         )}
       </section>
+
+      {/* SECTION 5: How TALK3D Works */}
+      <section className="mt-16 border-t border-slate-200 pt-12 dark:border-slate-800/80">
+        <div className="max-w-xl">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+            How TALK3D Works
+          </h2>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            Create expressive 3D talking videos in three simple steps directly in your browser.
+          </p>
+        </div>
+        <ol className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {[
+            {
+              step: '01',
+              title: 'Choose Your Character',
+              desc: 'Pick from ready-made human and animal 3D avatars or build an original character in the Creator.',
+            },
+            {
+              step: '02',
+              title: 'Record or Upload Your Voice',
+              desc: 'Speak into your mic, upload audio, or type a script with AI Text-to-Speech and instant lip-sync.',
+            },
+            {
+              step: '03',
+              title: 'Generate and Share Your Video',
+              desc: 'Preview facial expressions, hand gestures, and scenes, then export and share HD videos.',
+            },
+          ].map((item) => (
+            <li
+              key={item.step}
+              className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800/80 dark:bg-[#131B31]"
+            >
+              <span className="font-mono-tabular text-xs font-bold text-[#7C3AED] dark:text-[#A78BFA]">
+                STEP {item.step}
+              </span>
+              <h3 className="mt-2 text-base font-bold text-slate-900 dark:text-white">
+                {item.title}
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {item.desc}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* SECTION 6: Supported Feature Highlights */}
+      <section className="mt-14 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        {[
+          '3D Human & Animal Characters',
+          'Real-Time AI Lip-Sync',
+          'Text-to-Video TTS',
+          'Audio-to-Video Sync',
+          'Facial Expressions',
+          '5-Finger Hand Gestures',
+          'Character Customization',
+          'HD Video Export & Sharing',
+        ].map((feature) => (
+          <div
+            key={feature}
+            className="rounded-xl border border-slate-200/90 bg-white px-4 py-3.5 text-xs font-semibold text-slate-800 sm:text-sm dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200"
+          >
+            {feature}
+          </div>
+        ))}
+      </section>
+
+      {/* SECTION 7: Final CTA Banner */}
+      <section className="mt-16 overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-[#7C3AED]/10 via-white to-[#2563EB]/10 p-8 text-center sm:p-12 dark:border-slate-800 dark:from-[#7C3AED]/20 dark:via-[#131B31] dark:to-[#2563EB]/20">
+        <h2
+          className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-white"
+          style={{ textWrap: 'balance' }}
+        >
+          Your Character. Your Voice. Your Story.
+        </h2>
+        <p className="mx-auto mt-3 max-w-lg text-sm text-slate-600 sm:text-base dark:text-slate-300">
+          Start creating amazing talking 3D videos with TALK3D.
+        </p>
+        <div className="mt-6 flex justify-center">
+          <button
+            type="button"
+            onClick={() => onStartRecordingForCharacter(selectedCharacter)}
+            className="t3d-btn-primary inline-flex min-h-[48px] items-center gap-2 rounded-xl px-7 py-3 text-sm font-bold shadow-md"
+          >
+            Start Creating Now
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      </section>
+      </div>
     </div>
   );
 };

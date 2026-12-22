@@ -1,3 +1,5 @@
+import type { CharacterSpec } from '../engine/characterGenerator/types';
+
 export type EmotionCategory = 'sad' | 'funny' | 'angry' | 'love' | 'shocked';
 
 export type ReactionType =
@@ -25,7 +27,8 @@ export type AnimalArchetype =
   | 'lion'
   | 'elephant'
   | 'frog'
-  | 'snake';
+  | 'snake'
+  | 'donkey';
 
 export type HumanArchetype =
   | 'studio-host'
@@ -449,6 +452,8 @@ export interface CharacterConfig {
   realOutfitId?: RealOutfitId;
   /** Optional custom Image-to-3D auto-rigged model spec */
   customRig?: CustomRigModel;
+  /** Optional procedural Character Generator spec (real SkinnedMesh + 14 morphs + 5-finger hands) */
+  generatedSpec?: CharacterSpec;
 }
 
 export interface BackgroundPreset {

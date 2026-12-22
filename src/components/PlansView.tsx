@@ -240,10 +240,10 @@ export const PlansView: React.FC<PlansViewProps> = ({
     <div className="mx-auto w-full max-w-5xl px-4 pt-8 pb-24 sm:px-6 lg:px-8 lg:pb-14">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="max-w-2xl">
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
             Creator Subscription &amp; Credit Wallet
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+          <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             TALK3D Studio, HD MP4 Video Export, Image-to-3D, 10 Real 3D Outfits, Scenic 3D
             Environments, Hand Tools &amp; AI Voice TTS unlock with an active Creator Subscription
             (Monthly ₹299 or Yearly ₹2,999). Failed/cancelled jobs are refunded automatically.
@@ -251,13 +251,13 @@ export const PlansView: React.FC<PlansViewProps> = ({
         </div>
 
         {razorpayMode === 'test' && (
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 shrink-0">
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 shrink-0 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
             <ShieldCheck className="h-4 w-4 text-amber-600" />
             Razorpay Test Mode Active
           </div>
         )}
         {razorpayMode === 'live' && (
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 shrink-0">
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 shrink-0 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
             Razorpay Live Checkout Active
           </div>
@@ -277,9 +277,9 @@ export const PlansView: React.FC<PlansViewProps> = ({
       </div>
 
       {!isSignedIn && (
-        <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
-          <div className="text-xs text-slate-600">
-            <p className="font-bold text-slate-900">
+        <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center dark:border-slate-800/80 dark:bg-[#131B31]">
+          <div className="text-xs text-slate-600 dark:text-slate-300">
+            <p className="font-bold text-slate-900 dark:text-white">
               Preview Mode · Sign in with Google to Subscribe
             </p>
             <p className="mt-0.5">
@@ -290,7 +290,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
           <button
             type="button"
             onClick={() => void onSignIn()}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 shrink-0"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 shrink-0 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
           >
             <LogIn className="h-3.5 w-3.5" />
             Sign in with Google
@@ -299,21 +299,21 @@ export const PlansView: React.FC<PlansViewProps> = ({
       )}
 
       {errorMsg && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-900">
+        <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
           <div className="flex-1">{errorMsg}</div>
         </div>
       )}
 
       {successMsg && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950">
+        <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
           <div className="flex-1 font-medium">{successMsg}</div>
         </div>
       )}
 
       {checkoutStage && (
-        <div className="mt-5 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 text-xs font-semibold text-slate-800">
+        <div className="mt-5 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 text-xs font-semibold text-slate-800 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100">
           <Loader2 className="h-4 w-4 animate-spin text-[#FF4D3D]" />
           <span>{checkoutStage}</span>
         </div>
@@ -321,19 +321,19 @@ export const PlansView: React.FC<PlansViewProps> = ({
 
       {/* Monthly vs Yearly Selector */}
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-extrabold text-slate-900">Choose Your Plan</h2>
+        <h2 className="text-base font-extrabold text-slate-900 dark:text-white">Choose Your Plan</h2>
         <div
           role="group"
           aria-label="Billing cycle"
-          className="inline-flex rounded-xl border border-slate-200 bg-white p-1"
+          className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800/80 dark:bg-[#131B31]"
         >
           <button
             type="button"
             onClick={() => setSelectedCycle('monthly')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
               selectedCycle === 'monthly'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
             }`}
           >
             Monthly (₹299 / 30d)
@@ -343,8 +343,8 @@ export const PlansView: React.FC<PlansViewProps> = ({
             onClick={() => setSelectedCycle('yearly')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
               selectedCycle === 'yearly'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
             }`}
           >
             Yearly (₹2,999 / 365d)
@@ -355,24 +355,24 @@ export const PlansView: React.FC<PlansViewProps> = ({
       {/* Plans Grid */}
       <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
         {/* Preview Tier Card */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800/80 dark:bg-[#131B31]">
           <div>
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-lg font-bold text-slate-900">Stage Preview</h3>
-              <span className="font-mono-tabular text-2xl font-extrabold text-slate-900">₹0</span>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Stage Preview</h3>
+              <span className="font-mono-tabular text-2xl font-extrabold text-slate-900 dark:text-white">₹0</span>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Browse 3D models &amp; test basic live poses before subscribing
             </p>
 
-            <ul className="mt-6 space-y-3 border-t border-slate-100 pt-5">
+            <ul className="mt-6 space-y-3 border-t border-slate-100 pt-5 dark:border-slate-800">
               {[
                 'Browse all built-in 3D animals, cartoon & human avatars in live 3D preview',
                 'Test 10 facial expressions and basic stage poses',
                 '10 Real Outfits, 10 Scenic Worlds, Hand Tools & Work Actions locked to Subscription',
                 'HD Video Export, HD Poster PNG, AI Text-to-Speech & Image-to-3D require Subscription',
               ].map((feat) => (
-                <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-700">
+                <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                   <span>{feat}</span>
                 </li>
@@ -384,7 +384,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
             <button
               type="button"
               onClick={onStartCreating}
-              className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 hover:bg-slate-50"
+              className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131B31] dark:text-white dark:hover:bg-[#18223D]"
             >
               {wallet?.accountTier !== 'paid' ? 'Current Tier · Preview Studio' : 'Open Studio'}
             </button>
@@ -392,27 +392,27 @@ export const PlansView: React.FC<PlansViewProps> = ({
         </div>
 
         {/* Paid Plan Card */}
-        <div className="flex flex-col justify-between rounded-2xl border-2 border-slate-900 bg-white p-6">
+        <div className="flex flex-col justify-between rounded-2xl border-2 border-slate-900 bg-white p-6 dark:bg-[#131B31]">
           <div>
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-lg font-bold text-slate-900">{activePaidPlan.name}</h3>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">{activePaidPlan.name}</h3>
               <div className="text-right">
-                <span className="font-mono-tabular text-2xl font-extrabold text-slate-900">
+                <span className="font-mono-tabular text-2xl font-extrabold text-slate-900 dark:text-white">
                   ₹{activePaidPlan.amountInr.toLocaleString('en-IN')}
                 </span>
-                <span className="text-xs font-medium text-slate-500">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   /{activePaidPlan.durationDays} days
                 </span>
               </div>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               1,000 credits every 30 days · {activePaidPlan.durationDays} days validity · No
               rollover
             </p>
 
-            <ul className="mt-6 space-y-3 border-t border-slate-100 pt-5">
+            <ul className="mt-6 space-y-3 border-t border-slate-100 pt-5 dark:border-slate-800">
               {paidFeatures.map((feat) => (
-                <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-700">
+                <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
                   <span>{feat}</span>
                 </li>
@@ -422,7 +422,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
 
           <div className="mt-8 space-y-3">
             {hasActivePaidSub && wallet?.planId === activePaidPlan.id && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
                 Active until{' '}
                 {new Date(subscription!.expiresAtMs).toLocaleDateString('en-IN', {
                   day: 'numeric',
@@ -436,13 +436,13 @@ export const PlansView: React.FC<PlansViewProps> = ({
             )}
 
             {!plansLoaded && plansLoadError && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900">
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
                 Could not connect to the billing backend (<code>/api/plans</code>): {plansLoadError}
               </div>
             )}
 
             {plansLoaded && !storagePersistent && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
                 {localPlans?.storageError || (
                   <>
                     Serverless persistent storage is not connected yet. Add{' '}
@@ -455,7 +455,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
             )}
 
             {plansLoaded && !razorpayConfigured && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
                 Razorpay keys are not configured on this server yet. Add{' '}
                 <code className="font-mono font-semibold">RAZORPAY_KEY_ID</code> and{' '}
                 <code className="font-mono font-semibold">RAZORPAY_KEY_SECRET</code> in your server
@@ -482,7 +482,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
               )}
             </button>
 
-            <p className="text-center text-[11px] text-slate-500">
+            <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">
               1,000 credits granted per 30-day cycle · Reverts to Free 100 credits/day automatically
               on expiry without deleting your saved models.
             </p>
@@ -492,8 +492,8 @@ export const PlansView: React.FC<PlansViewProps> = ({
 
       {/* Billing Policy & Recent Orders */}
       <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-xs leading-relaxed text-slate-600">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-xs leading-relaxed text-slate-600 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
             <Coins className="h-4 w-4 text-[#FF4D3D]" />
             Credit Rules &amp; Billing Policy
           </h3>
@@ -535,27 +535,27 @@ export const PlansView: React.FC<PlansViewProps> = ({
           </ul>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <Receipt className="h-4 w-4 text-slate-700" />
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800/80 dark:bg-[#131B31]">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+            <Receipt className="h-4 w-4 text-slate-700 dark:text-slate-200" />
             Payment Order History
           </h3>
           {!isSignedIn ? (
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
               Sign in with Google to view your Razorpay orders and receipts.
             </p>
           ) : orders.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-500">No subscription orders placed yet.</p>
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">No subscription orders placed yet.</p>
           ) : (
-            <ul className="mt-3 divide-y divide-slate-100 text-xs">
+            <ul className="mt-3 divide-y divide-slate-100 text-xs dark:divide-slate-800">
               {orders.slice(0, 6).map((ord) => (
                 <li key={ord.orderId} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0">
-                    <p className="font-bold text-slate-900">
+                    <p className="font-bold text-slate-900 dark:text-white">
                       {ord.planId === 'yearly' ? 'Yearly Plan' : 'Monthly Plan'} · ₹
                       {(ord.amountPaise / 100).toLocaleString('en-IN')}
                     </p>
-                    <p className="truncate font-mono-tabular text-[11px] text-slate-500">
+                    <p className="truncate font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
                       {ord.orderId} · <Clock className="inline h-3 w-3" />{' '}
                       {new Date(ord.createdAtMs).toLocaleDateString('en-IN', {
                         day: 'numeric',
@@ -567,10 +567,10 @@ export const PlansView: React.FC<PlansViewProps> = ({
                   <span
                     className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase ${
                       ord.status === 'paid'
-                        ? 'bg-emerald-50 text-emerald-700'
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
                         : ord.status === 'failed'
-                          ? 'bg-red-50 text-red-700'
-                          : 'bg-slate-100 text-slate-700'
+                          ? 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300'
+                          : 'bg-slate-100 text-slate-700 dark:bg-[#18223D] dark:text-slate-200'
                     }`}
                   >
                     {ord.status}

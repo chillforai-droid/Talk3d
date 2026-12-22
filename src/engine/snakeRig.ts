@@ -21,38 +21,88 @@ const ZERO_VISEMES: VisemeWeights = {
   MBP: 0,
 };
 
-function createSnakeScaleBumpTexture(): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#808080';
-  ctx.fillRect(0, 0, size, size);
+function createSnakeScaleTextures(bodyHex: string): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const size = 512;
+  const cMap = document.createElement('canvas');
+  cMap.width = size;
+  cMap.height = size;
+  const ctx = cMap.getContext('2d')!;
 
-  const step = 16;
-  for (let row = 0; row <= size / step + 1; row++) {
+  const cBump = document.createElement('canvas');
+  cBump.width = size;
+  cBump.height = size;
+  const bCtx = cBump.getContext('2d')!;
+
+  const cRough = document.createElement('canvas');
+  cRough.width = size;
+  cRough.height = size;
+  const rCtx = cRough.getContext('2d')!;
+
+  const baseCol = new THREE.Color(bodyHex);
+  const darkCol = baseCol.clone().multiplyScalar(0.68);
+  const lightCol = baseCol.clone().lerp(new THREE.Color('#FEF08A'), 0.28);
+
+  ctx.fillStyle = `#${darkCol.getHexString()}`;
+  ctx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#525252';
+  bCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#A8A8A8';
+  rCtx.fillRect(0, 0, size, size);
+
+  const step = 28;
+  for (let row = -1; row <= Math.ceil(size / (step * 0.78)) + 1; row++) {
     const offset = (row % 2) * (step * 0.5);
-    for (let col = -1; col <= size / step + 1; col++) {
+    for (let col = -1; col <= Math.ceil(size / step) + 1; col++) {
       const cx = col * step + offset;
       const cy = row * (step * 0.78);
-      const grad = ctx.createRadialGradient(cx, cy - 2, 1, cx, cy, step * 0.62);
-      grad.addColorStop(0, '#c2c2c2');
-      grad.addColorStop(0.75, '#8c8c8c');
-      grad.addColorStop(1, '#585858');
-      ctx.fillStyle = grad;
+
+      // Subtle diamond marking band
+      const isBand = Math.abs((row + col * 2) % 6) === 0;
+      const ag = ctx.createRadialGradient(cx, cy - 4, 2, cx, cy, step * 0.6);
+      ag.addColorStop(0, isBand ? `#${lightCol.getHexString()}` : `#${baseCol.getHexString()}`);
+      ag.addColorStop(0.76, `#${baseCol.getHexString()}`);
+      ag.addColorStop(1, `#${darkCol.getHexString()}`);
+      ctx.fillStyle = ag;
       ctx.beginPath();
       ctx.ellipse(cx, cy, step * 0.48, step * 0.44, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      const bg = bCtx.createRadialGradient(cx, cy - 3, 2, cx, cy, step * 0.62);
+      bg.addColorStop(0, '#DCDCDC');
+      bg.addColorStop(0.75, '#969696');
+      bg.addColorStop(1, '#4C4C4C');
+      bCtx.fillStyle = bg;
+      bCtx.beginPath();
+      bCtx.ellipse(cx, cy, step * 0.48, step * 0.44, 0, 0, Math.PI * 2);
+      bCtx.fill();
+
+      rCtx.fillStyle = isBand ? '#3A3A3A' : '#5E5E5E';
+      rCtx.beginPath();
+      rCtx.ellipse(cx, cy, step * 0.36, step * 0.32, 0, 0, Math.PI * 2);
+      rCtx.fill();
     }
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 2);
-  tex.needsUpdate = true;
-  return tex;
+  const wrap = (canvas: HTMLCanvasElement, srgb: boolean) => {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 2);
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  return {
+    map: wrap(cMap, true),
+    bumpMap: wrap(cBump, false),
+    roughnessMap: wrap(cRough, false),
+  };
 }
 
 function createSnakeIrisTexture(irisHex: string): THREE.CanvasTexture {
@@ -175,20 +225,26 @@ export function buildSnakeCharacter(
   shadowDisc.position.y = 0.008;
   root.add(shadowDisc);
 
-  // Materials — soft matte-satin sculpted vinyl/organic skin with subtle scale micro-bump
-  const scaleBump = track(createSnakeScaleBumpTexture());
+  // Materials — rich diamond-scale PBR albedo + bump + roughness with glossy reptile clearcoat sheen
+  const scaleSet = createSnakeScaleTextures(bodyHex);
+  track(scaleSet.map);
+  track(scaleSet.bumpMap);
+  track(scaleSet.roughnessMap);
   const bodyMat = track(
     new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(bodyHex),
-      bumpMap: scaleBump,
-      bumpScale: 0.0045,
-      roughness: 0.44,
-      metalness: 0.02,
-      sheen: 0.25,
-      sheenRoughness: 0.65,
+      map: scaleSet.map,
+      bumpMap: scaleSet.bumpMap,
+      roughnessMap: scaleSet.roughnessMap,
+      bumpScale: 0.006,
+      roughness: 0.58,
+      metalness: 0.06,
+      sheen: 0.28,
+      sheenRoughness: 0.55,
       sheenColor: new THREE.Color('#D9F99D'),
-      clearcoat: 0.16,
-      clearcoatRoughness: 0.48,
+      clearcoat: 0.42,
+      clearcoatRoughness: 0.26,
+      iridescence: 0.18,
+      iridescenceIOR: 1.38,
     })
   );
 

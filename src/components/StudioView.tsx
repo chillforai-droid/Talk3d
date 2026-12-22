@@ -1878,7 +1878,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       />
 
       {/* Character & Any-Model + Any-Model 2-Character Pairing Bar */}
-      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3 sm:p-3.5">
+      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3 sm:p-3.5 dark:border-slate-800/80 dark:bg-[#131B31]">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           {/* Model 1 (Left) + Choose/Change Model 2 (Right) + Swap Controls */}
           <div className="flex flex-wrap items-center gap-2">
@@ -1886,8 +1886,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <div
               className={`inline-flex min-h-[40px] items-center overflow-hidden rounded-xl transition-colors ${
                 !isEditingPartner
-                  ? 'bg-slate-900 text-white shadow-sm'
-                  : 'border border-slate-200 bg-slate-50 text-slate-800'
+                  ? 'bg-slate-900 text-white shadow-sm dark:bg-[#7C3AED]'
+                  : 'border border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-100'
               }`}
             >
               <button
@@ -1897,7 +1897,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               >
                 <span
                   className={`rounded px-1.5 py-0.5 text-[10px] ${
-                    !isEditingPartner ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                    !isEditingPartner ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
                   }`}
                 >
                   {duet.enabled ? 'Left 1' : 'Model 1'}
@@ -1910,7 +1910,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 className={`flex h-full items-center border-l px-2.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
                   !isEditingPartner
                     ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]'
                 }`}
               >
                 बदलें
@@ -1923,7 +1923,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   type="button"
                   onClick={handleSwapModels}
                   title="Swap Left & Right characters"
-                  className="inline-flex h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
                 >
                   <ArrowLeftRight className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Swap</span>
@@ -1934,7 +1934,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   className={`inline-flex min-h-[40px] items-center overflow-hidden rounded-xl transition-colors ${
                     isEditingPartner
                       ? 'bg-[#FF4D3D] text-white shadow-sm'
-                      : 'border border-[#FF4D3D]/50 bg-[#FF4D3D]/10 text-slate-900'
+                      : 'border border-[#FF4D3D]/50 bg-[#FF4D3D]/10 text-slate-900 dark:text-white'
                   }`}
                 >
                   <button
@@ -1957,7 +1957,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     className={`flex h-full items-center border-l px-2.5 text-[11px] font-extrabold transition-colors whitespace-nowrap ${
                       isEditingPartner
                         ? 'border-white/25 bg-white/15 text-white hover:bg-white/25'
-                        : 'border-[#FF4D3D]/30 bg-white text-[#FF4D3D] hover:bg-[#FF4D3D] hover:text-white'
+                        : 'border-[#FF4D3D]/30 bg-white text-[#FF4D3D] hover:bg-[#FF4D3D] hover:text-white dark:bg-[#131B31]'
                     }`}
                   >
                     2nd बदलें
@@ -1973,7 +1973,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     className={`flex h-full items-center border-l px-2 transition-colors ${
                       isEditingPartner
                         ? 'border-white/20 hover:bg-black/15 text-white'
-                        : 'border-[#FF4D3D]/25 hover:bg-red-50 text-slate-500 hover:text-red-600'
+                        : 'border-[#FF4D3D]/25 hover:bg-red-50 text-slate-500 hover:text-red-600 dark:hover:bg-red-500/15 dark:text-slate-400 dark:hover:text-red-400'
                     }`}
                   >
                     <X className="h-3.5 w-3.5" />
@@ -1982,7 +1982,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
                 {/* Quick Who-Speaks Switcher (shown in Single-Audio Duet Mode; in Separate Dialogues each turn auto-speaks!) */}
                 {duetAudioMode === 'single' && (
-                  <div className="grid w-full grid-cols-4 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:flex sm:w-auto">
+                  <div className="grid w-full grid-cols-4 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:flex sm:w-auto dark:border-slate-800/80 dark:bg-[#0E1528]">
                     {(
                       [
                         { id: 'auto-alternate', label: 'बारी-बारी' },
@@ -1997,8 +1997,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         onClick={() => setDuet((prev) => ({ ...prev, speakerMode: mode.id }))}
                         className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
                           duet.speakerMode === mode.id
-                            ? 'bg-slate-900 text-white'
-                            : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                            ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                            : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#18223D] dark:hover:text-white'
                         }`}
                       >
                         {mode.label}
@@ -2021,7 +2021,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <button
               type="button"
               onClick={() => setImageTo3dSlot(isEditingPartner ? 'partner' : 'primary')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-900 px-3 text-xs font-bold text-white transition-colors hover:bg-slate-800 whitespace-nowrap"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-900 px-3 text-xs font-bold text-white transition-colors hover:bg-slate-800 whitespace-nowrap dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9] dark:border-slate-700"
             >
               <Wand2 className="h-3.5 w-3.5 text-[#FF4D3D]" />
               <span>Photo → 3D Rig</span>
@@ -2034,24 +2034,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
             onChange={(e) => setProjectTitle(e.target.value.slice(0, 120))}
             aria-label="Clip title"
             placeholder="Clip title..."
-            className="min-h-[38px] w-full shrink-0 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none sm:w-56"
+            className="min-h-[38px] w-full shrink-0 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none sm:w-56 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:focus:border-[#8B5CF6]"
           />
         </div>
 
         {/* Mobile-friendly collapsible arrow toggle for all 20+ models & duet strip */}
-        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
           <button
             type="button"
             onClick={() => toggleSection('models')}
             aria-expanded={openSections.models}
-            className="flex min-h-[38px] flex-1 items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-1.5 text-left text-xs font-bold text-slate-800 hover:bg-slate-100"
+            className="flex min-h-[38px] flex-1 items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-1.5 text-left text-xs font-bold text-slate-800 hover:bg-slate-100 dark:bg-[#0E1528] dark:text-slate-100 dark:hover:bg-[#1E293B]"
           >
             <span className="truncate">
               All Models &amp; Quick Switch · सभी मॉडल ({allAvailableCharacters.length})
             </span>
             <ChevronDown
-              className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
-                openSections.models ? 'rotate-180 text-slate-900' : ''
+              className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 dark:text-slate-400 ${
+                openSections.models ? 'rotate-180 text-slate-900 dark:text-white' : ''
               }`}
             />
           </button>
@@ -2061,7 +2061,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               const anyOpen = Object.values(openSections).some(Boolean);
               expandAllOrCollapseMobile(!anyOpen);
             }}
-            className="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-600 hover:bg-slate-50 lg:hidden"
+            className="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-600 hover:bg-slate-50 lg:hidden dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:bg-[#18223D]"
           >
             {Object.values(openSections).some(Boolean) ? 'Close All' : 'Open All'}
           </button>
@@ -2069,9 +2069,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
         {/* Dedicated Inline Model 1 & Model 2 Dropdown Row when Duet Mode is Active */}
         {openSections.models && duet.enabled && (
-          <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 sm:grid-cols-2 dark:border-slate-800/80 dark:bg-[#0E1528]">
             <div className="flex items-center gap-2">
-              <span className="shrink-0 rounded-md bg-slate-900 px-2 py-1 text-[10px] font-bold text-white">
+              <span className="shrink-0 rounded-md bg-slate-900 px-2 py-1 text-[10px] font-bold text-white dark:bg-[#7C3AED]">
                 Model 1 (Left)
               </span>
               <select
@@ -2085,7 +2085,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   onSelectCharacter(chosen);
                   setEditingSlot('primary');
                 }}
-                className="min-h-[36px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-slate-900 focus:outline-none"
+                className="min-h-[36px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:focus:border-[#8B5CF6]"
               >
                 {allAvailableCharacters.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -2112,7 +2112,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   }));
                   setEditingSlot('partner');
                 }}
-                className="min-h-[36px] flex-1 rounded-lg border border-[#FF4D3D]/50 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-[#FF4D3D] focus:outline-none"
+                className="min-h-[36px] flex-1 rounded-lg border border-[#FF4D3D]/50 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-[#FF4D3D] focus:outline-none dark:bg-[#131B31] dark:text-white"
               >
                 {allAvailableCharacters.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -2141,13 +2141,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
               className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors ${
                 isEditingPartner
                   ? 'bg-[#FF4D3D] text-white'
-                  : 'bg-slate-900 text-white'
+                  : 'bg-slate-900 text-white dark:bg-[#7C3AED]'
               }`}
             >
               {isEditingPartner ? 'Picking Right 2 ⇄' : 'Picking Left 1 ⇄'}
             </button>
           )}
-          <div className="flex shrink-0 items-center rounded-xl border border-slate-200 bg-slate-50 p-1">
+          <div className="flex shrink-0 items-center rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800/80 dark:bg-[#0E1528]">
             {(
               [
                 { id: 'all', label: 'All (26)' },
@@ -2162,7 +2162,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
                   studioSpeciesFilter === f.id
                     ? 'bg-[#FF4D3D] text-white'
-                    : 'text-slate-600 hover:text-slate-900'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                 }`}
               >
                 {f.label}
@@ -2191,8 +2191,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   active
                     ? isEditingPartner
                       ? 'bg-[#FF4D3D] text-white shadow-sm'
-                      : 'bg-slate-900 text-white shadow-sm'
-                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      : 'bg-slate-900 text-white shadow-sm dark:bg-[#7C3AED]'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]'
                 }`}
               >
                 {c.name} · {c.emotionLabel}
@@ -2252,15 +2252,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
             />
 
             {/* Compact Mobile Preview Bar (Pin/Scroll, Mini/Full, Quick Play/Pause) */}
-            <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-xs lg:hidden">
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-xs lg:hidden dark:border-slate-800/80 dark:bg-[#131B31]">
               <div className="flex min-w-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setMobileStagePinned((v) => !v)}
                   className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
                     mobileStagePinned
-                      ? 'bg-slate-900 text-white'
-                      : 'border border-slate-200 bg-slate-50 text-slate-700'
+                      ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                      : 'border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200'
                   }`}
                 >
                   {mobileStagePinned ? (
@@ -2273,7 +2273,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setMobileStageExpanded((v) => !v)}
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:bg-[#1E293B]"
                 >
                   {mobileStageExpanded ? (
                     <Minimize2 className="h-3.5 w-3.5" />
@@ -2333,7 +2333,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     setDuet((d) => ({ ...d, enabled: false }));
                     setProp('none');
                   }}
-                  className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50"
+                  className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800/80 dark:text-slate-300 dark:hover:bg-[#18223D]"
                 >
                   Reset
                 </button>
@@ -2354,13 +2354,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     className={`shrink-0 rounded-xl border px-3 py-2 text-left transition-colors ${
                       active
                         ? 'border-[#FF4D3D] bg-[#FF4D3D] text-white shadow-sm'
-                        : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-900 hover:bg-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-800 hover:border-slate-900 hover:bg-white dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-100 dark:hover:border-[#8B5CF6] dark:hover:bg-[#18223D]'
                     }`}
                   >
                     <div className="text-xs font-bold whitespace-nowrap">{tpl.hindiTitle}</div>
                     <div
                       className={`text-[10px] whitespace-nowrap ${
-                        active ? 'text-white/85' : 'text-slate-500'
+                        active ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
                       {tpl.title}
@@ -2370,7 +2370,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               })}
             </div>
             {suggestedScript && (
-              <div className="mt-2.5 flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+              <div className="mt-2.5 flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
                 <div>
                   <span className="font-bold">Viral Script Idea (बोलकर रिकॉर्ड करें): </span>
                   <span>“{suggestedScript}”</span>
@@ -2379,7 +2379,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   type="button"
                   onClick={() => setSuggestedScript(null)}
                   aria-label="Dismiss script"
-                  className="shrink-0 text-amber-700 hover:text-amber-950"
+                  className="shrink-0 text-amber-700 hover:text-amber-950 dark:text-amber-300"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -2400,8 +2400,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
           >
             <div>
             {duet.enabled && (
-              <div className="mb-3 flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-                <span className="text-[11px] font-bold text-slate-700">
+              <div className="mb-3 flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800/80 dark:bg-[#0E1528]">
+                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
                   Editing Action, Props &amp; Reaction for:
                 </span>
                 <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center">
@@ -2410,8 +2410,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     onClick={() => setEditingSlot('primary')}
                     className={`truncate rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                       !isEditingPartner
-                        ? 'bg-slate-900 text-white'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                        ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]'
                     }`}
                   >
                     Left 1 · {character.name}
@@ -2422,7 +2422,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     className={`truncate rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                       isEditingPartner
                         ? 'bg-[#FF4D3D] text-white'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]'
                     }`}
                   >
                     Right 2 · {partnerCharacter.name}
@@ -2433,13 +2433,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-2">
-                <Footprints className="h-4 w-4 shrink-0 text-slate-900" />
-                <h2 className="truncate text-sm font-bold text-slate-900">
+                <Footprints className="h-4 w-4 shrink-0 text-slate-900 dark:text-white" />
+                <h2 className="truncate text-sm font-bold text-slate-900 dark:text-white">
                   Body Action · एक्शन ({isEditingPartner ? partnerCharacter.name : character.name})
                 </h2>
               </div>
-              <div className="grid w-full grid-cols-4 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:flex sm:w-auto">
-                <Camera className="ml-1.5 hidden h-3.5 w-3.5 text-slate-500 sm:block" />
+              <div className="grid w-full grid-cols-4 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:flex sm:w-auto dark:border-slate-800/80 dark:bg-[#0E1528]">
+                <Camera className="ml-1.5 hidden h-3.5 w-3.5 text-slate-500 sm:block dark:text-slate-400" />
                 {CAMERA_SHOT_PRESETS.map((shot) => {
                   const active = cameraShot === shot.id;
                   return (
@@ -2450,8 +2450,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       title={`${shot.label} (${shot.hindiLabel})`}
                       className={`min-h-[32px] truncate rounded-lg px-2 py-1 text-[11px] font-bold transition-colors ${
                         active
-                          ? 'bg-slate-900 text-white'
-                          : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                          ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                          : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#18223D] dark:hover:text-white'
                       }`}
                     >
                       {shot.label}
@@ -2460,7 +2460,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 })}
               </div>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {getActionPreset(controlledAction).shortDesc}
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -2502,10 +2502,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       active
                         ? isEditingPartner
                           ? 'bg-[#FF4D3D] text-white shadow-sm'
-                          : 'bg-slate-900 text-white shadow-sm'
+                          : 'bg-slate-900 text-white shadow-sm dark:bg-[#7C3AED]'
                         : locked
-                          ? 'border border-amber-200 bg-amber-50/60 text-slate-700 hover:bg-amber-100/70'
-                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          ? 'border border-amber-200 bg-amber-50/60 text-slate-700 hover:bg-amber-100/70 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-slate-200'
+                          : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:bg-[#1E293B]'
                     }`}
                   >
                     <span className="inline-flex items-center gap-1">
@@ -2520,7 +2520,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
 
             {subscriptionNotice && (
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
                 <span className="font-medium">{subscriptionNotice}</span>
                 {onOpenPlans && (
                   <button
@@ -2547,7 +2547,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             onToggle={() => toggleSection('props')}
           >
             <div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
                 <div className="flex items-center gap-1.5">
                   <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" />
                   <span className="truncate">
@@ -2555,7 +2555,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </span>
                 </div>
                 {!hasActiveSubscription && (
-                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200">
+                  <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-200 dark:border-amber-500/30">
                     Tools unlock with Pro Plan
                   </span>
                 )}
@@ -2593,10 +2593,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       }}
                       className={`min-h-[40px] truncate rounded-xl px-2 py-1.5 text-xs font-semibold transition-colors sm:px-2.5 ${
                         active
-                          ? 'bg-amber-500 text-slate-950 shadow-sm'
+                          ? 'bg-amber-500 text-slate-950 shadow-sm dark:text-white'
                           : locked
-                            ? 'border border-amber-200 bg-amber-50/50 text-slate-700 hover:bg-amber-100/70'
-                            : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                            ? 'border border-amber-200 bg-amber-50/50 text-slate-700 hover:bg-amber-100/70 dark:border-amber-500/30 dark:text-slate-200'
+                            : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:bg-[#1E293B]'
                       }`}
                     >
                       <span className="inline-flex items-center gap-1">
@@ -2640,7 +2640,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     className={`min-h-[42px] truncate rounded-xl px-2 py-2 text-xs font-semibold transition-colors sm:px-2.5 ${
                       active
                         ? 'bg-[#FF4D3D] text-white shadow-sm'
-                        : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:bg-[#1E293B]'
                     }`}
                   >
                     {r.label} · {r.hindiLabel}
@@ -2688,12 +2688,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <h2 className="text-sm font-bold text-slate-900">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                   {duet.enabled
                     ? 'Duet Dialogues & Voice · दोनों के अलग-अलग डायलॉग'
                     : 'Voice & Audio Input'}
                 </h2>
-                <p className="truncate text-xs text-slate-500">
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                   {isAnalyzingAudio || isStitchingDialogue
                     ? 'Stitching & syncing 3D lip-sync visemes...'
                     : recState === 'recording'
@@ -2713,7 +2713,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             : `Record up to ${maxRecordingSec}s or upload MP3/WAV/M4A`}
                 </p>
               </div>
-              <div className="font-mono-tabular text-sm font-semibold text-slate-900 shrink-0">
+              <div className="font-mono-tabular text-sm font-semibold text-slate-900 shrink-0 dark:text-white">
                 {formatTimer(recState === 'ready' ? playbackTime : recSeconds)} /{' '}
                 {formatTimer(recState === 'ready' ? durationSec : maxRecordingSec)}
               </div>
@@ -2721,14 +2721,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
             {/* Duet Mode Switcher: Separate Dialogues (Recommended) vs Single Audio */}
             {duet.enabled && (
-              <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+              <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800/80 dark:bg-[#0E1528]">
                 <button
                   type="button"
                   onClick={() => setDuetAudioMode('separate')}
                   className={`min-h-[38px] rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
                     duetAudioMode === 'separate'
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                      ? 'bg-slate-900 text-white shadow-sm dark:bg-[#7C3AED]'
+                      : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#18223D] dark:hover:text-white'
                   }`}
                 >
                   अलग-अलग डायलॉग ({dialogueTurns.length})
@@ -2741,8 +2741,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   }}
                   className={`min-h-[38px] rounded-lg px-2 py-1.5 text-xs font-bold transition-colors ${
                     duetAudioMode === 'single'
-                      ? 'bg-slate-900 text-white shadow-sm'
-                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                      ? 'bg-slate-900 text-white shadow-sm dark:bg-[#7C3AED]'
+                      : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#18223D] dark:hover:text-white'
                   }`}
                 >
                   Single Audio (एक ऑडियो)
@@ -2751,7 +2751,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             )}
 
             {(isAnalyzingAudio || isStitchingDialogue) && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+              <div className="mt-3 flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 dark:bg-[#0E1528] dark:text-slate-200">
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#FF4D3D]" />
                 <span>
                   {isStitchingDialogue
@@ -2763,7 +2763,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
             {/* Live Microphone VU Level Bar */}
             {(recState === 'recording' || recState === 'paused') && (
-              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#18223D]">
                 <div
                   className="h-full rounded-full bg-[#FF4D3D] transition-all duration-75"
                   style={{ width: `${Math.max(4, Math.round(liveMicLevel * 100))}%` }}
@@ -2776,19 +2776,19 @@ export const StudioView: React.FC<StudioViewProps> = ({
               <div className="mt-3.5 space-y-3">
                 {recState === 'recording' || recState === 'paused' ? (
                   <div className="rounded-xl border border-[#FF4D3D]/30 bg-[#FF4D3D]/5 p-3">
-                    <p className="text-xs font-extrabold text-slate-900">
+                    <p className="text-xs font-extrabold text-slate-900 dark:text-white">
                       {recordingForSpeaker === 'right'
                         ? `Recording Model 2 (Right): ${partnerCharacter.name}`
                         : `Recording Model 1 (Left): ${character.name}`}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-600">
+                    <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
                       बोलना खत्म होने पर Stop दबाएं — यह डायलॉग अपने आप टाइमलाइन में जुड़ जाएगा।
                     </p>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={handleStopRecording}
-                        className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800 whitespace-nowrap"
+                        className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800 whitespace-nowrap dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                       >
                         <Square className="h-4 w-4 fill-current" />
                         Stop &amp; Add Dialogue
@@ -2799,7 +2799,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           onClick={
                             recState === 'recording' ? handlePauseRecording : handleResumeRecording
                           }
-                          className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                          className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]"
                         >
                           {recState === 'recording' ? (
                             <>
@@ -2825,7 +2825,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           setRecState(dialogueTurns.length > 0 ? 'ready' : 'idle');
                         }}
                         aria-label="Cancel this turn"
-                        className="flex h-[46px] w-[46px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-red-50 hover:text-red-600"
+                        className="flex h-[46px] w-[46px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-red-50 hover:text-red-600 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:bg-red-500/15 dark:hover:text-red-400"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -2839,7 +2839,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         type="button"
                         disabled={isStitchingDialogue}
                         onClick={() => void handleStartDialogueRecording('left')}
-                        className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white shadow-sm transition-transform hover:bg-slate-800 active:scale-[0.98] disabled:opacity-50 sm:text-sm"
+                        className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white shadow-sm transition-transform hover:bg-slate-800 active:scale-[0.98] disabled:opacity-50 sm:text-sm dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                       >
                         <Mic className="h-4 w-4 shrink-0" />
                         <span className="truncate">Record Left 1 · {character.name}</span>
@@ -2857,7 +2857,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
                     {/* 2 Separate Audio Upload Buttons (MP3 / WAV / M4A) */}
                     <div className="grid grid-cols-2 gap-2">
-                      <label className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-800 hover:bg-slate-100">
+                      <label className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-100 dark:hover:bg-[#1E293B]">
                         <Upload className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">Upload 1 ({character.name})</span>
                         <input
@@ -2891,19 +2891,19 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
                 {/* Recorded Dialogue Script Timeline (Turn 1, Turn 2, Turn 3...) */}
                 {dialogueTurns.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-3.5 text-center">
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-3.5 text-center dark:border-slate-800/80 dark:bg-[#0E1528]/70">
                     <MessageSquare className="mx-auto h-5 w-5 text-slate-400" />
-                    <p className="mt-1.5 text-xs font-bold text-slate-800">
+                    <p className="mt-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
                       पहले Model 1 का डायलॉग रिकॉर्ड करें, फिर Model 2 का जवाब रिकॉर्ड करें!
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500">
+                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                       आप हर डायलॉग की आवाज़ (Normal / Cute / Cartoon / Deep) भी अलग-अलग बदल सकते हैं।
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-slate-600">
+                      <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                         Dialogue Order · बातचीत का क्रम ({dialogueTurns.length} turns)
                       </span>
                       <button
@@ -2924,7 +2924,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             key={turn.id}
                             className={`rounded-xl border p-2.5 ${
                               isLeft
-                                ? 'border-slate-200 bg-slate-50/80'
+                                ? 'border-slate-200 bg-slate-50/80 dark:border-slate-800/80 dark:bg-[#0E1528]/80'
                                 : 'border-[#FF4D3D]/30 bg-[#FF4D3D]/5'
                             }`}
                           >
@@ -2937,10 +2937,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                 >
                                   #{idx + 1} {isLeft ? 'Left 1' : 'Right 2'}
                                 </span>
-                                <span className="truncate text-xs font-bold text-slate-900">
+                                <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
                                   {speakerName}
                                 </span>
-                                <span className="font-mono-tabular shrink-0 text-[10px] text-slate-500">
+                                <span className="font-mono-tabular shrink-0 text-[10px] text-slate-500 dark:text-slate-400">
                                   · {turn.durationSec.toFixed(1)}s
                                 </span>
                               </div>
@@ -2954,7 +2954,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                     }}
                                     title="Play from this dialogue"
                                     aria-label="Play from this dialogue"
-                                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]"
                                   >
                                     <Play className="h-3 w-3 fill-current" />
                                   </button>
@@ -2964,7 +2964,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                   disabled={idx === 0 || isStitchingDialogue}
                                   onClick={() => void handleMoveDialogueTurn(idx, -1)}
                                   aria-label="Move dialogue up"
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-35"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:bg-[#1E293B]"
                                 >
                                   <ChevronUp className="h-3.5 w-3.5" />
                                 </button>
@@ -2973,7 +2973,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                   disabled={idx === dialogueTurns.length - 1 || isStitchingDialogue}
                                   onClick={() => void handleMoveDialogueTurn(idx, 1)}
                                   aria-label="Move dialogue down"
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-35"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-35 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:bg-[#1E293B]"
                                 >
                                   <ChevronDown className="h-3.5 w-3.5" />
                                 </button>
@@ -2982,7 +2982,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                   disabled={isStitchingDialogue}
                                   onClick={() => void handleRemoveDialogueTurn(turn.id)}
                                   aria-label="Delete dialogue"
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-400 dark:hover:border-red-500/40 dark:hover:bg-red-500/15 dark:hover:text-red-400"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -2999,7 +2999,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                     speaker: isLeft ? 'right' : 'left',
                                   })
                                 }
-                                className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 hover:bg-slate-100 sm:col-span-3"
+                                className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700 hover:bg-slate-100 sm:col-span-3 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]"
                               >
                                 <ArrowLeftRight className="h-3 w-3 shrink-0" />
                                 <span className="truncate">{isLeft ? 'Switch → 2' : 'Switch → 1'}</span>
@@ -3013,7 +3013,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                     voiceEffect: e.target.value as VoiceEffectType,
                                   })
                                 }
-                                className="min-h-[34px] rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800 sm:col-span-4"
+                                className="min-h-[34px] rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800 sm:col-span-4 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100"
                               >
                                 {VOICE_EFFECT_PRESETS.map((fx) => (
                                   <option key={fx.id} value={fx.id}>
@@ -3030,7 +3030,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                   })
                                 }
                                 placeholder="Subtitle text (optional)..."
-                                className="col-span-2 min-h-[34px] rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none sm:col-span-5"
+                                className="col-span-2 min-h-[34px] rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] text-slate-800 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none sm:col-span-5 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#8B5CF6]"
                               />
                             </div>
                           </div>
@@ -3063,7 +3063,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           onClick={handleRestartPlayback}
                           title="Restart Duet"
                           aria-label="Restart Duet"
-                          className="flex h-[46px] w-[46px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                          className="flex h-[46px] w-[46px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
                         >
                           <RotateCcw className="h-4 w-4" />
                         </button>
@@ -3072,7 +3072,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           onClick={handleStopPlayback}
                           title="Stop Duet"
                           aria-label="Stop Duet"
-                          className="flex h-[46px] w-[46px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                          className="flex h-[46px] w-[46px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
                         >
                           <Square className="h-4 w-4" />
                         </button>
@@ -3095,7 +3095,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       <Mic className="h-5 w-5" />
                       Record Voice
                     </button>
-                    <label className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-5 text-sm font-bold text-white transition-colors hover:bg-slate-800 whitespace-nowrap">
+                    <label className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-5 text-sm font-bold text-white transition-colors hover:bg-slate-800 whitespace-nowrap dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]">
                       <Upload className="h-4 w-4" />
                       Upload Audio (Auto Lip Sync)
                       <input
@@ -3113,7 +3113,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     <button
                       type="button"
                       onClick={handleStopRecording}
-                      className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-bold text-white hover:bg-slate-800 whitespace-nowrap"
+                      className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-bold text-white hover:bg-slate-800 whitespace-nowrap dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                     >
                       <Square className="h-4 w-4 fill-current" />
                       Stop Recording
@@ -3124,7 +3124,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         onClick={
                           recState === 'recording' ? handlePauseRecording : handleResumeRecording
                         }
-                        className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap"
+                        className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]"
                       >
                         {recState === 'recording' ? (
                           <>
@@ -3143,7 +3143,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       type="button"
                       onClick={handleDeleteRecording}
                       aria-label="Discard recording"
-                      className="flex h-[48px] w-[48px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                      className="flex h-[48px] w-[48px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:border-red-500/40 dark:hover:bg-red-500/15 dark:hover:text-red-400"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -3179,7 +3179,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         onClick={handleRestartPlayback}
                         title="Restart playback"
                         aria-label="Restart playback"
-                        className="flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        className="flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
                       >
                         <RotateCcw className="h-4 w-4" />
                       </button>
@@ -3189,7 +3189,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         onClick={handleStopPlayback}
                         title="Stop playback"
                         aria-label="Stop playback"
-                        className="flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        className="flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
                       >
                         <Square className="h-4 w-4" />
                       </button>
@@ -3197,14 +3197,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleStartRecording(false)}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap sm:flex-none"
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap sm:flex-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]"
                       >
                         <Mic className="h-4 w-4 text-[#FF4D3D]" />
                         Re-record
                       </button>
 
-                      <label className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap sm:flex-none">
-                        <Upload className="h-4 w-4 text-slate-700" />
+                      <label className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap sm:flex-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]">
+                        <Upload className="h-4 w-4 text-slate-700 dark:text-slate-200" />
                         Upload
                         <input
                           type="file"
@@ -3219,7 +3219,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         onClick={handleDeleteRecording}
                         title="Delete audio"
                         aria-label="Delete audio"
-                        className="flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                        className="flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:border-red-500/40 dark:hover:bg-red-500/15 dark:hover:text-red-400"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -3231,7 +3231,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
             {/* Scrubber & Volume Bar when Audio is Recorded */}
             {recState === 'ready' && durationSec > 0 && (
-              <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center">
+              <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center dark:border-slate-800">
                 <input
                   type="range"
                   min={0}
@@ -3247,7 +3247,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     type="button"
                     onClick={() => setIsMuted((m) => !m)}
                     aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-[#1E293B]"
                   >
                     {isMuted || volume === 0 ? (
                       <VolumeX className="h-4 w-4" />
@@ -3276,7 +3276,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             {micError && (
               <div
                 role="alert"
-                className="mt-3 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+                className="mt-3 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
                 <span>{micError}</span>
@@ -3354,31 +3354,31 @@ export const StudioView: React.FC<StudioViewProps> = ({
         </div>
 
         {/* Right Column: Studio Controls (Export, Look/FX, Director, Scene, Captions, Audio) */}
-        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white lg:col-span-5">
+        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white lg:col-span-5 dark:border-slate-800/80 dark:bg-[#131B31]">
           {/* Mobile Accordion Header for Studio Pro Tools */}
           <button
             type="button"
             onClick={() => toggleSection('tools')}
             aria-expanded={openSections.tools}
-            className="flex min-h-[52px] w-full items-center gap-2.5 px-3 py-2.5 text-left hover:bg-slate-50 lg:hidden"
+            className="flex min-h-[52px] w-full items-center gap-2.5 px-3 py-2.5 text-left hover:bg-slate-50 lg:hidden dark:hover:bg-[#18223D]"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-[#7C3AED]">
               <SlidersHorizontal className="h-4 w-4" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-bold text-slate-900">
+              <span className="block truncate text-[13px] font-bold text-slate-900 dark:text-white">
                 Export, Outfit, Scene &amp; Audio Tools
               </span>
-              <span className="block truncate text-[11px] text-slate-500">
+              <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
                 MP4 Export · Clothes · Background · Captions · FX
               </span>
             </span>
-            <span className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-700">
+            <span className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-700 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200">
               {activeTab}
             </span>
             <span
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-600 transition-transform duration-200 ${
-                openSections.tools ? 'rotate-180 border-slate-900 bg-slate-900 text-white' : ''
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-600 transition-transform duration-200 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-300 ${
+                openSections.tools ? 'rotate-180 border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]' : ''
               }`}
               aria-hidden="true"
             >
@@ -3386,9 +3386,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </span>
           </button>
 
-          <div className={`${openSections.tools ? 'block border-t border-slate-100 lg:border-t-0' : 'hidden lg:block'}`}>
+          <div className={`${openSections.tools ? 'block border-t border-slate-100 lg:border-t-0 dark:border-slate-800' : 'hidden lg:block'}`}>
           {/* Segmented Studio Panel Tabs */}
-          <div className="grid grid-cols-3 gap-1 border-b border-slate-200 p-1.5 sm:grid-cols-6 sm:p-2">
+          <div className="grid grid-cols-3 gap-1 border-b border-slate-200 p-1.5 sm:grid-cols-6 sm:p-2 dark:border-slate-800/80">
             {(
               [
                 { id: 'export', label: 'Export', icon: Film },
@@ -3408,8 +3408,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition-colors sm:px-1.5 sm:text-[11px] ${
                     active
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1E293B] dark:hover:text-white'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -3424,7 +3424,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             {activeTab === 'export' && (
               <div className="space-y-5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                     Video Aspect Ratio
                   </label>
                   <div className="mt-2 grid grid-cols-3 gap-2">
@@ -3441,14 +3441,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         onClick={() => setAspectRatio(opt.id)}
                         className={`min-h-[54px] rounded-xl border px-3 py-2 text-left transition-colors ${
                           aspectRatio === opt.id
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                            ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                            : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]'
                         }`}
                       >
                         <div className="font-mono-tabular text-sm font-bold">{opt.label}</div>
                         <div
                           className={`text-[11px] ${
-                            aspectRatio === opt.id ? 'text-slate-300' : 'text-slate-500'
+                            aspectRatio === opt.id ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'
                           }`}
                         >
                           {opt.sub}
@@ -3459,7 +3459,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                     Export Resolution
                   </label>
                   <div className="mt-2 grid grid-cols-2 gap-2">
@@ -3475,14 +3475,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         onClick={() => setExportQuality(q.id)}
                         className={`min-h-[52px] rounded-xl border px-3 py-2 text-left transition-colors ${
                           exportQuality === q.id
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50'
+                            ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                            : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]'
                         }`}
                       >
                         <div className="text-xs font-bold">{q.label}</div>
                         <div
                           className={`text-[11px] ${
-                            exportQuality === q.id ? 'text-slate-300' : 'text-slate-500'
+                            exportQuality === q.id ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'
                           }`}
                         >
                           {q.sub}
@@ -3495,22 +3495,22 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 {/* Credit Cost & Generate Video CTA */}
                 <div className="space-y-3">
                   {wallet && (
-                    <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs">
-                      <span className="font-semibold text-slate-700">
+                    <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs dark:border-slate-800/80 dark:bg-[#0E1528]">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
                         Export cost:{' '}
                         <strong className="font-mono-tabular">{videoCreditCost} credits</strong>
                       </span>
-                      <span className="font-mono-tabular font-bold text-slate-900">
+                      <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
                         Available: {wallet.availableCredits} cr ({wallet.planName})
                       </span>
                     </div>
                   )}
 
                   {!hasActiveSubscription && onOpenPlans && (
-                    <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
                       <div>
                         <p className="font-bold">Creator Subscription Required for HD Video Export</p>
-                        <p className="mt-0.5 text-[11px] text-amber-900">
+                        <p className="mt-0.5 text-[11px] text-amber-900 dark:text-amber-200">
                           Activate Monthly (₹299) or Yearly (₹2,999) plan to unlock HD MP4 export, all 10 3D outfits, 10 scenic environments, hand tools &amp; AI Voice.
                         </p>
                       </div>
@@ -3543,7 +3543,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     onClick={handleGenerateVideo}
                     className={`inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold shadow-sm transition-colors ${
                       !hasActiveSubscription
-                        ? 'bg-slate-900 text-white hover:bg-slate-800'
+                        ? 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]'
                         : 'bg-[#FF4D3D] text-white hover:bg-[#EA3E2E] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500'
                     }`}
                   >
@@ -3565,7 +3565,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     )}
                   </button>
                   {hasActiveSubscription && !audioBuffer && (
-                    <p className="text-center text-xs text-slate-500">
+                    <p className="text-center text-xs text-slate-500 dark:text-slate-400">
                       Record your voice first to enable video export.
                     </p>
                   )}
@@ -3573,21 +3573,21 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
                 {/* Export Progress Bar with Clean Cancel Button */}
                 {isExporting && (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                    <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-700">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
+                    <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
                       <span className="truncate">{exportStage}</span>
                       <div className="flex shrink-0 items-center gap-2">
                         <span className="font-mono-tabular font-bold">{exportProgress}%</span>
                         <button
                           type="button"
                           onClick={handleCancelExport}
-                          className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                          className="rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]"
                         >
                           Cancel
                         </button>
                       </div>
                     </div>
-                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                       <div
                         className="h-full rounded-full bg-[#FF4D3D] transition-all duration-150"
                         style={{ width: `${exportProgress}%` }}
@@ -3599,7 +3599,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 {exportError && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800"
+                    className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
                     <span>{exportError}</span>
@@ -3608,13 +3608,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
                 {/* Generated Video Preview, Download & Share */}
                 {exportedVideo && exportedVideoUrl && (
-                  <div className="space-y-3 border-t border-slate-200 pt-4">
+                  <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800/80">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
                         <CheckCircle2 className="h-4 w-4" />
                         Video ready
                       </span>
-                      <span className="font-mono-tabular text-slate-500">
+                      <span className="font-mono-tabular text-slate-500 dark:text-slate-400">
                         {exportedVideo.extension.toUpperCase()} · {exportedVideo.width}×
                         {exportedVideo.height} · {(exportedVideo.blob.size / (1024 * 1024)).toFixed(2)}{' '}
                         MB
@@ -3632,7 +3632,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       <button
                         type="button"
                         onClick={handleDownloadVideo}
-                        className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 whitespace-nowrap"
+                        className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 whitespace-nowrap dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                       >
                         <Download className="h-4 w-4" />
                         Download {exportedVideo.extension.toUpperCase()}
@@ -3640,7 +3640,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       <button
                         type="button"
                         onClick={handleShareVideo}
-                        className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-900 hover:bg-slate-50 whitespace-nowrap"
+                        className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-900 hover:bg-slate-50 whitespace-nowrap dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:hover:bg-[#18223D]"
                       >
                         <Share2 className="h-4 w-4" />
                         Share Video
@@ -3648,13 +3648,13 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     </div>
 
                     {shareFeedback && (
-                      <p className="text-xs leading-relaxed text-slate-600">{shareFeedback}</p>
+                      <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">{shareFeedback}</p>
                     )}
                   </div>
                 )}
 
                 {/* #2 CHANNEL BRANDING & WATERMARK SYSTEM */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       {isPaidUser ? (
@@ -3663,10 +3663,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         <Lock className="h-4 w-4 text-amber-600" />
                       )}
                       <div>
-                        <p className="text-xs font-bold text-slate-900">
+                        <p className="text-xs font-bold text-slate-900 dark:text-white">
                           Channel Branding &amp; Watermark
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           {isPaidUser
                             ? 'Watermark-free unlocked — optionally stamp your own @Handle & PNG logo'
                             : 'Free plan exports include talk3d.online badge'}
@@ -3676,22 +3676,22 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </div>
 
                   {!isPaidUser ? (
-                    <div className="mt-3 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 sm:flex-row sm:items-center sm:justify-between">
-                      <span className="text-[11px] font-medium text-amber-950">
+                    <div className="mt-3 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-amber-500/30 dark:bg-amber-500/10">
+                      <span className="text-[11px] font-medium text-amber-950 dark:text-amber-100">
                         Upgrade to remove <strong>talk3d.online</strong> &amp; add your own channel logo/handle.
                       </span>
                       {onOpenPlans && (
                         <button
                           type="button"
                           onClick={onOpenPlans}
-                          className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800"
+                          className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                         >
                           Unlock Pro
                         </button>
                       )}
                     </div>
                   ) : (
-                    <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+                    <div className="mt-3 space-y-3 border-t border-slate-200 pt-3 dark:border-slate-800/80">
                       <input
                         type="text"
                         value={channelBranding.handleText}
@@ -3702,11 +3702,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           }))
                         }
                         placeholder="@YourChannelHandle (leave blank for clean export)"
-                        className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-slate-900 focus:outline-none"
+                        className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:focus:border-[#8B5CF6]"
                       />
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <label className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+                        <label className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#1E293B]">
                           <Upload className="h-3.5 w-3.5" />
                           {channelBranding.logoDataUrl ? 'Change PNG Logo' : 'Upload Channel Logo'}
                           <input
@@ -3722,7 +3722,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             onClick={() =>
                               setChannelBranding((prev) => ({ ...prev, logoDataUrl: null }))
                             }
-                            className="min-h-[38px] rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
+                            className="min-h-[38px] rounded-lg border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-500/30 dark:bg-[#131B31] dark:hover:bg-red-500/15"
                           >
                             Remove Logo
                           </button>
@@ -3746,8 +3746,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             }
                             className={`min-h-[34px] rounded-lg border text-[11px] font-semibold ${
                               channelBranding.corner === pos.id
-                                ? 'border-slate-900 bg-slate-900 text-white'
-                                : 'border-slate-200 bg-white text-slate-700'
+                                ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                                : 'border-slate-200 bg-white text-slate-700 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200'
                             }`}
                           >
                             {pos.label}
@@ -3756,7 +3756,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       </div>
 
                       <div>
-                        <div className="flex justify-between text-[11px] font-semibold text-slate-600">
+                        <div className="flex justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                           <span>Badge Opacity</span>
                           <span>{Math.round(channelBranding.opacity * 100)}%</span>
                         </div>
@@ -3780,15 +3780,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
 
                 {/* #4 1-CLICK HD THUMBNAIL / POSTER MAKER (0 CREDITS) */}
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800/80 dark:bg-[#131B31]">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Camera className="h-4 w-4 text-[#FF4D3D]" />
                       <div>
-                        <p className="text-xs font-bold text-slate-900">
+                        <p className="text-xs font-bold text-slate-900 dark:text-white">
                           HD Thumbnail &amp; Poster Maker
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           Instant PNG poster export (0 credits · uses current 3D pose &amp; VFX)
                         </p>
                       </div>
@@ -3812,8 +3812,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           }
                           className={`min-h-[36px] rounded-lg border px-2 text-[11px] font-bold ${
                             posterConfig.aspectRatio === ar.id
-                              ? 'border-slate-900 bg-slate-900 text-white'
-                              : 'border-slate-200 bg-slate-50 text-slate-700'
+                              ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200'
                           }`}
                         >
                           {ar.label}
@@ -3832,7 +3832,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           }))
                         }
                         placeholder="Poster headline (e.g. बड़ा खुलासा!)"
-                        className="min-h-[38px] rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                        className="min-h-[38px] rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:text-white dark:focus:border-[#8B5CF6]"
                       />
                       <input
                         type="text"
@@ -3844,11 +3844,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           }))
                         }
                         placeholder="Corner badge (e.g. NEW / EP 01)"
-                        className="min-h-[38px] rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                        className="min-h-[38px] rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:text-white dark:focus:border-[#8B5CF6]"
                       />
                     </div>
 
-                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
                       <input
                         type="checkbox"
                         checked={posterConfig.showCharacterName}
@@ -3867,7 +3867,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       type="button"
                       disabled={isGeneratingPoster || isExporting}
                       onClick={() => void handleDownloadPoster()}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-900 bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                     >
                       {!hasActiveSubscription ? (
                         <>
@@ -3888,7 +3888,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     </button>
 
                     {posterNotice && (
-                      <p className="text-[11px] font-medium text-emerald-700">{posterNotice}</p>
+                      <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">{posterNotice}</p>
                     )}
                   </div>
                 </div>
@@ -3904,10 +3904,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     <div className="flex items-center gap-2">
                       <Palette className="h-4 w-4 text-[#FF4D3D]" />
                       <div>
-                        <p className="text-xs font-bold text-slate-900">
+                        <p className="text-xs font-bold text-slate-900 dark:text-white">
                           Wardrobe &amp; Look ({wardrobeTargetChar.name})
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           Change outfit, hair, skin &amp; style live in 3D
                         </p>
                       </div>
@@ -3923,17 +3923,17 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     )}
                   </div>
 
-                  <div className="mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800/80 dark:bg-[#0E1528]">
                     {/* 10 Real Layered 3D Outfits Selector */}
                     {wardrobeTargetChar.speciesGroup !== 'animal' && (
-                      <div className="border-b border-slate-200 pb-3">
+                      <div className="border-b border-slate-200 pb-3 dark:border-slate-800/80">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-900">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-900 dark:text-white">
                             <Shirt className="h-3.5 w-3.5 text-[#FF4D3D]" />
                             Real 3D Outfits · असली 3D कपड़े (10 Styles)
                           </span>
                           {!hasActiveSubscription && (
-                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">
                               Subscription
                             </span>
                           )}
@@ -3973,10 +3973,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                 }}
                                 className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors ${
                                   isSelected
-                                    ? 'border-slate-900 bg-slate-900 text-white'
+                                    ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
                                     : isLocked
-                                      ? 'border-amber-200 bg-amber-50/60 text-slate-800 hover:bg-amber-100/60'
-                                      : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-100'
+                                      ? 'border-amber-200 bg-amber-50/60 text-slate-800 hover:bg-amber-100/60 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-slate-100 dark:hover:bg-amber-500/20'
+                                      : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#1E293B]'
                                 }`}
                               >
                                 <span
@@ -3987,7 +3987,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                   {outfit.label}
                                   <span
                                     className={`block truncate text-[10px] font-normal ${
-                                      isSelected ? 'text-slate-300' : 'text-slate-500'
+                                      isSelected ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'
                                     }`}
                                   >
                                     {outfit.hindiLabel}
@@ -4004,7 +4004,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     )}
 
                     <div>
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                         <span>Outfit / Body Color</span>
                         <input
                           type="color"
@@ -4013,7 +4013,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             updateWardrobeOverride({ outfitColor: e.target.value })
                           }
                           aria-label="Custom outfit color"
-                          className="h-6 w-8 cursor-pointer rounded border border-slate-200"
+                          className="h-6 w-8 cursor-pointer rounded border border-slate-200 dark:border-slate-800/80"
                         />
                       </div>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -4035,7 +4035,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     </div>
 
                     <div>
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                         <span>Accent / Trim Color</span>
                         <input
                           type="color"
@@ -4044,7 +4044,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             updateWardrobeOverride({ outfitAccent: e.target.value })
                           }
                           aria-label="Custom accent color"
-                          className="h-6 w-8 cursor-pointer rounded border border-slate-200"
+                          className="h-6 w-8 cursor-pointer rounded border border-slate-200 dark:border-slate-800/80"
                         />
                       </div>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -4066,7 +4066,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     </div>
 
                     <div>
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                         <span>Hair / Crest Color</span>
                         <input
                           type="color"
@@ -4075,7 +4075,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             updateWardrobeOverride({ hairColor: e.target.value })
                           }
                           aria-label="Custom hair color"
-                          className="h-6 w-8 cursor-pointer rounded border border-slate-200"
+                          className="h-6 w-8 cursor-pointer rounded border border-slate-200 dark:border-slate-800/80"
                         />
                       </div>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -4097,7 +4097,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     </div>
 
                     <div>
-                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                         <span>Skin / Fur Tone</span>
                         <input
                           type="color"
@@ -4106,7 +4106,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             updateWardrobeOverride({ skinColor: e.target.value })
                           }
                           aria-label="Custom skin tone"
-                          className="h-6 w-8 cursor-pointer rounded border border-slate-200"
+                          className="h-6 w-8 cursor-pointer rounded border border-slate-200 dark:border-slate-800/80"
                         />
                       </div>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -4128,8 +4128,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     </div>
 
                     {wardrobeTargetChar.customRig && wardrobeTargetChar.speciesGroup === 'human' && (
-                      <div className="space-y-2 border-t border-slate-200 pt-2.5">
-                        <p className="text-[11px] font-bold text-slate-700">
+                      <div className="space-y-2 border-t border-slate-200 pt-2.5 dark:border-slate-800/80">
+                        <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
                           Custom 3D Model Style Controls
                         </p>
                         <div className="grid grid-cols-2 gap-2">
@@ -4145,7 +4145,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                 gender: e.target.value as CustomCharacterGender,
                               })
                             }
-                            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800"
+                            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100"
                           >
                             <option value="female">Female Style</option>
                             <option value="male">Male Style</option>
@@ -4162,7 +4162,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                 outfitType: e.target.value as CustomOutfitType,
                               })
                             }
-                            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800"
+                            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100"
                           >
                             <option value="tshirt">T-Shirt</option>
                             <option value="hoodie">Hoodie</option>
@@ -4187,7 +4187,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                 hairPreset: e.target.value as CustomHairPreset,
                               })
                             }
-                            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800"
+                            className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100"
                           >
                             <option value="short_side_part">Short Side Part</option>
                             <option value="quiff">Quiff</option>
@@ -4213,8 +4213,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             className={`min-h-[36px] rounded-lg border px-2 text-xs font-semibold ${
                               wardrobeTargetOverride.hasGlasses ??
                               wardrobeTargetChar.customRig.traits.hasGlasses
-                                ? 'border-slate-900 bg-slate-900 text-white'
-                                : 'border-slate-200 bg-white text-slate-700'
+                                ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                                : 'border-slate-200 bg-white text-slate-700 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200'
                             }`}
                           >
                             Glasses:{' '}
@@ -4230,14 +4230,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
 
                 {/* #3 Pro Video Effects (Color Filters, Particle VFX & Camera Shake / Punch Zoom) */}
-                <div className="border-t border-slate-100 pt-4">
+                <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
                   <div className="flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-[#FF4D3D]" />
-                    <p className="text-xs font-bold text-slate-900">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">
                       Pro Color Grading &amp; VFX
                     </p>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                     Applied live on 3D stage and baked into video &amp; HD posters.
                   </p>
 
@@ -4257,11 +4257,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           className={`overflow-hidden rounded-xl border text-left transition-all ${
                             active
                               ? 'border-slate-900 ring-2 ring-slate-900/15'
-                              : 'border-slate-200 hover:border-slate-300'
+                              : 'border-slate-200 hover:border-slate-300 dark:border-slate-800/80 dark:hover:border-slate-600'
                           }`}
                         >
                           <div className="h-6 w-full" style={{ background: flt.swatch }} />
-                          <div className="bg-white px-2 py-1.5 text-[11px] font-bold text-slate-800 truncate">
+                          <div className="bg-white px-2 py-1.5 text-[11px] font-bold text-slate-800 truncate dark:bg-[#131B31] dark:text-slate-100">
                             {flt.label}
                           </div>
                         </button>
@@ -4269,7 +4269,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     })}
                   </div>
 
-                  <p className="mt-3 text-[11px] font-semibold text-slate-700">
+                  <p className="mt-3 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
                     Particle VFX Overlay
                   </p>
                   <div className="mt-1.5 grid grid-cols-3 gap-1.5">
@@ -4288,7 +4288,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           className={`min-h-[36px] rounded-lg border px-2 text-[11px] font-semibold ${
                             active
                               ? 'border-[#FF4D3D] bg-[#FF4D3D] text-white'
-                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]'
                           }`}
                         >
                           {pt.label} · {pt.hindiLabel}
@@ -4305,8 +4305,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       }
                       className={`min-h-[42px] rounded-xl border px-3 text-xs font-bold transition-colors ${
                         cameraFx.cameraShake
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]'
                       }`}
                     >
                       Camera Shake: {cameraFx.cameraShake ? 'ON' : 'OFF'}
@@ -4318,8 +4318,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       }
                       className={`min-h-[42px] rounded-xl border px-3 text-xs font-bold transition-colors ${
                         cameraFx.punchZoom
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]'
                       }`}
                     >
                       Punch Zoom: {cameraFx.punchZoom ? 'ON' : 'OFF'}
@@ -4333,15 +4333,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
             {activeTab === 'director' && (
               <div className="space-y-4">
                 {/* 2-Character Dialogue / Comedy Fight Mode Card */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Users className="h-4 w-4 text-[#FF4D3D]" />
                       <div>
-                        <p className="text-xs font-bold text-slate-900">
+                        <p className="text-xs font-bold text-slate-900 dark:text-white">
                           2-Character Dialogue Mode · दो मॉडल एक साथ
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           Comedy fight or duet — both characters react &amp; take turns speaking!
                         </p>
                       </div>
@@ -4363,7 +4363,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       }`}
                     >
                       <span
-                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform dark:bg-[#131B31] ${
                           duet.enabled ? 'translate-x-6' : 'translate-x-1'
                         }`}
                       />
@@ -4371,7 +4371,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </div>
 
                   {duet.enabled && (
-                    <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+                    <div className="mt-3 space-y-3 border-t border-slate-200 pt-3 dark:border-slate-800/80">
                       <button
                         type="button"
                         onClick={() => openModelPicker('partner')}
@@ -4382,7 +4382,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       </button>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600">
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                             Partner Character (Right)
                           </label>
                           <select
@@ -4390,7 +4390,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             onChange={(e) =>
                               setDuet((prev) => ({ ...prev, partnerCharacterId: e.target.value }))
                             }
-                            className="mt-1 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900"
+                            className="mt-1 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white"
                           >
                             {allAvailableCharacters.map((c) => (
                               <option key={c.id} value={c.id}>
@@ -4401,7 +4401,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600">
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                             Who Speaks · कौन बोलेगा
                           </label>
                           <select
@@ -4412,7 +4412,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                 speakerMode: e.target.value as DuetSpeakerMode,
                               }))
                             }
-                            className="mt-1 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900"
+                            className="mt-1 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white"
                           >
                             <option value="auto-alternate">Auto Alternate (बारी-बारी)</option>
                             <option value="left">Left Speaks Only</option>
@@ -4424,7 +4424,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
                       {duet.speakerMode === 'auto-alternate' && (
                         <div>
-                          <div className="flex justify-between text-[11px] font-semibold text-slate-600">
+                          <div className="flex justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                             <span>Switch Speaker Every</span>
                             <span className="font-mono-tabular">{duet.turnIntervalSec.toFixed(1)}s</span>
                           </div>
@@ -4444,7 +4444,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
                       <div className="grid grid-cols-3 gap-2">
                         <div>
-                          <label className="block text-[10px] font-semibold text-slate-600">
+                          <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                             Partner Reaction
                           </label>
                           <select
@@ -4455,7 +4455,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                 partnerReaction: e.target.value as ReactionType,
                               }))
                             }
-                            className="mt-1 min-h-[34px] w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800"
+                            className="mt-1 min-h-[34px] w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100"
                           >
                             {REACTION_PRESETS.map((r) => (
                               <option key={r.id} value={r.id}>
@@ -4465,7 +4465,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           </select>
                         </div>
                         <div>
-                          <label className="block text-[10px] font-semibold text-slate-600">
+                          <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                             Partner Action
                           </label>
                           <select
@@ -4476,7 +4476,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                 partnerAction: e.target.value as ActionType,
                               }))
                             }
-                            className="mt-1 min-h-[34px] w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800"
+                            className="mt-1 min-h-[34px] w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100"
                           >
                             {ACTION_PRESETS.map((a) => (
                               <option key={a.id} value={a.id}>
@@ -4486,7 +4486,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           </select>
                         </div>
                         <div>
-                          <label className="block text-[10px] font-semibold text-slate-600">
+                          <label className="block text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                             Partner Prop
                           </label>
                           <select
@@ -4497,7 +4497,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                 partnerProp: e.target.value as PropType,
                               }))
                             }
-                            className="mt-1 min-h-[34px] w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800"
+                            className="mt-1 min-h-[34px] w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-800 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100"
                           >
                             {PROP_PRESETS.map((p) => (
                               <option key={p.id} value={p.id}>
@@ -4511,11 +4511,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   )}
                 </div>
 
-                <div className="border-t border-slate-100 pt-3">
+                <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Clapperboard className="h-4 w-4 text-[#FF4D3D]" />
-                      <p className="text-sm font-bold text-slate-900">
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">
                         Scene Director · टाइमलाइन डायरेक्टर
                       </p>
                     </div>
@@ -4529,27 +4529,27 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       </button>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     Schedule actions (walk, sit, rise, dance), reactions &amp; camera zooms at exact moments — plays automatically in preview &amp; exported video!
                   </p>
                 </div>
 
                 {/* Add Cue at Current Playhead */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-slate-600">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800/80 dark:bg-[#0E1528]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                     <span>
-                      Current Pose: <strong className="text-slate-900">{getActionPreset(action).label}</strong> ·{' '}
-                      <strong className="text-slate-900">{getReactionPreset(reaction).label}</strong> ·{' '}
-                      <strong className="text-slate-900">{cameraShot}</strong>
+                      Current Pose: <strong className="text-slate-900 dark:text-white">{getActionPreset(action).label}</strong> ·{' '}
+                      <strong className="text-slate-900 dark:text-white">{getReactionPreset(reaction).label}</strong> ·{' '}
+                      <strong className="text-slate-900 dark:text-white">{cameraShot}</strong>
                     </span>
-                    <span className="font-mono-tabular font-bold text-slate-900">
+                    <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
                       @ {playbackTime.toFixed(1)}s
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={handleAddTimelineCue}
-                    className="mt-2.5 inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800"
+                    className="mt-2.5 inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                   >
                     <Plus className="h-4 w-4" />
                     Add Director Cue at {playbackTime.toFixed(1)}s
@@ -4558,40 +4558,40 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
                 {/* 1-Tap Auto-Director Story Presets */}
                 <div>
-                  <p className="text-xs font-bold text-slate-700">
+                  <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
                     1-Tap Auto-Director Presets · ऑटो कहानी मोड
                   </p>
                   <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <button
                       type="button"
                       onClick={() => handleApplyDirectorPreset('walk-sit-talk')}
-                      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-slate-900 hover:bg-slate-50"
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-slate-900 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:hover:border-[#8B5CF6] dark:hover:bg-[#18223D]"
                     >
-                      <div className="text-xs font-bold text-slate-900">Walk → Sit → Rise</div>
-                      <div className="mt-0.5 text-[11px] text-slate-500">चलकर बैठना और उठना</div>
+                      <div className="text-xs font-bold text-slate-900 dark:text-white">Walk → Sit → Rise</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">चलकर बैठना और उठना</div>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleApplyDirectorPreset('comedy-zoom')}
-                      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-slate-900 hover:bg-slate-50"
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-slate-900 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:hover:border-[#8B5CF6] dark:hover:bg-[#18223D]"
                     >
-                      <div className="text-xs font-bold text-slate-900">Comedy Zoom</div>
-                      <div className="mt-0.5 text-[11px] text-slate-500">शॉक्ड ज़ूम + हंसी + डांस</div>
+                      <div className="text-xs font-bold text-slate-900 dark:text-white">Comedy Zoom</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">शॉक्ड ज़ूम + हंसी + डांस</div>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleApplyDirectorPreset('dance-finale')}
-                      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-slate-900 hover:bg-slate-50"
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition-colors hover:border-slate-900 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:hover:border-[#8B5CF6] dark:hover:bg-[#18223D]"
                     >
-                      <div className="text-xs font-bold text-slate-900">Dance Party</div>
-                      <div className="mt-0.5 text-[11px] text-slate-500">हाय → वॉक → मस्ती डांस</div>
+                      <div className="text-xs font-bold text-slate-900 dark:text-white">Dance Party</div>
+                      <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">हाय → वॉक → मस्ती डांस</div>
                     </button>
                   </div>
                 </div>
 
                 {/* Cue List */}
                 {timelineCues.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+                  <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
                     No timeline cues yet. Pick a 1-tap preset above or scrub your audio and tap <strong>Add Director Cue</strong>.
                   </div>
                 ) : (
@@ -4599,7 +4599,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     {timelineCues.map((cue) => (
                       <div
                         key={cue.id}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800/80 dark:bg-[#131B31]"
                       >
                         <button
                           type="button"
@@ -4611,10 +4611,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           }}
                           className="flex min-w-0 flex-1 items-center gap-2 text-left"
                         >
-                          <span className="font-mono-tabular shrink-0 rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">
+                          <span className="font-mono-tabular shrink-0 rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white dark:bg-[#7C3AED]">
                             {cue.timeSec.toFixed(1)}s
                           </span>
-                          <span className="truncate font-semibold text-slate-800">
+                          <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
                             {getActionPreset(cue.action).label} · {getReactionPreset(cue.reaction).label} · {cue.cameraShot}
                           </span>
                         </button>
@@ -4624,7 +4624,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             setTimelineCues((prev) => prev.filter((item) => item.id !== cue.id))
                           }
                           aria-label="Remove director cue"
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15 dark:hover:text-red-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -4639,20 +4639,20 @@ export const StudioView: React.FC<StudioViewProps> = ({
             {activeTab === 'background' && (
               <div className="space-y-4">
                 {/* Custom User Background Upload Card */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <p className="text-xs font-bold text-slate-900">
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">
                         Custom Background Photo · अपना बैकग्राउंड लगाएं
                       </p>
-                      <p className="mt-0.5 text-[11px] text-slate-500">
+                      <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                         Upload any photo (room, village, stage, street) — baked directly into your 3D video!
                       </p>
                     </div>
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <label className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition-colors hover:bg-slate-800 whitespace-nowrap">
+                    <label className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white transition-colors hover:bg-slate-800 whitespace-nowrap dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]">
                       <Upload className="h-3.5 w-3.5" />
                       {customBackground ? 'Change Photo' : 'Upload Background Image'}
                       <input
@@ -4666,7 +4666,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       <button
                         type="button"
                         onClick={handleClearCustomBackground}
-                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
+                        className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-500/30 dark:bg-[#131B31] dark:hover:bg-red-500/15"
                       >
                         <X className="h-3.5 w-3.5" />
                         Remove
@@ -4679,15 +4679,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   )}
 
                   {customBackground && (
-                    <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+                    <div className="mt-3 space-y-3 border-t border-slate-200 pt-3 dark:border-slate-800/80">
                       <div className="flex items-center gap-3">
                         <img
                           src={customBackground.url}
                           alt="Custom stage background"
-                          className="h-12 w-16 rounded-lg border border-slate-200 object-cover"
+                          className="h-12 w-16 rounded-lg border border-slate-200 object-cover dark:border-slate-800/80"
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-semibold text-slate-900">
+                          <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
                             {customBackground.name}
                           </p>
                           <div className="mt-1 flex gap-1.5">
@@ -4700,8 +4700,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                 }
                                 className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${
                                   customBackground.fit === mode
-                                    ? 'bg-slate-900 text-white'
-                                    : 'border border-slate-200 bg-white text-slate-600'
+                                    ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                                    : 'border border-slate-200 bg-white text-slate-600 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300'
                                 }`}
                               >
                                 {mode === 'cover' ? 'Fill Screen' : 'Fit Full Photo'}
@@ -4713,7 +4713,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <div className="flex justify-between text-[11px] font-semibold text-slate-600">
+                          <div className="flex justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                             <span>Depth Blur</span>
                             <span>{customBackground.blurPx}px</span>
                           </div>
@@ -4731,7 +4731,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           />
                         </div>
                         <div>
-                          <div className="flex justify-between text-[11px] font-semibold text-slate-600">
+                          <div className="flex justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                             <span>Studio Dim</span>
                             <span>{Math.round(customBackground.dimOpacity * 100)}%</span>
                           </div>
@@ -4756,10 +4756,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
 
                 {/* Viral Video Frame & Broadcast Overlay (Breaking News Ticker / Shayari / Sad Status) */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
                   <div className="flex items-center gap-2">
                     <Newspaper className="h-4 w-4 text-[#FF4D3D]" />
-                    <p className="text-xs font-bold text-slate-900">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">
                       Viral Overlay · ब्रेकिंग न्यूज़ / शायरी बैनर
                     </p>
                   </div>
@@ -4778,8 +4778,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         onClick={() => setViralOverlay((prev) => ({ ...prev, mode: ov.id }))}
                         className={`min-h-[36px] rounded-lg border px-2 text-xs font-semibold transition-colors ${
                           viralOverlay.mode === ov.id
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                            ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]'
                         }`}
                       >
                         {ov.label}
@@ -4797,24 +4797,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         }))
                       }
                       placeholder="Type breaking news or headline..."
-                      className="mt-2.5 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-slate-900 focus:outline-none"
+                      className="mt-2.5 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:focus:border-[#8B5CF6]"
                     />
                   )}
                 </div>
 
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-slate-900">
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">
                       10 Scenic 3D Environments · गाँव, खेत, घर, चारपाई व पलंग (With 3D Props)
                     </p>
                     {!hasActiveSubscription && (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">
                         Subscription
                       </span>
                     )}
                   </div>
                   {FURNITURE_SEATING_SCENE_IDS.has(backgroundId) && (
-                    <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950">
+                    <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
                       <span className="font-semibold">3D Furniture Active!</span>
                       <button
                         type="button"
@@ -4822,7 +4822,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           setAction('sit');
                           setCameraShot('fullbody');
                         }}
-                        className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white"
+                        className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white dark:bg-[#7C3AED]"
                       >
                         Sit on Furniture
                       </button>
@@ -4870,8 +4870,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             active
                               ? 'border-slate-900 ring-2 ring-slate-900/15'
                               : locked
-                                ? 'border-amber-200 hover:border-amber-300'
-                                : 'border-slate-200 hover:border-slate-300'
+                                ? 'border-amber-200 hover:border-amber-300 dark:border-amber-500/30'
+                                : 'border-slate-200 hover:border-slate-300 dark:border-slate-800/80 dark:hover:border-slate-600'
                           }`}
                         >
                           <div className="relative h-14 w-full" style={{ background: bg.previewCss }}>
@@ -4881,7 +4881,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                               </span>
                             )}
                           </div>
-                          <div className="bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 truncate">
+                          <div className="bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 truncate dark:bg-[#131B31] dark:text-slate-100">
                             {bg.name}
                           </div>
                         </button>
@@ -4889,7 +4889,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     })}
                   </div>
 
-                  <p className="mt-4 text-xs font-semibold text-slate-700">
+                  <p className="mt-4 text-xs font-semibold text-slate-700 dark:text-slate-200">
                     Studio &amp; Stage Backdrops
                   </p>
                   <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
@@ -4908,7 +4908,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           className={`overflow-hidden rounded-xl border text-left transition-all ${
                             active
                               ? 'border-slate-900 ring-2 ring-slate-900/15'
-                              : 'border-slate-200 hover:border-slate-300'
+                              : 'border-slate-200 hover:border-slate-300 dark:border-slate-800/80 dark:hover:border-slate-600'
                           }`}
                         >
                           <div
@@ -4924,7 +4924,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                                 : { background: bg.previewCss }
                             }
                           />
-                          <div className="bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 truncate">
+                          <div className="bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 truncate dark:bg-[#131B31] dark:text-slate-100">
                             {bg.name}
                           </div>
                         </button>
@@ -4934,14 +4934,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
 
                 {/* #6 Cloud Save & "My Scene Presets" */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
                   <div className="flex items-center gap-2">
                     <Bookmark className="h-4 w-4 text-[#FF4D3D]" />
                     <div>
-                      <p className="text-xs font-bold text-slate-900">
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">
                         My Scene Presets · सीन सेव करें
                       </p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         Save character, outfit, background, VFX &amp; camera to reuse in 1 tap.
                       </p>
                     </div>
@@ -4953,38 +4953,38 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       value={presetNameInput}
                       onChange={(e) => setPresetNameInput(e.target.value.slice(0, 80))}
                       placeholder="Preset name (e.g. Comedy Show Setup)..."
-                      className="min-h-[40px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                      className="min-h-[40px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:focus:border-[#8B5CF6]"
                     />
                     <button
                       type="button"
                       disabled={savingPreset}
                       onClick={() => void handleSaveCurrentPreset()}
-                      className="min-h-[40px] shrink-0 rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                      className="min-h-[40px] shrink-0 rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                     >
                       {savingPreset ? 'Saving...' : 'Save Preset'}
                     </button>
                   </div>
 
                   {presetNotice && (
-                    <p className="mt-2 text-[11px] font-medium text-emerald-700">{presetNotice}</p>
+                    <p className="mt-2 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">{presetNotice}</p>
                   )}
 
                   {scenePresets.length > 0 && (
-                    <div className="mt-3 max-h-48 space-y-2 overflow-y-auto border-t border-slate-200 pt-2.5">
+                    <div className="mt-3 max-h-48 space-y-2 overflow-y-auto border-t border-slate-200 pt-2.5 dark:border-slate-800/80">
                       {scenePresets.map((preset) => (
                         <div
                           key={preset.id}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-slate-800/80 dark:bg-[#131B31]"
                         >
                           <button
                             type="button"
                             onClick={() => applyScenePresetRecord(preset)}
                             className="min-w-0 flex-1 text-left"
                           >
-                            <p className="truncate text-xs font-bold text-slate-900">
+                            <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
                               {preset.name}
                             </p>
-                            <p className="truncate text-[10px] text-slate-500">
+                            <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
                               {getCharacterById(preset.characterId).name} · {preset.action} ·{' '}
                               {getBackgroundById(preset.backgroundId).name}
                             </p>
@@ -4994,7 +4994,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                               type="button"
                               onClick={() => onDeleteScenePreset(preset.id)}
                               aria-label="Delete scene preset"
-                              className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                              className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/15 dark:hover:text-red-400"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -5012,8 +5012,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-bold text-slate-900">Subtitles</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">Subtitles</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Burned directly into your exported video
                     </p>
                   </div>
@@ -5025,11 +5025,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       setSubtitleSettings((s) => ({ ...s, enabled: !s.enabled }))
                     }
                     className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${
-                      subtitleSettings.enabled ? 'bg-[#FF4D3D]' : 'bg-slate-200'
+                      subtitleSettings.enabled ? 'bg-[#FF4D3D]' : 'bg-slate-200 dark:bg-slate-700'
                     }`}
                   >
                     <span
-                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform dark:bg-[#131B31] ${
                         subtitleSettings.enabled ? 'translate-x-6' : 'translate-x-1'
                       }`}
                     />
@@ -5053,8 +5053,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       }
                       className={`min-h-[40px] rounded-lg border px-2 text-xs font-semibold transition-colors ${
                         subtitleSettings.language === lang.id
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]'
                       }`}
                     >
                       {lang.label}
@@ -5067,7 +5067,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     type="button"
                     disabled={!audioBlob || transcribing}
                     onClick={handleAutoTranscribe}
-                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
                   >
                     {transcribing ? (
                       <>
@@ -5085,21 +5085,21 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     type="button"
                     disabled={!audioBlob}
                     onClick={handleAddSubtitleLine}
-                    className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+                    className="min-h-[44px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]"
                   >
                     + Add Line
                   </button>
                 </div>
 
                 {transcribeError && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
                     {transcribeError}
                   </div>
                 )}
 
                 {/* Reels Viral Caption Style Switcher (Bouncing Karaoke / Bold Reel / Classic) */}
-                <div className="border-t border-slate-100 pt-3">
-                  <label className="block text-[11px] font-semibold text-slate-600">
+                <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                     Viral Caption Style · सबटाइटल स्टाइल
                   </label>
                   <div className="mt-1.5 grid grid-cols-3 gap-1.5">
@@ -5117,7 +5117,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         className={`min-h-[36px] rounded-lg border px-2 text-[11px] font-bold transition-colors ${
                           (subtitleSettings.style ?? 'karaoke') === st.id
                             ? 'border-[#FF4D3D] bg-[#FF4D3D] text-white'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]'
                         }`}
                       >
                         {st.label}
@@ -5129,7 +5129,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 {/* Style Customization: Position, Size, Text Color */}
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                       Position
                     </label>
                     <div className="mt-1.5 grid grid-cols-3 gap-1">
@@ -5142,8 +5142,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           }
                           className={`min-h-[36px] rounded-lg border text-[11px] font-semibold capitalize ${
                             subtitleSettings.position === pos
-                              ? 'border-slate-900 bg-slate-900 text-white'
-                              : 'border-slate-200 text-slate-700'
+                              ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                              : 'border-slate-200 text-slate-700 dark:border-slate-800/80 dark:text-slate-200'
                           }`}
                         >
                           {pos}
@@ -5152,7 +5152,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                       Font Size
                     </label>
                     <div className="mt-1.5 grid grid-cols-3 gap-1">
@@ -5171,8 +5171,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                           }
                           className={`min-h-[36px] rounded-lg border text-[11px] font-semibold ${
                             subtitleSettings.fontSize === sz.id
-                              ? 'border-slate-900 bg-slate-900 text-white'
-                              : 'border-slate-200 text-slate-700'
+                              ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                              : 'border-slate-200 text-slate-700 dark:border-slate-800/80 dark:text-slate-200'
                           }`}
                         >
                           {sz.label}
@@ -5183,7 +5183,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                     Subtitle Color
                   </label>
                   <div className="mt-1.5 flex items-center gap-2">
@@ -5196,7 +5196,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         className={`h-8 w-8 rounded-full border-2 ${
                           subtitleSettings.color === hex
                             ? 'border-slate-900 scale-110'
-                            : 'border-slate-200'
+                            : 'border-slate-200 dark:border-slate-800/80'
                         }`}
                         style={{ backgroundColor: hex }}
                       />
@@ -5208,20 +5208,20 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         setSubtitleSettings((s) => ({ ...s, color: e.target.value }))
                       }
                       aria-label="Custom subtitle color"
-                      className="h-8 w-10 cursor-pointer rounded border border-slate-200"
+                      className="h-8 w-10 cursor-pointer rounded border border-slate-200 dark:border-slate-800/80"
                     />
                   </div>
                 </div>
 
                 {/* Editable Subtitle Segments */}
                 {subtitles.length > 0 && (
-                  <div className="max-h-52 space-y-2 overflow-y-auto border-t border-slate-100 pt-3">
+                  <div className="max-h-52 space-y-2 overflow-y-auto border-t border-slate-100 pt-3 dark:border-slate-800">
                     {subtitles.map((seg, idx) => (
                       <div
                         key={seg.id}
-                        className="rounded-xl border border-slate-200 bg-slate-50 p-2.5"
+                        className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800/80 dark:bg-[#0E1528]"
                       >
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                           <span className="font-mono-tabular">
                             {seg.startSec.toFixed(1)}s – {seg.endSec.toFixed(1)}s
                           </span>
@@ -5247,7 +5247,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                               )
                             );
                           }}
-                          className="mt-1.5 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                          className="mt-1.5 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:focus:border-[#8B5CF6]"
                         />
                       </div>
                     ))}
@@ -5264,7 +5264,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Wand2 className="h-4 w-4 text-[#FF4D3D]" />
-                      <p className="text-xs font-bold text-slate-900">
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">
                         Voice Changer FX · आवाज़ बदलें
                       </p>
                     </div>
@@ -5275,7 +5275,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     Transform your voice for animals or cartoon comedy — lip-sync stays 100% locked!
                   </p>
                   <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -5288,7 +5288,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         className={`min-h-[42px] rounded-xl border px-2.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
                           voiceEffect === vfx.id
                             ? 'border-[#FF4D3D] bg-[#FF4D3D] text-white'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]'
                         }`}
                       >
                         {vfx.label} · {vfx.hindiLabel}
@@ -5298,11 +5298,11 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
 
                 {/* Viral Meme Sound FX Board (Live Preview + Stamped into Exported Video!) */}
-                <div className="border-t border-slate-100 pt-4">
+                <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Zap className="h-4 w-4 text-amber-500" />
-                      <p className="text-xs font-bold text-slate-900">
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">
                         Viral Meme SFX Board · कॉमेडी साउंड्स
                       </p>
                     </div>
@@ -5316,8 +5316,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       </button>
                     )}
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Tap any sound to preview &amp; drop it at <strong className="font-mono-tabular text-slate-800">{playbackTime.toFixed(1)}s</strong> (baked into video export!).
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Tap any sound to preview &amp; drop it at <strong className="font-mono-tabular text-slate-800 dark:text-slate-100">{playbackTime.toFixed(1)}s</strong> (baked into video export!).
                   </p>
                   <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {MEME_SFX_PRESETS.map((sfx) => (
@@ -5325,7 +5325,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         key={sfx.id}
                         type="button"
                         onClick={() => handleTriggerMemeSfx(sfx.id, Boolean(audioBuffer))}
-                        className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 transition-colors hover:border-amber-400 hover:bg-amber-50 active:scale-[0.98]"
+                        className="min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 transition-colors hover:border-amber-400 hover:bg-amber-50 active:scale-[0.98] dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-100"
                       >
                         {sfx.label} · {sfx.hindiLabel}
                       </button>
@@ -5336,7 +5336,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       {sfxEvents.map((ev) => (
                         <span
                           key={ev.id}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-950"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100"
                         >
                           <span className="font-mono-tabular">{ev.timeSec.toFixed(1)}s</span>
                           <span>{getMemeSfxPreset(ev.sfx).label}</span>
@@ -5346,7 +5346,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                               setSfxEvents((prev) => prev.filter((item) => item.id !== ev.id))
                             }
                             aria-label="Remove sound effect"
-                            className="text-amber-700 hover:text-red-600"
+                            className="text-amber-700 hover:text-red-600 dark:text-amber-300 dark:hover:text-red-400"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -5356,14 +5356,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   )}
                 </div>
 
-                <div className="border-t border-slate-100 pt-4">
+                <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
                   <div className="flex items-center gap-2">
-                    <Music className="h-4 w-4 text-slate-700" />
-                    <p className="text-xs font-bold text-slate-900">
+                    <Music className="h-4 w-4 text-slate-700 dark:text-slate-200" />
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">
                       Background Music (Off by Default)
                     </p>
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     Mixed softly underneath your original recorded voice.
                   </p>
                   <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -5382,8 +5382,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         onClick={() => setMusicMood(m.id)}
                         className={`min-h-[42px] rounded-xl border px-3 text-xs font-semibold transition-colors ${
                           musicMood === m.id
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]'
                         }`}
                       >
                         {m.label}
@@ -5393,9 +5393,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
 
                 {/* 3D Mobile Performance Mode */}
-                <div className="border-t border-slate-100 pt-4">
-                  <p className="text-xs font-bold text-slate-900">3D Graphics Quality</p>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
+                  <p className="text-xs font-bold text-slate-900 dark:text-white">3D Graphics Quality</p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     Choose Low Power on older phones to reduce battery &amp; memory usage.
                   </p>
                   <div className="mt-2.5 grid grid-cols-3 gap-2">
@@ -5412,8 +5412,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         onClick={() => setRenderQuality(q.id)}
                         className={`min-h-[40px] rounded-xl border text-xs font-semibold ${
                           renderQuality === q.id
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-white text-slate-700'
+                            ? 'border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]'
+                            : 'border-slate-200 bg-white text-slate-700 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200'
                         }`}
                       >
                         {q.label}
@@ -5423,12 +5423,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
 
                 {/* GLB Model Integration & Export */}
-                <div className="border-t border-slate-100 pt-4">
+                <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
                   <div className="flex items-center gap-2">
-                    <Box className="h-4 w-4 text-slate-700" />
-                    <p className="text-xs font-bold text-slate-900">GLB / GLTF 3D Asset Tools</p>
+                    <Box className="h-4 w-4 text-slate-700 dark:text-slate-200" />
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">GLB / GLTF 3D Asset Tools</p>
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     Export this character as a standard .glb model or load your own rigged GLB
                     avatar with ARKit / Oculus viseme blendshapes.
                   </p>
@@ -5436,12 +5436,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     <button
                       type="button"
                       onClick={handleExportGlb}
-                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                      className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Download {character.name}.glb
                     </button>
-                    <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">
+                    <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]">
                       <Upload className="h-3.5 w-3.5" />
                       Load Custom .GLB
                       <input
@@ -5455,7 +5455,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setCustomGlbUrl(undefined)}
-                        className="min-h-[42px] rounded-xl px-3 text-xs font-semibold text-red-600 hover:bg-red-50"
+                        className="min-h-[42px] rounded-xl px-3 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-500/15"
                       >
                         Revert to {character.name}
                       </button>
@@ -5480,10 +5480,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl"
+            className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-[#131B31]"
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800/80">
               <div>
                 <span
                   className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white ${
@@ -5492,12 +5492,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 >
                   {modelPickerSlot === 'partner' ? 'Model 2 · Right Side (Duet)' : 'Model 1 · Left Side'}
                 </span>
-                <h2 className="mt-1 text-base font-extrabold text-slate-900 sm:text-lg">
+                <h2 className="mt-1 text-base font-extrabold text-slate-900 sm:text-lg dark:text-white">
                   {modelPickerSlot === 'partner'
                     ? 'अपना मनपसंद 2nd मॉडल चुनें · Choose 2nd Model'
                     : 'पहला मॉडल चुनें · Choose 1st Model'}
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {modelPickerSlot === 'partner'
                     ? `Paired with ${character.name} (Model 1) — किसी भी जानवर या इंसान को चुनें!`
                     : 'Select any of the 20 animated 3D humans or animals.'}
@@ -5507,14 +5507,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 type="button"
                 onClick={() => setModelPickerSlot(null)}
                 aria-label="Close model picker"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:bg-[#1E293B] dark:hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Search & Species Filter Bar */}
-            <div className="flex flex-col gap-2.5 border-b border-slate-100 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-2.5 border-b border-slate-100 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-[#0E1528]">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
@@ -5522,10 +5522,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   value={pickerSearch}
                   onChange={(e) => setPickerSearch(e.target.value)}
                   placeholder="Search मुर्गा, मुर्गी, बकरी, तोता, बिल्ली, गाय, शेर, इंसान..."
-                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                  className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:placeholder:text-slate-500 dark:focus:border-[#8B5CF6]"
                 />
               </div>
-              <div className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white p-1">
+              <div className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800/80 dark:bg-[#131B31]">
                 {(
                   [
                     { id: 'all', label: 'All (26)' },
@@ -5539,8 +5539,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     onClick={() => setPickerSpecies(f.id)}
                     className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
                       pickerSpecies === f.id
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1E293B] dark:hover:text-white'
                     }`}
                   >
                     {f.label}
@@ -5564,8 +5564,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FF4D3D] text-white">
                   <Wand2 className="h-5 w-5" />
                 </div>
-                <p className="mt-2.5 text-xs font-extrabold text-slate-900">Photo → 3D Rig</p>
-                <p className="mt-0.5 text-[10px] font-medium text-slate-500">
+                <p className="mt-2.5 text-xs font-extrabold text-slate-900 dark:text-white">Photo → 3D Rig</p>
+                <p className="mt-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
                   इमेज अपलोड कर 3D मॉडल बनाएं
                 </p>
               </button>
@@ -5597,8 +5597,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       isSelectedForThisSlot
                         ? modelPickerSlot === 'partner'
                           ? 'border-[#FF4D3D] ring-2 ring-[#FF4D3D]/30 bg-[#FF4D3D]/5'
-                          : 'border-slate-900 ring-2 ring-slate-900/20 bg-slate-50'
-                        : 'border-slate-200 bg-white hover:border-slate-400'
+                          : 'border-slate-900 ring-2 ring-slate-900/20 bg-slate-50 dark:bg-[#0E1528]'
+                        : 'border-slate-200 bg-white hover:border-slate-400 dark:border-slate-800/80 dark:bg-[#131B31]'
                     }`}
                   >
                     <div
@@ -5636,8 +5636,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       )}
                     </div>
                     <div className="p-2.5">
-                      <p className="truncate text-xs font-extrabold text-slate-900">{c.name}</p>
-                      <p className="truncate text-[10px] font-medium text-slate-500">
+                      <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">{c.name}</p>
+                      <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
                         {c.emotionLabel}
                       </p>
                     </div>

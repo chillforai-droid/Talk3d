@@ -74,6 +74,8 @@ export const GLB_BONE_PATTERNS = {
   rightMouthCorner: [/(^|[\s_:-])(rmouthcorner|mouthcorner_r|r_mouthcorner)$/i],
   tongue: [/(^|[\s_:-])(mtongue|tongue)$/i],
   tail: [/(^|[\s_:-])tail$/i],
+  leftEar: [/(^|[\s_:-])(ear_l|leftear|l_ear)$/i],
+  rightEar: [/(^|[\s_:-])(ear_r|rightear|r_ear)$/i],
   leftEye: [/^lefteye$/i, /eye_l/i, /(^|[\s_:-])(leye|lefteye|eye_l|l_eye)$/i],
   rightEye: [/^righteye$/i, /eye_r/i, /(^|[\s_:-])(reye|righteye|eye_r|r_eye)$/i],
   leftEyeBlinkTop: [/(^|[\s_:-])(leyeblinktop|eyeblinktop_l)$/i],
@@ -103,7 +105,7 @@ export const GLB_BONE_PATTERNS = {
     /mixamorigLeftHand/i,
     /(^|[\s_:-])(lefthand|hand_l|l_hand)$/i,
   ],
-  leftFinger: [/(^|[\s_:-])(l_finger2|leftmiddle1|l_finger1|l_finger0)$/i],
+  leftFinger: [/(^|[\s_:-])(l_finger2|leftmiddle1|l_finger1|l_finger0|leftfinger)$/i],
   rightArm: [
     /^rightupperarm$/i,
     /upperarm_r/i,
@@ -122,7 +124,7 @@ export const GLB_BONE_PATTERNS = {
     /mixamorigRightHand/i,
     /(^|[\s_:-])(righthand|hand_r|r_hand)$/i,
   ],
-  rightFinger: [/(^|[\s_:-])(r_finger2|rightmiddle1|r_finger1|r_finger0)$/i],
+  rightFinger: [/(^|[\s_:-])(r_finger2|rightmiddle1|r_finger1|r_finger0|rightfinger)$/i],
   leftUpLeg: [
     /^leftupperleg$/i,
     /upleg_l/i,
@@ -195,6 +197,8 @@ export function resolveGlbBones(model: THREE.Object3D) {
     rightMouthCorner: findBoneByNames(model, GLB_BONE_PATTERNS.rightMouthCorner),
     tongue: findBoneByNames(model, GLB_BONE_PATTERNS.tongue),
     tail: findBoneByNames(model, GLB_BONE_PATTERNS.tail),
+    leftEar: findBoneByNames(model, GLB_BONE_PATTERNS.leftEar),
+    rightEar: findBoneByNames(model, GLB_BONE_PATTERNS.rightEar),
     leftEye: findBoneByNames(model, GLB_BONE_PATTERNS.leftEye),
     rightEye: findBoneByNames(model, GLB_BONE_PATTERNS.rightEye),
     leftEyeBlinkTop: findBoneByNames(model, GLB_BONE_PATTERNS.leftEyeBlinkTop),
@@ -575,7 +579,15 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
   // Discover Humanoid / Bip01 / Animal Skeleton Bones after world matrix update
   root.updateMatrixWorld(true);
   const bones = resolveGlbBones(model);
-  const isBirdOrAnimal = Boolean(bones.tail) || hasAnimalNamedNode;
+  let hasTposeBipedMarker = false;
+  model.traverse((obj) => {
+    if (/tpose/i.test(obj.name)) hasTposeBipedMarker = true;
+  });
+  const isTposeBipedAnimal = Boolean(
+    (hasTposeBipedMarker && bones.rightHand) || (bones.leftEar && bones.rightEar && bones.rightHand)
+  );
+  const isBirdOrAnimal = (Boolean(bones.tail) || hasAnimalNamedNode) && !isTposeBipedAnimal;
+  const hasWaggingTail = Boolean(bones.tail) && (isBirdOrAnimal || isTposeBipedAnimal);
 
   const invModelScale = 1 / Math.max(0.25, scale);
   const headRestWorldPos = new THREE.Vector3();
@@ -593,9 +605,9 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
   headAnchorParent.add(headPropAnchor);
 
   // Auto-measure eye midpoint, inter-eye distance & crown height from actual GLB bones
-  let eyeY = isBirdOrAnimal ? 0.08 : 0.10;
-  let eyeZ = isBirdOrAnimal ? 0.16 : 0.12;
-  let headPropScale = isBirdOrAnimal ? 0.34 : 0.42;
+  let eyeY = isTposeBipedAnimal ? 0.12 : isBirdOrAnimal ? 0.08 : 0.10;
+  let eyeZ = isTposeBipedAnimal ? 0.15 : isBirdOrAnimal ? 0.16 : 0.12;
+  let headPropScale = isTposeBipedAnimal ? 0.56 : isBirdOrAnimal ? 0.34 : 0.42;
   let faceScale = 1.0;
 
   if (bones.leftEye && bones.rightEye) {
@@ -618,7 +630,7 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
     eyeZ = Math.max(0.11, deltaZ * 0.85);
     headPropScale = 0.36;
   }
-  const crownY = eyeY + headPropScale * 0.34;
+  const crownY = isTposeBipedAnimal ? eyeY + 0.085 : eyeY + headPropScale * 0.34;
 
   // World-aligned, upright right-hand palm anchor so ALL 12 hand-held tools sit cleanly in the palm
   const hasHumanRightHand = !isBirdOrAnimal && Boolean(bones.rightHand?.node ?? bones.rightForearm?.node);
@@ -864,9 +876,9 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
 
     // 3. Drive Jaw / Beak Bone + Full Bip01 Facial Bones (lips, eyelids, eyebrows, corners)
     const hasNoMorphs = morphMeshes.length === 0;
-    const surpriseJaw = state.reaction === 'shocked' && !active ? (isBirdOrAnimal ? 0.22 : 0.16) : 0;
-    const reactionJaw = isBirdOrAnimal || (hasNoMorphs && !active) ? smoothedRx.jawBonus : surpriseJaw;
-    const jawScale = isBirdOrAnimal && hasNoMorphs ? 0.44 : 0.36;
+    const surpriseJaw = state.reaction === 'shocked' && !active ? (isBirdOrAnimal || isTposeBipedAnimal ? 0.24 : 0.16) : 0;
+    const reactionJaw = isBirdOrAnimal || isTposeBipedAnimal || (hasNoMorphs && !active) ? smoothedRx.jawBonus : surpriseJaw;
+    const jawScale = isTposeBipedAnimal ? 0.46 : isBirdOrAnimal && hasNoMorphs ? 0.44 : 0.36;
     const finalJawAngle = Math.max(jawVal * jawScale, active ? jawVal * jawScale : reactionJaw * 0.65);
     applyBoneAdditiveRot(bones.jaw, finalJawAngle, 0, 0);
 
@@ -975,12 +987,21 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
       ap.headAddZ + headTiltZ + smoothedRx.headZ * (isBirdOrAnimal ? 0.7 : 0.6) * rxBlend
     );
 
-    if (isBirdOrAnimal && bones.tail) {
+    if (hasWaggingTail && bones.tail) {
       const tailFreq = active ? Math.max(smoothedRx.tailSpeed, 6.2) : smoothedRx.tailSpeed;
       const tailAmp = active ? Math.max(smoothedRx.tailAmp, 0.14 + smoothedEnergy * 0.14) : smoothedRx.tailAmp;
       const tailYaw = Math.sin(t * tailFreq) * tailAmp;
       const tailPitch = smoothedRx.tailPitch + Math.sin(t * 3.1) * 0.045 + (active ? smoothedEnergy * 0.08 : 0);
       applyBoneAdditiveRot(bones.tail, tailPitch, tailYaw, 0);
+    }
+
+    // Lively tall animal ears (e.g. Donkey Ear_L / Ear_R) react to voice & emotion!
+    if (bones.leftEar || bones.rightEar) {
+      const earDroop = activeReaction === 'sad' || activeReaction === 'crying' || activeReaction === 'sleepy' ? 0.32 : 0;
+      const earPerk = activeReaction === 'shocked' || activeReaction === 'angry' ? -0.14 : 0;
+      const earBounce = (active ? smoothedEnergy * 0.16 : 0.04) * Math.sin(t * (active ? 6.4 : 2.1));
+      applyBoneAdditiveRot(bones.leftEar, earPerk + earDroop * 0.6 + earBounce * 0.5, 0, -earDroop - earBounce);
+      applyBoneAdditiveRot(bones.rightEar, earPerk + earDroop * 0.6 - earBounce * 0.5, 0, earDroop + earBounce);
     }
 
     applyBoneAdditiveRot(bones.leftUpLeg, ap.leftHipX, 0, 0);
@@ -1008,23 +1029,29 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
       const idleArmWave = active ? smoothedEnergy * 0.16 * Math.sin(t * 4.2) : Math.sin(t * 1.4) * 0.025;
       const hasOverride = ap.armOverrideBlend > 0.05;
 
-      // In Bip01 human rigs: +X is character LEFT, -X is RIGHT, -rx swings hanging arm FORWARD (+Z),
-      // -rz lowers LEFT arm toward body, +rz lowers RIGHT arm toward body.
+      // In Bip01 A-pose rigs: ±0.46 lowers arms; in T-pose bipedal animal rigs (like Donkey): ±1.24 lowers arms naturally.
+      const restDropZ = isTposeBipedAnimal ? 1.24 : 0.46;
+      const propDropOffset = isTposeBipedAnimal ? 0.62 : 0;
+
       const baseLArmX = -0.08 - idleArmWave;
-      const baseLArmZ = -0.46;
+      const baseLArmZ = -restDropZ;
       const baseLElbowX = active ? -0.26 - smoothedEnergy * 0.18 : -0.14;
 
       const baseRArmX = propPose ? propPose.rArmX + idleArmWave * 0.45 : -0.08 + idleArmWave;
-      const baseRArmZ = propPose ? propPose.rArmZ : 0.46;
+      const baseRArmZ = propPose ? propPose.rArmZ + propDropOffset : restDropZ;
       const baseRElbowX = propPose ? propPose.rElbowX : active ? -0.24 - smoothedEnergy * 0.18 : -0.14;
 
       const b = ap.armOverrideBlend;
       const lArmX = hasOverride ? THREE.MathUtils.lerp(baseLArmX, ap.leftArmAddX, b) : baseLArmX;
-      const lArmZ = hasOverride ? THREE.MathUtils.lerp(baseLArmZ, ap.leftArmAddZ, b) : baseLArmZ;
+      const lArmZ = hasOverride
+        ? THREE.MathUtils.lerp(baseLArmZ, isTposeBipedAnimal ? ap.leftArmAddZ - 0.55 : ap.leftArmAddZ, b)
+        : baseLArmZ;
       const lElbowX = hasOverride ? THREE.MathUtils.lerp(baseLElbowX, ap.leftElbowAddX, b) : baseLElbowX;
 
       const rArmX = hasOverride ? THREE.MathUtils.lerp(baseRArmX, ap.rightArmAddX, b) : baseRArmX;
-      const rArmZ = hasOverride ? THREE.MathUtils.lerp(baseRArmZ, ap.rightArmAddZ, b) : baseRArmZ;
+      const rArmZ = hasOverride
+        ? THREE.MathUtils.lerp(baseRArmZ, isTposeBipedAnimal ? ap.rightArmAddZ + 0.55 : ap.rightArmAddZ, b)
+        : baseRArmZ;
       const rElbowX = hasOverride ? THREE.MathUtils.lerp(baseRElbowX, ap.rightElbowAddX, b) : baseRElbowX;
 
       applyBoneAdditiveRot(bones.leftArm, lArmX, 0, lArmZ);

@@ -49,6 +49,7 @@ export const ANIMAL_ARCHETYPES: ReadonlySet<AnimalArchetype> = new Set<AnimalArc
   'elephant',
   'frog',
   'snake',
+  'donkey',
 ]);
 
 export function isAnimalArchetype(archetype: CharacterArchetype): archetype is AnimalArchetype {
@@ -405,9 +406,9 @@ export const VIRAL_TEMPLATES: ViralTemplatePreset[] = [
 ];
 
 export const EMOTION_CATEGORIES: Array<{ id: CharacterFilterId; label: string }> = [
-  { id: 'all', label: 'All (32)' },
+  { id: 'all', label: 'All (33)' },
   { id: 'style-stars', label: 'Style Stars · प्रीमियम (6)' },
-  { id: 'animal', label: 'Animals · जानवर (12)' },
+  { id: 'animal', label: 'Animals · जानवर (13)' },
   { id: 'human', label: 'Humans · इंसान (20)' },
   { id: 'funny', label: 'Funny · मजेदार' },
   { id: 'sad', label: 'Sad · उदास' },
@@ -417,7 +418,31 @@ export const EMOTION_CATEGORIES: Array<{ id: CharacterFilterId; label: string }>
 ];
 
 export const CHARACTERS: CharacterConfig[] = [
-  // ===================== 12 DETAILED 3D ANIMAL CHARACTERS =====================
+  // ===================== 13 DETAILED 3D ANIMAL CHARACTERS =====================
+  {
+    id: 'donkey-gadha',
+    name: 'Bhola',
+    emotion: 'funny',
+    defaultReaction: 'laughing',
+    archetype: 'donkey',
+    speciesGroup: 'animal',
+    emotionLabel: 'Donkey · गधा',
+    tagline: 'Auto-rigged 3D textured donkey GLB with talking snout jaw, wagging ears, tail & props',
+    description:
+      'High-detail textured 3D bipedal donkey GLB auto-rigged with 22 real skeleton bones, smooth talking snout jaw lip-sync, expressive wagging ears and tail, full body actions, and hand-held prop support.',
+    glbUrl: '/models/donkey.glb',
+    featured: true,
+    planTier: 'free',
+    accentColor: '#64748B',
+    stageBackdrop: 'linear-gradient(155deg, #1E293B 0%, #475569 52%, #0EA5E9 100%)',
+    skinColor: '#94A3B8',
+    outfitColor: '#E2E8F0',
+    outfitAccent: '#475569',
+    hairColor: '#334155',
+    eyeColor: '#451A03',
+    cheekColor: '#F472B6',
+    searchKeywords: ['donkey', 'gadha', 'गधा', 'bhola', 'ass', 'mule', 'animal', 'जानवर', 'funny', 'comedy', 'glb', '3d'],
+  },
   {
     id: 'raja-rooster',
     name: 'Raja',
@@ -1976,6 +2001,7 @@ export function applyAppearanceOverride(
 
 export function getCharacterAppearanceKey(char: CharacterConfig): string {
   const rigTraits = char.customRig?.traits;
+  const gen = char.generatedSpec;
   return [
     char.id,
     char.glbUrl ?? '',
@@ -1993,6 +2019,7 @@ export function getCharacterAppearanceKey(char: CharacterConfig): string {
     rigTraits?.subjectKind ?? '',
     rigTraits?.animalArchetype ?? '',
     rigTraits?.useOriginalCutout ? '1' : '0',
+    gen ? `${gen.kind}:${gen.gender}:${gen.species}:${gen.bodyShape}:${gen.faceShape}:${gen.hairStyle}:${gen.outfitStyle}:${gen.accessory}:${gen.furColor}:${gen.furSecondaryColor}` : '',
   ].join('|');
 }
 
