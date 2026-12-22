@@ -186,25 +186,43 @@ export function buildSculptedHeadGeometry(options: {
 }
 
 /**
- * Builds a smooth beveled capsule/lathe limb geometry centered along the local -Y axis
- * starting from the joint origin (y = 0) down to (y = -length).
+ * Builds a smooth rounded anatomical limb geometry centered along the local -Y axis
+ * starting from the joint origin (y = 0) down to (y = -length), with hemispherical
+ * ball-joint caps overlapping slightly into neighboring sockets so joints stay seamless.
  */
 export function buildOrganicLimbGeometry(
   topRadius: number,
   midRadius: number,
   botRadius: number,
   length: number,
-  radialSegments = 16
+  radialSegments = 20
 ): THREE.BufferGeometry {
-  const pts: THREE.Vector2[] = [
-    new THREE.Vector2(0.002, 0),
-    new THREE.Vector2(topRadius * 0.78, -length * 0.04),
-    new THREE.Vector2(topRadius, -length * 0.16),
-    new THREE.Vector2(midRadius, -length * 0.48),
-    new THREE.Vector2(botRadius * 1.06, -length * 0.8),
-    new THREE.Vector2(botRadius, -length * 0.94),
-    new THREE.Vector2(0.002, -length),
-  ];
+  const pts: THREE.Vector2[] = [];
+  const capSteps = 5;
+
+  // Top hemispherical ball-joint cap centered at y = 0 (protrudes gently into socket)
+  for (let i = 0; i <= capSteps; i++) {
+    const a = (i / capSteps) * (Math.PI / 2); // 0 = pole (+topRadius), PI/2 = equator
+    const r = Math.max(0.002, Math.sin(a) * topRadius);
+    const y = Math.cos(a) * topRadius * 0.72;
+    pts.push(new THREE.Vector2(r, y));
+  }
+
+  // Smooth muscular shaft taper along limb length
+  pts.push(new THREE.Vector2(topRadius * 0.99, -length * 0.18));
+  pts.push(new THREE.Vector2(midRadius * 1.03, -length * 0.42));
+  pts.push(new THREE.Vector2(midRadius * 0.98, -length * 0.64));
+  pts.push(new THREE.Vector2(botRadius * 1.03, -length * 0.84));
+  pts.push(new THREE.Vector2(botRadius, -length));
+
+  // Bottom hemispherical ball-joint cap centered at y = -length (overlaps next joint)
+  for (let i = 1; i <= capSteps; i++) {
+    const a = (i / capSteps) * (Math.PI / 2); // 0 = equator, PI/2 = bottom pole
+    const r = Math.max(0.002, Math.cos(a) * botRadius);
+    const y = -length - Math.sin(a) * botRadius * 0.72;
+    pts.push(new THREE.Vector2(r, y));
+  }
+
   const geo = new THREE.LatheGeometry(pts, radialSegments);
   geo.computeVertexNormals();
   return geo;

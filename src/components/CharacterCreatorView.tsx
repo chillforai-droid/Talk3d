@@ -228,23 +228,49 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
     rigRef.current?.applyGesture(spec.handGesture, 0, 0.5);
   }, [spec.handGesture]);
 
-  // Apply camera framing presets smoothly
-  useEffect(() => {
+  const applyCameraFraming = useCallback((view: CameraView) => {
     const cam = cameraRef.current;
     const ctrl = controlsRef.current;
     if (!cam || !ctrl) return;
-    if (cameraView === 'face') {
-      cam.position.set(0, 1.48, 1.15);
-      ctrl.target.set(0, 1.42, 0);
-    } else if (cameraView === 'half') {
-      cam.position.set(0, 1.28, 2.05);
-      ctrl.target.set(0, 1.12, 0);
+
+    const rig = rigRef.current;
+    let totalHeight = 1.92;
+    let headY = 1.66;
+    if (rig) {
+      rig.root.updateMatrixWorld(true);
+      const headPos = new THREE.Vector3();
+      rig.bones.head.getWorldPosition(headPos);
+      headY = headPos.y;
+      const headRadiusApprox = spec.kind === 'animal' ? 0.25 : 0.22;
+      const topExtra = spec.kind === 'animal' && spec.species === 'donkey' ? headRadiusApprox * 2.1 : headRadiusApprox * 1.48;
+      totalHeight = Math.max(1.4, headY + topExtra);
+    }
+
+    const vFovRad = THREE.MathUtils.degToRad(cam.fov);
+    if (view === 'face') {
+      const dist = Math.max(1.05, Math.min(1.85, (0.48 / Math.tan(vFovRad / 2)) * 0.92));
+      cam.position.set(0, headY + 0.04, dist);
+      ctrl.target.set(0, headY - 0.02, 0);
+    } else if (view === 'half') {
+      const centerY = totalHeight * 0.64;
+      const halfSpan = totalHeight * 0.34;
+      const dist = Math.max(1.9, (halfSpan / Math.tan(vFovRad / 2)) * 1.18);
+      cam.position.set(0, centerY + 0.06, dist);
+      ctrl.target.set(0, centerY - 0.02, 0);
     } else {
-      cam.position.set(0, 1.15, 3.25);
-      ctrl.target.set(0, 0.92, 0);
+      const centerY = totalHeight * 0.5;
+      const halfSpan = totalHeight * 0.5;
+      const dist = Math.max(3.65, (halfSpan / Math.tan(vFovRad / 2)) * 1.24);
+      cam.position.set(0, centerY + 0.14, dist);
+      ctrl.target.set(0, centerY, 0);
     }
     ctrl.update();
-  }, [cameraView]);
+  }, [spec.kind, spec.species]);
+
+  // Apply camera framing presets smoothly
+  useEffect(() => {
+    applyCameraFraming(cameraView);
+  }, [cameraView, applyCameraFraming]);
 
   // Mount Three.js viewport once with resilient Android Mali-G52 renderer
   useEffect(() => {
@@ -304,7 +330,7 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
 
     const ringGeo = new THREE.RingGeometry(1.15, 1.2, 48);
     ringGeo.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({ color: '#ff4d3d', transparent: true, opacity: 0.35 });
+    const ringMat = new THREE.MeshBasicMaterial({ color: '#8b5cf6', transparent: true, opacity: 0.38 });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.position.y = 0.005;
     scene.add(ring);
@@ -329,16 +355,16 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
     scene.add(rimLight);
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 40);
-    camera.position.set(0, 1.15, 3.25);
+    camera.position.set(0, 1.12, 4.15);
     cameraRef.current = camera;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 0.75;
-    controls.maxDistance = 6.0;
+    controls.maxDistance = 7.0;
     controls.maxPolarAngle = Math.PI * 0.495;
-    controls.target.set(0, 0.92, 0);
+    controls.target.set(0, 0.98, 0);
     controls.update();
     controlsRef.current = controls;
 
@@ -461,6 +487,7 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
     rig.applyGesture(spec.handGesture, 0, 0.5);
     scene.add(rig.root);
     rigRef.current = rig;
+    applyCameraFraming(cameraView);
     setQaReport(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rebuildKey]);
@@ -624,7 +651,7 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
 
               {webglError && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900 p-6 text-center text-white">
-                  <Sparkles className="h-8 w-8 text-[#FF4D3D]" />
+                  <Sparkles className="h-8 w-8 text-[#8B5CF6]" />
                   <p className="mt-3 max-w-sm text-sm font-semibold">{webglError}</p>
                 </div>
               )}
@@ -638,7 +665,7 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                     onClick={() => setCameraView(view)}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-bold uppercase transition-colors ${
                       cameraView === view
-                        ? 'bg-[#FF4D3D] text-white'
+                        ? 'bg-[#7C3AED] text-white'
                         : 'text-slate-300 hover:text-white'
                     }`}
                   >
@@ -684,7 +711,7 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                   disabled={isExporting}
                   className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-white px-3 text-[11px] font-bold text-slate-900 hover:bg-slate-100 disabled:opacity-60"
                 >
-                  <Download className="h-3.5 w-3.5 text-[#FF4D3D]" />
+                  <Download className="h-3.5 w-3.5 text-[#7C3AED]" />
                   {isExporting ? 'Exporting GLB...' : 'Export GLB'}
                 </button>
               </div>

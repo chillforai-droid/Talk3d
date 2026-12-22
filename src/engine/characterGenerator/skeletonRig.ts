@@ -46,51 +46,50 @@ export function createUniversalSkeleton(options: {
   } = options;
 
   const hips = makeBone('Hips', 0, hipY, 0);
-  const spine = makeBone('Spine', 0, torsoH * 0.34, 0, hips);
-  const chest = makeBone('Chest', 0, torsoH * 0.36, 0, spine);
+  const spine = makeBone('Spine', 0, torsoH * 0.32, 0, hips);
+  const chest = makeBone('Chest', 0, torsoH * 0.34, 0, spine);
   const neck = makeBone('Neck', 0, torsoH * 0.32, 0, chest);
-  const head = makeBone('Head', 0, headRadius * 0.92 + 0.04, 0, neck);
-  const jaw = makeBone('Jaw', 0, -headRadius * 0.28, headRadius * 0.38, head);
-  const leftEye = makeBone('LeftEye', headRadius * 0.34, headRadius * 0.14, headRadius * 0.84, head);
-  const rightEye = makeBone('RightEye', -headRadius * 0.34, headRadius * 0.14, headRadius * 0.84, head);
+  const head = makeBone('Head', 0, 0.085 + headRadius * 0.72, 0, neck);
+  const jaw = makeBone('Jaw', 0, -headRadius * 0.24, headRadius * 0.36, head);
+  const leftEye = makeBone('LeftEye', headRadius * 0.34, headRadius * 0.14, headRadius * 0.80, head);
+  const rightEye = makeBone('RightEye', -headRadius * 0.34, headRadius * 0.14, headRadius * 0.80, head);
 
-  // Arms in relaxed natural A-pose resting posture (NOT stiff T-pose!)
-  const leftShoulder = makeBone('LeftShoulder', shoulderW * 0.5, torsoH * 0.24, 0, chest);
-  const leftUpperArm = makeBone('LeftUpperArm', shoulderW * 0.52, -0.01, 0, leftShoulder);
-  leftUpperArm.rotation.z = 0.24;
+  // Neutral zero-rotation bind pose so skinning matrices and localToRoot geometry align 1:1.
+  // Relaxed natural A-pose is applied immediately AFTER binding in applyHandGestureToBones().
+  const clavicleHalfX = shoulderW * 0.30;
+  const upperArmOffsetX = shoulderW * 0.22; // Total shoulder socket = shoulderW * 0.52 (flush with chest edge!)
+  const leftShoulder = makeBone('LeftShoulder', clavicleHalfX, torsoH * 0.24, 0, chest);
+  const leftUpperArm = makeBone('LeftUpperArm', upperArmOffsetX, -0.015, 0, leftShoulder);
   const leftForeArm = makeBone('LeftForeArm', 0, -upperArmLen, 0, leftUpperArm);
-  leftForeArm.rotation.x = -0.14;
   const leftHand = makeBone('LeftHand', 0, -foreArmLen, 0, leftForeArm);
 
-  const rightShoulder = makeBone('RightShoulder', -shoulderW * 0.5, torsoH * 0.24, 0, chest);
-  const rightUpperArm = makeBone('RightUpperArm', -shoulderW * 0.52, -0.01, 0, rightShoulder);
-  rightUpperArm.rotation.z = -0.24;
+  const rightShoulder = makeBone('RightShoulder', -clavicleHalfX, torsoH * 0.24, 0, chest);
+  const rightUpperArm = makeBone('RightUpperArm', -upperArmOffsetX, -0.015, 0, rightShoulder);
   const rightForeArm = makeBone('RightForeArm', 0, -upperArmLen, 0, rightUpperArm);
-  rightForeArm.rotation.x = -0.14;
   const rightHand = makeBone('RightHand', 0, -foreArmLen, 0, rightForeArm);
 
   // Individual 5 articulated finger bones per hand
-  const leftThumb = makeBone('LeftThumb', -0.036, -0.03, 0.022, leftHand);
-  const leftIndex = makeBone('LeftIndex', -0.022, -0.075, 0.01, leftHand);
-  const leftMiddle = makeBone('LeftMiddle', -0.002, -0.08, 0.01, leftHand);
-  const leftRing = makeBone('LeftRing', 0.018, -0.076, 0.008, leftHand);
-  const leftPinky = makeBone('LeftPinky', 0.034, -0.068, 0.006, leftHand);
+  const leftThumb = makeBone('LeftThumb', -0.036, -0.028, 0.018, leftHand);
+  const leftIndex = makeBone('LeftIndex', -0.022, -0.072, 0.008, leftHand);
+  const leftMiddle = makeBone('LeftMiddle', -0.002, -0.076, 0.008, leftHand);
+  const leftRing = makeBone('LeftRing', 0.017, -0.072, 0.006, leftHand);
+  const leftPinky = makeBone('LeftPinky', 0.033, -0.064, 0.004, leftHand);
 
-  const rightThumb = makeBone('RightThumb', 0.036, -0.03, 0.022, rightHand);
-  const rightIndex = makeBone('RightIndex', 0.022, -0.075, 0.01, rightHand);
-  const rightMiddle = makeBone('RightMiddle', 0.002, -0.08, 0.01, rightHand);
-  const rightRing = makeBone('RightRing', -0.018, -0.076, 0.008, rightHand);
-  const rightPinky = makeBone('RightPinky', -0.034, -0.068, 0.006, rightHand);
+  const rightThumb = makeBone('RightThumb', 0.036, -0.028, 0.018, rightHand);
+  const rightIndex = makeBone('RightIndex', 0.022, -0.072, 0.008, rightHand);
+  const rightMiddle = makeBone('RightMiddle', 0.002, -0.076, 0.008, rightHand);
+  const rightRing = makeBone('RightRing', -0.017, -0.072, 0.006, rightHand);
+  const rightPinky = makeBone('RightPinky', -0.033, -0.064, 0.004, rightHand);
 
-  // Legs
-  const hipHalfX = Math.max(0.085, shoulderW * 0.4);
+  // Legs (hip sockets seated cleanly inside the rounded pelvis)
+  const hipHalfX = Math.max(0.082, shoulderW * 0.26);
   const leftUpperLeg = makeBone('LeftUpperLeg', hipHalfX, -0.02, 0, hips);
   const leftLowerLeg = makeBone('LeftLowerLeg', 0, -legLen * 0.52, 0, leftUpperLeg);
-  const leftFoot = makeBone('LeftFoot', 0, -legLen * 0.48, 0.03, leftLowerLeg);
+  const leftFoot = makeBone('LeftFoot', 0, -legLen * 0.48, 0.022, leftLowerLeg);
 
   const rightUpperLeg = makeBone('RightUpperLeg', -hipHalfX, -0.02, 0, hips);
   const rightLowerLeg = makeBone('RightLowerLeg', 0, -legLen * 0.52, 0, rightUpperLeg);
-  const rightFoot = makeBone('RightFoot', 0, -legLen * 0.48, 0.03, rightLowerLeg);
+  const rightFoot = makeBone('RightFoot', 0, -legLen * 0.48, 0.022, rightLowerLeg);
 
   const bonesList: THREE.Bone[] = [
     hips,
@@ -130,8 +129,8 @@ export function createUniversalSkeleton(options: {
   let earLeft: THREE.Bone | undefined;
   let earRight: THREE.Bone | undefined;
   if (hasEars) {
-    earLeft = makeBone('Ear_L', headRadius * 0.54, headRadius * 0.85, -0.02, head);
-    earRight = makeBone('Ear_R', -headRadius * 0.54, headRadius * 0.85, -0.02, head);
+    earLeft = makeBone('Ear_L', headRadius * 0.56, headRadius * 0.78, -0.02, head);
+    earRight = makeBone('Ear_R', -headRadius * 0.56, headRadius * 0.78, -0.02, head);
     bonesList.push(earLeft, earRight);
   }
 

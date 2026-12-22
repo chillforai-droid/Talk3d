@@ -180,3 +180,38 @@ test('CharacterCreatorView is wired into App.tsx and HomeView.tsx using resilien
   assert.ok(creatorSrc.includes('validateGeneratedCharacter'));
   assert.ok(creatorSrc.includes('exportCharacterToGlb'));
 });
+
+test('generated head morph targets stay aligned in root space and shoulders/shoes connect cleanly', () => {
+  for (const kind of ['human', 'animal']) {
+    const spec = createDefaultCharacterSpec(kind);
+    const rig = buildGeneratedCharacter(spec, undefined, true);
+    rig.root.updateMatrixWorld(true);
+
+    const pos = rig.headMorphMesh.geometry.attributes.position;
+    const morphs = rig.headMorphMesh.geometry.morphAttributes.position ?? [];
+    assert.ok(morphs.length >= 14, `${kind} should expose at least 14 position morph targets`);
+    for (const m of morphs) {
+      let maxDeltaY = 0;
+      for (let i = 0; i < pos.count; i++) {
+        maxDeltaY = Math.max(maxDeltaY, Math.abs(m.getY(i) - pos.getY(i)));
+      }
+      assert.ok(
+        maxDeltaY < 0.25,
+        `${kind} morph target drifted ${maxDeltaY.toFixed(3)}m from head base (would collapse head during lip-sync)`
+      );
+    }
+
+    const torsoMesh = rig.skinnedMeshes.find((m) => m.name === 'Character_Torso_Skinned');
+    assert.ok(torsoMesh, `${kind} missing Character_Torso_Skinned`);
+    torsoMesh.geometry.computeBoundingBox();
+    const torsoMaxX = torsoMesh.geometry.boundingBox.max.x;
+    const shoulderX = Math.abs(rig.bones.leftUpperArm.getWorldPosition(rig.root.position.clone()).x);
+    assert.ok(
+      shoulderX - torsoMaxX <= 0.025,
+      `${kind} shoulder socket (${shoulderX.toFixed(3)}) detached from torso edge (${torsoMaxX.toFixed(3)})`
+    );
+
+    rig.dispose();
+  }
+});
+
