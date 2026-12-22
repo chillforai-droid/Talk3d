@@ -406,9 +406,9 @@ export const VIRAL_TEMPLATES: ViralTemplatePreset[] = [
 ];
 
 export const EMOTION_CATEGORIES: Array<{ id: CharacterFilterId; label: string }> = [
-  { id: 'all', label: 'All (33)' },
+  { id: 'all', label: 'All (34)' },
   { id: 'style-stars', label: 'Style Stars · प्रीमियम (6)' },
-  { id: 'animal', label: 'Animals · जानवर (13)' },
+  { id: 'animal', label: 'Animals · जानवर (14)' },
   { id: 'human', label: 'Humans · इंसान (20)' },
   { id: 'funny', label: 'Funny · मजेदार' },
   { id: 'sad', label: 'Sad · उदास' },
@@ -418,7 +418,31 @@ export const EMOTION_CATEGORIES: Array<{ id: CharacterFilterId; label: string }>
 ];
 
 export const CHARACTERS: CharacterConfig[] = [
-  // ===================== 13 DETAILED 3D ANIMAL CHARACTERS =====================
+  // ===================== 14 DETAILED 3D ANIMAL CHARACTERS =====================
+  {
+    id: 'nagu-snake',
+    name: 'Nagu',
+    emotion: 'funny',
+    defaultReaction: 'funny',
+    archetype: 'snake',
+    speciesGroup: 'animal',
+    emotionLabel: 'Snake · साँप',
+    tagline: 'Cute coiled green 3D snake with golden belly scutes, smiling snout & talking tongue',
+    description:
+      'Adorable olive-green coiled 3D talking snake with scalloped golden-butter belly scutes, curled golden tail tip, wide smiling snout, glossy coral tongue, expressive amber eyes, and full lip-sync & reaction animations.',
+    thumbnailUrl: '/assets/aistudio/cute-snake-3d-illustration-free-png_f0025e95.png',
+    featured: true,
+    planTier: 'free',
+    accentColor: '#83B342',
+    stageBackdrop: 'linear-gradient(155deg, #16260B 0%, #3F6212 52%, #84CC16 100%)',
+    skinColor: '#83B342',
+    outfitColor: '#F2B55A',
+    outfitAccent: '#CC8438',
+    hairColor: '#5C8A28',
+    eyeColor: '#6E4514',
+    cheekColor: '#EA8A7C',
+    searchKeywords: ['snake', 'saamp', 'samp', 'naag', 'nag', 'nagu', 'साँप', 'सांप', 'नाग', 'cobra', 'serpent', 'reptile', 'animal', 'जानवर', 'cute', 'funny', '3d'],
+  },
   {
     id: 'donkey-gadha',
     name: 'Bhola',

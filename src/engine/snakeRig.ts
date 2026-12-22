@@ -4,7 +4,6 @@ import type {
   ReactionType,
   VisemeWeights,
 } from '../types/talk3d';
-import { hasCustomSeatFurniture } from '../config/appConfig';
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
@@ -21,6 +20,10 @@ const ZERO_VISEMES: VisemeWeights = {
   MBP: 0,
 };
 
+/**
+ * Generates soft matte-satin micro-pebbled reptile skin PBR maps matching the cute
+ * stylized 3D snake look (smooth velvety olive-lime green with delicate pore/scale grain).
+ */
 function createSnakeScaleTextures(bodyHex: string): {
   map: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
@@ -43,44 +46,50 @@ function createSnakeScaleTextures(bodyHex: string): {
   const rCtx = cRough.getContext('2d')!;
 
   const baseCol = new THREE.Color(bodyHex);
-  const darkCol = baseCol.clone().multiplyScalar(0.68);
-  const lightCol = baseCol.clone().lerp(new THREE.Color('#FEF08A'), 0.28);
+  const darkCol = baseCol.clone().multiplyScalar(0.84);
+  const lightCol = baseCol.clone().lerp(new THREE.Color('#D9F99D'), 0.22);
 
-  ctx.fillStyle = `#${darkCol.getHexString()}`;
+  // Smooth base gradient for soft Pixar-style surface variation
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, size);
+  baseGrad.addColorStop(0, `#${lightCol.getHexString()}`);
+  baseGrad.addColorStop(0.55, `#${baseCol.getHexString()}`);
+  baseGrad.addColorStop(1, `#${darkCol.getHexString()}`);
+  ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, size, size);
-  bCtx.fillStyle = '#525252';
+
+  bCtx.fillStyle = '#7E7E7E';
   bCtx.fillRect(0, 0, size, size);
-  rCtx.fillStyle = '#A8A8A8';
+
+  rCtx.fillStyle = '#A0A0A0';
   rCtx.fillRect(0, 0, size, size);
 
-  const step = 28;
-  for (let row = -1; row <= Math.ceil(size / (step * 0.78)) + 1; row++) {
+  // Fine velvety micro-pebble grain (subtle, never harsh dark diamond grid)
+  const step = 18;
+  for (let row = -1; row <= Math.ceil(size / (step * 0.85)) + 1; row++) {
     const offset = (row % 2) * (step * 0.5);
     for (let col = -1; col <= Math.ceil(size / step) + 1; col++) {
       const cx = col * step + offset;
-      const cy = row * (step * 0.78);
+      const cy = row * (step * 0.85);
 
-      // Subtle diamond marking band
-      const isBand = Math.abs((row + col * 2) % 6) === 0;
-      const ag = ctx.createRadialGradient(cx, cy - 4, 2, cx, cy, step * 0.6);
-      ag.addColorStop(0, isBand ? `#${lightCol.getHexString()}` : `#${baseCol.getHexString()}`);
-      ag.addColorStop(0.76, `#${baseCol.getHexString()}`);
-      ag.addColorStop(1, `#${darkCol.getHexString()}`);
+      const ag = ctx.createRadialGradient(cx, cy - 2, 1, cx, cy, step * 0.54);
+      ag.addColorStop(0, 'rgba(255,255,235,0.06)');
+      ag.addColorStop(0.75, 'rgba(255,255,255,0.0)');
+      ag.addColorStop(1, 'rgba(28,48,12,0.08)');
       ctx.fillStyle = ag;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, step * 0.48, step * 0.44, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, step * 0.46, step * 0.42, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      const bg = bCtx.createRadialGradient(cx, cy - 3, 2, cx, cy, step * 0.62);
-      bg.addColorStop(0, '#DCDCDC');
-      bg.addColorStop(0.75, '#969696');
-      bg.addColorStop(1, '#4C4C4C');
+      const bg = bCtx.createRadialGradient(cx, cy - 2, 1, cx, cy, step * 0.52);
+      bg.addColorStop(0, '#9C9C9C');
+      bg.addColorStop(0.75, '#808080');
+      bg.addColorStop(1, '#686868');
       bCtx.fillStyle = bg;
       bCtx.beginPath();
-      bCtx.ellipse(cx, cy, step * 0.48, step * 0.44, 0, 0, Math.PI * 2);
+      bCtx.ellipse(cx, cy, step * 0.44, step * 0.4, 0, 0, Math.PI * 2);
       bCtx.fill();
 
-      rCtx.fillStyle = isBand ? '#3A3A3A' : '#5E5E5E';
+      rCtx.fillStyle = '#929292';
       rCtx.beginPath();
       rCtx.ellipse(cx, cy, step * 0.36, step * 0.32, 0, 0, Math.PI * 2);
       rCtx.fill();
@@ -115,35 +124,77 @@ function createSnakeIrisTexture(irisHex: string): THREE.CanvasTexture {
   const cy = size / 2;
   const r = size / 2;
 
+  const base = new THREE.Color(irisHex);
+  const bright = base.clone().lerp(new THREE.Color('#D99B43'), 0.42);
+  const rim = base.clone().multiplyScalar(0.38);
+
   ctx.clearRect(0, 0, size, size);
-  const grad = ctx.createRadialGradient(cx, cy, r * 0.14, cx, cy, r);
-  grad.addColorStop(0, irisHex);
-  grad.addColorStop(0.72, irisHex);
-  grad.addColorStop(0.92, '#24180c');
-  grad.addColorStop(1, '#0b0a0f');
+  const grad = ctx.createRadialGradient(cx, cy, r * 0.16, cx, cy, r);
+  grad.addColorStop(0, `#${bright.getHexString()}`);
+  grad.addColorStop(0.56, `#${base.getHexString()}`);
+  grad.addColorStop(0.86, `#${rim.getHexString()}`);
+  grad.addColorStop(1, '#120b05');
   ctx.fillStyle = grad;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fill();
 
-  const bounce = ctx.createRadialGradient(cx, cy + r * 0.34, 2, cx, cy + r * 0.34, r * 0.44);
-  bounce.addColorStop(0, 'rgba(255,255,255,0.42)');
-  bounce.addColorStop(1, 'rgba(255,255,255,0)');
+  // Warm lower amber bounce glow
+  const bounce = ctx.createRadialGradient(cx, cy + r * 0.36, 2, cx, cy + r * 0.36, r * 0.48);
+  bounce.addColorStop(0, 'rgba(255,226,162,0.52)');
+  bounce.addColorStop(1, 'rgba(255,226,162,0)');
   ctx.fillStyle = bounce;
   ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.85, 0, Math.PI * 2);
+  ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
   ctx.fill();
 
-  // Warm cute rounded pupil (friendly animated-film look instead of scary slit)
-  ctx.fillStyle = '#090708';
+  // Large friendly rounded dark pupil
+  ctx.fillStyle = '#120A05';
   ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.46, 0, Math.PI * 2);
+  ctx.arc(cx, cy, r * 0.48, 0, Math.PI * 2);
   ctx.fill();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
+}
+
+/**
+ * Generates a smooth variable-radius tubular mesh along a CatmullRomCurve3 so the
+ * coiled body, S-curved neck, and gracefully curled tail tip taper organically
+ * with zero harsh cone seams.
+ */
+function buildTaperedTubeGeometry(
+  curve: THREE.CatmullRomCurve3,
+  tubularSegments: number,
+  radialSegments: number,
+  radiusFn: (u: number) => number,
+  flattenY = 1.0
+): THREE.BufferGeometry {
+  const geo = new THREE.TubeGeometry(curve, tubularSegments, 1.0, radialSegments, false);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const center = new THREE.Vector3();
+  const offset = new THREE.Vector3();
+
+  const ringStride = radialSegments + 1;
+  for (let i = 0; i <= tubularSegments; i++) {
+    const u = i / tubularSegments;
+    const r = radiusFn(u);
+    curve.getPointAt(u, center);
+    for (let j = 0; j < ringStride; j++) {
+      const idx = i * ringStride + j;
+      offset.fromBufferAttribute(pos, idx).sub(center);
+      pos.setXYZ(
+        idx,
+        center.x + offset.x * r,
+        center.y + offset.y * r * flattenY,
+        center.z + offset.z * r
+      );
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /**
@@ -160,37 +211,38 @@ function resolveSnakeColors(config: CharacterConfig): {
   const rawBody = (custom?.palette.skinColor || config.skinColor || '').trim();
   const rawBelly = (custom?.palette.outfitColor || config.outfitColor || '').trim();
 
-  const bodyCol = new THREE.Color(/^#[0-9a-fA-F]{6}$/.test(rawBody) ? rawBody : '#8DB642');
-  const bellyCol = new THREE.Color(/^#[0-9a-fA-F]{6}$/.test(rawBelly) ? rawBelly : '#F3BA63');
+  const bodyCol = new THREE.Color(/^#[0-9a-fA-F]{6}$/.test(rawBody) ? rawBody : '#83B342');
+  const bellyCol = new THREE.Color(/^#[0-9a-fA-F]{6}$/.test(rawBelly) ? rawBelly : '#F2B55A');
 
-  // If colors are extremely dark (e.g., from black background bleed), lift gently to friendly olive-green & golden-tan
   const bodyHsl = { h: 0, s: 0, l: 0 };
   bodyCol.getHSL(bodyHsl);
   const bodyHex =
-    bodyHsl.l < 0.14 ? '#8DB642' : `#${bodyCol.getHexString().toUpperCase()}`;
+    bodyHsl.l < 0.14 ? '#83B342' : `#${bodyCol.getHexString().toUpperCase()}`;
 
   const bellyHsl = { h: 0, s: 0, l: 0 };
   bellyCol.getHSL(bellyHsl);
   const bellyHex =
     bellyHsl.l < 0.18 || (bellyHsl.s < 0.08 && bellyHsl.l > 0.9)
-      ? '#F3BA63'
+      ? '#F2B55A'
       : `#${bellyCol.getHexString().toUpperCase()}`;
 
   const rawEye = (custom?.palette.eyeColor || config.eyeColor || '').trim();
-  const eyeHex = /^#[0-9a-fA-F]{6}$/.test(rawEye) ? rawEye : '#7C4D1E';
+  const eyeHex = /^#[0-9a-fA-F]{6}$/.test(rawEye) ? rawEye : '#6E4514';
 
   return {
     bodyHex,
     bellyHex,
     eyeHex,
-    tongueHex: '#EC7E83',
+    tongueHex: '#EA8A7C',
   };
 }
 
 /**
  * Builds an expressive, full-360°, Pixar-style cute 3D Talking Snake rig
- * (coiled body with golden segmented belly scutes, lifted S-curved neck, curled tail tip,
- * wide rounded snout with nostrils, articulated jaw & pink tongue, big glossy eyes).
+ * (plush coiled olive-green body with scalloped golden belly scutes, rising S-curved neck
+ * with ventral chest plates, graceful golden-tipped curled tail, broad smiling golden snout
+ * with cheek dimples & recessed nostrils, articulated lower jaw & glossy pink tongue, and
+ * big warm amber-brown eyes).
  * Implements the complete TalkingRigHandle contract for Studio, Story, Motion Mimic & GLB Export.
  */
 export function buildSnakeCharacter(
@@ -204,20 +256,20 @@ export function buildSnakeCharacter(
     return item;
   };
 
-  const seg = isSoftwareGl ? 16 : 26;
+  const seg = isSoftwareGl ? 18 : 30;
   const { bodyHex, bellyHex, eyeHex, tongueHex } = resolveSnakeColors(config);
 
   const root = new THREE.Group();
   root.name = `TALK3D_Snake_${config.id}`;
 
   // Ground contact shadow
-  const shadowGeo = track(new THREE.CircleGeometry(0.95, 32));
+  const shadowGeo = track(new THREE.CircleGeometry(0.98, 36));
   shadowGeo.rotateX(-Math.PI / 2);
   const shadowMat = track(
     new THREE.MeshBasicMaterial({
-      color: 0x090d16,
+      color: 0x0b1019,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.28,
       depthWrite: false,
     })
   );
@@ -225,65 +277,75 @@ export function buildSnakeCharacter(
   shadowDisc.position.y = 0.008;
   root.add(shadowDisc);
 
-  // Materials — rich diamond-scale PBR albedo + bump + roughness with glossy reptile clearcoat sheen
+  // Materials — soft matte-satin micro-pebbled olive-green skin + warm golden-butter belly
   const scaleSet = createSnakeScaleTextures(bodyHex);
   track(scaleSet.map);
   track(scaleSet.bumpMap);
   track(scaleSet.roughnessMap);
+
   const bodyMat = track(
     new THREE.MeshPhysicalMaterial({
       map: scaleSet.map,
       bumpMap: scaleSet.bumpMap,
       roughnessMap: scaleSet.roughnessMap,
-      bumpScale: 0.006,
-      roughness: 0.58,
-      metalness: 0.06,
-      sheen: 0.28,
-      sheenRoughness: 0.55,
-      sheenColor: new THREE.Color('#D9F99D'),
-      clearcoat: 0.42,
-      clearcoatRoughness: 0.26,
-      iridescence: 0.18,
-      iridescenceIOR: 1.38,
+      bumpScale: 0.0026,
+      roughness: 0.62,
+      metalness: 0.0,
+      sheen: 0.34,
+      sheenRoughness: 0.68,
+      sheenColor: new THREE.Color('#CBE579'),
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.48,
     })
   );
 
   const bellyMat = track(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(bellyHex),
-      roughness: 0.38,
-      metalness: 0.02,
-      clearcoat: 0.18,
-      clearcoatRoughness: 0.44,
+      roughness: 0.46,
+      metalness: 0.0,
+      sheen: 0.24,
+      sheenRoughness: 0.65,
+      sheenColor: new THREE.Color('#FFE4AE'),
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.52,
     })
   );
 
-  const scuteRimMat = track(
-    new THREE.MeshStandardMaterial({
-      color: new THREE.Color(bellyHex).multiplyScalar(0.8),
-      roughness: 0.55,
-      metalness: 0.02,
+  const scuteSeamMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(bellyHex).multiplyScalar(0.84),
+      roughness: 0.54,
+      metalness: 0.0,
     })
   );
 
   const darkCavityMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x2a0b10,
-      roughness: 0.92,
+      color: 0x351110,
+      roughness: 0.94,
     })
   );
 
   const tongueMat = track(
     new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(tongueHex),
-      roughness: 0.28,
-      clearcoat: 0.35,
+      roughness: 0.26,
+      clearcoat: 0.42,
+      clearcoatRoughness: 0.28,
     })
   );
 
   const nostrilMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x3b1f0d,
+      color: 0x3e200e,
+      roughness: 0.85,
+    })
+  );
+
+  const smileCreaseMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x5c2f10,
       roughness: 0.72,
     })
   );
@@ -291,9 +353,9 @@ export function buildSnakeCharacter(
   const scleraMat = track(
     new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
-      roughness: 0.09,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.06,
+      roughness: 0.08,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.05,
     })
   );
 
@@ -301,238 +363,335 @@ export function buildSnakeCharacter(
   const irisMat = track(
     new THREE.MeshStandardMaterial({
       map: irisTex,
-      roughness: 0.14,
+      roughness: 0.12,
       metalness: 0.0,
     })
   );
 
   const catchMat = track(new THREE.MeshBasicMaterial({ color: 0xffffff }));
-  const blushMat = track(
-    new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#F59E0B'),
-      transparent: true,
-      opacity: 0.2,
-      depthWrite: false,
-    })
-  );
 
   const bodyPivot = new THREE.Group();
-  bodyPivot.position.set(0, 0.02, 0);
+  bodyPivot.position.set(0, 0.015, 0);
   root.add(bodyPivot);
 
-  // 1. Thick Plush Coiled Body Resting on Ground
+  // 1. Plush Single-Loop Resting Coil with Center Hollow
   const coilPoints: THREE.Vector3[] = [];
-  const coilCount = 44;
+  const coilCount = 52;
+  const coilRadiusFn = (u: number) => {
+    if (u < 0.2) return THREE.MathUtils.lerp(0.16, 0.245, u / 0.2);
+    if (u > 0.82) return THREE.MathUtils.lerp(0.245, 0.195, (u - 0.82) / 0.18);
+    return 0.245 + Math.sin(u * Math.PI) * 0.012;
+  };
   for (let i = 0; i <= coilCount; i++) {
     const u = i / coilCount;
-    const angle = -Math.PI * 0.22 + u * Math.PI * 2.15;
-    const radius = THREE.MathUtils.lerp(0.68, 0.56, u * 0.65);
-    const x = Math.cos(angle) * radius;
-    const z = Math.sin(angle) * radius * 0.88;
-    const y = 0.235 + Math.sin(u * Math.PI) * 0.045 + u * 0.08;
+    // Starts at back-left (tail), sweeps widely across front bottom (+Z), curves back-right & tucks inward to meet neck base
+    const angle = Math.PI * 1.18 - u * Math.PI * 2.08;
+    const baseR = THREE.MathUtils.lerp(0.68, 0.56, Math.pow(u, 1.35));
+    const r = coilRadiusFn(u);
+    const x = Math.cos(angle) * baseR;
+    const z = Math.sin(angle) * baseR * 0.82;
+    const y = r * 0.88 + (u > 0.78 ? ((u - 0.78) / 0.22) * 0.08 : 0);
     coilPoints.push(new THREE.Vector3(x, y, z));
   }
   const coilCurve = new THREE.CatmullRomCurve3(coilPoints);
-  const coilGeo = track(new THREE.TubeGeometry(coilCurve, isSoftwareGl ? 32 : 56, 0.23, isSoftwareGl ? 12 : 18, false));
+  const coilGeo = track(
+    buildTaperedTubeGeometry(
+      coilCurve,
+      isSoftwareGl ? 36 : 64,
+      isSoftwareGl ? 14 : 22,
+      coilRadiusFn,
+      0.92
+    )
+  );
   const coilMesh = new THREE.Mesh(coilGeo, bodyMat);
   coilMesh.castShadow = !isSoftwareGl;
   coilMesh.receiveShadow = !isSoftwareGl;
   bodyPivot.add(coilMesh);
 
-  // Golden-tan segmented belly scutes hugging the outer-front bottom curve of the coil
-  const scuteGeo = track(new THREE.SphereGeometry(0.11, 14, 12));
-  const scuteCount = 19;
+  // Soft dark recessed center hollow shadow inside coil so it has crisp depth like the reference
+  const wellGeo = track(new THREE.CircleGeometry(0.42, 24));
+  wellGeo.rotateX(-Math.PI / 2);
+  const wellMesh = new THREE.Mesh(
+    wellGeo,
+    track(
+      new THREE.MeshBasicMaterial({
+        color: 0x162208,
+        transparent: true,
+        opacity: 0.48,
+        depthWrite: false,
+      })
+    )
+  );
+  wellMesh.position.set(0.02, 0.04, 0.0);
+  bodyPivot.add(wellMesh);
+
+  // Continuous scalloped golden-butter belly scutes ringing the lower-outer curve of the coil
+  const scuteGeo = track(new THREE.SphereGeometry(0.118, 16, 12));
+  const scuteCount = 26;
   for (let i = 0; i < scuteCount; i++) {
-    const u = 0.14 + (i / (scuteCount - 1)) * 0.68;
+    const u = 0.06 + (i / (scuteCount - 1)) * 0.76;
     const p = coilCurve.getPointAt(u);
+    const tang = coilCurve.getTangentAt(u);
+    const r = coilRadiusFn(u);
     const outward = new THREE.Vector3(p.x, 0, p.z).normalize();
-    const scute = new THREE.Mesh(scuteGeo, i % 2 === 0 ? bellyMat : scuteRimMat);
-    // Keep scutes cleanly along the lower front-outer rim
+    const scute = new THREE.Mesh(scuteGeo, i % 2 === 0 ? bellyMat : scuteSeamMat);
     scute.position.set(
-      p.x + outward.x * 0.155,
-      Math.max(0.08, p.y - 0.115),
-      p.z + outward.z * 0.155
+      p.x + outward.x * (r * 0.70),
+      Math.max(0.08, p.y - r * 0.56),
+      p.z + outward.z * (r * 0.70)
     );
-    scute.scale.set(1.18, 0.72, 0.92);
-    scute.lookAt(scute.position.x + outward.x, scute.position.y - 0.25, scute.position.z + outward.z);
+    scute.scale.set(1.06, 0.68, 0.88);
+    // Align each plate cleanly along the coil tangent facing outward & slightly down
+    const lookTarget = scute.position.clone().add(outward).add(new THREE.Vector3(0, -0.35, 0));
+    scute.lookAt(lookTarget);
+    scute.rotateZ(Math.atan2(tang.y, tang.length()) * 0.25);
     bodyPivot.add(scute);
   }
 
-  // Smooth rounded front coil cap so no open tube ends show
-  const capGeo = track(new THREE.SphereGeometry(0.225, 16, 14));
-  const startCap = new THREE.Mesh(capGeo, bodyMat);
-  startCap.position.copy(coilCurve.getPointAt(0));
+  // Smooth rounded start/end caps so no hollow tube ends are ever visible
+  const startPoint = coilCurve.getPointAt(0);
+  const startCap = new THREE.Mesh(
+    track(new THREE.SphereGeometry(coilRadiusFn(0) * 0.98, 14, 12)),
+    bodyMat
+  );
+  startCap.position.copy(startPoint);
   bodyPivot.add(startCap);
 
-  // 2. Cute Curled Golden-Tipped Tail Pivot (wags during speech & reactions)
+  // 2. Cute Graceful Curled Tail with Golden S-Flick Tip (attached directly at coil start)
   const tailPivot = new THREE.Group();
-  const tailBase = coilCurve.getPointAt(0.05);
-  tailPivot.position.set(tailBase.x - 0.12, tailBase.y + 0.04, tailBase.z - 0.18);
+  tailPivot.position.copy(startPoint);
   bodyPivot.add(tailPivot);
 
-  const tailCurve = new THREE.CatmullRomCurve3([
+  const tailGreenCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(-0.26, 0.14, -0.14),
-    new THREE.Vector3(-0.34, 0.42, -0.12),
-    new THREE.Vector3(-0.46, 0.56, -0.06),
+    new THREE.Vector3(-0.14, 0.14, -0.10),
+    new THREE.Vector3(-0.18, 0.34, -0.06),
+    new THREE.Vector3(-0.28, 0.44, 0.0),
   ]);
-  const tailGeo = track(new THREE.TubeGeometry(tailCurve, 18, 0.085, 12, false));
-  const tailMesh = new THREE.Mesh(tailGeo, bodyMat);
-  tailPivot.add(tailMesh);
+  const tailGreenGeo = track(
+    buildTaperedTubeGeometry(
+      tailGreenCurve,
+      isSoftwareGl ? 14 : 22,
+      isSoftwareGl ? 10 : 14,
+      (u) => THREE.MathUtils.lerp(0.118, 0.062, u)
+    )
+  );
+  const tailGreenMesh = new THREE.Mesh(tailGreenGeo, bodyMat);
+  tailGreenMesh.castShadow = !isSoftwareGl;
+  tailPivot.add(tailGreenMesh);
 
-  const tailTipGeo = track(new THREE.ConeGeometry(0.085, 0.22, 14));
-  tailTipGeo.rotateZ(0.65);
-  const tailTip = new THREE.Mesh(tailTipGeo, bellyMat);
-  tailTip.position.set(-0.49, 0.62, -0.05);
+  const tailJoin = tailGreenCurve.getPointAt(1);
+  const tailGoldCurve = new THREE.CatmullRomCurve3([
+    tailJoin.clone(),
+    tailJoin.clone().add(new THREE.Vector3(-0.11, 0.01, 0.02)),
+    tailJoin.clone().add(new THREE.Vector3(-0.17, 0.08, 0.02)),
+    tailJoin.clone().add(new THREE.Vector3(-0.18, 0.17, 0.0)),
+  ]);
+  const tailGoldGeo = track(
+    buildTaperedTubeGeometry(
+      tailGoldCurve,
+      isSoftwareGl ? 12 : 18,
+      isSoftwareGl ? 10 : 14,
+      (u) => THREE.MathUtils.lerp(0.062, 0.008, Math.pow(u, 0.85))
+    )
+  );
+  const tailTip = new THREE.Mesh(tailGoldGeo, bellyMat);
+  tailTip.castShadow = !isSoftwareGl;
   tailPivot.add(tailTip);
 
-  // 3. Raised S-Curved Articulated Neck
+  // 3. Raised S-Curved Articulated Neck emerging cleanly from inside the coil
   const neckPivot = new THREE.Group();
-  neckPivot.position.set(0.04, 0.34, 0.02);
+  neckPivot.position.set(-0.04, 0.24, 0.0);
   bodyPivot.add(neckPivot);
 
   const neckCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.08, -0.02, 0.06),
-    new THREE.Vector3(-0.1, 0.28, 0.1),
-    new THREE.Vector3(0.02, 0.62, 0.16),
-    new THREE.Vector3(0.02, 0.88, 0.14),
+    new THREE.Vector3(-0.08, -0.02, -0.02),
+    new THREE.Vector3(-0.14, 0.24, 0.04),
+    new THREE.Vector3(-0.06, 0.54, 0.14),
+    new THREE.Vector3(0.06, 0.82, 0.18),
+    new THREE.Vector3(0.08, 1.00, 0.14),
   ]);
-  const neckGeo = track(new THREE.TubeGeometry(neckCurve, isSoftwareGl ? 18 : 28, 0.205, isSoftwareGl ? 12 : 18, false));
+  const neckRadiusFn = (u: number) => THREE.MathUtils.lerp(0.205, 0.172, u);
+  const neckGeo = track(
+    buildTaperedTubeGeometry(
+      neckCurve,
+      isSoftwareGl ? 20 : 32,
+      isSoftwareGl ? 14 : 20,
+      neckRadiusFn
+    )
+  );
   const neckMesh = new THREE.Mesh(neckGeo, bodyMat);
   neckMesh.castShadow = !isSoftwareGl;
+  neckMesh.receiveShadow = !isSoftwareGl;
   neckPivot.add(neckMesh);
 
-  // Neck belly scute plates (rising along front chest)
-  const chestPlateGeo = track(new THREE.SphereGeometry(0.115, 14, 10));
-  for (let i = 0; i < 6; i++) {
-    const u = 0.08 + i * 0.14;
+  // Vertical golden ventral chest scutes continuing up the front of the neck
+  const chestPlateGeo = track(new THREE.SphereGeometry(0.112, 16, 10));
+  const neckScuteCount = 8;
+  for (let i = 0; i < neckScuteCount; i++) {
+    const u = 0.06 + (i / (neckScuteCount - 1)) * 0.80;
     const p = neckCurve.getPointAt(u);
-    const plate = new THREE.Mesh(chestPlateGeo, i % 2 === 0 ? bellyMat : scuteRimMat);
-    plate.position.set(p.x, p.y, p.z + 0.165);
-    plate.scale.set(1.38, 0.56, 0.45);
-    plate.rotation.x = 0.16;
+    const r = neckRadiusFn(u);
+    const plate = new THREE.Mesh(chestPlateGeo, i % 2 === 0 ? bellyMat : scuteSeamMat);
+    plate.position.set(p.x + 0.015, p.y, p.z + r * 0.72);
+    plate.scale.set(1.36, 0.54, 0.50);
+    plate.rotation.x = 0.20;
+    plate.rotation.z = -0.08 + u * 0.10;
     neckPivot.add(plate);
   }
 
-  // 4. Expressive Sculpted 3D Head Pivot
+  // 4. Expressive Pear/Heart-Shaped Sculpted Cute 3D Head Pivot
   const headPivot = new THREE.Group();
-  headPivot.position.set(0.02, 0.98, 0.16);
+  headPivot.position.set(0.08, 1.02, 0.14);
   neckPivot.add(headPivot);
 
-  // Main rounded green cranium
+  // Main silky rounded olive-green cranium
   const headGeo = track(new THREE.SphereGeometry(0.39, seg, seg - 4));
   const headMesh = new THREE.Mesh(headGeo, bodyMat);
-  headMesh.scale.set(1.16, 0.86, 1.05);
-  headMesh.position.set(0, 0.1, -0.02);
+  headMesh.scale.set(1.18, 0.84, 1.02);
+  headMesh.position.set(0, 0.12, -0.02);
   headMesh.castShadow = !isSoftwareGl;
+  headMesh.receiveShadow = !isSoftwareGl;
   headPivot.add(headMesh);
 
-  // Cute raised brow domes over left and right eyes (iconic friendly silhouette)
-  const domeGeo = track(new THREE.SphereGeometry(0.175, 18, 14));
-  const leftDome = new THREE.Mesh(domeGeo, bodyMat);
-  leftDome.position.set(-0.18, 0.31, 0.08);
-  leftDome.scale.set(1.06, 0.86, 0.95);
-  headPivot.add(leftDome);
+  // Twin soft raised brow lobes over left & right eyes (iconic adorable silhouette!)
+  const lobeGeo = track(new THREE.SphereGeometry(0.20, 20, 16));
+  const leftLobe = new THREE.Mesh(lobeGeo, bodyMat);
+  leftLobe.position.set(-0.18, 0.30, 0.07);
+  leftLobe.scale.set(1.06, 0.86, 0.96);
+  headPivot.add(leftLobe);
 
-  const rightDome = new THREE.Mesh(domeGeo, bodyMat);
-  rightDome.position.set(0.18, 0.31, 0.08);
-  rightDome.scale.set(1.06, 0.86, 0.95);
-  headPivot.add(rightDome);
+  const rightLobe = new THREE.Mesh(lobeGeo, bodyMat);
+  rightLobe.position.set(0.18, 0.30, 0.07);
+  rightLobe.scale.set(1.06, 0.86, 0.96);
+  headPivot.add(rightLobe);
 
-  // Broad adorable golden-yellow upper snout & smiling cheeks
+  // Broad adorable golden-butter-tan upper snout cushion seamlessly wrapping the front face
   const snoutGeo = track(new THREE.SphereGeometry(0.28, seg, seg - 6));
   const upperSnout = new THREE.Mesh(snoutGeo, bellyMat);
-  upperSnout.position.set(0, 0.04, 0.28);
-  upperSnout.scale.set(1.38, 0.56, 0.88);
+  upperSnout.position.set(0, 0.05, 0.27);
+  upperSnout.scale.set(1.22, 0.56, 0.90);
   upperSnout.castShadow = !isSoftwareGl;
   headPivot.add(upperSnout);
 
-  // Cheek smile cushions
-  const cheekGeo = track(new THREE.SphereGeometry(0.14, 14, 12));
+  // Wide flat rounded bridge connecting snout front under both eyes
+  const snoutBridge = new THREE.Mesh(
+    track(new THREE.CapsuleGeometry(0.145, 0.36, 8, 16)),
+    bellyMat
+  );
+  snoutBridge.rotation.z = Math.PI / 2;
+  snoutBridge.scale.set(1.0, 1.15, 0.92);
+  snoutBridge.position.set(0, 0.025, 0.16);
+  headPivot.add(snoutBridge);
+
+  // Soft smiling golden cheek cushions curving right under each eye
+  const cheekGeo = track(new THREE.SphereGeometry(0.165, 18, 14));
   const leftCheek = new THREE.Mesh(cheekGeo, bellyMat);
-  leftCheek.position.set(-0.31, 0.01, 0.14);
-  leftCheek.scale.set(1.02, 0.72, 0.85);
+  leftCheek.position.set(-0.33, 0.015, 0.13);
+  leftCheek.scale.set(1.06, 0.72, 0.92);
+  leftCheek.rotation.z = -0.22;
   headPivot.add(leftCheek);
 
   const rightCheek = new THREE.Mesh(cheekGeo, bellyMat);
-  rightCheek.position.set(0.31, 0.01, 0.14);
-  rightCheek.scale.set(1.02, 0.72, 0.85);
+  rightCheek.position.set(0.33, 0.015, 0.13);
+  rightCheek.scale.set(1.06, 0.72, 0.92);
+  rightCheek.rotation.z = 0.22;
   headPivot.add(rightCheek);
 
-  // Subtle blush overlays
-  const blushGeo = track(new THREE.CircleGeometry(0.085, 16));
-  const leftBlush = new THREE.Mesh(blushGeo, blushMat);
-  leftBlush.position.set(-0.31, 0.05, 0.29);
-  leftBlush.rotation.y = -0.5;
-  headPivot.add(leftBlush);
-  const rightBlush = new THREE.Mesh(blushGeo, blushMat);
-  rightBlush.position.set(0.31, 0.05, 0.29);
-  rightBlush.rotation.y = 0.5;
-  headPivot.add(rightBlush);
+  // Upturned smile crease dimples at mouth corners
+  for (const s of [-1, 1]) {
+    const dimple = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.042, 12, 10)),
+      smileCreaseMat
+    );
+    dimple.scale.set(1.1, 0.55, 0.55);
+    dimple.position.set(s * 0.34, 0.005, 0.235);
+    dimple.rotation.z = s * 0.55;
+    headPivot.add(dimple);
+  }
 
-  // Two cute sculpted nostrils on upper snout
-  const nostrilGeo = track(new THREE.SphereGeometry(0.032, 12, 10));
-  const leftNostril = new THREE.Mesh(nostrilGeo, nostrilMat);
-  leftNostril.position.set(-0.11, 0.085, 0.51);
-  leftNostril.scale.set(0.85, 1.15, 0.5);
-  leftNostril.rotation.z = -0.2;
-  headPivot.add(leftNostril);
+  // Two cute recessed dark nostrils with soft warm golden rims
+  for (const s of [-1, 1]) {
+    const rim = new THREE.Mesh(
+      track(new THREE.TorusGeometry(0.036, 0.012, 8, 14)),
+      scuteSeamMat
+    );
+    rim.position.set(s * 0.105, 0.095, 0.495);
+    rim.rotation.y = s * 0.22;
+    rim.rotation.x = -0.18;
+    headPivot.add(rim);
 
-  const rightNostril = new THREE.Mesh(nostrilGeo, nostrilMat);
-  rightNostril.position.set(0.11, 0.085, 0.51);
-  rightNostril.scale.set(0.85, 1.15, 0.5);
-  rightNostril.rotation.z = 0.2;
-  headPivot.add(rightNostril);
+    const pit = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.032, 12, 10)),
+      nostrilMat
+    );
+    pit.position.set(s * 0.105, 0.092, 0.486);
+    pit.scale.set(0.78, 1.16, 0.58);
+    pit.rotation.z = s * 0.22;
+    headPivot.add(pit);
+  }
 
-  // 5. Articulated Lower Jaw + Mouth Cavity + Cute Rounded Pink Tongue
-  const mouthCavityGeo = track(new THREE.SphereGeometry(0.24, 18, 14));
+  // 5. Articulated Lower Jaw + Deep Warm Cavity + Plump Glossy Coral-Pink Tongue
+  const mouthCavityGeo = track(new THREE.SphereGeometry(0.25, 18, 14));
   const mouthCavity = new THREE.Mesh(mouthCavityGeo, darkCavityMat);
-  mouthCavity.position.set(0, -0.055, 0.23);
-  mouthCavity.scale.set(1.25, 0.42, 0.85);
+  mouthCavity.position.set(0, -0.052, 0.22);
+  mouthCavity.scale.set(1.28, 0.46, 0.86);
   headPivot.add(mouthCavity);
 
   const jawPivot = new THREE.Group();
-  jawPivot.position.set(0, -0.06, 0.14);
+  jawPivot.position.set(0, -0.05, 0.12);
   headPivot.add(jawPivot);
 
-  const lowerJawGeo = track(new THREE.SphereGeometry(0.24, seg, seg - 6));
+  const lowerJawGeo = track(new THREE.SphereGeometry(0.25, seg, seg - 6));
   const lowerJaw = new THREE.Mesh(lowerJawGeo, bellyMat);
-  lowerJaw.position.set(0, -0.065, 0.14);
-  lowerJaw.scale.set(1.18, 0.44, 0.92);
+  lowerJaw.position.set(0, -0.075, 0.15);
+  lowerJaw.scale.set(1.18, 0.44, 0.96);
   jawPivot.add(lowerJaw);
 
-  // Cute curved rounded pink tongue resting on the lower jaw
-  const tongueGeo = track(new THREE.SphereGeometry(0.145, 16, 12));
+  // Curved golden lower smile lip cushion framing the wide mouth opening
+  const lowerLipRim = new THREE.Mesh(
+    track(new THREE.TorusGeometry(0.20, 0.034, 10, 22, Math.PI * 0.96)),
+    bellyMat
+  );
+  lowerLipRim.rotation.x = Math.PI * 0.5;
+  lowerLipRim.rotation.z = Math.PI * 0.02;
+  lowerLipRim.position.set(0, -0.015, 0.16);
+  lowerLipRim.scale.set(1.26, 0.95, 0.95);
+  jawPivot.add(lowerLipRim);
+
+  // Plump smooth glossy coral-salmon tongue resting gracefully inside the smile
+  const tongueGeo = track(new THREE.SphereGeometry(0.152, 18, 14));
   const tongueMesh = new THREE.Mesh(tongueGeo, tongueMat);
-  tongueMesh.position.set(0, -0.005, 0.17);
-  tongueMesh.scale.set(1.06, 0.36, 1.12);
+  tongueMesh.position.set(0, -0.01, 0.19);
+  tongueMesh.scale.set(1.08, 0.34, 1.18);
+  tongueMesh.rotation.x = 0.08;
   jawPivot.add(tongueMesh);
 
-  // 6. Big Glossy Soulful Eyes + Eyelids + Brows
+  // 6. Big Glossy Soulful Warm-Amber Eyes + Soft Integrated Eyelids
   const createSnakeEye = (side: -1 | 1) => {
     const group = new THREE.Group();
-    group.position.set(side * 0.21, 0.225, 0.245);
-    group.rotation.y = side * 0.26;
-    const r = 0.125;
+    group.position.set(side * 0.215, 0.225, 0.235);
+    group.rotation.y = side * 0.30;
+    const r = 0.128;
 
     const sclera = new THREE.Mesh(track(new THREE.SphereGeometry(r, 20, 16)), scleraMat);
     group.add(sclera);
 
     const irisPivot = new THREE.Group();
     const irisGeo = track(
-      new THREE.SphereGeometry(r * 0.66, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56)
+      new THREE.SphereGeometry(r * 0.68, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56)
     );
     irisGeo.rotateX(Math.PI / 2);
     const iris = new THREE.Mesh(irisGeo, irisMat);
-    iris.position.z = r * 0.54;
+    iris.position.z = r * 0.52;
     irisPivot.add(iris);
 
-    const catch1 = new THREE.Mesh(track(new THREE.SphereGeometry(r * 0.19, 10, 10)), catchMat);
-    catch1.position.set(r * 0.22, r * 0.24, r * 0.99);
+    const catch1 = new THREE.Mesh(track(new THREE.SphereGeometry(r * 0.21, 10, 10)), catchMat);
+    catch1.position.set(-r * 0.20, r * 0.26, r * 0.98);
     irisPivot.add(catch1);
 
     const catch2 = new THREE.Mesh(track(new THREE.SphereGeometry(r * 0.09, 8, 8)), catchMat);
-    catch2.position.set(-r * 0.18, -r * 0.16, r * 0.98);
+    catch2.position.set(r * 0.20, -r * 0.18, r * 0.98);
     irisPivot.add(catch2);
     group.add(irisPivot);
 
@@ -540,14 +699,14 @@ export function buildSnakeCharacter(
       new THREE.SphereGeometry(r * 1.07, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.54)
     );
     const upperLid = new THREE.Mesh(upperLidGeo, bodyMat);
-    upperLid.rotation.x = -1.1;
+    upperLid.rotation.x = -1.16;
     group.add(upperLid);
 
     const lowerLidGeo = track(
       new THREE.SphereGeometry(r * 1.05, 18, 12, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48)
     );
     const lowerLid = new THREE.Mesh(lowerLidGeo, bodyMat);
-    lowerLid.rotation.x = 0.42;
+    lowerLid.rotation.x = 0.56;
     group.add(lowerLid);
 
     headPivot.add(group);
@@ -557,20 +716,21 @@ export function buildSnakeCharacter(
   const leftEye = createSnakeEye(-1);
   const rightEye = createSnakeEye(1);
 
-  const browGeo = track(new THREE.CapsuleGeometry(0.022, 0.11, 6, 10));
+  // Subtle sculpted brow ridges tucked into the brow domes (express mainly on angry/sad/shocked)
+  const browGeo = track(new THREE.CapsuleGeometry(0.016, 0.095, 6, 10));
   browGeo.rotateZ(Math.PI / 2);
   const browMat = track(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color(bodyHex).multiplyScalar(0.55),
-      roughness: 0.65,
+      color: new THREE.Color(bodyHex).multiplyScalar(0.76),
+      roughness: 0.68,
     })
   );
   const leftBrow = new THREE.Mesh(browGeo, browMat);
-  leftBrow.position.set(-0.21, 0.37, 0.27);
+  leftBrow.position.set(-0.215, 0.365, 0.22);
   headPivot.add(leftBrow);
 
   const rightBrow = new THREE.Mesh(browGeo, browMat);
-  rightBrow.position.set(0.21, 0.37, 0.27);
+  rightBrow.position.set(0.215, 0.365, 0.22);
   headPivot.add(rightBrow);
 
   // Subtle head/face size adjustments if user tunes Head Size slider
@@ -578,10 +738,10 @@ export function buildSnakeCharacter(
   headPivot.scale.setScalar(headScale);
 
   const vfx = createUniversalReactionVfx(headPivot, disposables, {
-    eyeOffsetX: 0.21,
-    eyeY: 0.21,
+    eyeOffsetX: 0.215,
+    eyeY: 0.22,
     faceZ: 0.42,
-    orbitRadius: 0.62,
+    orbitRadius: 0.64,
     veinPos: [0.28, 0.38, 0.22],
   });
 
@@ -601,7 +761,7 @@ export function buildSnakeCharacter(
 
   let smoothedOpen = 0;
   let smoothedEnergy = 0;
-  let blinkTimer = 1.9;
+  let blinkTimer = 2.0;
   let blinkProgress = 0;
   let lastT = 0;
 
@@ -633,22 +793,22 @@ export function buildSnakeCharacter(
           1
         )
       : reaction === 'laughing' || reaction === 'party'
-        ? 0.42 + Math.abs(Math.sin(t * 7.5)) * 0.16
+        ? 0.46 + Math.abs(Math.sin(t * 7.5)) * 0.16
         : reaction === 'shocked'
-          ? 0.58
-          : 0.26; // Friendly natural open smile rest pose matching the cute snake style
+          ? 0.62
+          : 0.30; // Friendly smiling open mouth rest pose matching the reference snake
 
     const targetEnergy = isSpeaking ? THREE.MathUtils.clamp(state.energy ?? 0, 0, 1) : 0;
     smoothedOpen = THREE.MathUtils.lerp(smoothedOpen, targetOpen, 0.34);
     smoothedEnergy = THREE.MathUtils.lerp(smoothedEnergy, targetEnergy, 0.28);
 
     // Jaw opening & tongue animation
-    jawPivot.rotation.x = 0.06 + smoothedOpen * 0.62;
-    mouthCavity.scale.y = 0.26 + smoothedOpen * 0.52;
-    tongueMesh.scale.y = 0.3 + smoothedOpen * 0.28;
-    tongueMesh.position.z = 0.16 + (isSpeaking ? Math.sin(t * 15) * 0.018 * smoothedEnergy : 0);
+    jawPivot.rotation.x = 0.08 + smoothedOpen * 0.60;
+    mouthCavity.scale.y = 0.28 + smoothedOpen * 0.52;
+    tongueMesh.scale.y = 0.32 + smoothedOpen * 0.26;
+    tongueMesh.position.z = 0.18 + (isSpeaking ? Math.sin(t * 15) * 0.018 * smoothedEnergy : 0);
 
-    // Breathing coil pulse
+    // Gentle breathing coil pulse
     const breath = Math.sin(t * 2.2) * 0.018;
     bodyPivot.scale.set(1 + breath * 0.45, 1 + breath * 0.75, 1 + breath * 0.45);
 
@@ -664,46 +824,52 @@ export function buildSnakeCharacter(
       blinkW = Math.sin((1 - Math.max(0, blinkProgress / 0.14)) * Math.PI);
     }
 
-    let upperBase = -1.08;
-    let lowerBase = 0.42;
-    let browY = 0.37;
-    let browRotZ = 0.08;
+    let upperBase = -1.16;
+    let lowerBase = 0.56;
+    let browY = 0.365;
+    let browZ = 0.22;
+    let browRotZ = 0.06;
     let tailSpeed = 3.2;
     let tailAmp = 0.22;
-    let headRx = 0;
+    let headRx = -0.04;
     let headRy = 0;
-    let headRz = 0;
+    let headRz = -0.05; // Signature friendly subtle head tilt from reference
 
     if (reaction === 'sad' || reaction === 'crying') {
-      upperBase = -0.7;
-      browY = 0.36;
+      upperBase = -0.72;
+      browY = 0.365;
+      browZ = 0.265;
       browRotZ = 0.28;
-      headRx = 0.18;
-      headRz = -0.07;
+      headRx = 0.16;
+      headRz = -0.08;
       tailSpeed = 1.1;
       tailAmp = 0.08;
     } else if (reaction === 'angry') {
-      upperBase = -0.6;
-      browY = 0.335;
-      browRotZ = -0.32;
-      headRx = 0.1;
-      tailSpeed = 7.4;
-      tailAmp = 0.36;
+      upperBase = -0.60;
+      browY = 0.34;
+      browZ = 0.27;
+      browRotZ = -0.34;
+      headRx = 0.10;
+      headRz = 0;
+      tailSpeed = 7.6;
+      tailAmp = 0.38;
     } else if (reaction === 'laughing' || reaction === 'party') {
-      upperBase = reaction === 'laughing' ? -0.34 : -1.16;
-      browY = 0.4;
+      upperBase = reaction === 'laughing' ? -0.34 : -1.18;
+      browY = 0.40;
+      browZ = 0.255;
       browRotZ = 0.12;
       headRx = -0.1 + Math.sin(t * 9) * 0.08;
       headRz = Math.cos(t * 4.5) * 0.11;
       tailSpeed = 8.6;
       tailAmp = 0.42;
     } else if (reaction === 'shocked') {
-      upperBase = -1.32;
-      lowerBase = 0.56;
+      upperBase = -1.34;
+      lowerBase = 0.68;
       browY = 0.425;
+      browZ = 0.26;
       headRx = -0.1;
       tailSpeed = 11.0;
-      tailAmp = 0.15;
+      tailAmp = 0.16;
     } else if (reaction === 'sleepy') {
       upperBase = -0.45;
       browY = 0.35;
@@ -711,15 +877,16 @@ export function buildSnakeCharacter(
       tailSpeed = 0.8;
       tailAmp = 0.05;
     } else if (reaction === 'scared') {
-      upperBase = -1.24;
+      upperBase = -1.26;
       browY = 0.41;
+      browZ = 0.26;
       browRotZ = 0.22;
       headRz = Math.sin(t * 24) * 0.04;
       tailSpeed = 12;
       tailAmp = 0.1;
     } else if (reaction === 'love') {
       browY = 0.39;
-      headRz = 0.12 + Math.sin(t * 1.6) * 0.06;
+      headRz = 0.10 + Math.sin(t * 1.6) * 0.06;
       tailSpeed = 4.6;
       tailAmp = 0.3;
     }
@@ -735,13 +902,13 @@ export function buildSnakeCharacter(
     leftEye.irisPivot.rotation.y = gazeX;
     rightEye.irisPivot.rotation.y = gazeX;
 
-    const browLift = smoothedEnergy * 0.022;
-    leftBrow.position.y = browY + browLift;
-    rightBrow.position.y = browY + browLift;
+    const browLift = smoothedEnergy * 0.02;
+    leftBrow.position.set(-0.215, browY + browLift, browZ);
+    rightBrow.position.set(0.215, browY + browLift, browZ);
     leftBrow.rotation.z = browRotZ;
     rightBrow.rotation.z = -browRotZ;
 
-    // Layer full-body action & locomotion kinematics (dance, wave, walk, jump, custom Motion Mimic)
+    // Layer full-body action & locomotion kinematics
     const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, safeDt, {
       hideStool: true,
       backgroundId: state.backgroundId,
@@ -752,28 +919,27 @@ export function buildSnakeCharacter(
     const speechAccent = isSpeaking ? smoothedEnergy * Math.abs(Math.sin(t * 8.5)) : 0;
 
     if (hasCustomMotion) {
-      bodyPivot.position.y = 0.02 + Math.max(-0.04, ap.bodyY * 0.72);
+      bodyPivot.position.y = 0.015 + Math.max(-0.04, ap.bodyY * 0.72);
       bodyPivot.position.z = ap.bodyZ;
       bodyPivot.rotation.set(ap.bodyRotX * 0.65, ap.bodyRotY * 0.85, ap.bodyRotZ * 0.7);
       neckPivot.rotation.set(ap.bodyRotX * 0.4, ap.headAddY * 0.5, ap.bodyRotZ * 0.5);
       headPivot.rotation.set(ap.headAddX, ap.headAddY + (state.lookAtYaw ?? 0), ap.headAddZ);
     } else {
-      bodyPivot.position.y = 0.02 + Math.max(0, ap.bodyY * 0.58) + speechAccent * 0.025;
+      bodyPivot.position.y = 0.015 + Math.max(0, ap.bodyY * 0.58) + speechAccent * 0.025;
       bodyPivot.position.z = ap.bodyZ;
       bodyPivot.rotation.set(
         ap.bodyRotX * 0.45,
-        ap.bodyRotY * 0.65 + Math.sin(t * 1.1) * 0.08,
+        ap.bodyRotY * 0.65 + Math.sin(t * 1.1) * 0.07,
         ap.bodyRotZ * 0.55
       );
-      // Graceful S-curve neck sway while speaking or dancing
       neckPivot.rotation.set(
         Math.sin(t * 3.1) * (0.04 + smoothedEnergy * 0.06),
         Math.sin(t * 1.6) * (0.08 + smoothedEnergy * 0.1),
-        Math.cos(t * 2.2) * (0.05 + smoothedEnergy * 0.09)
+        Math.cos(t * 2.2) * (0.05 + smoothedEnergy * 0.08)
       );
       headPivot.rotation.set(
         headRx + ap.headAddX * 0.7 + Math.sin(t * 6.5) * (0.02 + speechAccent * 0.05),
-        headRy + ap.headAddY + (state.lookAtYaw ?? 0) + Math.sin(t * 1.8) * 0.06,
+        headRy + ap.headAddY + (state.lookAtYaw ?? 0) + Math.sin(t * 1.8) * 0.05,
         headRz + ap.headAddZ * 0.7
       );
     }
