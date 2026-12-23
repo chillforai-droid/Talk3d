@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 const EXPECTED_BONES = [
   'Hips',
@@ -129,8 +130,10 @@ function parseGlbChunks(buf) {
   return { json, bin };
 }
 
-function parseGltfFromBuffer(arrayBuffer) {
+async function parseGltfFromBuffer(arrayBuffer) {
+  await MeshoptDecoder.ready;
   const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
   return new Promise((resolve, reject) => {
     loader.parse(arrayBuffer, '', resolve, reject);
   });
@@ -367,5 +370,288 @@ test('Kavya Indian Saree (indian-saree-woman.glb) has real UV PBR textures (no v
   assert.ok(appConfigSrc.includes("glbUrl: '/models/indian-saree-woman.glb'"));
   assert.ok(adapterSrc.includes('isHorizontalTpose'));
   assert.ok(thumbSrc.includes("'/models/indian-saree-woman.glb'"));
+});
+
+test('stylish-women-01.glb (Ara 3D Gen / Mixamo-standard) resolves all bones, 15 morph primitives, A-pose rotations, and prevents double jaw opening', async () => {
+  const { resolveGlbBones, GLB_BONE_PATTERNS } = await import('../src/engine/gltfCharacterAdapter.ts');
+  const filePath = path.resolve(process.cwd(), 'stylish-women-01.glb');
+  assert.ok(fs.existsSync(filePath), 'Missing stylish-women-01.glb');
+
+  const buf = fs.readFileSync(filePath);
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  const gltf = await parseGltfFromBuffer(ab);
+
+  gltf.scene.updateMatrixWorld(true);
+  const bones = resolveGlbBones(gltf.scene);
+
+  const expectedMatches = {
+    hips: 'Hips',
+    spine: 'Spine',
+    chest: 'Spine2',
+    neck: 'Neck',
+    head: 'Head',
+    jaw: 'Jaw',
+    leftEye: 'LeftEye',
+    rightEye: 'RightEye',
+    leftArm: 'LeftArm',
+    leftForearm: 'LeftForeArm',
+    leftHand: 'LeftHand',
+    leftFinger: 'LeftHandMiddle1',
+    rightArm: 'RightArm',
+    rightForearm: 'RightForeArm',
+    rightHand: 'RightHand',
+    rightFinger: 'RightHandMiddle1',
+    leftUpLeg: 'LeftUpLeg',
+    leftLowLeg: 'LeftLeg',
+    rightUpLeg: 'RightUpLeg',
+    rightLowLeg: 'RightLeg',
+  };
+
+  for (const [slot, expectedName] of Object.entries(expectedMatches)) {
+    assert.ok(bones[slot], `Expected bone slot "${slot}" to resolve on stylish-women-01.glb`);
+    assert.equal(bones[slot].node.name, expectedName, `Expected slot "${slot}" -> "${expectedName}", got "${bones[slot].node.name}"`);
+  }
+
+  // Confirm A-pose (not horizontal T-pose)
+  const isHorizontalTpose =
+    Math.abs(bones.leftForearm.restPos.y) < Math.abs(bones.leftForearm.restPos.x) * 0.35;
+  assert.equal(isHorizontalTpose, false, 'stylish-women-01.glb should be detected as A-pose');
+
+  // Verify all 15 morph-capable primitives and non-zero facial morph deltas
+  const morphMeshes = [];
+  gltf.scene.traverse((obj) => {
+    if (obj.isMesh && obj.morphTargetDictionary && obj.morphTargetInfluences) {
+      morphMeshes.push(obj);
+    }
+  });
+  assert.equal(morphMeshes.length, 15, `Expected 15 morph primitives, got ${morphMeshes.length}`);
+  for (const targetName of ['jawOpen', 'viseme_aa', 'mouthSmile', 'eyeBlinkLeft']) {
+    const primary = morphMeshes[0];
+    const idx = primary.morphTargetDictionary[targetName];
+    assert.equal(typeof idx, 'number', `Missing morph target "${targetName}"`);
+    const attr = primary.geometry.morphAttributes.position?.[idx];
+    assert.ok(attr, `Missing position delta for "${targetName}"`);
+    let maxDelta = 0;
+    for (let i = 0; i < attr.array.length; i++) {
+      const d = Math.abs(attr.array[i]);
+      if (d > maxDelta) maxDelta = d;
+    }
+    assert.ok(maxDelta > 0.005, `Expected meaningful morph delta for "${targetName}", got ${maxDelta}`);
+  }
+
+  // Verify root-space additive rotation math lowers arms and bends thigh/knee properly
+  const applyRot = (rec, rx, ry, rz) => {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'XYZ'));
+    const parentQ = rec.restParentWorldQuatInv.clone().invert();
+    const localDelta = rec.restParentWorldQuatInv.clone().multiply(q).multiply(parentQ);
+    rec.node.quaternion.copy(localDelta).multiply(rec.restQuat);
+    gltf.scene.updateMatrixWorld(true);
+  };
+  const getDir = (parent, child) => {
+    const p = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    parent.node.getWorldPosition(p);
+    child.node.getWorldPosition(c);
+    return c.sub(p).normalize();
+  };
+
+  const lArmRest = getDir(bones.leftArm, bones.leftForearm);
+  applyRot(bones.leftArm, 0, 0, -0.46);
+  const lArmLowered = getDir(bones.leftArm, bones.leftForearm);
+  assert.ok(lArmLowered.y < lArmRest.y - 0.12, `LeftArm should lower (rest y=${lArmRest.y.toFixed(3)}, after y=${lArmLowered.y.toFixed(3)})`);
+
+  const rArmRest = getDir(bones.rightArm, bones.rightForearm);
+  applyRot(bones.rightArm, 0, 0, 0.46);
+  const rArmLowered = getDir(bones.rightArm, bones.rightForearm);
+  assert.ok(rArmLowered.y < rArmRest.y - 0.12, `RightArm should lower (rest y=${rArmRest.y.toFixed(3)}, after y=${rArmLowered.y.toFixed(3)})`);
+
+  const lThighRest = getDir(bones.leftUpLeg, bones.leftLowLeg);
+  applyRot(bones.leftUpLeg, -0.5, 0, 0);
+  const lThighForward = getDir(bones.leftUpLeg, bones.leftLowLeg);
+  assert.ok(lThighForward.z > lThighRest.z + 0.3, `LeftUpLeg should swing forward (rest z=${lThighRest.z.toFixed(3)}, after z=${lThighForward.z.toFixed(3)})`);
+
+  const lFoot = gltf.scene.getObjectByName('LeftFoot');
+  const kneeP = new THREE.Vector3();
+  const footP = new THREE.Vector3();
+  bones.leftLowLeg.node.getWorldPosition(kneeP);
+  lFoot.getWorldPosition(footP);
+  const lShinRest = footP.clone().sub(kneeP).normalize();
+  applyRot(bones.leftLowLeg, 0.6, 0, 0);
+  bones.leftLowLeg.node.getWorldPosition(kneeP);
+  lFoot.getWorldPosition(footP);
+  const lShinBent = footP.clone().sub(kneeP).normalize();
+  assert.ok(lShinBent.z < lShinRest.z - 0.35, `LeftLeg should bend backward (rest z=${lShinRest.z.toFixed(3)}, after z=${lShinBent.z.toFixed(3)})`);
+
+  // Verify future Mixamo colon-prefixed & Blender naming variants match cleanly without collisions
+  assert.ok(GLB_BONE_PATTERNS.leftArm.some((rx) => rx.test('mixamorig:LeftArm')));
+  assert.ok(!GLB_BONE_PATTERNS.leftArm.some((rx) => rx.test('LeftForeArm')));
+  assert.ok(!GLB_BONE_PATTERNS.rightArm.some((rx) => rx.test('RightForeArm')));
+  assert.ok(GLB_BONE_PATTERNS.rightArm.some((rx) => rx.test('arm_r')));
+  assert.ok(GLB_BONE_PATTERNS.leftUpLeg.some((rx) => rx.test('mixamorig:LeftUpLeg')));
+  assert.ok(GLB_BONE_PATTERNS.rightUpLeg.some((rx) => rx.test('thigh_r')));
+  assert.ok(GLB_BONE_PATTERNS.leftLowLeg.some((rx) => rx.test('calf_l')));
+  assert.ok(GLB_BONE_PATTERNS.leftFinger.some((rx) => rx.test('mixamorig:LeftHandMiddle1')));
+  assert.ok(GLB_BONE_PATTERNS.rightFinger.some((rx) => rx.test('RightHandIndex1')));
+
+  // Verify adapter prevents double jaw opening on humanoid rigs with both jaw morphs and Jaw bone
+  const adapterSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/engine/gltfCharacterAdapter.ts'), 'utf8');
+  assert.ok(adapterSrc.includes('hasJawMorph'));
+});
+
+test('GLTF adapter classifies human, bipedAnimal, quadruped, and bird rigs cleanly with geometric restDropZ, armSideSign, and calibrated lip-sync', async () => {
+  const { resolveGlbBones, classifyGlbRig, calibrateJawRig, GLB_BONE_PATTERNS } = await import(
+    '../src/engine/gltfCharacterAdapter.ts'
+  );
+
+  // 1. Verify ear & eye regex fixes (EarL/EarR match; Xtra_Eye_L/R center-pivot helpers excluded)
+  assert.ok(GLB_BONE_PATTERNS.leftEar.some((rx) => rx.test('EarL')));
+  assert.ok(GLB_BONE_PATTERNS.rightEar.some((rx) => rx.test('EarR')));
+  assert.ok(GLB_BONE_PATTERNS.leftEar.some((rx) => rx.test('cow_Ear_L')));
+  assert.ok(GLB_BONE_PATTERNS.rightEar.some((rx) => rx.test('roe_deer_Ear_R')));
+  assert.ok(!GLB_BONE_PATTERNS.leftEye.some((rx) => rx.test('cow_Xtra_Eye_L')));
+  assert.ok(!GLB_BONE_PATTERNS.rightEye.some((rx) => rx.test('bull_Xtra_EyeR')));
+  assert.ok(GLB_BONE_PATTERNS.leftEye.some((rx) => rx.test('Bip01_LEye')));
+  assert.ok(GLB_BONE_PATTERNS.rightEye.some((rx) => rx.test('RightEye')));
+
+  // 2. Verify real local GLB models across human, T-pose, mirrored A-pose, and bird
+  const localCases = [
+    { file: 'public/models/donkey.glb', rigKind: 'bipedAnimal', sign: 1, tpose: true, minDrop: 1.1, maxDrop: 1.35, hasJawMorph: false },
+    { file: 'public/models/indian-saree-woman.glb', rigKind: 'human', sign: 1, tpose: true, minDrop: 1.1, maxDrop: 1.35, hasJawMorph: true },
+    { file: 'public/models/aarav.glb', rigKind: 'human', sign: -1, tpose: false, minDrop: 0.0, maxDrop: 0.08, hasJawMorph: true },
+    { file: 'public/models/chicken-brown.glb', rigKind: 'bird', sign: 1, tpose: false, minDrop: 0.0, maxDrop: 0.01, hasJawMorph: false },
+    { file: 'stylish-women-01.glb', rigKind: 'human', sign: 1, tpose: false, minDrop: 0.35, maxDrop: 0.6, hasJawMorph: true },
+  ];
+
+  for (const tc of localCases) {
+    const buf = fs.readFileSync(path.resolve(process.cwd(), tc.file));
+    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    const gltf = await parseGltfFromBuffer(ab);
+    const model = gltf.scene;
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const scale = 2.02 / Math.max(size.x, size.y, size.z, 0.001);
+    model.scale.setScalar(scale);
+    model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+    model.updateMatrixWorld(true);
+
+    const bones = resolveGlbBones(model);
+    const info = classifyGlbRig(model, bones);
+    assert.equal(info.rigKind, tc.rigKind, `${tc.file} expected rigKind=${tc.rigKind}, got ${info.rigKind}`);
+    assert.equal(info.armSideSign, tc.sign, `${tc.file} expected armSideSign=${tc.sign}, got ${info.armSideSign}`);
+    assert.equal(info.isHorizontalTpose, tc.tpose, `${tc.file} expected isHorizontalTpose=${tc.tpose}, got ${info.isHorizontalTpose}`);
+    assert.ok(
+      info.restDropZ >= tc.minDrop && info.restDropZ <= tc.maxDrop,
+      `${tc.file} expected restDropZ in [${tc.minDrop}, ${tc.maxDrop}], got ${info.restDropZ.toFixed(3)}`
+    );
+
+    const jaw = calibrateJawRig(model, bones.jaw, info.rigKind, tc.hasJawMorph);
+    if (tc.hasJawMorph) {
+      assert.ok(jaw.jawScale <= 0.1, `${tc.file} morph+bone human jawScale must stay <= 0.1, got ${jaw.jawScale}`);
+    } else {
+      assert.ok(jaw.jawScale >= 0.18 && jaw.jawScale <= 0.52, `${tc.file} jawScale out of range: ${jaw.jawScale}`);
+    }
+  }
+
+  // 3. Synthetic Quadruped (Cow/Deer), Bird-with-tilted-spine (Sparrow), and mirrored Biped Animal (Fox)
+  const makeRig = (spec) => {
+    const root = new THREE.Group();
+    const makeNode = (name, x, y, z, parent = root) => {
+      const n = new THREE.Object3D();
+      n.name = name;
+      n.position.set(x, y, z);
+      parent.add(n);
+      return n;
+    };
+    const hips = makeNode(spec.hips, 0, 1, 0);
+    makeNode(spec.spine, spec.spinePos[0], spec.spinePos[1], spec.spinePos[2], hips);
+    const lArm = makeNode(spec.lArm, spec.lArmPos[0], spec.lArmPos[1], spec.lArmPos[2], hips);
+    makeNode(spec.lFore, spec.lForeOff[0], spec.lForeOff[1], spec.lForeOff[2], lArm);
+    makeNode(spec.rArm, -spec.lArmPos[0], spec.lArmPos[1], spec.lArmPos[2], hips);
+    makeNode(spec.lHand, spec.lArmPos[0], 0, 0, lArm);
+    makeNode(spec.rHand, -spec.lArmPos[0], 0, 0, hips);
+    makeNode(spec.lLeg, 0.15, -0.1, 0, hips);
+    makeNode(spec.rLeg, -0.15, -0.1, 0, hips);
+    if (spec.ears) {
+      makeNode(spec.ears[0], 0.1, 0.5, 0, hips);
+      makeNode(spec.ears[1], -0.1, 0.5, 0, hips);
+    }
+    if (spec.tail) makeNode(spec.tail, 0, 0, -0.5, hips);
+    root.updateMatrixWorld(true);
+    return root;
+  };
+
+  const cowRig = makeRig({
+    hips: 'cow_Pelvis',
+    spine: 'cow_Spine',
+    spinePos: [0, 0.15, 0.45],
+    lArm: 'cow_L_UpperArm',
+    lArmPos: [0.17, 0.0, 0.55],
+    lFore: 'cow_L_Forearm',
+    lForeOff: [-0.02, -0.45, -0.1],
+    rArm: 'cow_R_UpperArm',
+    lHand: 'cow_L_Hand',
+    rHand: 'cow_R_Hand',
+    lLeg: 'cow_L_Thigh',
+    rLeg: 'cow_R_Thigh',
+    ears: ['cow_Ear_L', 'cow_Ear_R'],
+    tail: 'cow_Tail',
+  });
+  const cowInfo = classifyGlbRig(cowRig, resolveGlbBones(cowRig));
+  assert.equal(cowInfo.rigKind, 'quadruped');
+  assert.equal(cowInfo.isQuadruped, true);
+  assert.equal(cowInfo.restDropZ, 0);
+
+  const sparrowRig = makeRig({
+    hips: 'sparrow_Pelvis',
+    spine: 'sparrow_Spine',
+    spinePos: [0, 0.05, 0.2],
+    lArm: 'sparrow_L_UpperArm',
+    lArmPos: [0.06, 0.05, 0.1],
+    lFore: 'sparrow_L_Forearm',
+    lForeOff: [0.04, -0.08, -0.08],
+    rArm: 'sparrow_R_UpperArm',
+    lHand: 'sparrow_L_Hand',
+    rHand: 'sparrow_R_Hand',
+    lLeg: 'sparrow_L_Thigh',
+    rLeg: 'sparrow_R_Thigh',
+    tail: 'sparrow_Tail',
+  });
+  const sparrowInfo = classifyGlbRig(sparrowRig, resolveGlbBones(sparrowRig));
+  assert.equal(sparrowInfo.rigKind, 'bird');
+  assert.equal(sparrowInfo.isQuadruped, false);
+
+  const foxRig = makeRig({
+    hips: 'Hips',
+    spine: 'Spine',
+    spinePos: [0, 0.35, 0],
+    lArm: 'LeftUpperArm',
+    lArmPos: [-0.24, 0.4, 0],
+    lFore: 'LeftForearm',
+    lForeOff: [-0.2, -0.22, 0.02],
+    rArm: 'RightUpperArm',
+    lHand: 'LeftHand',
+    rHand: 'RightHand',
+    lLeg: 'LeftUpperLeg',
+    rLeg: 'RightUpperLeg',
+    ears: ['EarL', 'EarR'],
+    tail: 'Tail',
+  });
+  const foxInfo = classifyGlbRig(foxRig, resolveGlbBones(foxRig));
+  assert.equal(foxInfo.rigKind, 'bipedAnimal');
+  assert.equal(foxInfo.armSideSign, -1);
+  assert.equal(foxInfo.isHorizontalTpose, false);
+  assert.ok(foxInfo.restDropZ > 0.35 && foxInfo.restDropZ < 0.6);
+
+  // 4. Confirm VISEME_MORPH_ALIASES no longer double-drives jawOpen or mouthClose
+  const adapterSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/engine/gltfCharacterAdapter.ts'), 'utf8');
+  const aaLine = adapterSrc.match(/AA:\s*\[[^\]]+\]/)?.[0] || '';
+  const mbpLine = adapterSrc.match(/MBP:\s*\[[^\]]+\]/)?.[0] || '';
+  assert.ok(!aaLine.includes('jawOpen'), 'AA viseme alias must not include jawOpen');
+  assert.ok(!aaLine.includes('mouthOpen'), 'AA viseme alias must not include mouthOpen');
+  assert.ok(!mbpLine.includes('mouthClose'), 'MBP viseme alias must not include mouthClose');
+  assert.ok(adapterSrc.includes('hasVisemeAaMorph'));
+  assert.ok(adapterSrc.includes('jawIsBottomLipParent'));
+  assert.ok(adapterSrc.includes('energyGate'));
 });
 
