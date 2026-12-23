@@ -8,7 +8,8 @@ const OUT_GLB = path.join(ROOT, 'public/models/indian-saree-woman.glb');
 
 // Target normalized humanoid height (matches Aarav/Siya/Bablu/Dadaji/Rudra ~1.72m)
 const TARGET_HEIGHT = 1.72;
-const CENTER_SHIFT_X = 0.0055; // Centers head & feet cleanly on X=0
+// Raw mesh symmetry check confirms nose tip, lips, chin & forehead are centered at x = 0.0002 (no shift needed!)
+const CENTER_SHIFT_X = 0.0;
 
 // --- Pure Node PNG Encoder (zero external dependencies) ---
 const CRC_TABLE = new Uint32Array(256);
@@ -127,61 +128,62 @@ function buildTextureAtlases() {
     mr[i * 4] = 255; mr[i * 4 + 1] = 205; mr[i * 4 + 2] = 0; mr[i * 4 + 3] = 255;
   }
 
-  // --- 1. FACE ISLAND: x=[0..512), y=[0..512) (maps centered face x in [-0.056,+0.056], y in [0.838,0.954]) ---
-  const faceXToPx = (fx) => ((fx + 0.056) / 0.112) * 512;
-  const faceYToPx = (fy) => ((0.954 - fy) / 0.116) * 512;
+  // --- 1. FACE ISLAND: x=[0..512), y=[0..512) (centered symmetrically on raw X=0, y in [0.838,0.946]) ---
+  const faceXToPx = (fx) => ((fx + 0.052) / 0.104) * 512;
+  const faceYToPx = (fy) => ((0.946 - fy) / 0.108) * 512;
 
   for (let y = 0; y < 512; y++) {
-    const fy = 0.954 - (y / 512) * 0.116;
+    const fy = 0.946 - (y / 512) * 0.108;
     for (let x = 0; x < 512; x++) {
-      const fx = -0.056 + (x / 512) * 0.112;
-      const g = (hash2(x, y) - 0.5) * 2.5;
+      const fx = -0.052 + (x / 512) * 0.104;
+      const g = (hash2(x, y) - 0.5) * 2.2;
 
-      // Soft natural Indian wheatish-peach skin with gentle subsurface warmth & side contour
-      const distCenter = Math.hypot(fx / 0.044, (fy - 0.893) / 0.054);
-      const shade = 1 - smoothstep(0.35, 1.15, distCenter) * 0.16;
+      // Soft natural Indian wheatish-peach skin with gentle symmetric contour
+      const distCenter = Math.hypot(fx / 0.042, (fy - 0.892) / 0.052);
+      const shade = 1 - smoothstep(0.35, 1.15, distCenter) * 0.15;
       let r = 229 * shade + g;
       let gr = 176 * shade + g * 0.8;
       let b = 144 * shade + g * 0.7;
 
       // Subtle under-chin & jawline warm depth
-      const chinShade = smoothstep(0.858, 0.839, fy);
+      const chinShade = smoothstep(0.856, 0.839, fy);
       r *= 1 - chinShade * 0.10;
       gr *= 1 - chinShade * 0.13;
       b *= 1 - chinShade * 0.15;
 
-      // Natural soft cheekbone/temple warmth
+      // Soft symmetric cheek blush
       for (const s of [-1, 1]) {
-        const dBlush = Math.hypot((fx - s * 0.025) / 0.015, (fy - 0.883) / 0.010);
-        const blush = (1 - smoothstep(0.0, 1.0, dBlush)) * 0.18;
+        const dBlush = Math.hypot((fx - s * 0.023) / 0.014, (fy - 0.883) / 0.010);
+        const blush = (1 - smoothstep(0.0, 1.0, dBlush)) * 0.16;
         r = lerp(r, 206, blush);
         gr = lerp(gr, 118, blush);
         b = lerp(b, 108, blush);
       }
 
-      // Refined sculpted nose bridge highlight & soft side shadow
-      const noseH = Math.exp(-Math.pow(fx / 0.0042, 2)) * Math.exp(-Math.pow((fy - 0.892) / 0.013, 2));
+      // Sculpted nose bridge highlight & soft side shadow aligned precisely to y=0.875..0.900
+      const noseH = Math.exp(-Math.pow(fx / 0.0038, 2)) * Math.exp(-Math.pow((fy - 0.888) / 0.013, 2));
       r += noseH * 11; gr += noseH * 9; b += noseH * 6;
       for (const s of [-1, 1]) {
-        const noseSide = Math.exp(-Math.pow((fx - s * 0.008) / 0.0042, 2)) * Math.exp(-Math.pow((fy - 0.888) / 0.012, 2));
-        r -= noseSide * 20; gr -= noseSide * 22; b -= noseSide * 20;
+        const noseSide = Math.exp(-Math.pow((fx - s * 0.0075) / 0.0038, 2)) * Math.exp(-Math.pow((fy - 0.885) / 0.012, 2));
+        r -= noseSide * 19; gr -= noseSide * 21; b -= noseSide * 19;
       }
-      // Subtle soft nostrils
+      // Subtle nostrils right under nose tip peakZ (y=0.875)
       for (const s of [-1, 1]) {
-        const dNos = Math.hypot((fx - s * 0.0056) / 0.0026, (fy - 0.876) / 0.0017);
+        const dNos = Math.hypot((fx - s * 0.0052) / 0.0024, (fy - 0.874) / 0.0015);
         const nos = 1 - smoothstep(0.25, 1.0, dNos);
-        r = lerp(r, 128, nos * 0.62);
-        gr = lerp(gr, 80, nos * 0.62);
-        b = lerp(b, 64, nos * 0.62);
+        r = lerp(r, 128, nos * 0.58);
+        gr = lerp(gr, 80, nos * 0.58);
+        b = lerp(b, 64, nos * 0.58);
       }
       // Soft philtrum shadow between nose and upper lip
-      const phil = Math.exp(-Math.pow(fx / 0.0045, 2)) * Math.exp(-Math.pow((fy - 0.870) / 0.0045, 2));
-      r -= phil * 10; gr -= phil * 12; b -= phil * 11;
+      const phil = Math.exp(-Math.pow(fx / 0.0040, 2)) * Math.exp(-Math.pow((fy - 0.869) / 0.004, 2));
+      r -= phil * 9; gr -= phil * 11; b -= phil * 10;
 
-      // Soft natural espresso hairline fade at forehead top and outer temples (zero pale halo!)
-      const topHairFade = smoothstep(0.935, 0.946, fy - Math.abs(fx) * 0.18);
-      const sideHairFade = smoothstep(0.041, 0.049, Math.abs(fx)) * smoothstep(0.848, 0.895, fy);
-      const hairFade = Math.max(topHairFade, sideHairFade * 0.92);
+      // Clean symmetric hairline framing upper forehead & sculpted side bangs
+      const topHairFade = smoothstep(0.931, 0.941, fy - Math.abs(fx) * 0.25);
+      const templeLimit = fy > 0.905 ? 0.029 : 0.039;
+      const sideHairFade = smoothstep(templeLimit - 0.003, templeLimit + 0.005, Math.abs(fx)) * smoothstep(0.848, 0.885, fy);
+      const hairFade = Math.max(topHairFade, sideHairFade * 0.94);
       if (hairFade > 0) {
         r = lerp(r, 32, hairFade);
         gr = lerp(gr, 20, hairFade);
@@ -189,84 +191,80 @@ function buildTextureAtlases() {
       }
 
       setPixel(albedo, W, H, x, y, r, gr, b, 255);
-      // Matte natural skin roughness (prevents plastic doll shine)
-      if (x % 2 === 0 && y % 2 === 0) setPixel(mr, mrW, mrH, x >> 1, y >> 1, 255, Math.round(lerp(202, 138, hairFade)), 0, 255);
+      if (x % 2 === 0 && y % 2 === 0) setPixel(mr, mrW, mrH, x >> 1, y >> 1, 255, Math.round(lerp(202, 136, hairFade)), 0, 255);
     }
   }
 
-  // Paint delicate traditional maroon-gold Bindi at forehead center (0, 0.926)
+  // Paint delicate centered traditional maroon-gold Bindi at forehead (0, 0.923)
   {
     const bx = faceXToPx(0.0);
-    const by = faceYToPx(0.926);
-    for (let dy = -12; dy <= 12; dy++) {
-      for (let dx = -12; dx <= 12; dx++) {
+    const by = faceYToPx(0.923);
+    for (let dy = -11; dy <= 11; dy++) {
+      for (let dx = -11; dx <= 11; dx++) {
         const d = Math.hypot(dx, dy);
-        if (d <= 8.2) blendPixel(albedo, W, H, Math.round(bx + dx), Math.round(by + dy), 196, 152, 60, 1 - smoothstep(6.8, 8.2, d));
-        if (d <= 6.2) blendPixel(albedo, W, H, Math.round(bx + dx), Math.round(by + dy), 132, 16, 28, 1 - smoothstep(4.8, 6.2, d));
+        if (d <= 7.6) blendPixel(albedo, W, H, Math.round(bx + dx), Math.round(by + dy), 196, 152, 60, 1 - smoothstep(6.2, 7.6, d));
+        if (d <= 5.8) blendPixel(albedo, W, H, Math.round(bx + dx), Math.round(by + dy), 132, 16, 28, 1 - smoothstep(4.4, 5.8, d));
       }
     }
   }
 
-  // Paint Soft Natural Feathered Eyebrows
+  // Paint Soft Natural Feathered Eyebrows symmetrically around x=0
   for (const s of [-1, 1]) {
     for (let t = 0; t <= 1; t += 0.004) {
-      const fx = s * lerp(0.0085, 0.0295, t);
-      const arch = Math.sin(t * Math.PI) * 0.0042 - t * 0.0014;
-      const fy = 0.9145 + arch;
-      const thickness = lerp(4.4, 1.8, Math.pow(t, 1.3));
+      const fx = s * lerp(0.0078, 0.0265, t);
+      const arch = Math.sin(t * Math.PI) * 0.0036 - t * 0.0012;
+      const fy = 0.9125 + arch;
+      const thickness = lerp(4.0, 1.7, Math.pow(t, 1.3));
       const px = faceXToPx(fx);
       const py = faceYToPx(fy);
       for (let dy = -6; dy <= 6; dy++) {
         for (let dx = -4; dx <= 4; dx++) {
           const d = Math.hypot(dx, dy);
           if (d <= thickness) {
-            blendPixel(albedo, W, H, Math.round(px + dx), Math.round(py + dy), 36, 22, 18, (1 - smoothstep(thickness - 1.8, thickness, d)) * 0.85);
+            blendPixel(albedo, W, H, Math.round(px + dx), Math.round(py + dy), 36, 22, 18, (1 - smoothstep(thickness - 1.6, thickness, d)) * 0.85);
           }
         }
       }
     }
   }
 
-  // Paint Natural Almond Indian Eyes (warm off-white sclera, deep espresso iris, soft kajal, delicate catchlight)
+  // Paint Natural Almond Indian Eyes symmetrically centered at x=±0.0172, y=0.901
   for (const s of [-1, 1]) {
-    const ecx = s * 0.0188;
-    const ecy = 0.9025;
-    const rx = 0.0088;
-    const ry = 0.0040;
+    const ecx = s * 0.0172;
+    const ecy = 0.901;
+    const rx = 0.0080;
+    const ry = 0.0037;
     const x0 = Math.floor(faceXToPx(ecx - rx * 1.45));
     const x1 = Math.ceil(faceXToPx(ecx + rx * 1.45));
     const y0 = Math.floor(faceYToPx(ecy + ry * 2.0));
     const y1 = Math.ceil(faceYToPx(ecy - ry * 2.0));
     for (let py = y0; py <= y1; py++) {
-      const fy = 0.954 - (py / 512) * 0.116;
+      const fy = 0.946 - (py / 512) * 0.108;
       for (let px = x0; px <= x1; px++) {
-        const fx = -0.056 + (px / 512) * 0.112;
+        const fx = -0.052 + (px / 512) * 0.104;
         const nx = (fx - ecx) / rx;
         const ny = (fy - ecy) / ry;
         const almond = nx * nx + ny * ny * (1 + 0.18 * nx * nx);
         if (almond <= 1.0) {
-          // Warm shaded sclera (never stark paper white)
           const topShade = smoothstep(0.05, 0.95, ny) * 0.24;
           const cornerShade = smoothstep(0.55, 1.0, Math.abs(nx)) * 0.16;
           let er = 232 * (1 - topShade - cornerShade * 0.5);
           let eg = 220 * (1 - topShade - cornerShade * 0.65);
           let eb = 212 * (1 - topShade - cornerShade * 0.72);
 
-          // Natural dark brown iris with soft limbal ring
-          const di = Math.hypot((fx - ecx) / 0.0040, (fy - ecy) / 0.0040);
+          const di = Math.hypot((fx - ecx) / 0.0037, (fy - ecy) / 0.0037);
           if (di < 1.0) {
             const rim = smoothstep(0.68, 1.0, di);
             er = lerp(74, 26, rim);
             eg = lerp(42, 16, rim);
             eb = lerp(24, 12, rim);
-            const lowerGlow = Math.exp(-Math.pow((fy - (ecy - 0.0014)) / 0.0018, 2)) * (1 - smoothstep(0.25, 0.75, di));
+            const lowerGlow = Math.exp(-Math.pow((fy - (ecy - 0.0013)) / 0.0017, 2)) * (1 - smoothstep(0.25, 0.75, di));
             er += lowerGlow * 28; eg += lowerGlow * 16; eb += lowerGlow * 6;
           }
           if (di < 0.46) {
             er = 16; eg = 10; eb = 12;
           }
-          // Subtle realistic catchlight
-          const c1 = Math.hypot((fx - (ecx + s * 0.0012)) / 0.0011, (fy - (ecy + 0.0012)) / 0.0011);
+          const c1 = Math.hypot((fx - (ecx + s * 0.0011)) / 0.0010, (fy - (ecy + 0.0011)) / 0.0010);
           const catchA = (1 - smoothstep(0.35, 1.0, c1)) * 0.85;
           er = lerp(er, 248, catchA); eg = lerp(eg, 244, catchA); eb = lerp(eb, 240, catchA);
 
@@ -274,7 +272,6 @@ function buildTextureAtlases() {
           if (px % 2 === 0 && py % 2 === 0) setPixel(mr, mrW, mrH, px >> 1, py >> 1, 255, 62, 0, 255);
         }
 
-        // Soft winged upper kajal liner & delicate lower lash line
         const upperDist = Math.abs(ny - Math.sqrt(Math.max(0, 1 - Math.min(1, nx * nx * 0.92))));
         if (Math.abs(nx) <= 1.15 && ny > -0.1 && upperDist < 0.34) {
           blendPixel(albedo, W, H, px, py, 24, 16, 16, (1 - smoothstep(0.10, 0.34, upperDist)) * 0.86);
@@ -287,40 +284,38 @@ function buildTextureAtlases() {
     }
   }
 
-  // Paint Soft Natural Rose-Terracotta Lips (subtle serene smile, NOT a giant neon cartoon grin)
+  // Paint Soft Natural Rose-Terracotta Lips dead-centered right on sculpted mouth ridge (x=0, y=0.863)
   {
-    const mcy = 0.8615;
-    const x0 = Math.floor(faceXToPx(-0.017));
-    const x1 = Math.ceil(faceXToPx(0.017));
-    const y0 = Math.floor(faceYToPx(mcy + 0.009));
-    const y1 = Math.ceil(faceYToPx(mcy - 0.009));
+    const mcy = 0.863;
+    const x0 = Math.floor(faceXToPx(-0.016));
+    const x1 = Math.ceil(faceXToPx(0.016));
+    const y0 = Math.floor(faceYToPx(mcy + 0.008));
+    const y1 = Math.ceil(faceYToPx(mcy - 0.008));
     for (let py = y0; py <= y1; py++) {
-      const fy = 0.954 - (py / 512) * 0.116;
+      const fy = 0.946 - (py / 512) * 0.108;
       for (let px = x0; px <= x1; px++) {
-        const fx = -0.056 + (px / 512) * 0.112;
-        const nx = fx / 0.0132;
+        const fx = -0.052 + (px / 512) * 0.104;
+        const nx = fx / 0.0124;
         if (Math.abs(nx) > 1.04) continue;
-        // Very gentle serene curve
-        const smileCurve = nx * nx * 0.0010;
+        const smileCurve = nx * nx * 0.0007;
         const yRel = fy - (mcy + smileCurve);
-        const bowDip = Math.exp(-Math.pow(nx / 0.28, 2)) * 0.0011;
-        const upperTop = Math.max(0, (1 - nx * nx) * 0.0040 - bowDip);
-        const lowerBot = -Math.max(0, Math.pow(Math.max(0, 1 - nx * nx), 0.78) * 0.0046);
+        const bowDip = Math.exp(-Math.pow(nx / 0.28, 2)) * 0.0010;
+        const upperTop = Math.max(0, (1 - nx * nx) * 0.0036 - bowDip);
+        const lowerBot = -Math.max(0, Math.pow(Math.max(0, 1 - nx * nx), 0.78) * 0.0042);
 
         if (yRel <= upperTop && yRel >= lowerBot) {
           const isUpper = yRel >= 0;
-          const sheen = isUpper ? 0.88 : 1.02 + Math.exp(-Math.pow((yRel + 0.0022) / 0.0014, 2)) * Math.exp(-Math.pow(nx / 0.5, 2)) * 0.18;
+          const sheen = isUpper ? 0.88 : 1.02 + Math.exp(-Math.pow((yRel + 0.0020) / 0.0013, 2)) * Math.exp(-Math.pow(nx / 0.5, 2)) * 0.18;
           const edge = Math.min(
-            isUpper ? (upperTop - yRel) / 0.0013 : (yRel - lowerBot) / 0.0013,
+            isUpper ? (upperTop - yRel) / 0.0012 : (yRel - lowerBot) / 0.0012,
             (1.02 - Math.abs(nx)) / 0.18
           );
           blendPixel(albedo, W, H, px, py, 166 * sheen, 66 * sheen, 68 * sheen, clamp(edge, 0, 1) * 0.88);
           if (px % 2 === 0 && py % 2 === 0) setPixel(mr, mrW, mrH, px >> 1, py >> 1, 255, 132, 0, 255);
         }
-        // Subtle soft lip parting line
         const creaseDist = Math.abs(yRel);
-        if (Math.abs(nx) < 0.92 && creaseDist < 0.00095) {
-          blendPixel(albedo, W, H, px, py, 88, 30, 34, (1 - creaseDist / 0.00095) * 0.65);
+        if (Math.abs(nx) < 0.90 && creaseDist < 0.00085) {
+          blendPixel(albedo, W, H, px, py, 88, 30, 34, (1 - creaseDist / 0.00085) * 0.60);
         }
       }
     }
@@ -457,28 +452,31 @@ function classifyIsland(x, y, z, r, g, b) {
   // 1. Sandals / footwear at base of feet
   if (y < 0.068 && r > 110 && g > 65 && b < 95) return 'sandal';
 
-  // 2. Head & flowing hair region (overrides miscolored peach back-of-head & side locks!)
+  // 2. Head & flowing hair region (tightly hugs real sculpted hair bangs & back-of-head!)
   if (y >= 0.795 && ax <= 0.118) {
     // Top crown above forehead hairline
-    if (y >= 0.942) return 'hair';
+    if (y >= 0.936) return 'hair';
     // Entire back of head and flowing hair behind ears
     if (z < 0.012) return 'hair';
-    // Side framing locks flanking face (|x| > 0.044) & neck (|x| > 0.032)
-    if (y >= 0.840 && ax > 0.044) return 'hair';
+    // Protruding sculpted hair bangs framing temples (z jumps forward to 0.078+ at y>=0.905)
+    if (y >= 0.905 && ax > 0.022 && z > 0.076) return 'hair';
+    if (y >= 0.905 && ax > 0.030) return 'hair';
+    // Side framing locks flanking cheeks (|x| > 0.040) & slender neck (|x| > 0.032)
+    if (y >= 0.840 && ax > 0.040) return 'hair';
     if (y < 0.840 && ax > 0.032) return 'hair';
-    // Clean front oval face
+    // Clean centered oval face
     if (y >= 0.840) return 'face';
     // Slender front neck
     return 'skin';
   }
 
-  // 3. Arms & hands (overrides miscolored dark-brown vertex colors in source GLB!)
-  if (ax > 0.132 && y >= 0.720 && y <= 0.825) {
+  // 3. Arms, sleeves & hands (overrides miscolored dark-brown vertex colors in source GLB!)
+  if (ax > 0.105 && y >= 0.720 && y <= 0.825) {
     // Antique gold wrist bangles right at |x| in [0.235..0.285]
     if (ax >= 0.235 && ax <= 0.285 && y >= 0.752 && y <= 0.798 && r > 165 && g > 120) return 'gold';
-    // Short crimson blouse cap near shoulder
-    if (ax <= 0.146 && r > 120 && g < 60) return 'blouse';
-    return 'skin';
+    // Seal upper blouse shoulder sleeves cleanly up to |x|=0.142 (zero jagged skin/gold shoulder hole)
+    if (ax <= 0.142 && y >= 0.745 && y <= 0.802) return 'blouse';
+    if (ax > 0.132) return 'skin';
   }
 
   // 4. Gold jewelry / zari border on torso/necklace/hem
@@ -497,8 +495,8 @@ function classifyIsland(x, y, z, r, g, b) {
 function projectUv(island, x, y, z) {
   switch (island) {
     case 'face': {
-      const u = clamp((x + 0.056) / 0.112, 0.008, 0.992) * 0.5;
-      const v = clamp((0.954 - y) / 0.116, 0.008, 0.992) * 0.5;
+      const u = clamp((x + 0.052) / 0.104, 0.008, 0.992) * 0.5;
+      const v = clamp((0.946 - y) / 0.108, 0.008, 0.992) * 0.5;
       return [u, v];
     }
     case 'saree': {
@@ -767,109 +765,110 @@ function main() {
       const ax = Math.abs(ux);
       const frontFace = smoothstep(0.032, 0.058, uz) * smoothstep(0.835, 0.848, uy) * (1 - smoothstep(0.945, 0.962, uy));
 
-      // Calibrated face landmark masks (exact coordinates from depth map!)
-      const mouthX = 1 - smoothstep(0.012, 0.030, ax);
-      const mouthLower = smoothstep(0.835, 0.848, uy) * (1 - smoothstep(0.858, 0.866, uy)) * mouthX * frontFace;
-      const mouthUpper = smoothstep(0.857, 0.863, uy) * (1 - smoothstep(0.870, 0.877, uy)) * mouthX * frontFace;
-      const mouthCorner = Math.exp(-Math.pow((ax - 0.016) / 0.008, 2)) * Math.exp(-Math.pow((uy - 0.862) / 0.008, 2)) * frontFace;
-      const mouthRing = Math.exp(-Math.pow((uy - 0.862) / 0.010, 2)) * mouthX * frontFace;
-      const cheek = Math.exp(-Math.pow((ax - 0.028) / 0.016, 2)) * Math.exp(-Math.pow((uy - 0.884) / 0.014, 2)) * frontFace;
+      // Calibrated strictly symmetric face landmark masks centered at x=0.000
+      const mouthX = 1 - smoothstep(0.010, 0.024, ax);
+      const mouthLower = smoothstep(0.838, 0.850, uy) * (1 - smoothstep(0.860, 0.866, uy)) * mouthX * frontFace;
+      const mouthUpper = smoothstep(0.859, 0.864, uy) * (1 - smoothstep(0.871, 0.877, uy)) * mouthX * frontFace;
+      const mouthCorner = Math.exp(-Math.pow((ax - 0.013) / 0.007, 2)) * Math.exp(-Math.pow((uy - 0.863) / 0.007, 2)) * frontFace;
+      const mouthRing = Math.exp(-Math.pow((uy - 0.863) / 0.009, 2)) * mouthX * frontFace;
+      const cheek = Math.exp(-Math.pow((ax - 0.024) / 0.014, 2)) * Math.exp(-Math.pow((uy - 0.883) / 0.012, 2)) * frontFace;
 
-      const eyeL = Math.exp(-Math.pow((ux - 0.0205) / 0.013, 2)) * Math.exp(-Math.pow((uy - 0.905) / 0.009, 2)) * frontFace;
-      const eyeR = Math.exp(-Math.pow((ux + 0.0205) / 0.013, 2)) * Math.exp(-Math.pow((uy - 0.905) / 0.009, 2)) * frontFace;
-      const upperLidL = eyeL * smoothstep(0.900, 0.910, uy);
-      const upperLidR = eyeR * smoothstep(0.900, 0.910, uy);
+      const eyeL = Math.exp(-Math.pow((ux - 0.0172) / 0.011, 2)) * Math.exp(-Math.pow((uy - 0.901) / 0.008, 2)) * frontFace;
+      const eyeR = Math.exp(-Math.pow((ux + 0.0172) / 0.011, 2)) * Math.exp(-Math.pow((uy - 0.901) / 0.008, 2)) * frontFace;
+      const upperLidL = eyeL * smoothstep(0.896, 0.906, uy);
+      const upperLidR = eyeR * smoothstep(0.896, 0.906, uy);
 
-      const browL = Math.exp(-Math.pow((ux - 0.021) / 0.015, 2)) * Math.exp(-Math.pow((uy - 0.918) / 0.009, 2)) * frontFace;
-      const browR = Math.exp(-Math.pow((ux + 0.021) / 0.015, 2)) * Math.exp(-Math.pow((uy - 0.918) / 0.009, 2)) * frontFace;
-      const innerBrow = Math.exp(-Math.pow(ax / 0.017, 2)) * Math.exp(-Math.pow((uy - 0.919) / 0.009, 2)) * frontFace;
+      const browL = Math.exp(-Math.pow((ux - 0.0175) / 0.012, 2)) * Math.exp(-Math.pow((uy - 0.914) / 0.008, 2)) * frontFace;
+      const browR = Math.exp(-Math.pow((ux + 0.0175) / 0.012, 2)) * Math.exp(-Math.pow((uy - 0.914) / 0.008, 2)) * frontFace;
+      const innerBrow = Math.exp(-Math.pow(ax / 0.014, 2)) * Math.exp(-Math.pow((uy - 0.915) / 0.008, 2)) * frontFace;
 
       let dx = 0, dy = 0, dz = 0;
       const s = S;
       switch (name) {
         case 'jawOpen':
-          dy = -mouthLower * 0.016 * s;
-          dz = -mouthLower * 0.004 * s;
+          dy = -mouthLower * 0.013 * s;
+          dz = -mouthLower * 0.003 * s;
           break;
         case 'mouthClose':
-          dy = (mouthLower * 0.006 - mouthUpper * 0.005) * s;
-          dz = mouthRing * 0.002 * s;
+          dy = (mouthLower * 0.005 - mouthUpper * 0.004) * s;
+          dz = mouthRing * 0.0015 * s;
           break;
         case 'mouthSmile':
-          dy = (mouthCorner * 0.011 + cheek * 0.004) * s;
-          dx = Math.sign(ux) * mouthCorner * 0.007 * s;
-          dz = cheek * 0.003 * s;
+          dy = (mouthCorner * 0.0065 + cheek * 0.002) * s;
+          dx = Math.sign(ux) * mouthCorner * 0.0035 * s;
+          dz = cheek * 0.0015 * s;
           break;
         case 'mouthFrown':
-          dy = -mouthCorner * 0.010 * s;
-          dx = -Math.sign(ux) * mouthCorner * 0.003 * s;
+          dy = -mouthCorner * 0.006 * s;
+          dx = -Math.sign(ux) * mouthCorner * 0.002 * s;
           break;
         case 'viseme_aa':
-          dy = (-mouthLower * 0.019 + mouthUpper * 0.004) * s;
-          dz = -mouthLower * 0.004 * s;
+          dy = (-mouthLower * 0.015 + mouthUpper * 0.003) * s;
+          dz = -mouthLower * 0.003 * s;
           break;
         case 'viseme_E':
-          dy = (-mouthLower * 0.009 + mouthUpper * 0.003) * s;
-          dx = Math.sign(ux) * mouthCorner * 0.009 * s;
+          dy = (-mouthLower * 0.007 + mouthUpper * 0.0025) * s;
+          dx = Math.sign(ux) * mouthCorner * 0.005 * s;
           break;
         case 'viseme_I':
-          dy = (-mouthLower * 0.007 + mouthUpper * 0.003) * s;
-          dx = Math.sign(ux) * mouthCorner * 0.007 * s;
+          dy = (-mouthLower * 0.006 + mouthUpper * 0.0025) * s;
+          dx = Math.sign(ux) * mouthCorner * 0.004 * s;
           break;
         case 'viseme_O':
-          dy = (-mouthLower * 0.014 + mouthUpper * 0.004) * s;
-          dx = -Math.sign(ux) * mouthCorner * 0.007 * s;
-          dz = mouthRing * 0.008 * s;
+          dy = (-mouthLower * 0.011 + mouthUpper * 0.003) * s;
+          dx = -Math.sign(ux) * mouthCorner * 0.004 * s;
+          dz = mouthRing * 0.006 * s;
           break;
         case 'viseme_U':
-          dy = -mouthLower * 0.009 * s;
-          dx = -Math.sign(ux) * mouthCorner * 0.009 * s;
-          dz = mouthRing * 0.011 * s;
+          dy = -mouthLower * 0.008 * s;
+          dx = -Math.sign(ux) * mouthCorner * 0.005 * s;
+          dz = mouthRing * 0.008 * s;
           break;
         case 'viseme_FF':
-          dy = mouthLower * 0.005 * s;
-          dz = -mouthLower * 0.005 * s + mouthUpper * 0.004 * s;
+          dy = mouthLower * 0.004 * s;
+          dz = -mouthLower * 0.004 * s + mouthUpper * 0.003 * s;
           break;
         case 'viseme_PP':
-          dy = (mouthLower * 0.006 - mouthUpper * 0.005) * s;
-          dz = -mouthRing * 0.004 * s;
+          dy = (mouthLower * 0.005 - mouthUpper * 0.004) * s;
+          dz = -mouthRing * 0.003 * s;
           break;
         case 'eyeBlinkLeft':
-          dy = -upperLidL * 0.009 * s;
-          dz = upperLidL * 0.002 * s;
+          dy = -upperLidL * 0.007 * s;
+          dz = upperLidL * 0.0015 * s;
           break;
         case 'eyeBlinkRight':
-          dy = -upperLidR * 0.009 * s;
-          dz = upperLidR * 0.002 * s;
+          dy = -upperLidR * 0.007 * s;
+          dz = upperLidR * 0.0015 * s;
           break;
         case 'eyeLookIn':
-          dx = (-eyeL * 0.004 + eyeR * 0.004) * s;
+          // Keep flat-painted eye look shift very gentle so eyes never distort or go cross-eyed
+          dx = (-eyeL * 0.0016 + eyeR * 0.0016) * s;
           break;
         case 'eyeLookOut':
-          dx = (eyeL * 0.004 - eyeR * 0.004) * s;
+          dx = (eyeL * 0.0016 - eyeR * 0.0016) * s;
           break;
         case 'browInnerUp':
-          dy = innerBrow * 0.010 * s;
+          dy = innerBrow * 0.0065 * s;
           break;
         case 'browDownLeft':
-          dy = -browL * 0.008 * s;
+          dy = -browL * 0.0055 * s;
           break;
         case 'browDownRight':
-          dy = -browR * 0.008 * s;
+          dy = -browR * 0.0055 * s;
           break;
         case 'exprHappy':
-          dy = (mouthCorner * 0.012 + cheek * 0.005 + (browL + browR) * 0.004) * s;
-          dx = Math.sign(ux) * mouthCorner * 0.007 * s;
+          dy = (mouthCorner * 0.007 + cheek * 0.0025 + (browL + browR) * 0.0025) * s;
+          dx = Math.sign(ux) * mouthCorner * 0.0035 * s;
           break;
         case 'exprSad':
-          dy = (-mouthCorner * 0.010 + innerBrow * 0.008 - (browL + browR) * 0.003) * s;
+          dy = (-mouthCorner * 0.006 + innerBrow * 0.0055 - (browL + browR) * 0.002) * s;
           break;
         case 'exprAngry':
-          dy = (-mouthCorner * 0.007 - innerBrow * 0.009 - (browL + browR) * 0.005) * s;
+          dy = (-mouthCorner * 0.0045 - innerBrow * 0.006 - (browL + browR) * 0.0035) * s;
           break;
         case 'exprSurprise':
-          dy = (-mouthLower * 0.016 + (browL + browR) * 0.011) * s;
-          dz = mouthRing * 0.005 * s;
+          dy = (-mouthLower * 0.012 + (browL + browR) * 0.007) * s;
+          dz = mouthRing * 0.0035 * s;
           break;
       }
 

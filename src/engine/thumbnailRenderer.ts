@@ -27,7 +27,7 @@ export function shouldUseGlbThumbnail(config: CharacterConfig): boolean {
 }
 
 function getGlbThumbCacheKey(config: CharacterConfig): string {
-  const rev = config.glbUrl === '/models/indian-saree-woman.glb' ? '|r2' : '';
+  const rev = config.glbUrl === '/models/indian-saree-woman.glb' ? '|r3' : '';
   return `${config.id}|${config.glbUrl ?? ''}${rev}`;
 }
 
