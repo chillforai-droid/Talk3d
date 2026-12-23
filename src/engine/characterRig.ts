@@ -10,11 +10,15 @@ import type {
 import { getRealOutfitPreset, hasCustomSeatFurniture, isAnimalArchetype } from '../config/appConfig';
 import { buildAnimalCharacter } from './animalRig';
 import { buildGeneratedCharacter } from './characterGenerator/characterFactory';
+import { buildHeroChassisCharacter } from './characterGenerator/heroChassisBuilder';
 import { buildImageTo3dRig } from './imageTo3dRig';
 import { buildIronDoomCharacter } from './ironDoomRig';
 import { buildFiveStarsCharacter, isFiveStarArchetype } from './fiveStarsRig';
 import { isStudioArchetype } from './charStudio/types';
 import { buildStudioCharacterRig } from './charStudio/studioCharacterRig';
+import { buildVeerHeroCharacter } from './veerHeroRig';
+import { buildMeeraHeroCharacter } from './meeraHeroRig';
+import { buildPandaHeroCharacter } from './pandaHeroRig';
 import {
   getSharedFabricBumpTexture,
   getSharedHairBumpTexture,
@@ -24,6 +28,7 @@ import {
 import { attachRealOutfit3D } from './outfitBuilder';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
+import { applyUniversalCustomization } from './universalCustomizer';
 import {
   createActionSmoother,
   createStudioStool,
@@ -553,14 +558,26 @@ export function buildTalkingCharacter(
   isSoftwareGl: boolean
 ): TalkingRigHandle {
   if (config.generatedSpec) {
+    if (config.generatedSpec.chassis === 'hero-studio') {
+      return buildHeroChassisCharacter(config.generatedSpec, config, isSoftwareGl);
+    }
     return buildGeneratedCharacter(config.generatedSpec, config, isSoftwareGl);
   }
   if (config.customRig) {
     return buildImageTo3dRig(config, isSoftwareGl);
   }
   const archetype: CharacterArchetype = config.archetype ?? config.emotion;
+  if (archetype === 'panda') {
+    return buildPandaHeroCharacter(config, isSoftwareGl);
+  }
   if (isAnimalArchetype(archetype)) {
     return buildAnimalCharacter(config, isSoftwareGl);
+  }
+  if (archetype === 'veer') {
+    return buildVeerHeroCharacter(config, isSoftwareGl);
+  }
+  if (archetype === 'meera') {
+    return buildMeeraHeroCharacter(config, isSoftwareGl);
   }
   if (isStudioArchetype(archetype)) {
     return buildStudioCharacterRig(config, isSoftwareGl);
@@ -2165,6 +2182,38 @@ export function buildTalkingCharacter(
     crownY: 0.65,
     headScale: 1.04,
   });
+
+  if (config.appearanceOverride?.skinColor) {
+    skinMat.map = null;
+    skinMat.color.set(config.appearanceOverride.skinColor);
+  }
+  if (config.appearanceOverride?.outfitColor) {
+    outfitMat.map = null;
+  }
+  applyUniversalCustomization(
+    config,
+    {
+      root,
+      headPivot,
+      bodyPivot,
+      leftHandPivot: leftArm.handGroup,
+      rightHandPivot: rightArm.handGroup,
+      eyeY: 0.11,
+      eyeZ: 0.58,
+      crownY: 0.65,
+      headScale: 1.04,
+      earX: 0.54,
+      neckY: 1.56,
+      neckZ: 0.08,
+      bottomMats: [pantsMat],
+      shoeMats: [shoeMat],
+      outfitMats: [outfitMat],
+      accentMats: [accentMat],
+      skinMats: [skinMat],
+      hairMats: [hairMat],
+    },
+    track
+  );
 
   // Three.js AnimationMixer idle breathing clip
   const mixer = new THREE.AnimationMixer(root);

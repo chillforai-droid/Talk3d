@@ -56,8 +56,15 @@ export interface CharacterRig {
   rightShoulder: THREE.Group;
   rightElbow: THREE.Group;
   rightHand: HandRig;
-  // Skin material
+  // Skin & outfit materials (exposed for universal live customization)
   skinMat: THREE.MeshPhysicalMaterial;
+  skinBodyMat: THREE.MeshPhysicalMaterial;
+  torsoMat: THREE.MeshPhysicalMaterial;
+  sleeveMat: THREE.MeshPhysicalMaterial;
+  cuffMat: THREE.MeshStandardMaterial;
+  pantsMat: THREE.MeshStandardMaterial;
+  shoeAccentMat: THREE.MeshStandardMaterial;
+  hairMat: THREE.MeshPhysicalMaterial;
   // Preset-specific visibility groups
   presetGroups: Record<CharacterPresetId, THREE.Group[]>;
   applyPreset: (preset: CharacterPresetId) => void;
@@ -1505,6 +1512,13 @@ export function buildCharacterRig(maxAnisotropy: number): CharacterRig {
     rightElbow: rightArm.elbow,
     rightHand: rightArm.hand,
     skinMat,
+    skinBodyMat,
+    torsoMat,
+    sleeveMat,
+    cuffMat,
+    pantsMat,
+    shoeAccentMat,
+    hairMat,
     presetGroups,
     applyPreset,
     dispose: () => {

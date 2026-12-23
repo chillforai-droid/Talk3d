@@ -9,6 +9,7 @@ import { hasCustomSeatFurniture } from '../config/appConfig';
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
+import { applyUniversalCustomization } from './universalCustomizer';
 import {
   createActionSmoother,
   createStudioStool,
@@ -1325,6 +1326,25 @@ export function buildIronDoomCharacter(
     crownY: 0.76,
     headScale: 1.06,
   });
+
+  applyUniversalCustomization(
+    config,
+    {
+      root,
+      headPivot,
+      bodyPivot,
+      leftHandPivot: leftArm.handGroup,
+      rightHandPivot: rightArm.handGroup,
+      eyeY: 0.092,
+      eyeZ: 0.56,
+      crownY: 0.76,
+      headScale: 1.06,
+      outfitMats: [hoodMat],
+      accentMats: [armorPlateMat],
+      bottomMats: [hoodShadowMat],
+    },
+    track
+  );
 
   // Idle breathing AnimationMixer clip
   const mixer = new THREE.AnimationMixer(root);

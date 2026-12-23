@@ -88,14 +88,20 @@ export function buildGeneratedCharacter(
   const isAnimal = spec.kind === 'animal';
   const isFemale = spec.kind === 'human' && spec.gender === 'female';
   const mult = getBodyMultipliers(spec);
+  const chestScale = THREE.MathUtils.clamp(spec.chestSize ?? 1.0, 0.72, 1.48);
+  const waistScale = THREE.MathUtils.clamp(spec.waistSize ?? 1.0, 0.7, 1.38);
+  const hipScale = THREE.MathUtils.clamp(spec.hipSize ?? 1.0, 0.76, 1.42);
+  const shoulderScale = THREE.MathUtils.clamp(spec.shoulderSize ?? 1.0, 0.8, 1.32);
+  const customHeight = THREE.MathUtils.clamp(spec.heightScale ?? 1.0, 0.84, 1.22);
+  const totalHeightScale = mult.heightScale * customHeight;
   const radialSeg = isSoftwareGl ? 14 : 22;
 
-  const hipY = 0.88 * mult.heightScale;
-  const torsoH = 0.56 * mult.heightScale;
-  const shoulderW = (isFemale ? 0.3 : 0.35) * mult.torsoW;
-  const upperArmLen = 0.28 * mult.heightScale;
-  const foreArmLen = 0.26 * mult.heightScale;
-  const legLen = 0.82 * mult.heightScale;
+  const hipY = 0.88 * totalHeightScale;
+  const torsoH = 0.56 * totalHeightScale;
+  const shoulderW = (isFemale ? 0.3 : 0.35) * mult.torsoW * shoulderScale;
+  const upperArmLen = 0.28 * totalHeightScale;
+  const foreArmLen = 0.26 * totalHeightScale;
+  const legLen = 0.82 * totalHeightScale;
   const headRadius = (isAnimal ? 0.24 : 0.215) * mult.headScale;
 
   const root = new THREE.Group();
@@ -272,27 +278,53 @@ export function buildGeneratedCharacter(
     })
   );
 
+  const resolvedBottom =
+    spec.bottomStyle && spec.bottomStyle !== 'auto'
+      ? spec.bottomStyle
+      : spec.outfitStyle === 'none'
+        ? 'none'
+        : spec.outfitStyle === 'saree'
+          ? 'saree-drape'
+          : spec.outfitStyle === 'dress'
+            ? 'skirt'
+            : 'pants';
+  const bottomHex =
+    spec.bottomColor ??
+    (resolvedBottom === 'saree-drape' || resolvedBottom === 'lehenga' || resolvedBottom === 'skirt'
+      ? spec.outfitColor
+      : resolvedBottom === 'jeans'
+        ? '#2B4266'
+        : '#1E293B');
+
   const pantsMat = track(
     new THREE.MeshStandardMaterial({
-      color: new THREE.Color(spec.outfitStyle === 'saree' ? spec.outfitColor : '#1E293B'),
+      color: new THREE.Color(bottomHex),
       bumpMap: fabricSet.bumpMap,
-      bumpScale: 0.002,
-      roughness: 0.82,
+      bumpScale: resolvedBottom === 'jeans' ? 0.004 : 0.0022,
+      roughness: resolvedBottom === 'jeans' ? 0.88 : resolvedBottom === 'lehenga' ? 0.55 : 0.82,
+      metalness: resolvedBottom === 'lehenga' || resolvedBottom === 'saree-drape' ? 0.08 : 0.0,
     })
   );
 
+  const resolvedShoeStyle = spec.shoeStyle ?? 'sneakers';
+  const resolvedShoeHex =
+    spec.shoeColor ??
+    (isAnimal && (spec.species === 'donkey' || spec.species === 'cow' || spec.species === 'goat')
+      ? '#26211e'
+      : '#18181b');
   const shoeMat = track(
     new THREE.MeshStandardMaterial({
-      color: isAnimal && (spec.species === 'donkey' || spec.species === 'cow' || spec.species === 'goat')
-        ? 0x26211e
-        : 0x18181b,
-      roughness: 0.34,
-      metalness: 0.08,
+      color: new THREE.Color(resolvedShoeHex),
+      roughness: resolvedShoeStyle === 'heels' ? 0.2 : 0.34,
+      metalness: resolvedShoeStyle === 'heels' ? 0.22 : 0.08,
     })
   );
 
   const goldMat = track(
     new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.22, metalness: 0.88 })
+  );
+  const steelMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.24, metalness: 0.9 })
   );
   const darkCavityMat = track(new THREE.MeshStandardMaterial({ color: 0x2b0b12, roughness: 0.92 }));
   const teethMat = track(new THREE.MeshStandardMaterial({ color: 0xfffdf9, roughness: 0.22 }));
@@ -303,33 +335,78 @@ export function buildGeneratedCharacter(
   const pinkMat = track(new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.6 }));
 
   const hasOutfit = spec.outfitStyle !== 'none';
-  const torsoMat = hasOutfit ? outfitMat : bodySurfaceMat;
-  const legMat = hasOutfit ? pantsMat : bodySurfaceMat;
-  const armMat = hasOutfit && spec.outfitStyle !== 'dress' ? outfitMat : bodySurfaceMat;
+  const isCroppedTop = hasOutfit && (spec.outfitStyle === 'croptop' || spec.outfitStyle === 'blouse');
+  const isSleevelessDress = spec.outfitStyle === 'dress';
+  const torsoMat = hasOutfit && !isCroppedTop ? outfitMat : bodySurfaceMat;
+  const upperLegMat = resolvedBottom === 'none' ? bodySurfaceMat : pantsMat;
+  const lowerLegMat =
+    resolvedBottom === 'none' || resolvedBottom === 'shorts' || resolvedBottom === 'skirt'
+      ? bodySurfaceMat
+      : pantsMat;
+  const armMat = hasOutfit && !isSleevelessDress ? outfitMat : bodySurfaceMat;
 
-  // --- Torso (smooth rounded anatomical pelvis -> waist -> chest -> shoulders LatheGeometry) ---
+  // --- Torso (smooth rounded anatomical pelvis -> waist -> chest/bust -> shoulders LatheGeometry) ---
   {
-    const wBottom = (isFemale ? 0.155 : 0.15) * mult.torsoW;
-    const wWaist = (isFemale ? 0.125 : 0.142) * mult.torsoW;
-    const wChest = (isFemale ? 0.168 : 0.188) * mult.torsoW;
+    const wBottom = (isFemale ? 0.156 : 0.148) * mult.torsoW * hipScale;
+    const wWaist = (isFemale ? 0.12 : 0.14) * mult.torsoW * waistScale;
+    const wChest = (isFemale ? 0.164 : 0.186) * mult.torsoW * (0.68 + shoulderScale * 0.32);
+    const bustAmt = isFemale
+      ? Math.max(0.0, (chestScale - 0.7) * 0.095) * mult.torsoW
+      : Math.max(0.0, (chestScale - 0.85) * 0.052) * mult.torsoW;
+
     const torsoPts = [
       new THREE.Vector2(0.002, -0.095),
       new THREE.Vector2(wBottom * 0.56, -0.092),
       new THREE.Vector2(wBottom * 0.88, -0.072),
       new THREE.Vector2(wBottom * 1.02, -0.032),
-      new THREE.Vector2(wBottom * 1.04, torsoH * 0.12),
+      new THREE.Vector2(wBottom * 1.02, torsoH * 0.12),
       new THREE.Vector2(wWaist, torsoH * 0.36),
       new THREE.Vector2(wChest * 0.94, torsoH * 0.62),
       new THREE.Vector2(wChest, torsoH * 0.78),
-      new THREE.Vector2(wChest * 0.96, torsoH * 0.90),
+      new THREE.Vector2(wChest * 0.96, torsoH * 0.9),
       new THREE.Vector2(wChest * 0.68, torsoH * 0.985),
       new THREE.Vector2(0.078, torsoH * 1.02),
       new THREE.Vector2(0.002, torsoH * 1.03),
     ];
-    const torsoGeo = new THREE.LatheGeometry(torsoPts, radialSeg + 6);
-    torsoGeo.scale(1.0, 1.0, 0.74);
+
+    const sculptTorso = (geo: THREE.BufferGeometry, radialPad = 0) => {
+      const pos = geo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i);
+        const y = pos.getY(i);
+        let z = pos.getZ(i);
+        const ny = y / torsoH;
+        const r = Math.hypot(x, z);
+        if (radialPad > 0 && r > 0.01) {
+          x *= (r + radialPad) / r;
+          z *= (r + radialPad) / r;
+        }
+        // Subtle front bust / chest curve driven live by chestSize slider
+        if (z > 0 && ny > 0.42 && ny < 0.9) {
+          const vBand = Math.exp(-Math.pow((ny - 0.68) / 0.15, 2));
+          if (isFemale) {
+            const lobe =
+              Math.exp(-Math.pow((Math.abs(x) - wChest * 0.36) / (wChest * 0.28), 2)) * 0.92 +
+              Math.exp(-Math.pow(x / (wChest * 0.3), 2)) * 0.28;
+            z += vBand * lobe * bustAmt;
+          } else {
+            const pec = Math.exp(-Math.pow(Math.abs(x) / (wChest * 0.78), 2));
+            z += vBand * pec * bustAmt;
+          }
+        }
+        // Gentle female hip curve in back
+        if (isFemale && z < 0 && ny < 0.25 && ny > -0.14) {
+          const glute = Math.exp(-Math.pow((ny - 0.02) / 0.14, 2));
+          z -= glute * (hipScale - 0.75) * 0.036;
+        }
+        pos.setXYZ(i, x, y, z * 0.74);
+      }
+      geo.computeVertexNormals();
+    };
+
+    const torsoGeo = new THREE.LatheGeometry(torsoPts, radialSeg + 8);
+    sculptTorso(torsoGeo, 0);
     torsoGeo.translate(0, hipY, 0);
-    torsoGeo.computeVertexNormals();
     bindGeometryDualBoneY(
       torsoGeo,
       boneIndex.get('Hips')!,
@@ -347,34 +424,112 @@ export function buildGeneratedCharacter(
     skinnedMeshes.push(torsoMesh);
     track(torsoGeo);
 
-    // Waist hem / belt band to cleanly separate shirt/hoodie from trousers (snug, subtle trim)
-    if (hasOutfit && spec.outfitStyle !== 'saree' && spec.outfitStyle !== 'dress') {
-      const hemGeo = new THREE.TorusGeometry(wBottom * 0.99, 0.018, 10, radialSeg + 4);
-      hemGeo.rotateX(Math.PI / 2);
-      hemGeo.scale(1.0, 1.0, 0.74);
-      hemGeo.translate(0, -0.025, 0);
-      attachSkinned('Outfit_WaistHem', hemGeo, spec.outfitStyle === 'hoodie' ? outfitMat : pantsMat, 'Hips');
+    // Cropped top / saree blouse shell (leaves tasteful midriff skin cleanly visible!)
+    if (isCroppedTop) {
+      const cropMinY = spec.outfitStyle === 'blouse' ? torsoH * 0.44 : torsoH * 0.4;
+      const cropPts = [
+        new THREE.Vector2(wWaist * 1.04, cropMinY),
+        new THREE.Vector2(wChest * 0.96, torsoH * 0.62),
+        new THREE.Vector2(wChest * 1.01, torsoH * 0.78),
+        new THREE.Vector2(wChest * 0.97, torsoH * 0.9),
+        new THREE.Vector2(wChest * 0.69, torsoH * 0.985),
+        new THREE.Vector2(0.08, torsoH * 1.015),
+      ];
+      const cropGeo = new THREE.LatheGeometry(cropPts, radialSeg + 8);
+      sculptTorso(cropGeo, 0.008);
+      cropGeo.translate(0, hipY, 0);
+      bindGeometryDualBoneY(cropGeo, boneIndex.get('Hips')!, boneIndex.get('Chest')!, hipY, hipY + torsoH * 0.75);
+      const cropMesh = new THREE.SkinnedMesh(cropGeo, outfitMat);
+      cropMesh.name = 'Outfit_CropTop';
+      cropMesh.castShadow = true;
+      cropMesh.bind(skeleton);
+      cropMesh.frustumCulled = false;
+      root.add(cropMesh);
+      skinnedMeshes.push(cropMesh);
+      track(cropGeo);
+
+      const trimGeo = new THREE.TorusGeometry(wWaist * 1.06, 0.009, 8, radialSeg + 4);
+      trimGeo.rotateX(Math.PI / 2);
+      trimGeo.scale(1.0, 1.0, 0.76);
+      trimGeo.translate(0, cropMinY - torsoH * 0.56, 0);
+      attachSkinned('Outfit_CropTrim', trimGeo, outfitAccentMat, 'Chest');
     }
 
-    // Separate layered clothing accents (saree pallu, hoodie collar, jacket lapels, kurta placket)
-    if (hasOutfit && (spec.outfitStyle === 'saree' || spec.outfitStyle === 'dress')) {
-      const skirtGeo = new THREE.CylinderGeometry(
-        wBottom * 0.98,
-        wBottom * 1.48,
-        spec.outfitStyle === 'saree' ? legLen * 0.9 : legLen * 0.52,
-        radialSeg
+    // Bottom garment overlays (waistband, jeans front zipper fly, skirt, lehenga, saree drape, dhoti)
+    if (resolvedBottom !== 'none' && !isAnimal) {
+      // Sleek waistband hugging hips cleanly
+      const wbGeo = new THREE.TorusGeometry(wBottom * 1.0, 0.015, 10, radialSeg + 4);
+      wbGeo.rotateX(Math.PI / 2);
+      wbGeo.scale(1.0, 1.0, 0.75);
+      wbGeo.translate(0, -0.005, 0);
+      attachSkinned(
+        'Outfit_WaistHem',
+        wbGeo,
+        resolvedBottom === 'lehenga' || resolvedBottom === 'saree-drape' ? outfitAccentMat : pantsMat,
+        'Hips'
       );
-      skirtGeo.translate(0, -(spec.outfitStyle === 'saree' ? legLen * 0.44 : legLen * 0.25), 0);
-      attachSkinned('Outfit_Skirt', skirtGeo, outfitMat, 'Hips');
-      if (spec.outfitStyle === 'saree') {
-        const palluGeo = new THREE.TorusGeometry(wChest * 0.86, 0.034, 10, 24);
-        palluGeo.rotateY(0.55);
-        palluGeo.rotateX(0.45);
-        palluGeo.translate(0.02, torsoH * 0.08, 0.02);
-        attachSkinned('Outfit_SareePallu', palluGeo, outfitAccentMat, 'Chest');
+
+      // Authentic men's/women's jeans front zipper fly, brass button & stitched seams
+      if (resolvedBottom === 'jeans') {
+        const frontZ = wBottom * 0.75;
+        const flyGeo = new THREE.BoxGeometry(0.028, 0.1, 0.01);
+        flyGeo.translate(0, -0.055, frontZ);
+        attachSkinned('Jeans_FlyPlacket', flyGeo, pantsMat, 'Hips');
+
+        const zipStripGeo = new THREE.BoxGeometry(0.007, 0.088, 0.008);
+        zipStripGeo.translate(0, -0.056, frontZ + 0.005);
+        attachSkinned('Jeans_ZipperTrack', zipStripGeo, steelMat, 'Hips');
+
+        const pullGeo = new THREE.BoxGeometry(0.012, 0.02, 0.008);
+        pullGeo.translate(0, -0.02, frontZ + 0.008);
+        attachSkinned('Jeans_ZipperPull', pullGeo, steelMat, 'Hips');
+
+        const btnGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.008, 12);
+        btnGeo.rotateX(Math.PI / 2);
+        btnGeo.translate(0, -0.004, frontZ + 0.007);
+        attachSkinned('Jeans_Button', btnGeo, goldMat, 'Hips');
       }
+    }
+
+    if (resolvedBottom === 'skirt' || resolvedBottom === 'lehenga' || resolvedBottom === 'saree-drape' || resolvedBottom === 'dhoti') {
+      const lenRatio =
+        resolvedBottom === 'lehenga'
+          ? 0.94
+          : resolvedBottom === 'saree-drape'
+            ? 0.9
+            : resolvedBottom === 'dhoti'
+              ? 0.76
+              : 0.46;
+      const flare =
+        resolvedBottom === 'lehenga'
+          ? 1.92
+          : resolvedBottom === 'skirt'
+            ? 1.56
+            : resolvedBottom === 'dhoti'
+              ? 1.38
+              : 1.44;
+      const skirtGeo = new THREE.CylinderGeometry(wBottom * 1.0, wBottom * flare, legLen * lenRatio, radialSeg + 4);
+      skirtGeo.scale(1.0, 1.0, resolvedBottom === 'lehenga' ? 0.92 : 0.8);
+      skirtGeo.translate(0, -(legLen * lenRatio * 0.5) + 0.02, 0);
+      attachSkinned('Outfit_Skirt', skirtGeo, pantsMat, 'Hips');
+
+      if (resolvedBottom === 'lehenga' || resolvedBottom === 'saree-drape') {
+        const borderGeo = new THREE.TorusGeometry(wBottom * flare * 0.98, 0.018, 8, radialSeg + 6);
+        borderGeo.rotateX(Math.PI / 2);
+        borderGeo.scale(1.0, 1.0, resolvedBottom === 'lehenga' ? 0.92 : 0.8);
+        borderGeo.translate(0, -(legLen * lenRatio) + 0.04, 0);
+        attachSkinned('Outfit_ZariBorder', borderGeo, outfitAccentMat, 'Hips');
+      }
+    }
+
+    // Top-specific accents
+    if (hasOutfit && (spec.outfitStyle === 'saree' || spec.headwear === 'dupatta')) {
+      const palluGeo = new THREE.TorusGeometry(wChest * 0.88, 0.032, 10, 24);
+      palluGeo.rotateY(0.55);
+      palluGeo.rotateX(0.45);
+      palluGeo.translate(0.02, torsoH * 0.08, 0.02);
+      attachSkinned('Outfit_SareePallu', palluGeo, outfitAccentMat, 'Chest');
     } else if (hasOutfit && spec.outfitStyle === 'hoodie') {
-      // Seated hoodie collar hugging base of neck (chest local y ≈ torsoH * 0.32)
       const hoodGeo = new THREE.TorusGeometry(0.095 * mult.torsoW, 0.028, 12, 24);
       hoodGeo.rotateX(Math.PI / 2 - 0.14);
       hoodGeo.scale(1.08, 1.0, 0.92);
@@ -382,14 +537,14 @@ export function buildGeneratedCharacter(
       attachSkinned('Outfit_HoodieCollar', hoodGeo, outfitAccentMat, 'Chest');
     } else if (hasOutfit && spec.outfitStyle === 'jacket') {
       const zipGeo = new THREE.BoxGeometry(0.016, torsoH * 0.68, 0.02);
-      zipGeo.translate(0, torsoH * 0.02, wChest * 0.72);
+      zipGeo.translate(0, torsoH * 0.02, wChest * 0.72 + bustAmt * 0.65);
       attachSkinned('Outfit_JacketZipper', zipGeo, goldMat, 'Chest');
     } else if (hasOutfit && spec.outfitStyle === 'kurta') {
       const placketGeo = new THREE.BoxGeometry(0.034, torsoH * 0.32, 0.02);
-      placketGeo.translate(0, torsoH * 0.14, wChest * 0.73);
+      placketGeo.translate(0, torsoH * 0.14, wChest * 0.73 + bustAmt * 0.65);
       attachSkinned('Outfit_KurtaPlacket', placketGeo, outfitAccentMat, 'Chest');
-    } else if (hasOutfit && spec.outfitStyle === 'shirt') {
-      const collarGeo = new THREE.TorusGeometry(0.088 * mult.torsoW, 0.018, 10, 22);
+    } else if (hasOutfit && (spec.outfitStyle === 'shirt' || spec.outfitStyle === 'tshirt')) {
+      const collarGeo = new THREE.TorusGeometry(0.088 * mult.torsoW, spec.outfitStyle === 'tshirt' ? 0.012 : 0.018, 10, 22);
       collarGeo.rotateX(Math.PI / 2 - 0.12);
       collarGeo.translate(0, torsoH * 0.33, 0.0);
       attachSkinned('Outfit_ShirtCollar', collarGeo, outfitAccentMat, 'Chest');
@@ -460,8 +615,8 @@ export function buildGeneratedCharacter(
     palmGeo.translate(0, -0.042, 0);
     attachSkinned(`${side}_Palm`, palmGeo, bodySurfaceMat, `${side}Hand`);
 
-    // Watch accessory on left wrist
-    if (!isAnimal && side === 'Left' && spec.accessory === 'watch') {
+    // Watch accessory on left wrist (stackable!)
+    if (!isAnimal && side === 'Left' && (spec.showWatch || spec.accessory === 'watch')) {
       const watchBand = new THREE.TorusGeometry(0.042 * mult.limbScale, 0.008, 8, 18);
       watchBand.rotateX(Math.PI / 2);
       watchBand.translate(0, -foreArmLen + 0.02, 0);
@@ -498,7 +653,7 @@ export function buildGeneratedCharacter(
       legLen * 0.52,
       16
     );
-    attachSkinned(`${side}_UpperLeg`, ulGeo, legMat, `${side}UpperLeg`);
+    attachSkinned(`${side}_UpperLeg`, ulGeo, upperLegMat, `${side}UpperLeg`);
 
     const llGeo = buildOrganicLimbGeometry(
       0.063 * mult.limbScale,
@@ -507,7 +662,7 @@ export function buildGeneratedCharacter(
       legLen * 0.48,
       16
     );
-    attachSkinned(`${side}_LowerLeg`, llGeo, legMat, `${side}LowerLeg`);
+    attachSkinned(`${side}_LowerLeg`, llGeo, lowerLegMat, `${side}LowerLeg`);
 
     if (isHoofed) {
       const hoofGeo = new THREE.CylinderGeometry(0.05, 0.064, 0.08, 16);
@@ -532,9 +687,19 @@ export function buildGeneratedCharacter(
       soleGeo.translate(0, -0.022, 0.044);
       attachSkinned(`${side}_ShoeSole`, soleGeo, soleMat, `${side}Foot`);
 
-      const ankleGeo = new THREE.CylinderGeometry(0.05, 0.052, 0.042, 14);
-      ankleGeo.translate(0, 0.036, 0.0);
-      attachSkinned(`${side}_ShoeCollar`, ankleGeo, outfitAccentMat, `${side}Foot`);
+      const ankleGeo = new THREE.CylinderGeometry(
+        0.05,
+        0.052,
+        resolvedShoeStyle === 'boots' ? 0.12 : resolvedShoeStyle === 'sandals' ? 0.022 : 0.042,
+        14
+      );
+      ankleGeo.translate(0, resolvedShoeStyle === 'boots' ? 0.072 : 0.036, 0.0);
+      attachSkinned(`${side}_ShoeCollar`, ankleGeo, resolvedShoeStyle === 'boots' ? shoeMat : outfitAccentMat, `${side}Foot`);
+      if (resolvedShoeStyle === 'heels') {
+        const heelGeo = new THREE.CylinderGeometry(0.012, 0.008, 0.048, 8);
+        heelGeo.translate(0, -0.02, -0.018);
+        attachSkinned(`${side}_ShoeHeel`, heelGeo, shoeMat, `${side}Foot`);
+      }
     }
   };
   buildLeg('Left');
@@ -982,34 +1147,126 @@ export function buildGeneratedCharacter(
     bones.tailTip.add(new THREE.Mesh(tipGeo, secondaryFurMat));
   }
 
-  // --- Human Accessories ---
-  if (spec.accessory === 'glasses') {
-    const frameMat = track(new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.28, metalness: 0.75 }));
+  // --- Stackable Eyewear, Fashion Jewelry, Bindi & Headwear ---
+  const activeGlasses =
+    spec.glassesStyle && spec.glassesStyle !== 'none'
+      ? spec.glassesStyle
+      : spec.accessory === 'glasses'
+        ? 'round'
+        : 'none';
+  if (activeGlasses !== 'none') {
+    const frameHex = spec.glassesColor ?? (activeGlasses === 'aviator' ? '#D4AF37' : '#18181B');
+    const frameMat = track(
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(frameHex),
+        roughness: 0.24,
+        metalness: 0.82,
+      })
+    );
+    const lensMat = track(
+      new THREE.MeshPhysicalMaterial({
+        color: activeGlasses === 'sunglasses' ? 0x0f172a : 0xbae6fd,
+        transparent: true,
+        opacity: activeGlasses === 'sunglasses' ? 0.84 : 0.22,
+        roughness: 0.06,
+        clearcoat: 1.0,
+      })
+    );
+    const gZ = headRadius * 1.01;
+    const gY = headRadius * 0.14;
     for (const s of [-1, 1]) {
-      const ring = new THREE.Mesh(track(new THREE.TorusGeometry(eyeRadius * 1.28, 0.01, 8, 22)), frameMat);
-      ring.position.set(s * headRadius * 0.34, headRadius * 0.14, headRadius * 0.98);
-      headGroup.add(ring);
+      const gx = s * headRadius * 0.34;
+      if (activeGlasses === 'square' || activeGlasses === 'sunglasses') {
+        const boxFrame = new THREE.Mesh(
+          track(new THREE.BoxGeometry(eyeRadius * 2.5, eyeRadius * 1.8, 0.016)),
+          frameMat
+        );
+        boxFrame.position.set(gx, gY, gZ);
+        headGroup.add(boxFrame);
+        const lens = new THREE.Mesh(
+          track(new THREE.PlaneGeometry(eyeRadius * 2.15, eyeRadius * 1.45)),
+          lensMat
+        );
+        lens.position.set(gx, gY, gZ + 0.01);
+        headGroup.add(lens);
+      } else {
+        const ring = new THREE.Mesh(
+          track(new THREE.TorusGeometry(eyeRadius * (activeGlasses === 'aviator' ? 1.38 : 1.28), 0.01, 8, 24)),
+          frameMat
+        );
+        ring.position.set(gx, gY, gZ);
+        if (activeGlasses === 'aviator') ring.scale.set(1.06, 0.92, 1.0);
+        headGroup.add(ring);
+        const lens = new THREE.Mesh(
+          track(new THREE.CircleGeometry(eyeRadius * (activeGlasses === 'aviator' ? 1.32 : 1.2), 20)),
+          lensMat
+        );
+        lens.position.set(gx, gY, gZ + 0.002);
+        if (activeGlasses === 'aviator') lens.scale.set(1.06, 0.92, 1.0);
+        headGroup.add(lens);
+      }
+      // Subtle side temples reaching ears
+      const arm = new THREE.Mesh(track(new THREE.BoxGeometry(0.01, 0.012, headRadius * 0.92)), frameMat);
+      arm.position.set(s * headRadius * 0.68, gY + 0.01, gZ - headRadius * 0.45);
+      headGroup.add(arm);
     }
     const bridge = new THREE.Mesh(track(new THREE.BoxGeometry(headRadius * 0.28, 0.014, 0.018)), frameMat);
-    bridge.position.set(0, headRadius * 0.16, headRadius * 0.98);
+    bridge.position.set(0, gY + 0.02, gZ);
     headGroup.add(bridge);
-  } else if (spec.accessory === 'necklace') {
-    const neckRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.11, 0.012, 8, 24)), goldMat);
+    if (activeGlasses === 'aviator') {
+      const browBar = new THREE.Mesh(track(new THREE.BoxGeometry(headRadius * 0.42, 0.01, 0.014)), frameMat);
+      browBar.position.set(0, gY + eyeRadius * 1.12, gZ);
+      headGroup.add(browBar);
+    }
+  }
+
+  if (spec.showNecklace || spec.accessory === 'necklace') {
+    const neckRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.112, 0.011, 8, 24)), goldMat);
     neckRing.rotateX(Math.PI / 2 - 0.18);
-    neckRing.position.set(0, 0.15, 0.03);
+    neckRing.position.set(0, 0.148, 0.032);
     bones.chest.add(neckRing);
-  } else if (spec.accessory === 'earrings') {
+    if (isFemale) {
+      const pendant = new THREE.Mesh(track(new THREE.SphereGeometry(0.016, 10, 10)), outfitAccentMat);
+      pendant.position.set(0, 0.115, 0.132);
+      bones.chest.add(pendant);
+    }
+  }
+
+  if (spec.showEarrings || spec.accessory === 'earrings') {
     for (const s of [-1, 1]) {
-      const stud = new THREE.Mesh(track(new THREE.SphereGeometry(0.022, 10, 10)), goldMat);
+      const stud = new THREE.Mesh(track(new THREE.SphereGeometry(isFemale ? 0.018 : 0.016, 10, 10)), goldMat);
       stud.position.set(s * headRadius * 1.0, -headRadius * 0.08, 0.01);
       headGroup.add(stud);
+      if (isFemale) {
+        const hoop = new THREE.Mesh(track(new THREE.TorusGeometry(0.022, 0.005, 8, 16)), goldMat);
+        hoop.position.set(s * headRadius * 1.01, -headRadius * 0.2, 0.01);
+        hoop.rotation.y = Math.PI / 2;
+        headGroup.add(hoop);
+      }
     }
-  } else if (spec.accessory === 'crown') {
+  }
+
+  if (spec.showBindi && !isAnimal) {
+    const bindiMat = track(new THREE.MeshStandardMaterial({ color: '#DC2626', roughness: 0.35 }));
+    const bindi = new THREE.Mesh(track(new THREE.CircleGeometry(headRadius * 0.055, 16)), bindiMat);
+    bindi.position.set(0, headRadius * 0.44, headRadius * 0.99);
+    headGroup.add(bindi);
+  }
+
+  const activeHeadwear =
+    spec.headwear && spec.headwear !== 'none'
+      ? spec.headwear
+      : spec.accessory === 'crown'
+        ? 'crown'
+        : spec.accessory === 'cap'
+          ? 'cap'
+          : 'none';
+  if (activeHeadwear === 'crown') {
     const crownGeo = track(new THREE.CylinderGeometry(headRadius * 0.72, headRadius * 0.62, headRadius * 0.38, 12));
     const crown = new THREE.Mesh(crownGeo, goldMat);
     crown.position.set(0, headRadius * 1.08, 0);
     headGroup.add(crown);
-  } else if (spec.accessory === 'cap') {
+  } else if (activeHeadwear === 'cap') {
     const capTop = new THREE.Mesh(
       track(new THREE.SphereGeometry(headRadius * 1.08, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.48)),
       outfitMat

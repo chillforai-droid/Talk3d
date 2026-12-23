@@ -136,7 +136,12 @@ export function createFabricPbrTextures(
   albedo.ctx.fillRect(0, 0, size, size);
   bump.ctx.fillStyle = '#808080';
   bump.ctx.fillRect(0, 0, size, size);
-  rough.ctx.fillStyle = style === 'jacket' ? '#585858' : style === 'saree' || style === 'dress' ? '#828282' : '#BEBEBE';
+  rough.ctx.fillStyle =
+    style === 'jacket'
+      ? '#585858'
+      : style === 'saree' || style === 'dress' || style === 'blouse'
+        ? '#828282'
+        : '#BEBEBE';
   rough.ctx.fillRect(0, 0, size, size);
 
   if (style === 'jacket') {
@@ -163,7 +168,7 @@ export function createFabricPbrTextures(
   }
 
   // Ornate zari border for saree / embroidered trim for kurta
-  if (style === 'saree' || style === 'kurta') {
+  if (style === 'saree' || style === 'kurta' || style === 'blouse') {
     albedo.ctx.fillStyle = accentHex;
     albedo.ctx.fillRect(0, size - 36, size, 28);
     albedo.ctx.fillStyle = 'rgba(255,255,255,0.32)';

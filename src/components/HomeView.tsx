@@ -500,10 +500,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <Sliders className="h-5 w-5" />
             </div>
             <h2 className="mt-3 text-sm font-bold text-slate-900 sm:text-base dark:text-white">
-              Character Studio
+              Customize · कस्टमाइज़
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-              Customize and create 3D characters.
+              Dress, pants, glasses, colors &amp; body fit in 3D.
             </p>
           </button>
 

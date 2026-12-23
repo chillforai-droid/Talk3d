@@ -7,6 +7,7 @@ import type {
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
+import { applyUniversalCustomization } from './universalCustomizer';
 import { createActionSmoother, updateActionPose } from './actionAnimator';
 
 const ZERO_VISEMES: VisemeWeights = {
@@ -755,6 +756,26 @@ export function buildSnakeCharacter(
     crownY: 0.44,
     headScale,
   });
+
+  if (config.appearanceOverride?.skinColor) {
+    bodyMat.map = null;
+  }
+  applyUniversalCustomization(
+    config,
+    {
+      root,
+      headPivot,
+      bodyPivot,
+      eyeY: 0.22,
+      eyeZ: 0.36,
+      crownY: 0.44,
+      headScale,
+      isAnimal: true,
+      skinMats: [bodyMat],
+      accentMats: [bellyMat],
+    },
+    track
+  );
 
   const actionSmoother = createActionSmoother();
   const mixer = new THREE.AnimationMixer(root);

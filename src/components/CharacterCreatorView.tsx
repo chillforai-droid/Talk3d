@@ -18,7 +18,10 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { CharacterConfig, VisemeWeights } from '../types/talk3d';
+import { ExistingModelCustomizer } from './ExistingModelCustomizer';
 import { buildGeneratedCharacter } from '../engine/characterGenerator/characterFactory';
+import { buildHeroChassisCharacter } from '../engine/characterGenerator/heroChassisBuilder';
+import type { TalkingRigHandle } from '../engine/characterRig';
 import {
   deleteGeneratedSpec,
   generatedSpecToCharacterConfig,
@@ -34,13 +37,17 @@ import {
   type GeneratedRigHandle,
   type GeneratorAccessory,
   type GeneratorBodyShape,
+  type GeneratorBottomStyle,
   type GeneratorExpression,
   type GeneratorFaceShape,
   type GeneratorGender,
+  type GeneratorGlassesStyle,
   type GeneratorHairStyle,
   type GeneratorHandGesture,
+  type GeneratorHeadwear,
   type GeneratorKind,
   type GeneratorOutfitStyle,
+  type GeneratorShoeStyle,
 } from '../engine/characterGenerator/types';
 import { validateGeneratedCharacter } from '../engine/characterGenerator/validator';
 import { exportCharacterToGlb } from '../engine/gltfCharacterAdapter';
@@ -51,6 +58,8 @@ interface CharacterCreatorViewProps {
   onUseCharacterInStudio: (char: CharacterConfig) => void;
   onSavedCharactersChange?: (specs: CharacterSpec[]) => void;
   initialSpec?: CharacterSpec | null;
+  initialCharacterId?: string | null;
+  initialMode?: 'existing' | 'create';
 }
 
 const BODY_SHAPES: Array<{ id: GeneratorBodyShape; label: string }> = [
@@ -80,22 +89,182 @@ const HAIR_STYLES: Array<{ id: GeneratorHairStyle; label: string }> = [
 
 const OUTFIT_STYLES: Array<{ id: GeneratorOutfitStyle; label: string }> = [
   { id: 'hoodie', label: 'Hoodie' },
-  { id: 'kurta', label: 'Kurta' },
-  { id: 'saree', label: 'Saree' },
+  { id: 'tshirt', label: 'T-Shirt' },
   { id: 'shirt', label: 'Shirt' },
   { id: 'jacket', label: 'Jacket' },
+  { id: 'kurta', label: 'Kurta' },
+  { id: 'croptop', label: 'Crop Top' },
+  { id: 'blouse', label: 'Blouse' },
+  { id: 'saree', label: 'Saree' },
   { id: 'dress', label: 'Dress' },
-  { id: 'none', label: 'Natural' },
+  { id: 'none', label: 'None' },
 ];
 
-const ACCESSORIES: Array<{ id: GeneratorAccessory; label: string }> = [
+const BOTTOM_STYLES: Array<{ id: GeneratorBottomStyle; label: string }> = [
+  { id: 'jeans', label: 'Jeans (Zip)' },
+  { id: 'pants', label: 'Pants' },
+  { id: 'shorts', label: 'Shorts' },
+  { id: 'skirt', label: 'Skirt' },
+  { id: 'lehenga', label: 'Lehenga' },
+  { id: 'saree-drape', label: 'Saree Drape' },
+  { id: 'dhoti', label: 'Dhoti' },
   { id: 'none', label: 'None' },
-  { id: 'glasses', label: 'Glasses' },
-  { id: 'earrings', label: 'Earrings' },
-  { id: 'necklace', label: 'Necklace' },
-  { id: 'watch', label: 'Watch' },
-  { id: 'crown', label: 'Crown' },
+];
+
+const SHOE_STYLES: Array<{ id: GeneratorShoeStyle; label: string }> = [
+  { id: 'sneakers', label: 'Sneakers' },
+  { id: 'boots', label: 'Boots' },
+  { id: 'heels', label: 'Heels' },
+  { id: 'sandals', label: 'Sandals' },
+];
+
+const GLASSES_STYLES: Array<{ id: GeneratorGlassesStyle; label: string }> = [
+  { id: 'none', label: 'None' },
+  { id: 'round', label: 'Round' },
+  { id: 'square', label: 'Square' },
+  { id: 'aviator', label: 'Aviator' },
+  { id: 'sunglasses', label: 'Shades' },
+];
+
+const HEADWEAR_OPTIONS: Array<{ id: GeneratorHeadwear; label: string }> = [
+  { id: 'none', label: 'None' },
   { id: 'cap', label: 'Cap' },
+  { id: 'crown', label: 'Crown' },
+  { id: 'dupatta', label: 'Dupatta' },
+];
+
+const FASHION_PRESETS: Array<{ label: string; gender: GeneratorGender; patch: Partial<CharacterSpec> }> = [
+  {
+    label: 'Saree Glam',
+    gender: 'female',
+    patch: {
+      gender: 'female',
+      hairStyle: 'bun',
+      outfitStyle: 'saree',
+      outfitColor: '#E11D48',
+      outfitAccent: '#FBBF24',
+      bottomStyle: 'saree-drape',
+      bottomColor: '#E11D48',
+      shoeStyle: 'heels',
+      shoeColor: '#B45309',
+      showEarrings: true,
+      showNecklace: true,
+      showBindi: true,
+      chestSize: 1.12,
+      waistSize: 0.88,
+      hipSize: 1.12,
+    },
+  },
+  {
+    label: 'Royal Lehenga',
+    gender: 'female',
+    patch: {
+      gender: 'female',
+      hairStyle: 'long-flowing',
+      outfitStyle: 'blouse',
+      outfitColor: '#7C3AED',
+      outfitAccent: '#FBBF24',
+      bottomStyle: 'lehenga',
+      bottomColor: '#DB2777',
+      shoeStyle: 'heels',
+      shoeColor: '#F59E0B',
+      showEarrings: true,
+      showNecklace: true,
+      showBindi: true,
+      headwear: 'dupatta',
+      chestSize: 1.1,
+      waistSize: 0.86,
+      hipSize: 1.14,
+    },
+  },
+  {
+    label: 'Crop Top + Jeans',
+    gender: 'female',
+    patch: {
+      gender: 'female',
+      hairStyle: 'ponytail',
+      outfitStyle: 'croptop',
+      outfitColor: '#F43F5E',
+      outfitAccent: '#F8FAFC',
+      bottomStyle: 'jeans',
+      bottomColor: '#2B4266',
+      shoeStyle: 'sneakers',
+      shoeColor: '#F8FAFC',
+      glassesStyle: 'sunglasses',
+      showEarrings: true,
+      showNecklace: false,
+      showBindi: false,
+      chestSize: 1.08,
+      waistSize: 0.84,
+      hipSize: 1.08,
+    },
+  },
+  {
+    label: 'Skirt Chic',
+    gender: 'female',
+    patch: {
+      gender: 'female',
+      hairStyle: 'bob',
+      outfitStyle: 'tshirt',
+      outfitColor: '#F8FAFC',
+      outfitAccent: '#EC4899',
+      bottomStyle: 'skirt',
+      bottomColor: '#1E293B',
+      shoeStyle: 'heels',
+      shoeColor: '#18181B',
+      glassesStyle: 'round',
+      showEarrings: true,
+      showWatch: true,
+      showBindi: false,
+      chestSize: 1.05,
+      waistSize: 0.88,
+      hipSize: 1.06,
+    },
+  },
+  {
+    label: 'Street Hoodie',
+    gender: 'male',
+    patch: {
+      gender: 'male',
+      hairStyle: 'short-styled',
+      outfitStyle: 'hoodie',
+      outfitColor: '#2563EB',
+      outfitAccent: '#F8FAFC',
+      bottomStyle: 'jeans',
+      bottomColor: '#2B4266',
+      shoeStyle: 'sneakers',
+      shoeColor: '#18181B',
+      glassesStyle: 'sunglasses',
+      showWatch: true,
+      showEarrings: false,
+      showBindi: false,
+      chestSize: 1.08,
+      waistSize: 0.96,
+      hipSize: 0.96,
+    },
+  },
+  {
+    label: 'Desi Kurta',
+    gender: 'male',
+    patch: {
+      gender: 'male',
+      hairStyle: 'short-styled',
+      outfitStyle: 'kurta',
+      outfitColor: '#D97706',
+      outfitAccent: '#FEF3C7',
+      bottomStyle: 'dhoti',
+      bottomColor: '#F8FAFC',
+      shoeStyle: 'sandals',
+      shoeColor: '#78350F',
+      glassesStyle: 'aviator',
+      showWatch: true,
+      showEarrings: false,
+      showBindi: false,
+      chestSize: 1.05,
+      waistSize: 1.0,
+      hipSize: 1.0,
+    },
+  },
 ];
 
 const EXPRESSIONS: Array<{ id: GeneratorExpression; label: string }> = [
@@ -192,8 +361,15 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
   onUseCharacterInStudio,
   onSavedCharactersChange,
   initialSpec,
+  initialCharacterId,
+  initialMode = 'existing',
 }) => {
-  const [spec, setSpec] = useState<CharacterSpec>(() => initialSpec ?? createDefaultCharacterSpec('human'));
+  const [creatorMode, setCreatorMode] = useState<'existing' | 'create'>(
+    initialSpec ? 'create' : initialMode
+  );
+  const [spec, setSpec] = useState<CharacterSpec>(() =>
+    initialSpec ? initialSpec : { ...createDefaultCharacterSpec('human'), chassis: 'hero-studio' }
+  );
   const [savedSpecs, setSavedSpecs] = useState<CharacterSpec[]>(() => loadSavedGeneratedSpecs());
   const [cameraView, setCameraView] = useState<CameraView>('full');
   const [talkPreview, setTalkPreview] = useState(true);
@@ -203,10 +379,11 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
   const [qaReport, setQaReport] = useState<CharacterValidationReport | null>(null);
-  const [activeTab, setActiveTab] = useState<'identity' | 'style' | 'pose' | 'qa'>('identity');
+  const [activeTab, setActiveTab] = useState<'identity' | 'style' | 'fit' | 'pose' | 'qa'>('style');
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const rigRef = useRef<GeneratedRigHandle | null>(null);
+  const heroRigRef = useRef<TalkingRigHandle | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -234,9 +411,17 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
     if (!cam || !ctrl) return;
 
     const rig = rigRef.current;
+    const heroRig = heroRigRef.current;
     let totalHeight = 1.92;
     let headY = 1.66;
-    if (rig) {
+    if (heroRig) {
+      heroRig.root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(heroRig.root);
+      if (Number.isFinite(box.max.y) && box.max.y > 0.2) {
+        totalHeight = Math.max(1.2, box.max.y - Math.max(0, box.min.y));
+        headY = totalHeight * 0.84;
+      }
+    } else if (rig) {
       rig.root.updateMatrixWorld(true);
       const headPos = new THREE.Vector3();
       rig.bones.head.getWorldPosition(headPos);
@@ -272,8 +457,9 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
     applyCameraFraming(cameraView);
   }, [cameraView, applyCameraFraming]);
 
-  // Mount Three.js viewport once with resilient Android Mali-G52 renderer
+  // Mount Three.js viewport only when in "create" mode so only 1 WebGL context exists at a time
   useEffect(() => {
+    if (creatorMode !== 'create') return;
     const container = mountRef.current;
     if (!container) return;
 
@@ -393,7 +579,7 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
       const dt = Math.min(0.05, Math.max(0.001, t - lastTime));
       lastTime = t;
 
-      const rig = rigRef.current;
+      const rig = rigRef.current ?? heroRigRef.current;
       if (rig) {
         const speaking = talkPreviewRef.current;
         const { visemes, energy } = speaking
@@ -439,6 +625,11 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
         rigRef.current.dispose();
         rigRef.current = null;
       }
+      if (heroRigRef.current) {
+        scene.remove(heroRigRef.current.root);
+        heroRigRef.current.dispose();
+        heroRigRef.current = null;
+      }
       floorGeo.dispose();
       floorMat.dispose();
       ringGeo.dispose();
@@ -450,11 +641,12 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
       cameraRef.current = null;
       controlsRef.current = null;
     };
-  }, []);
+  }, [creatorMode]);
 
-  // Rebuild generated 3D character whenever geometry/material spec changes
+  // Rebuild generated 3D character whenever ANY geometry/material/fit/accessory spec field changes
   const rebuildKey = [
     spec.id,
+    spec.chassis ?? 'classic-skinned',
     spec.kind,
     spec.gender,
     spec.species,
@@ -469,6 +661,22 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
     spec.outfitStyle,
     spec.outfitColor,
     spec.outfitAccent,
+    spec.bottomStyle ?? 'auto',
+    spec.bottomColor ?? '',
+    spec.shoeStyle ?? 'sneakers',
+    spec.shoeColor ?? '',
+    spec.glassesStyle ?? 'none',
+    spec.glassesColor ?? '',
+    spec.headwear ?? 'none',
+    spec.showEarrings ? '1' : '0',
+    spec.showNecklace ? '1' : '0',
+    spec.showBindi ? '1' : '0',
+    spec.showWatch ? '1' : '0',
+    spec.chestSize ?? 1,
+    spec.waistSize ?? 1,
+    spec.hipSize ?? 1,
+    spec.shoulderSize ?? 1,
+    spec.heightScale ?? 1,
     spec.accessory,
   ].join('|');
 
@@ -481,16 +689,32 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
       rigRef.current.dispose();
       rigRef.current = null;
     }
+    if (heroRigRef.current) {
+      scene.remove(heroRigRef.current.root);
+      heroRigRef.current.dispose();
+      heroRigRef.current = null;
+    }
 
-    const rig = buildGeneratedCharacter(spec, undefined, detectSoftwareWebGL());
-    rig.applyExpression(spec.expression);
-    rig.applyGesture(spec.handGesture, 0, 0.5);
-    scene.add(rig.root);
-    rigRef.current = rig;
+    if (spec.chassis === 'hero-studio') {
+      const heroRig = buildHeroChassisCharacter(spec, undefined, detectSoftwareWebGL());
+      heroRig.root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(heroRig.root);
+      if (Number.isFinite(box.min.y) && Math.abs(box.min.y) > 0.005) {
+        heroRig.root.position.y -= box.min.y;
+      }
+      scene.add(heroRig.root);
+      heroRigRef.current = heroRig;
+    } else {
+      const rig = buildGeneratedCharacter(spec, undefined, detectSoftwareWebGL());
+      rig.applyExpression(spec.expression);
+      rig.applyGesture(spec.handGesture, 0, 0.5);
+      scene.add(rig.root);
+      rigRef.current = rig;
+    }
     applyCameraFraming(cameraView);
     setQaReport(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rebuildKey]);
+  }, [rebuildKey, creatorMode]);
 
   const showToast = useCallback((msg: string) => {
     setStatusMessage(msg);
@@ -591,48 +815,79 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
             TALK3D Character Ecosystem
           </p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-            3D Character Creator
+            Character Customizer · कस्टमाइज़ स्टूडियो
           </h1>
           <p className="mt-1 max-w-2xl text-xs text-slate-600 sm:text-sm dark:text-slate-400">
-            Build original rigged Human &amp; Animal 3D characters with 5-finger articulated hands,
-            14 real lip-sync morph targets, PBR textures, QA validation &amp; GLB export.
+            Customize top, pants/jeans, colors, glasses, shoes, female fashion &amp; chest/waist/hip fit live in 3D.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSpec(makeRandomizedSpec(spec.kind))}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
-          >
-            <RefreshCw className="h-3.5 w-3.5 text-[#7C3AED] dark:text-[#A78BFA]" />
-            Generate Random
-          </button>
-          <button
-            type="button"
-            onClick={() => setSpec(createDefaultCharacterSpec(spec.kind))}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-900 bg-slate-900 px-3.5 text-xs font-bold text-white hover:bg-slate-800 dark:border-slate-700 dark:bg-[#18223D] dark:hover:bg-slate-700"
-          >
-            <Save className="h-3.5 w-3.5" />
-            Save
-          </button>
-          <button
-            type="button"
-            onClick={handleUseInStudio}
-            className="t3d-btn-primary inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-4 text-xs font-bold"
-          >
-            <Mic className="h-3.5 w-3.5" />
-            Use in Studio
-          </button>
-        </div>
+        {creatorMode === 'create' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setSpec({ ...makeRandomizedSpec(spec.kind), chassis: spec.chassis ?? 'hero-studio' })
+              }
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
+            >
+              <RefreshCw className="h-3.5 w-3.5 text-[#7C3AED] dark:text-[#A78BFA]" />
+              Generate Random
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setSpec({ ...createDefaultCharacterSpec(spec.kind), chassis: spec.chassis ?? 'hero-studio' })
+              }
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-900 bg-slate-900 px-3.5 text-xs font-bold text-white hover:bg-slate-800 dark:border-slate-700 dark:bg-[#18223D] dark:hover:bg-slate-700"
+            >
+              <Save className="h-3.5 w-3.5" />
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={handleUseInStudio}
+              className="t3d-btn-primary inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-4 text-xs font-bold"
+            >
+              <Mic className="h-3.5 w-3.5" />
+              Use in Studio
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Mode Switcher: All Existing Models vs Create New */}
+      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1.5 dark:border-slate-800 dark:bg-[#0E1528]">
+        <button
+          type="button"
+          onClick={() => setCreatorMode('existing')}
+          className={`flex-1 rounded-xl px-4 py-2.5 text-xs font-extrabold transition sm:flex-none ${
+            creatorMode === 'existing'
+              ? 'bg-[#7C3AED] text-white shadow-sm'
+              : 'text-slate-600 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          Customize All Models · सभी मॉडल कस्टमाइज़ करें
+        </button>
+        <button
+          type="button"
+          onClick={() => setCreatorMode('create')}
+          className={`flex-1 rounded-xl px-4 py-2.5 text-xs font-extrabold transition sm:flex-none ${
+            creatorMode === 'create'
+              ? 'bg-[#7C3AED] text-white shadow-sm'
+              : 'text-slate-600 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          Create New Custom Character · नया मॉडल बनाएं
+        </button>
       </div>
 
       {statusMessage && (
@@ -641,6 +896,16 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
         </div>
       )}
 
+      {creatorMode === 'existing' ? (
+        <div className="mt-5">
+          <ExistingModelCustomizer
+            initialCharacterId={initialCharacterId}
+            extraCharacters={savedSpecs.map(generatedSpecToCharacterConfig)}
+            onUseCharacterInStudio={onUseCharacterInStudio}
+          />
+        </div>
+      ) : (
+        <>
       {/* Main Split Workspace */}
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left: Live 3D Viewport */}
@@ -752,13 +1017,14 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
         <section className="lg:col-span-6 xl:col-span-5">
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800/80 dark:bg-[#131B31]">
             {/* Control Tabs */}
-            <div className="grid grid-cols-4 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-[#0E1528]">
+            <div className="grid grid-cols-5 border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-[#0E1528]">
               {(
                 [
-                  { id: 'identity', label: 'Identity' },
-                  { id: 'style', label: 'Style' },
-                  { id: 'pose', label: 'Pose & Face' },
-                  { id: 'qa', label: 'QA Report' },
+                  { id: 'identity', label: 'Body' },
+                  { id: 'style', label: 'Dress' },
+                  { id: 'fit', label: 'Fit & Look' },
+                  { id: 'pose', label: 'Pose' },
+                  { id: 'qa', label: 'QA' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -792,13 +1058,56 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                   </div>
 
                   <div>
+                    <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      3D Model Style · मॉडल का ढाँचा
+                    </span>
+                    <div className="mt-1.5 grid grid-cols-2 gap-2">
+                      {([
+                        { id: 'hero-studio' as const, label: 'Hero 3D Style · नया ढाँचा' },
+                        { id: 'classic-skinned' as const, label: 'Classic GLB Rig' },
+                      ]).map((opt) => {
+                        const active = (spec.chassis ?? 'hero-studio') === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updateSpec('chassis', opt.id)}
+                            className={`rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                              active
+                                ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
+                                : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-[#18223D]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                      {(spec.chassis ?? 'hero-studio') === 'hero-studio'
+                        ? spec.kind === 'animal'
+                          ? 'Uses the new Bobo Panda plush 3D chassis with full custom colors, glasses & jewelry.'
+                          : spec.gender === 'female'
+                            ? 'Uses the new Meera Indian Hero 3D chassis (kajal eyes, bindi, gajra bun, jhumkas, zari lehenga-choli & dupatta).'
+                            : 'Uses the new Veer Hero 3D chassis (zip denim jeans, sculpted face, swept hair & 5-finger hands).'
+                        : 'Uses the procedural skinned GLB rig (with 14 ARKit morphs & separate top/bottom meshes).'}
+                    </p>
+                  </div>
+
+                  <div>
                     <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">Character Type</span>
                     <div className="mt-1.5 grid grid-cols-2 gap-2">
                       {(['human', 'animal'] as const).map((kind) => (
                         <button
                           key={kind}
                           type="button"
-                          onClick={() => setSpec((prev) => ({ ...createDefaultCharacterSpec(kind), name: prev.name || createDefaultCharacterSpec(kind).name }))}
+                          onClick={() =>
+                            setSpec((prev) => ({
+                              ...createDefaultCharacterSpec(kind),
+                              chassis: prev.chassis ?? 'hero-studio',
+                              name: prev.name || createDefaultCharacterSpec(kind).name,
+                            }))
+                          }
                           className={`rounded-xl border px-3 py-2.5 text-xs font-bold capitalize transition-colors ${
                             spec.kind === kind
                               ? 'border-[#7C3AED] bg-[#7C3AED]/10 text-[#7C3AED] dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD]'
@@ -952,7 +1261,29 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                 <>
                   {spec.kind === 'human' && (
                     <div>
-                      <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">Hair Style</span>
+                      <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        Quick Fashion Looks · एक टैप ड्रेस
+                      </span>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {FASHION_PRESETS.map((preset) => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => setSpec((prev) => ({ ...prev, ...preset.patch }))}
+                            className="rounded-lg border border-[#7C3AED]/35 bg-[#7C3AED]/10 px-2.5 py-1.5 text-[11px] font-bold text-[#7C3AED] hover:bg-[#7C3AED] hover:text-white dark:text-[#C4B5FD]"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {spec.kind === 'human' && (
+                    <div>
+                      <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        Hair Style · बाल
+                      </span>
                       <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                         {HAIR_STYLES.map((h) => (
                           <button
@@ -969,7 +1300,7 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                           </button>
                         ))}
                       </div>
-                      <label className="mt-3 block">
+                      <label className="mt-2.5 block">
                         <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Hair Color</span>
                         <input
                           type="color"
@@ -981,17 +1312,20 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                     </div>
                   )}
 
+                  {/* Independent Top Garment */}
                   <div>
-                    <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">Outfit Style</span>
+                    <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Top / Upper Dress · ऊपर का कपड़ा
+                    </span>
                     <div className="mt-1.5 grid grid-cols-3 gap-1.5">
                       {OUTFIT_STYLES.map((o) => (
                         <button
                           key={o.id}
                           type="button"
                           onClick={() => updateSpec('outfitStyle', o.id)}
-                          className={`rounded-lg border px-2.5 py-2 text-xs font-semibold ${
+                          className={`rounded-lg border px-2 py-2 text-[11px] font-semibold ${
                             spec.outfitStyle === o.id
-                              ? 'border-[#7C3AED] bg-[#7C3AED]/10 text-[#7C3AED] dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD]'
+                              ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
                               : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-[#18223D]'
                           }`}
                         >
@@ -999,44 +1333,248 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                         </button>
                       ))}
                     </div>
+                    <div className="mt-2.5 grid grid-cols-2 gap-3">
+                      <label className="block">
+                        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Top Color</span>
+                        <input
+                          type="color"
+                          value={spec.outfitColor}
+                          onChange={(e) => updateSpec('outfitColor', e.target.value)}
+                          className="mt-1 h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-transparent dark:border-slate-700"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Border / Accent</span>
+                        <input
+                          type="color"
+                          value={spec.outfitAccent}
+                          onChange={(e) => updateSpec('outfitAccent', e.target.value)}
+                          className="mt-1 h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-transparent dark:border-slate-700"
+                        />
+                      </label>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="block">
-                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Outfit Color</span>
-                      <input
-                        type="color"
-                        value={spec.outfitColor}
-                        onChange={(e) => updateSpec('outfitColor', e.target.value)}
-                        className="mt-1 h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-transparent dark:border-slate-700"
-                      />
-                    </label>
-                    <label className="block">
-                      <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Accent Color</span>
-                      <input
-                        type="color"
-                        value={spec.outfitAccent}
-                        onChange={(e) => updateSpec('outfitAccent', e.target.value)}
-                        className="mt-1 h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-transparent dark:border-slate-700"
-                      />
-                    </label>
+                  {/* Independent Bottom Garment */}
+                  {spec.kind === 'human' && (
+                    <div>
+                      <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        Bottom / Pants · पैंट / जीन्स / लहंगा
+                      </span>
+                      <div className="mt-1.5 grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+                        {BOTTOM_STYLES.map((b) => (
+                          <button
+                            key={b.id}
+                            type="button"
+                            onClick={() => updateSpec('bottomStyle', b.id)}
+                            className={`rounded-lg border px-2 py-2 text-[11px] font-semibold ${
+                              (spec.bottomStyle ?? 'jeans') === b.id
+                                ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
+                                : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-[#18223D]'
+                            }`}
+                          >
+                            {b.label}
+                          </button>
+                        ))}
+                      </div>
+                      <label className="mt-2.5 block">
+                        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Bottom Color</span>
+                        <input
+                          type="color"
+                          value={spec.bottomColor ?? '#2B4266'}
+                          onChange={(e) => updateSpec('bottomColor', e.target.value)}
+                          className="mt-1 h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-transparent dark:border-slate-700"
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  {/* Shoes */}
+                  {spec.kind === 'human' && (
+                    <div>
+                      <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        Footwear · जूते / हील्स
+                      </span>
+                      <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+                        {SHOE_STYLES.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => updateSpec('shoeStyle', s.id)}
+                            className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold ${
+                              (spec.shoeStyle ?? 'sneakers') === s.id
+                                ? 'border-[#7C3AED] bg-[#7C3AED]/10 text-[#7C3AED] dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD]'
+                                : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-[#18223D]'
+                            }`}
+                          >
+                            {s.label}
+                          </button>
+                        ))}
+                      </div>
+                      <label className="mt-2 block">
+                        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Shoe Color</span>
+                        <input
+                          type="color"
+                          value={spec.shoeColor ?? '#18181B'}
+                          onChange={(e) => updateSpec('shoeColor', e.target.value)}
+                          className="mt-1 h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-transparent dark:border-slate-700"
+                        />
+                      </label>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {activeTab === 'fit' && (
+                <>
+                  {/* Body & Female Fashion Fit Sliders */}
+                  <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-[#0E1528]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-800 dark:text-white">
+                        {spec.gender === 'female' && spec.kind === 'human'
+                          ? 'Female Figure & Fit · चेस्ट / कमर / हिप्स'
+                          : 'Body Proportions · बॉडी फिट'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSpec((prev) => ({
+                            ...prev,
+                            chestSize: 1,
+                            waistSize: 1,
+                            hipSize: 1,
+                            shoulderSize: 1,
+                            heightScale: 1,
+                          }))
+                        }
+                        className="text-[11px] font-semibold text-[#7C3AED] hover:underline dark:text-[#C4B5FD]"
+                      >
+                        Reset Fit
+                      </button>
+                    </div>
+                    {(
+                      [
+                        {
+                          key: 'chestSize',
+                          label: spec.gender === 'female' && spec.kind === 'human' ? 'Chest / Bust · चेस्ट' : 'Chest Width · छाती',
+                          min: 0.75,
+                          max: 1.45,
+                        },
+                        { key: 'waistSize', label: 'Waist · कमर', min: 0.72, max: 1.35 },
+                        { key: 'hipSize', label: 'Hips · हिप्स', min: 0.78, max: 1.4 },
+                        { key: 'shoulderSize', label: 'Shoulders · कंधे', min: 0.82, max: 1.3 },
+                        { key: 'heightScale', label: 'Height · लंबाई', min: 0.86, max: 1.18 },
+                      ] as const
+                    ).map((sl) => {
+                      const val = (spec[sl.key] as number | undefined) ?? 1.0;
+                      return (
+                        <label key={sl.key} className="block">
+                          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                            <span>{sl.label}</span>
+                            <span className="font-mono text-[#7C3AED] dark:text-[#C4B5FD]">{Math.round(val * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={sl.min}
+                            max={sl.max}
+                            step={0.02}
+                            value={val}
+                            onChange={(e) => updateSpec(sl.key, Number(e.target.value))}
+                            className="mt-1 h-2 w-full cursor-pointer accent-[#7C3AED]"
+                          />
+                        </label>
+                      );
+                    })}
                   </div>
 
+                  {/* Independent Glasses / Eyewear */}
                   <div>
-                    <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">Accessory</span>
-                    <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-                      {ACCESSORIES.map((a) => (
+                    <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Glasses / Sunglasses · चश्मा
+                    </span>
+                    <div className="mt-1.5 grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+                      {GLASSES_STYLES.map((g) => (
                         <button
-                          key={a.id}
+                          key={g.id}
                           type="button"
-                          onClick={() => updateSpec('accessory', a.id)}
-                          className={`rounded-lg border px-2.5 py-2 text-xs font-semibold ${
-                            spec.accessory === a.id
+                          onClick={() => updateSpec('glassesStyle', g.id)}
+                          className={`rounded-lg border px-2 py-2 text-[11px] font-semibold ${
+                            (spec.glassesStyle ?? 'none') === g.id
                               ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
                               : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-[#18223D]'
                           }`}
                         >
-                          {a.label}
+                          {g.label}
+                        </button>
+                      ))}
+                    </div>
+                    {(spec.glassesStyle ?? 'none') !== 'none' && (
+                      <label className="mt-2 block">
+                        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Frame Color</span>
+                        <input
+                          type="color"
+                          value={spec.glassesColor ?? '#18181B'}
+                          onChange={(e) => updateSpec('glassesColor', e.target.value)}
+                          className="mt-1 h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-transparent dark:border-slate-700"
+                        />
+                      </label>
+                    )}
+                  </div>
+
+                  {/* Stackable Fashion Accessories */}
+                  {spec.kind === 'human' && (
+                    <div>
+                      <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        Fashion Jewelry &amp; Extras · एक साथ लगाएं
+                      </span>
+                      <div className="mt-1.5 grid grid-cols-2 gap-2">
+                        {(
+                          [
+                            { key: 'showEarrings', label: 'Earrings · झुमके' },
+                            { key: 'showNecklace', label: 'Necklace · हार' },
+                            { key: 'showBindi', label: 'Bindi · बिंदी' },
+                            { key: 'showWatch', label: 'Watch · घड़ी' },
+                          ] as const
+                        ).map((acc) => {
+                          const on = Boolean(spec[acc.key]);
+                          return (
+                            <button
+                              key={acc.key}
+                              type="button"
+                              onClick={() => updateSpec(acc.key, !on)}
+                              className={`rounded-xl border px-3 py-2 text-left text-xs font-bold transition-colors ${
+                                on
+                                  ? 'border-[#7C3AED] bg-[#7C3AED]/12 text-[#7C3AED] dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD]'
+                                  : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-[#18223D]'
+                              }`}
+                            >
+                              {on ? '✓ ' : '+ '}
+                              {acc.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Headwear */}
+                  <div>
+                    <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Headwear / Drape · टोपी / ताज / दुपट्टा
+                    </span>
+                    <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+                      {HEADWEAR_OPTIONS.map((hw) => (
+                        <button
+                          key={hw.id}
+                          type="button"
+                          onClick={() => updateSpec('headwear', hw.id)}
+                          className={`rounded-lg border px-2 py-2 text-[11px] font-semibold ${
+                            (spec.headwear ?? 'none') === hw.id
+                              ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
+                              : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-[#18223D]'
+                          }`}
+                        >
+                          {hw.label}
                         </button>
                       ))}
                     </div>
@@ -1223,6 +1761,8 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
             ))}
           </div>
         </section>
+      )}
+        </>
       )}
     </div>
   );

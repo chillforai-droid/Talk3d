@@ -7,6 +7,7 @@ import { createCharacterProps } from '../propBuilder';
 import { createUniversalReactionVfx } from '../reactionVfx';
 import { buildCharacterRig, type CharacterRig } from './characterBuilder';
 import { STUDIO_ARCHETYPE_TO_PRESET, type CharacterPresetId, type StudioArchetype } from './types';
+import { applyUniversalCustomization } from '../universalCustomizer';
 
 interface EmotionPose {
   upperLid: number;
@@ -313,6 +314,42 @@ export function buildStudioCharacterRig(
     veinPos: [0.16, 0.2, 0.3],
   });
 
+  const track = <T extends { dispose: () => void }>(item: T): T => {
+    disposables.push(item);
+    return item;
+  };
+  const studioOv = config.appearanceOverride;
+  if (studioOv?.skinColor) {
+    rig.skinMat.map = null;
+    rig.skinMat.color.set(studioOv.skinColor);
+    rig.skinBodyMat.color.set(studioOv.skinColor);
+  }
+  const customFit = applyUniversalCustomization(
+    config,
+    {
+      root,
+      headPivot: rig.headGroup,
+      bodyPivot,
+      torsoGroup: rig.torsoGroup,
+      leftHandPivot: rig.leftHand.root,
+      rightHandPivot: rig.rightHand.root,
+      eyeY: 0.04,
+      eyeZ: 0.34,
+      crownY: 0.32,
+      headScale: 0.72,
+      earX: 0.25,
+      neckY: 0.44,
+      neckZ: 0.05,
+      outfitMats: [rig.torsoMat, rig.sleeveMat],
+      accentMats: [rig.cuffMat],
+      bottomMats: [rig.pantsMat],
+      shoeMats: [rig.shoeAccentMat],
+      skinMats: [rig.skinMat, rig.skinBodyMat],
+      hairMats: [rig.hairMat],
+    },
+    track
+  );
+
   const actionSmoother = createActionSmoother();
   const mixer = new THREE.AnimationMixer(root);
   let headMorphMesh: THREE.Mesh | null = null;
@@ -444,7 +481,11 @@ export function buildStudioCharacterRig(
 
       // Gentle breathing on torso
       const breath = Math.sin(t * 2.15) * 0.012 + (state.isSpeaking ? energy * 0.016 : 0);
-      rig.torsoGroup.scale.set(1 + breath * 0.35, 1 + breath * 0.5, 1 + breath * 0.55);
+      rig.torsoGroup.scale.set(
+        (1 + breath * 0.35) * customFit.torsoX,
+        (1 + breath * 0.5) * customFit.torsoY,
+        (1 + breath * 0.55) * customFit.torsoZ
+      );
 
       // Head rotation & gaze tracking
       const pose = REACTION_POSES[activeReaction] ?? REACTION_POSES.neutral;

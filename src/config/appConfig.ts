@@ -50,6 +50,7 @@ export const ANIMAL_ARCHETYPES: ReadonlySet<AnimalArchetype> = new Set<AnimalArc
   'frog',
   'snake',
   'donkey',
+  'panda',
 ]);
 
 export function isAnimalArchetype(archetype: CharacterArchetype): archetype is AnimalArchetype {
@@ -406,10 +407,10 @@ export const VIRAL_TEMPLATES: ViralTemplatePreset[] = [
 ];
 
 export const EMOTION_CATEGORIES: Array<{ id: CharacterFilterId; label: string }> = [
-  { id: 'all', label: 'All (35)' },
+  { id: 'all', label: 'All (38)' },
   { id: 'style-stars', label: 'Style Stars · प्रीमियम (6)' },
-  { id: 'animal', label: 'Animals · जानवर (14)' },
-  { id: 'human', label: 'Humans · इंसान (21)' },
+  { id: 'animal', label: 'Animals · जानवर (15)' },
+  { id: 'human', label: 'Humans · इंसान (23)' },
   { id: 'funny', label: 'Funny · मजेदार' },
   { id: 'sad', label: 'Sad · उदास' },
   { id: 'angry', label: 'Angry · गुस्सा' },
@@ -418,6 +419,130 @@ export const EMOTION_CATEGORIES: Array<{ id: CharacterFilterId; label: string }>
 ];
 
 export const CHARACTERS: CharacterConfig[] = [
+  // ===================== SIGNATURE ORIGINAL 3D CARTOON HERO =====================
+  {
+    id: 'veer-hero',
+    name: 'Veer',
+    emotion: 'funny',
+    defaultReaction: 'funny',
+    archetype: 'veer',
+    speciesGroup: 'human',
+    emotionLabel: 'Cartoon Hero · वीर',
+    tagline: 'Original TALK3D hero — sculpted 11-lock hair, coral bomber jacket, neck headphones & air-bubble sneakers',
+    description:
+      'Signature stylized 3D cartoon human hero built 100% in code with tapered sculpted jawline, glossy blinkable eyes, true viseme lip-sync lips/teeth/tongue, layered techwear bomber, smartwatch, and 5-finger articulated hands.',
+    featured: true,
+    planTier: 'free',
+    accentColor: '#FF5A36',
+    stageBackdrop: 'linear-gradient(155deg, #0B1228 0%, #1E293B 45%, #FF5A36 100%)',
+    skinColor: '#D8956E',
+    outfitColor: '#FF5A36',
+    outfitAccent: '#172038',
+    hairColor: '#191213',
+    eyeColor: '#522914',
+    cheekColor: '#D45B52',
+    searchKeywords: [
+      'veer',
+      'वीर',
+      'hero',
+      'cartoon',
+      'unique',
+      'bomber',
+      'headphones',
+      'creator',
+      'boy',
+      'man',
+      'human',
+      'इंसान',
+      'talk3d',
+      'street',
+    ],
+  },
+  {
+    id: 'meera-hero',
+    name: 'Meera',
+    emotion: 'love',
+    defaultReaction: 'love',
+    archetype: 'meera',
+    speciesGroup: 'human',
+    emotionLabel: 'Indian Hero · मीरा',
+    tagline: 'Original Indian female hero — kajal eyes, bindi, maang-tikka, gajra bun, swinging jhumkas & zari lehenga',
+    description:
+      'Signature stylized 3D Indian female cartoon hero built 100% in code with soft heart-oval face, winged kajal eyes, crimson bindi, maang-tikka, jasmine gajra bun, animated swinging gold jhumkas, rani haar necklace, embroidered choli, flared pleated lehenga with zari border, diagonal dupatta pallu, bangles, and embroidered juttis.',
+    featured: true,
+    planTier: 'free',
+    accentColor: '#E11D48',
+    stageBackdrop: 'linear-gradient(155deg, #3B0764 0%, #9D174D 52%, #F59E0B 100%)',
+    skinColor: '#E2A882',
+    outfitColor: '#C2185B',
+    outfitAccent: '#F59E0B',
+    hairColor: '#161116',
+    eyeColor: '#4A2511',
+    cheekColor: '#F472B6',
+    searchKeywords: [
+      'meera',
+      'मीरा',
+      'indian',
+      'female',
+      'girl',
+      'woman',
+      'lady',
+      'lehenga',
+      'choli',
+      'dupatta',
+      'saree',
+      'desi',
+      'jhumka',
+      'bindi',
+      'gajra',
+      'hero',
+      'cartoon',
+      'human',
+      'इंसान',
+      'महिला',
+      'लड़की',
+      'talk3d',
+    ],
+  },
+  {
+    id: 'bobo-panda',
+    name: 'Bobo',
+    emotion: 'funny',
+    defaultReaction: 'funny',
+    archetype: 'panda',
+    speciesGroup: 'animal',
+    emotionLabel: 'Panda Hero · बोबो',
+    tagline: 'Original TALK3D animal hero — plush fur, wiggling ears, hinged talking jaw, hero scarf & bamboo pack',
+    description:
+      'Signature stylized 3D cartoon panda built 100% in code with soft plush fur textures, wide-open glossy Pixar eyes over velvety eye patches, articulated lower jaw lip-sync with teeth & tongue, red hero scarf with gold bell, bamboo sprout backpack, pink-pad paws, and grounded feet.',
+    featured: true,
+    planTier: 'free',
+    accentColor: '#EF4444',
+    stageBackdrop: 'linear-gradient(155deg, #0D1B14 0%, #1F4037 52%, #EF4444 100%)',
+    skinColor: '#F7F3EA',
+    outfitColor: '#EF4444',
+    outfitAccent: '#14B8A6',
+    hairColor: '#1D1E26',
+    eyeColor: '#4E2A14',
+    cheekColor: '#F472B6',
+    searchKeywords: [
+      'bobo',
+      'बोबो',
+      'panda',
+      'पांडा',
+      'animal',
+      'जानवर',
+      'cartoon',
+      'hero',
+      'cute',
+      'bamboo',
+      'bear',
+      'भालू',
+      'funny',
+      'talk3d',
+    ],
+  },
+
   // ===================== 14 DETAILED 3D ANIMAL CHARACTERS =====================
   {
     id: 'nagu-snake',
@@ -1988,6 +2113,8 @@ export function applyAppearanceOverride(
   const hasAny =
     override.outfitColor ||
     override.outfitAccent ||
+    override.bottomColor ||
+    override.shoeColor ||
     override.hairColor ||
     override.skinColor ||
     override.eyeColor ||
@@ -1995,7 +2122,20 @@ export function applyAppearanceOverride(
     override.outfitType !== undefined ||
     hasRealOutfit ||
     override.hairPreset !== undefined ||
-    override.hasGlasses !== undefined;
+    override.hasGlasses !== undefined ||
+    override.glassesStyle !== undefined ||
+    override.glassesColor !== undefined ||
+    override.headwear !== undefined ||
+    override.showEarrings !== undefined ||
+    override.showNecklace !== undefined ||
+    override.showBindi !== undefined ||
+    override.showWatch !== undefined ||
+    override.chestSize !== undefined ||
+    override.waistSize !== undefined ||
+    override.hipSize !== undefined ||
+    override.shoulderSize !== undefined ||
+    override.heightScale !== undefined ||
+    override.headScale !== undefined;
   if (!hasAny) return char;
 
   const outfitPreset = hasRealOutfit ? getRealOutfitPreset(override.realOutfitId) : null;
@@ -2004,6 +2144,10 @@ export function applyAppearanceOverride(
   const hairColor = override.hairColor || char.hairColor;
   const skinColor = override.skinColor || char.skinColor;
   const eyeColor = override.eyeColor || char.eyeColor;
+  const mergedOverride = {
+    ...(char.appearanceOverride ?? {}),
+    ...override,
+  };
 
   let nextCustomRig = char.customRig;
   if (char.customRig) {
@@ -2030,7 +2174,11 @@ export function applyAppearanceOverride(
         hairColor,
         outfitColor,
         outfitAccent,
-        ...(outfitPreset ? { pantsColor: outfitPreset.pantsColor } : {}),
+        ...(override.bottomColor
+          ? { pantsColor: override.bottomColor }
+          : outfitPreset
+            ? { pantsColor: outfitPreset.pantsColor }
+            : {}),
         eyeColor,
       },
       traits: {
@@ -2045,6 +2193,44 @@ export function applyAppearanceOverride(
     };
   }
 
+  let nextGeneratedSpec = char.generatedSpec;
+  if (char.generatedSpec) {
+    nextGeneratedSpec = {
+      ...char.generatedSpec,
+      ...(override.skinColor
+        ? char.generatedSpec.kind === 'animal'
+          ? { furColor: override.skinColor }
+          : { skinTone: override.skinColor }
+        : {}),
+      ...(override.hairColor
+        ? char.generatedSpec.kind === 'animal'
+          ? { hairColor: override.hairColor, furSecondaryColor: override.hairColor }
+          : { hairColor: override.hairColor }
+        : {}),
+      ...(override.eyeColor ? { eyeColor: override.eyeColor } : {}),
+      ...(override.outfitColor ? { outfitColor: override.outfitColor } : {}),
+      ...(override.outfitAccent ? { outfitAccent: override.outfitAccent } : {}),
+      ...(override.bottomColor ? { bottomColor: override.bottomColor } : {}),
+      ...(override.shoeColor ? { shoeColor: override.shoeColor } : {}),
+      ...(override.glassesStyle !== undefined
+        ? { glassesStyle: override.glassesStyle }
+        : override.hasGlasses !== undefined
+          ? { glassesStyle: override.hasGlasses ? 'round' : 'none' }
+          : {}),
+      ...(override.glassesColor ? { glassesColor: override.glassesColor } : {}),
+      ...(override.headwear !== undefined ? { headwear: override.headwear } : {}),
+      ...(override.showEarrings !== undefined ? { showEarrings: override.showEarrings } : {}),
+      ...(override.showNecklace !== undefined ? { showNecklace: override.showNecklace } : {}),
+      ...(override.showBindi !== undefined ? { showBindi: override.showBindi } : {}),
+      ...(override.showWatch !== undefined ? { showWatch: override.showWatch } : {}),
+      ...(override.chestSize !== undefined ? { chestSize: override.chestSize } : {}),
+      ...(override.waistSize !== undefined ? { waistSize: override.waistSize } : {}),
+      ...(override.hipSize !== undefined ? { hipSize: override.hipSize } : {}),
+      ...(override.shoulderSize !== undefined ? { shoulderSize: override.shoulderSize } : {}),
+      ...(override.heightScale !== undefined ? { heightScale: override.heightScale } : {}),
+    };
+  }
+
   return {
     ...char,
     skinColor,
@@ -2055,12 +2241,15 @@ export function applyAppearanceOverride(
     realOutfitId: override.realOutfitId ?? char.realOutfitId ?? 'default',
     glbUrl: undefined,
     customRig: nextCustomRig,
+    generatedSpec: nextGeneratedSpec,
+    appearanceOverride: mergedOverride,
   };
 }
 
 export function getCharacterAppearanceKey(char: CharacterConfig): string {
   const rigTraits = char.customRig?.traits;
   const gen = char.generatedSpec;
+  const ov = char.appearanceOverride;
   return [
     char.id,
     char.glbUrl ?? '',
@@ -2078,7 +2267,10 @@ export function getCharacterAppearanceKey(char: CharacterConfig): string {
     rigTraits?.subjectKind ?? '',
     rigTraits?.animalArchetype ?? '',
     rigTraits?.useOriginalCutout ? '1' : '0',
-    gen ? `${gen.kind}:${gen.gender}:${gen.species}:${gen.bodyShape}:${gen.faceShape}:${gen.hairStyle}:${gen.outfitStyle}:${gen.accessory}:${gen.furColor}:${gen.furSecondaryColor}` : '',
+    gen
+      ? `${gen.chassis ?? 'classic-skinned'}:${gen.kind}:${gen.gender}:${gen.species}:${gen.bodyShape}:${gen.faceShape}:${gen.skinTone}:${gen.hairStyle}:${gen.hairColor}:${gen.eyeColor}:${gen.outfitStyle}:${gen.outfitColor}:${gen.outfitAccent}:${gen.bottomStyle ?? 'auto'}:${gen.bottomColor ?? ''}:${gen.shoeStyle ?? 'sneakers'}:${gen.shoeColor ?? ''}:${gen.glassesStyle ?? 'none'}:${gen.glassesColor ?? ''}:${gen.headwear ?? 'none'}:${gen.showEarrings ? 1 : 0}:${gen.showNecklace ? 1 : 0}:${gen.showBindi ? 1 : 0}:${gen.showWatch ? 1 : 0}:${gen.accessory}:${gen.furColor}:${gen.furSecondaryColor}:${gen.chestSize ?? 1}:${gen.waistSize ?? 1}:${gen.hipSize ?? 1}:${gen.shoulderSize ?? 1}:${gen.heightScale ?? 1}`
+      : '',
+    ov ? `${ov.bottomColor ?? ''}:${ov.shoeColor ?? ''}:${ov.glassesStyle ?? (ov.hasGlasses ? 'round' : '')}:${ov.glassesColor ?? ''}:${ov.headwear ?? ''}:${ov.showEarrings ? 1 : 0}:${ov.showNecklace ? 1 : 0}:${ov.showBindi ? 1 : 0}:${ov.showWatch ? 1 : 0}:${ov.chestSize ?? 1}:${ov.waistSize ?? 1}:${ov.hipSize ?? 1}:${ov.shoulderSize ?? 1}:${ov.heightScale ?? 1}:${ov.headScale ?? 1}` : '',
   ].join('|');
 }
 

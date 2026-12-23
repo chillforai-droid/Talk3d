@@ -28,9 +28,12 @@ export type AnimalArchetype =
   | 'elephant'
   | 'frog'
   | 'snake'
-  | 'donkey';
+  | 'donkey'
+  | 'panda';
 
 export type HumanArchetype =
+  | 'veer'
+  | 'meera'
   | 'studio-host'
   | 'studio-indian'
   | 'studio-mythology'
@@ -454,6 +457,8 @@ export interface CharacterConfig {
   customRig?: CustomRigModel;
   /** Optional procedural Character Generator spec (real SkinnedMesh + 14 morphs + 5-finger hands) */
   generatedSpec?: CharacterSpec;
+  /** Optional universal appearance customization applied across all built-in rigs */
+  appearanceOverride?: CharacterAppearanceOverride;
 }
 
 export interface BackgroundPreset {
@@ -804,6 +809,8 @@ export interface RealOutfitPreset {
 export interface CharacterAppearanceOverride {
   outfitColor?: string;
   outfitAccent?: string;
+  bottomColor?: string;
+  shoeColor?: string;
   hairColor?: string;
   skinColor?: string;
   eyeColor?: string;
@@ -812,6 +819,19 @@ export interface CharacterAppearanceOverride {
   realOutfitId?: RealOutfitId;
   hairPreset?: CustomHairPreset;
   hasGlasses?: boolean;
+  glassesStyle?: 'none' | 'round' | 'square' | 'aviator' | 'sunglasses';
+  glassesColor?: string;
+  headwear?: 'none' | 'cap' | 'crown' | 'dupatta';
+  showEarrings?: boolean;
+  showNecklace?: boolean;
+  showBindi?: boolean;
+  showWatch?: boolean;
+  chestSize?: number;
+  waistSize?: number;
+  hipSize?: number;
+  shoulderSize?: number;
+  heightScale?: number;
+  headScale?: number;
 }
 
 // #6 Cloud Save & "My Scene Presets"

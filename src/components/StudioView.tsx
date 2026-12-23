@@ -51,6 +51,11 @@ import {
 } from 'lucide-react';
 import { StudioAccordion } from './StudioAccordion';
 import {
+  clearModelAppearanceOverride,
+  loadSavedAppearanceOverrides,
+  saveModelAppearanceOverride,
+} from '../engine/characterGenerator/characterStore';
+import {
   ACTION_PRESETS,
   APP_CONFIG,
   applyAppearanceOverride,
@@ -397,10 +402,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [isGeneratingPoster, setIsGeneratingPoster] = useState(false);
   const [posterNotice, setPosterNotice] = useState<string | null>(null);
 
-  // #5 Live Wardrobe & Appearance Customizer per character
+  // #5 Live Wardrobe & Appearance Customizer per character (synced with Character Customizer Studio)
   const [appearanceByCharId, setAppearanceByCharId] = useState<
     Record<string, CharacterAppearanceOverride>
-  >({});
+  >(() => loadSavedAppearanceOverrides());
 
   // #6 Cloud Save & "My Scene Presets"
   const [presetNameInput, setPresetNameInput] = useState('');
@@ -1493,19 +1498,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
   // Live Wardrobe Customizer (#5)
   const updateWardrobeOverride = (patch: Partial<CharacterAppearanceOverride>) => {
     const targetId = wardrobeTargetChar.id;
-    setAppearanceByCharId((prev) => ({
-      ...prev,
-      [targetId]: { ...(prev[targetId] ?? {}), ...patch },
-    }));
+    setAppearanceByCharId((prev) => {
+      const merged = { ...(prev[targetId] ?? {}), ...patch };
+      return saveModelAppearanceOverride(targetId, merged);
+    });
   };
 
   const resetWardrobeOverride = () => {
     const targetId = wardrobeTargetChar.id;
-    setAppearanceByCharId((prev) => {
-      const next = { ...prev };
-      delete next[targetId];
-      return next;
-    });
+    setAppearanceByCharId(() => clearModelAppearanceOverride(targetId));
   };
 
   // Channel Logo Upload (#2) — resizes cleanly to <= 160px PNG for fast canvas draw & tiny localStorage footprint

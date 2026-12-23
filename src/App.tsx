@@ -1035,6 +1035,7 @@ export default function App() {
           >
           {showCharacterCreator && (
             <CharacterCreatorView
+              initialCharacterId={selectedCharacter?.id}
               onSavedCharactersChange={(specs) => setGeneratedSpecs(specs)}
               onUseCharacterInStudio={(char) => {
                 setShowCharacterCreator(false);

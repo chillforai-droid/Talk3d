@@ -17,6 +17,7 @@ import {
 } from './actionAnimator';
 import { getSharedHairBumpTexture, getSharedSoulfulEyeTexture } from './charStudio/sharedTextures';
 import { buildSnakeCharacter } from './snakeRig';
+import { applyUniversalCustomization } from './universalCustomizer';
 
 const ZERO_VISEMES: VisemeWeights = {
   rest: 1,
@@ -1523,6 +1524,30 @@ export function buildAnimalCharacter(
     crownY: archetype === 'rooster' || archetype === 'hen' ? 0.64 : isFrog ? 0.56 : 0.5,
     headScale: archetype === 'lion' || archetype === 'elephant' ? 1.06 : 0.94,
   });
+
+  if (config.appearanceOverride?.skinColor) {
+    primaryMat.map = null;
+  }
+  applyUniversalCustomization(
+    config,
+    {
+      root,
+      headPivot,
+      bodyPivot,
+      eyeY: eyeY + 0.01,
+      eyeZ: eyeZ + 0.14,
+      crownY: archetype === 'rooster' || archetype === 'hen' ? 0.64 : isFrog ? 0.56 : 0.5,
+      headScale: archetype === 'lion' || archetype === 'elephant' ? 1.06 : 0.94,
+      isAnimal: true,
+      skinMats: [primaryMat],
+      outfitMats: [accentMat],
+      accentMats: [bellyMat],
+    },
+    (item) => {
+      disposables.push(item);
+      return item;
+    }
+  );
 
   // Idle breathing clip via AnimationMixer
   const breathTrack = new THREE.VectorKeyframeTrack(

@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 
 export type GeneratorKind = 'human' | 'animal';
 export type GeneratorGender = 'male' | 'female';
+export type GeneratorChassis = 'hero-studio' | 'classic-skinned';
 export type GeneratorAnimalSpecies =
   | 'donkey'
   | 'monkey'
@@ -29,9 +30,25 @@ export type GeneratorOutfitStyle =
   | 'kurta'
   | 'saree'
   | 'shirt'
+  | 'tshirt'
+  | 'croptop'
+  | 'blouse'
   | 'jacket'
   | 'dress'
   | 'none';
+export type GeneratorBottomStyle =
+  | 'auto'
+  | 'jeans'
+  | 'pants'
+  | 'shorts'
+  | 'skirt'
+  | 'lehenga'
+  | 'saree-drape'
+  | 'dhoti'
+  | 'none';
+export type GeneratorGlassesStyle = 'none' | 'round' | 'square' | 'aviator' | 'sunglasses';
+export type GeneratorShoeStyle = 'sneakers' | 'boots' | 'heels' | 'sandals';
+export type GeneratorHeadwear = 'none' | 'cap' | 'crown' | 'dupatta';
 export type GeneratorAccessory =
   | 'none'
   | 'glasses'
@@ -73,6 +90,8 @@ export interface CharacterSpec {
   name: string;
   kind: GeneratorKind;
   gender: GeneratorGender;
+  /** 'hero-studio' builds on the new Veer (male) / Female Hero / Bobo Panda (animal) chassis */
+  chassis?: GeneratorChassis;
   species: GeneratorAnimalSpecies;
   bodyShape: GeneratorBodyShape;
   faceShape: GeneratorFaceShape;
@@ -85,6 +104,26 @@ export interface CharacterSpec {
   outfitStyle: GeneratorOutfitStyle;
   outfitColor: string;
   outfitAccent: string;
+  /** Independent lower-body garment (defaults to 'auto' to match legacy outfitStyle) */
+  bottomStyle?: GeneratorBottomStyle;
+  bottomColor?: string;
+  shoeStyle?: GeneratorShoeStyle;
+  shoeColor?: string;
+  /** Independent eyewear style & frame color (stackable with other accessories) */
+  glassesStyle?: GeneratorGlassesStyle;
+  glassesColor?: string;
+  /** Independent stackable fashion accessories */
+  showEarrings?: boolean;
+  showNecklace?: boolean;
+  showBindi?: boolean;
+  showWatch?: boolean;
+  headwear?: GeneratorHeadwear;
+  /** Live body & female fashion proportion sliders (1.0 = default) */
+  chestSize?: number;
+  waistSize?: number;
+  hipSize?: number;
+  shoulderSize?: number;
+  heightScale?: number;
   accessory: GeneratorAccessory;
   expression: GeneratorExpression;
   handGesture: GeneratorHandGesture;
@@ -207,6 +246,22 @@ export function createDefaultCharacterSpec(kind: GeneratorKind = 'human'): Chara
       outfitStyle: 'none',
       outfitColor: '#2563EB',
       outfitAccent: '#F59E0B',
+      bottomStyle: 'none',
+      bottomColor: '#1E293B',
+      shoeStyle: 'sneakers',
+      shoeColor: '#18181B',
+      glassesStyle: 'none',
+      glassesColor: '#18181B',
+      showEarrings: false,
+      showNecklace: false,
+      showBindi: false,
+      showWatch: false,
+      headwear: 'none',
+      chestSize: 1.0,
+      waistSize: 1.0,
+      hipSize: 1.0,
+      shoulderSize: 1.0,
+      heightScale: 1.0,
       accessory: 'none',
       expression: 'happy',
       handGesture: 'wave',
@@ -229,6 +284,22 @@ export function createDefaultCharacterSpec(kind: GeneratorKind = 'human'): Chara
     outfitStyle: 'hoodie',
     outfitColor: '#2563EB',
     outfitAccent: '#F8FAFC',
+    bottomStyle: 'jeans',
+    bottomColor: '#2B4266',
+    shoeStyle: 'sneakers',
+    shoeColor: '#18181B',
+    glassesStyle: 'none',
+    glassesColor: '#18181B',
+    showEarrings: false,
+    showNecklace: false,
+    showBindi: false,
+    showWatch: false,
+    headwear: 'none',
+    chestSize: 1.0,
+    waistSize: 1.0,
+    hipSize: 1.0,
+    shoulderSize: 1.0,
+    heightScale: 1.0,
     accessory: 'none',
     expression: 'happy',
     handGesture: 'talking',

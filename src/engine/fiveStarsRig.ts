@@ -5,6 +5,7 @@ import { getRealOutfitPreset, hasCustomSeatFurniture } from '../config/appConfig
 import { attachRealOutfit3D } from './outfitBuilder';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
+import { applyUniversalCustomization } from './universalCustomizer';
 import { createActionSmoother, createStudioStool, updateActionPose } from './actionAnimator';
 import {
   getSharedFabricBumpTexture,
@@ -898,6 +899,31 @@ export function buildFiveStarsCharacter(
     crownY: 0.65,
     headScale: 1.04,
   });
+
+  if (config.appearanceOverride?.skinColor) {
+    skinMat.map = null;
+  }
+  applyUniversalCustomization(
+    config,
+    {
+      root,
+      headPivot,
+      bodyPivot,
+      leftHandPivot: leftArm.handGroup,
+      rightHandPivot: rightArm.handGroup,
+      eyeY: 0.11,
+      eyeZ: 0.58,
+      crownY: 0.65,
+      headScale: 1.04,
+      outfitMats: [outfitMat],
+      accentMats: [accentMat],
+      bottomMats: [pantsMat],
+      shoeMats: [shoeMat],
+      skinMats: [skinMat],
+      hairMats: [hairMat],
+    },
+    track
+  );
 
   const mixer = new THREE.AnimationMixer(root);
   const breathTrack = new THREE.VectorKeyframeTrack('BodyPivot.scale', [0, 1.4, 2.8], [1, 1, 1, 1.022, 1.028, 1.022, 1, 1, 1]);

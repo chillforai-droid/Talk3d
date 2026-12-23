@@ -18,8 +18,8 @@ function readWorkspaceFile(relPath) {
   return fs.readFileSync(path.join(process.cwd(), relPath), 'utf8');
 }
 
-test('6 official TALK3D Style Guide characters are registered and mapped (35 total)', () => {
-  assert.equal(CHARACTERS.length, 35, 'Expected 35 total built-in characters (6 Style Stars + 14 Animals + 21 Humans)');
+test('6 official TALK3D Style Guide characters are registered and mapped (38 total)', () => {
+  assert.equal(CHARACTERS.length, 38, 'Expected 38 total built-in characters (15 Animals + 23 Humans incl. Veer, Meera & Bobo)');
 
   for (const arch of EXPECTED_STUDIO_ARCHETYPES) {
     assert.equal(isStudioArchetype(arch), true, `Expected ${arch} to pass isStudioArchetype`);
@@ -34,10 +34,10 @@ test('6 official TALK3D Style Guide characters are registered and mapped (35 tot
   const styleTab = EMOTION_CATEGORIES.find((c) => c.id === 'style-stars');
   const animalTab = EMOTION_CATEGORIES.find((c) => c.id === 'animal');
   const humanTab = EMOTION_CATEGORIES.find((c) => c.id === 'human');
-  assert.ok(allTab?.label.includes('35'), 'All filter label should reflect 35 characters');
+  assert.ok(allTab?.label.includes('38'), 'All filter label should reflect 38 characters');
   assert.ok(styleTab?.label.includes('6'), 'Style Stars filter label should reflect 6 characters');
-  assert.ok(animalTab?.label.includes('14'), 'Animals filter label should reflect 14 characters');
-  assert.ok(humanTab?.label.includes('21'), 'Humans filter label should reflect 21 characters');
+  assert.ok(animalTab?.label.includes('15'), 'Animals filter label should reflect 15 characters');
+  assert.ok(humanTab?.label.includes('23'), 'Humans filter label should reflect 23 characters');
 });
 
 test('studioCharacterRig implements full TalkingRigHandle contract and Motion Mimic override', () => {
