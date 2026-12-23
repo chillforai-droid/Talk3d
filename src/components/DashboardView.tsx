@@ -123,7 +123,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const exportedVideos = useMemo(() => projects.filter((p) => p.exported), [projects]);
   const downloadedItems = useMemo(() => projects.filter((p) => p.downloaded), [projects]);
   const allCatalogChars = useMemo(
-    () => [...remoteModels, ...CHARACTERS],
+    () => [...CHARACTERS, ...remoteModels],
     [remoteModels]
   );
   const favoriteChars = useMemo(

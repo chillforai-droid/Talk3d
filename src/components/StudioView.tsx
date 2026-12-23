@@ -252,7 +252,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
     useState<ExportFeedbackContext | null>(null);
 
   const allAvailableCharacters = React.useMemo(
-    () => [...customModels.map(customRigToCharacterConfig), ...remoteModels, ...CHARACTERS],
+    () => [...customModels.map(customRigToCharacterConfig), ...CHARACTERS, ...remoteModels],
     [customModels, remoteModels]
   );
   // Recording state

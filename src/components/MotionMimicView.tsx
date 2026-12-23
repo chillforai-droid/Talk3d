@@ -139,7 +139,7 @@ export const MotionMimicView: React.FC<MotionMimicViewProps> = ({
 
   const allCharacters = useMemo(() => {
     const customs = customModels.map((m) => customRigToCharacterConfig(m));
-    return [...customs, ...remoteModels, ...CHARACTERS];
+    return [...customs, ...CHARACTERS, ...remoteModels];
   }, [customModels, remoteModels]);
 
   const demoDance = useMemo(() => createDemoMotionClip('dance'), []);

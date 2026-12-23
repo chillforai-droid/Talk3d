@@ -201,7 +201,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
 
   const allCharacters = useMemo(() => {
     const customChars = customModels.map(customRigToCharacterConfig);
-    return [...remoteModels, ...CHARACTERS, ...customChars];
+    return [...CHARACTERS, ...customChars, ...remoteModels];
   }, [customModels, remoteModels]);
 
   const activeScene = useMemo(

@@ -16,6 +16,8 @@ import {
   FileText,
   ArrowRight,
   Sliders,
+  ChevronDown,
+  Package,
 } from 'lucide-react';
 import {
   APP_CONFIG,
@@ -99,9 +101,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
 }) => {
   const [activeCategory, setActiveCategory] = useState<CharacterFilterId>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showExternalModels, setShowExternalModels] = useState(false);
+  const [externalSearchQuery, setExternalSearchQuery] = useState('');
   const [snapshots, setSnapshots] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
-    for (const c of [...remoteModels, ...CHARACTERS]) {
+    for (const c of [...CHARACTERS, ...remoteModels]) {
       const mem = THUMBNAIL_SNAPSHOT_CACHE.get(getCharacterAppearanceKey(c));
       if (mem) {
         initial[c.id] = mem;
@@ -125,12 +129,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   // Lazy, idle-scheduled 3D WebGL snapshot queue.
   // 1. Dynamically imports thumbnailRenderer so Three.js never blocks initial page load.
-  // 2. Prioritizes persisted localStorage hits (0ms, 0 KB) and renders fresh GLB thumbnails
-  //    (GitHub auto-synced models + chicken-brown.glb) FIRST before procedural portraits.
+  // 2. Prioritizes persisted localStorage hits (0ms, 0 KB) and built-in TALK3D cartoon characters.
+  //    GitHub-imported remoteModels are only snapshotted when the user opens the External GLB Library.
   // 3. Yields between renders with setTimeout so scrolling & taps stay responsive on mobile.
   useEffect(() => {
     const runId = ++activeRunRef.current;
-    const allChars = [...generatedCharacters, ...customCharacters, ...remoteModels, ...CHARACTERS];
+    const allChars = [
+      ...generatedCharacters,
+      ...customCharacters,
+      ...CHARACTERS,
+      ...(showExternalModels ? remoteModels : []),
+    ];
     const cachedBatch: Record<string, string> = {};
     const pendingChars: CharacterConfig[] = [];
 
@@ -235,12 +244,24 @@ export const HomeView: React.FC<HomeViewProps> = ({
         disposeFn();
       }
     };
-  }, [customCharacters, generatedCharacters, remoteModels]);
+  }, [customCharacters, generatedCharacters, remoteModels, showExternalModels]);
 
   const libraryCharacters = useMemo(
-    () => [...generatedCharacters, ...remoteModels, ...CHARACTERS],
-    [generatedCharacters, remoteModels]
+    () => [...generatedCharacters, ...CHARACTERS],
+    [generatedCharacters]
   );
+
+  const filteredExternalModels = useMemo(() => {
+    const q = externalSearchQuery.trim().toLowerCase();
+    if (!q) return remoteModels;
+    return remoteModels.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.emotionLabel.toLowerCase().includes(q) ||
+        c.tagline.toLowerCase().includes(q) ||
+        (c.searchKeywords ?? []).some((kw) => kw.toLowerCase().includes(q))
+    );
+  }, [remoteModels, externalSearchQuery]);
 
   const filteredCharacters = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -771,23 +792,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
               3D Character Library
             </h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              {featuredCharacters.length} featured · {libraryCharacters.length} ready-made animated 3D
-              characters{remoteModels.length > 0 ? ` (includes ${remoteModels.length} auto-synced GitHub GLB)` : ''}
+              {featuredCharacters.length} featured · {libraryCharacters.length} built-in 3D cartoon
+              characters
             </p>
           </div>
 
           <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center md:w-auto">
-            {(remoteModelsConfigured || remoteModels.length > 0) && onRefreshRemoteModels && (
-              <button
-                type="button"
-                onClick={onRefreshRemoteModels}
-                disabled={syncingRemoteModels}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap dark:border-slate-700/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${syncingRemoteModels ? 'animate-spin' : ''}`} />
-                {syncingRemoteModels ? 'Syncing...' : 'Sync Models'}
-              </button>
-            )}
             {/* Search Input */}
             <div className="relative w-full md:w-72">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -974,6 +984,213 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         )}
       </section>
+
+      {/* Separate External GLB / GitHub Models Section (Collapsed by Default) */}
+      {(remoteModelsConfigured || remoteModels.length > 0) && (
+        <section
+          id="external-glb-library"
+          className="mt-10 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 dark:border-slate-800/80 dark:bg-[#0E1528]/70"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <Package className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  External GLB Library · बाहरी मॉडल ({remoteModels.length})
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                  Optional GitHub-imported 3D models kept separate from the main TALK3D cartoon lineup.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {onRefreshRemoteModels && (
+                <button
+                  type="button"
+                  onClick={onRefreshRemoteModels}
+                  disabled={syncingRemoteModels}
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap dark:border-slate-700/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${syncingRemoteModels ? 'animate-spin' : ''}`} />
+                  {syncingRemoteModels ? 'Syncing...' : 'Sync Models'}
+                </button>
+              )}
+              <button
+                type="button"
+                aria-expanded={showExternalModels}
+                onClick={() => setShowExternalModels((prev) => !prev)}
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 whitespace-nowrap dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
+              >
+                {showExternalModels ? 'Hide Models' : `Browse Models (${remoteModels.length})`}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                    showExternalModels ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {showExternalModels && (
+            <div className="mt-4 border-t border-slate-200/80 pt-4 dark:border-slate-800/80">
+              {remoteModels.length > 6 && (
+                <div className="relative mb-4 w-full sm:w-72">
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="search"
+                    value={externalSearchQuery}
+                    onChange={(e) => setExternalSearchQuery(e.target.value)}
+                    placeholder="Search external GLB models..."
+                    aria-label="Search external GLB models"
+                    className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-white pr-4 pl-10 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#7C3AED] focus:outline-none dark:border-slate-700/80 dark:bg-[#131B31] dark:text-white dark:placeholder:text-slate-500"
+                  />
+                </div>
+              )}
+
+              {filteredExternalModels.length === 0 ? (
+                <p className="rounded-xl border border-slate-200 bg-white p-6 text-center text-xs font-medium text-slate-500 dark:border-slate-800 dark:bg-[#131B31] dark:text-slate-400">
+                  {remoteModels.length === 0
+                    ? 'No external GitHub GLB models synced yet.'
+                    : `No external models match "${externalSearchQuery}".`}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {filteredExternalModels.map((char) => {
+                    const isSelected = selectedCharacter.id === char.id;
+                    const isFav = favoriteIds.includes(char.id);
+                    const snap = char.thumbnailUrl || snapshots[char.id];
+
+                    return (
+                      <article
+                        key={char.id}
+                        onClick={() => onSelectCharacter(char)}
+                        className={`group flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white transition-all dark:bg-[#131B31] ${
+                          isSelected
+                            ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/30 shadow-md'
+                            : 'border-slate-200 hover:border-slate-300 dark:border-slate-800/80 dark:hover:border-slate-700'
+                        }`}
+                      >
+                        <div
+                          className="relative flex h-44 w-full items-center justify-center overflow-hidden p-2"
+                          style={{ background: char.stageBackdrop }}
+                        >
+                          {snap ? (
+                            <img
+                              src={snap}
+                              alt={`${char.name} external 3D model preview`}
+                              loading="lazy"
+                              decoding="async"
+                              className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
+                            />
+                          ) : char.source === 'github' && glbThumbFailed[char.id] ? (
+                            <div className="flex flex-col items-center justify-center gap-1.5 text-center text-white">
+                              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 text-xl font-extrabold ring-1 ring-white/25">
+                                {char.name.charAt(0).toUpperCase()}
+                              </div>
+                              <span className="rounded-md bg-slate-950/50 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                                3D GLB · Ready
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col items-center justify-center gap-2 text-center text-white/90">
+                              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 text-xl font-extrabold ring-1 ring-white/20">
+                                {char.name.charAt(0).toUpperCase()}
+                              </div>
+                              <span className="text-[11px] font-medium text-white/80">
+                                3D Preview
+                              </span>
+                            </div>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleFavorite(char.id);
+                            }}
+                            aria-label={isFav ? `Remove ${char.name} from favorites` : `Favorite ${char.name}`}
+                            className="absolute top-2.5 right-2.5 flex h-9 w-9 items-center justify-center rounded-lg bg-slate-950/60 text-white transition-colors hover:bg-slate-950/80"
+                          >
+                            <Heart
+                              className={`h-4 w-4 ${isFav ? 'fill-rose-500 text-rose-500' : 'text-white'}`}
+                            />
+                          </button>
+
+                          {isSelected && (
+                            <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded-md bg-[#7C3AED] px-2 py-0.5 text-xs font-semibold text-white">
+                              <Check className="h-3.5 w-3.5" />
+                              Selected
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex flex-1 flex-col p-3.5">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                              {char.name}
+                            </h3>
+                            <span className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                              GLB
+                            </span>
+                          </div>
+                          <p className="mt-1 line-clamp-2 flex-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                            {char.tagline}
+                          </p>
+                          <div className="mt-3 flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectCharacter(char);
+                              }}
+                              className={`min-h-[40px] min-w-0 flex-1 truncate rounded-xl px-2.5 text-xs font-semibold transition-colors ${
+                                isSelected
+                                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                                  : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-100 dark:hover:bg-[#18223D]'
+                              }`}
+                            >
+                              {isSelected ? 'Model 1' : 'Select'}
+                            </button>
+                            {!isSelected && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onStartDuetWithPartner(char);
+                                }}
+                                title={`Pair ${char.name} as 2nd model with ${selectedCharacter.name}`}
+                                className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 px-2.5 text-xs font-bold text-[#7C3AED] transition-colors hover:bg-[#7C3AED] hover:text-white whitespace-nowrap dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED] dark:hover:text-white"
+                              >
+                                <Users className="h-3.5 w-3.5" />
+                                + Duet
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onStartRecordingForCharacter(char);
+                              }}
+                              aria-label={`Record voice with ${char.name}`}
+                              title={`Record voice with ${char.name}`}
+                              className="t3d-btn-primary flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-xl"
+                            >
+                              <Mic className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* SECTION 5: How TALK3D Works */}
       <section className="mt-16 border-t border-slate-200 pt-12 dark:border-slate-800/80">
