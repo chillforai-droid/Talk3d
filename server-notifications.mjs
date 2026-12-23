@@ -336,14 +336,66 @@ function createStore(options = {}) {
   };
 }
 
+export function parseServiceAccountEnv(env = process.env) {
+  const rawJson = String(env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  const rawB64 = String(env.FIREBASE_SERVICE_ACCOUNT_BASE64 || '').trim();
+  let candidate = '';
+  if (rawJson) {
+    candidate = rawJson;
+  } else if (rawB64) {
+    try {
+      candidate = Buffer.from(rawB64, 'base64').toString('utf8').trim();
+    } catch {
+      return null;
+    }
+  } else {
+    return null;
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(candidate);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object') return null;
+
+  const projectId = String(parsed.project_id || parsed.projectId || '').trim();
+  const clientEmail = String(parsed.client_email || parsed.clientEmail || '').trim();
+  const rawKey = String(parsed.private_key || parsed.privateKey || '');
+  const privateKey = rawKey.includes('\\n') ? rawKey.replace(/\\n/g, '\n') : rawKey;
+
+  if (!projectId || !clientEmail || !privateKey.includes('BEGIN PRIVATE KEY')) {
+    return null;
+  }
+
+  return {
+    projectId,
+    clientEmail,
+    privateKey,
+  };
+}
+
 async function defaultSendMulticast({ projectId, tokens, payload, env = process.env }) {
-  const [{ getApps, initializeApp }, { getMessaging }] = await Promise.all([
+  const [{ getApps, initializeApp, cert, applicationDefault }, { getMessaging }] = await Promise.all([
     import('firebase-admin/app'),
     import('firebase-admin/messaging'),
   ]);
-  const appName = `talk3d-fcm-${projectId}`;
+  const sa = parseServiceAccountEnv(env);
+  const resolvedProjectId = sa?.projectId || projectId;
+  const appName = sa
+    ? `talk3d-fcm-sa-${resolvedProjectId}`
+    : `talk3d-fcm-${resolvedProjectId}`;
   const existing = getApps().find((a) => a.name === appName);
-  const app = existing || initializeApp({ projectId }, appName);
+  const app =
+    existing ||
+    initializeApp(
+      {
+        projectId: resolvedProjectId,
+        credential: sa ? cert(sa) : applicationDefault(),
+      },
+      appName
+    );
   const messaging = getMessaging(app);
   const safePath = safeInternalUrl(payload.url);
   const absoluteLink = buildAbsoluteAppUrl(safePath, env);
@@ -401,7 +453,8 @@ export function createNotificationsEngine(options = {}) {
   function hasServerFcmCredentials() {
     if (typeof options.sendMulticast === 'function') return true;
     return Boolean(
-      String(env.GOOGLE_APPLICATION_CREDENTIALS || '').trim() ||
+      parseServiceAccountEnv(env) ||
+        String(env.GOOGLE_APPLICATION_CREDENTIALS || '').trim() ||
         String(env.FIREBASE_ADMIN_ENABLED || '').trim() === 'true'
     );
   }
@@ -521,7 +574,7 @@ export function createNotificationsEngine(options = {}) {
             ok: false,
             code: 'FCM_ADMIN_NOT_CONFIGURED',
             error:
-              'Server FCM sending is not configured yet (set FIREBASE_ADMIN_ENABLED=true or GOOGLE_APPLICATION_CREDENTIALS on a user-owned Firebase project).',
+              'Server FCM sending is not configured yet (set FIREBASE_SERVICE_ACCOUNT_JSON, FIREBASE_SERVICE_ACCOUNT_BASE64, or GOOGLE_APPLICATION_CREDENTIALS on a user-owned Firebase project).',
           },
         };
       }
@@ -534,12 +587,32 @@ export function createNotificationsEngine(options = {}) {
         body: 'बधाई! आपके डिवाइस पर नोटिफिकेशन सही से आ रहे हैं।',
         url: '/dashboard',
       };
-      const resp = await sendMulticast({
-        projectId,
-        tokens,
-        payload,
-        env,
-      });
+      let resp;
+      try {
+        resp = await sendMulticast({
+          projectId,
+          tokens,
+          payload,
+          env,
+        });
+      } catch (err) {
+        const code = String(err?.code || 'unknown');
+        return {
+          status: 502,
+          body: {
+            ok: false,
+            sent: 0,
+            failed: tokens.length,
+            pruned: 0,
+            errorCodes: { [code]: tokens.length },
+            code: 'FCM_DELIVERY_FAILED',
+            error:
+              code === 'app/invalid-credential'
+                ? 'Push delivery failed (app/invalid-credential): set valid FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_SERVICE_ACCOUNT_BASE64 in your hosting environment variables for your Firebase project.'
+                : `Push delivery failed (${code}).`,
+          },
+        };
+      }
 
       const sent = Number(resp?.successCount || 0);
       const failed = Number(resp?.failureCount || 0);
@@ -579,7 +652,9 @@ export function createNotificationsEngine(options = {}) {
           ...(sent === 0
             ? {
                 code: 'FCM_DELIVERY_FAILED',
-                error: `Push delivery failed (${Object.keys(errorCodes).join(', ') || 'unknown'}).`,
+                error: errorCodes['app/invalid-credential']
+                  ? 'Push delivery failed (app/invalid-credential): set valid FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_SERVICE_ACCOUNT_BASE64 in your hosting environment variables for your Firebase project.'
+                  : `Push delivery failed (${Object.keys(errorCodes).join(', ') || 'unknown'}).`,
               }
             : {}),
         },
@@ -627,7 +702,7 @@ export function createNotificationsEngine(options = {}) {
             ok: false,
             code: 'FCM_ADMIN_NOT_CONFIGURED',
             error:
-              'Server FCM sending requires a user-owned Firebase project with Admin IAM credentials (GOOGLE_APPLICATION_CREDENTIALS or FIREBASE_ADMIN_ENABLED=true).',
+              'Server FCM sending requires a user-owned Firebase project with Admin IAM credentials (FIREBASE_SERVICE_ACCOUNT_JSON, FIREBASE_SERVICE_ACCOUNT_BASE64, or GOOGLE_APPLICATION_CREDENTIALS).',
             slot: payload.slot,
             subscriberUsers: subscribers.length,
             attempted: tokenOwners.length,

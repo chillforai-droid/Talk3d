@@ -586,6 +586,13 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
   const isTposeBipedAnimal = Boolean(
     (hasTposeBipedMarker && bones.rightHand) || (bones.leftEar && bones.rightEar && bones.rightHand)
   );
+  // Horizontal T-pose detector covers both T-pose animals (e.g. Donkey) and T-pose humanoids (e.g. Kavya Saree)
+  // without applying animal-specific eye/crown/jaw offsets to humanoids.
+  const isHorizontalTpose = isTposeBipedAnimal || Boolean(
+    bones.leftArm &&
+    bones.leftForearm &&
+    Math.abs(bones.leftForearm.restPos.y) < Math.abs(bones.leftForearm.restPos.x) * 0.35
+  );
   const isBirdOrAnimal = (Boolean(bones.tail) || hasAnimalNamedNode) && !isTposeBipedAnimal;
   const hasWaggingTail = Boolean(bones.tail) && (isBirdOrAnimal || isTposeBipedAnimal);
 
@@ -1029,9 +1036,9 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
       const idleArmWave = active ? smoothedEnergy * 0.16 * Math.sin(t * 4.2) : Math.sin(t * 1.4) * 0.025;
       const hasOverride = ap.armOverrideBlend > 0.05;
 
-      // In Bip01 A-pose rigs: ±0.46 lowers arms; in T-pose bipedal animal rigs (like Donkey): ±1.34 lowers arms naturally.
-      const restDropZ = isTposeBipedAnimal ? 1.34 : 0.46;
-      const propDropOffset = isTposeBipedAnimal ? 0.98 : 0;
+      // In Bip01 A-pose rigs: ±0.46 lowers arms; in horizontal T-pose rigs (Donkey, Kavya Saree): ±1.34 lowers arms naturally.
+      const restDropZ = isHorizontalTpose ? 1.34 : 0.46;
+      const propDropOffset = isHorizontalTpose ? 0.98 : 0;
 
       const baseLArmX = -0.08 - idleArmWave;
       const baseLArmZ = -restDropZ;
@@ -1044,20 +1051,20 @@ export async function loadCustomGlbCharacter(url: string): Promise<TalkingRigHan
       const b = ap.armOverrideBlend;
       const lArmX = hasOverride ? THREE.MathUtils.lerp(baseLArmX, ap.leftArmAddX, b) : baseLArmX;
       const lArmZ = hasOverride
-        ? THREE.MathUtils.lerp(baseLArmZ, isTposeBipedAnimal ? -1.34 - ap.leftArmAddZ : ap.leftArmAddZ, b)
+        ? THREE.MathUtils.lerp(baseLArmZ, isHorizontalTpose ? -1.34 - ap.leftArmAddZ : ap.leftArmAddZ, b)
         : baseLArmZ;
       const lElbowX = hasOverride ? THREE.MathUtils.lerp(baseLElbowX, ap.leftElbowAddX, b) : baseLElbowX;
 
       const rArmX = hasOverride ? THREE.MathUtils.lerp(baseRArmX, ap.rightArmAddX, b) : baseRArmX;
       const rArmZ = hasOverride
-        ? THREE.MathUtils.lerp(baseRArmZ, isTposeBipedAnimal ? 1.34 - ap.rightArmAddZ : ap.rightArmAddZ, b)
+        ? THREE.MathUtils.lerp(baseRArmZ, isHorizontalTpose ? 1.34 - ap.rightArmAddZ : ap.rightArmAddZ, b)
         : baseRArmZ;
       const rElbowX = hasOverride ? THREE.MathUtils.lerp(baseRElbowX, ap.rightElbowAddX, b) : baseRElbowX;
 
       applyBoneAdditiveRot(bones.leftArm, lArmX, 0, lArmZ);
       applyBoneAdditiveRot(bones.rightArm, rArmX, 0, rArmZ);
-      if (isTposeBipedAnimal) {
-        // In T-pose rigs (arms along ±X), bending around local Y bends forearms forward (+Z) instead of twisting lengthwise around X.
+      if (isHorizontalTpose) {
+        // In horizontal T-pose rigs (arms along ±X), bending around local Y bends forearms forward (+Z) instead of twisting lengthwise around X.
         applyBoneAdditiveRot(bones.leftForearm, 0, lElbowX, 0);
         applyBoneAdditiveRot(bones.rightForearm, 0, -rElbowX, 0);
       } else {

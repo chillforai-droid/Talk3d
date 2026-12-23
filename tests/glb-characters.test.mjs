@@ -258,3 +258,114 @@ test('appConfig registers all five character glbUrls and fiveStarsRig covers all
   assert.ok(fiveStarsSrc.includes('isFiveStarArchetype'));
   assert.ok(fiveStarsSrc.includes('buildFiveStarsCharacter'));
 });
+
+test('Kavya Indian Saree (indian-saree-woman.glb) has real UV PBR textures (no vertex colors), 22 bones, 22 morphs, 4 clips, and TALK3D integration', async () => {
+  const filePath = path.resolve(process.cwd(), 'public/models/indian-saree-woman.glb');
+  assert.ok(fs.existsSync(filePath), 'Missing public/models/indian-saree-woman.glb');
+
+  const buf = fs.readFileSync(filePath);
+  const { json, bin } = parseGlbChunks(buf);
+
+  const prim = json.meshes[0].primitives[0];
+  assert.equal(prim.attributes.COLOR_0, undefined, 'Vertex colors (COLOR_0) must be replaced by real UV textures');
+  assert.notEqual(prim.attributes.TEXCOORD_0, undefined, 'TEXCOORD_0 UVs must be present');
+
+  assert.equal(json.materials.length, 1, 'Expected single consolidated PBR atlas material');
+  const pbr = json.materials[0].pbrMetallicRoughness;
+  assert.notEqual(pbr.baseColorTexture, undefined, 'baseColorTexture must be embedded');
+  assert.notEqual(pbr.metallicRoughnessTexture, undefined, 'metallicRoughnessTexture must be embedded');
+  assert.equal(json.images.length, 2, 'Expected 2 embedded PNG textures (albedo + metallicRoughness)');
+  for (const imgDef of json.images) {
+    assert.equal(imgDef.mimeType, 'image/png');
+    const bv = json.bufferViews[imgDef.bufferView];
+    const offset = bv.byteOffset ?? 0;
+    const sig = bin.subarray(offset, offset + 8);
+    assert.deepEqual([...sig], [137, 80, 78, 71, 13, 10, 26, 10]);
+  }
+
+  // Verify unit weight sums for every vertex
+  const wAcc = json.accessors[prim.attributes.WEIGHTS_0];
+  const wBv = json.bufferViews[wAcc.bufferView];
+  for (let i = 0; i < wAcc.count; i++) {
+    const sum =
+      bin.readFloatLE(wBv.byteOffset + i * 16) +
+      bin.readFloatLE(wBv.byteOffset + i * 16 + 4) +
+      bin.readFloatLE(wBv.byteOffset + i * 16 + 8) +
+      bin.readFloatLE(wBv.byteOffset + i * 16 + 12);
+    assert.ok(Math.abs(sum - 1) < 0.002, `Vertex ${i} bone weights do not sum to 1 (got ${sum})`);
+  }
+
+  // Verify source file untouched
+  const srcPath = path.resolve(process.cwd(), 'talk3d_indian_saree_textured.glb');
+  assert.ok(fs.existsSync(srcPath), 'Original talk3d_indian_saree_textured.glb must remain untouched');
+
+  // Round-trip through Three.js GLTFLoader
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  const gltf = await parseGltfFromBuffer(ab);
+
+  const foundBones = new Set();
+  let leftForearm = null;
+  let hasTposeName = false;
+  const skinnedMeshes = [];
+  const morphMeshes = [];
+  gltf.scene.traverse((obj) => {
+    if (/tpose/i.test(obj.name)) hasTposeName = true;
+    if (obj.isBone) {
+      foundBones.add(obj.name);
+      if (obj.name === 'LeftForearm') leftForearm = obj;
+    }
+    if (obj.isSkinnedMesh) skinnedMeshes.push(obj);
+    if (obj.isMesh && obj.morphTargetDictionary && obj.morphTargetInfluences) morphMeshes.push(obj);
+  });
+
+  assert.equal(hasTposeName, false, 'Root/node names must not trigger isTposeBipedAnimal via "tpose" substring');
+  for (const boneName of EXPECTED_BONES) {
+    assert.ok(foundBones.has(boneName), `indian-saree-woman.glb missing bone "${boneName}"`);
+  }
+  assert.ok(leftForearm && Math.abs(leftForearm.position.y) < Math.abs(leftForearm.position.x) * 0.35, 'Expected horizontal T-pose LeftForearm');
+  assert.equal(skinnedMeshes.length, 1);
+  assert.equal(morphMeshes.length, 1);
+
+  const primaryMorph = morphMeshes[0];
+  for (const targetName of EXPECTED_MORPH_TARGETS) {
+    const idx = primaryMorph.morphTargetDictionary[targetName];
+    assert.equal(typeof idx, 'number', `missing morph target "${targetName}"`);
+    const morphAttr = primaryMorph.geometry.morphAttributes.position?.[idx];
+    assert.ok(morphAttr);
+    let maxDelta = 0;
+    for (let i = 0; i < morphAttr.array.length; i++) {
+      const d = Math.abs(morphAttr.array[i]);
+      if (d > maxDelta) maxDelta = d;
+    }
+    assert.ok(maxDelta > 0.001, `morph "${targetName}" has zero displacement`);
+  }
+
+  const clipNames = new Set(gltf.animations.map((c) => c.name));
+  for (const clipName of EXPECTED_CLIPS) {
+    assert.ok(clipNames.has(clipName), `missing AnimationClip "${clipName}"`);
+  }
+
+  const mixer = new THREE.AnimationMixer(gltf.scene);
+  const idleClip = THREE.AnimationClip.findByName(gltf.animations, 'Idle');
+  mixer.clipAction(idleClip).play();
+  mixer.update(1.45);
+  assert.ok(
+    primaryMorph.morphTargetInfluences[primaryMorph.morphTargetDictionary.eyeBlinkLeft] > 0.5,
+    'Idle clip must animate eyeBlinkLeft at t=1.45s'
+  );
+
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  assert.ok(size.y > 1.65 && size.y < 1.80, `Expected ~1.72m height, got ${size.y.toFixed(3)}m`);
+
+  // Verify app registration & adapter support
+  const appConfigSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/config/appConfig.ts'), 'utf8');
+  const adapterSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/engine/gltfCharacterAdapter.ts'), 'utf8');
+  const thumbSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/engine/thumbnailRenderer.ts'), 'utf8');
+  assert.ok(appConfigSrc.includes("id: 'kavya-saree'"));
+  assert.ok(appConfigSrc.includes("glbUrl: '/models/indian-saree-woman.glb'"));
+  assert.ok(adapterSrc.includes('isHorizontalTpose'));
+  assert.ok(thumbSrc.includes("'/models/indian-saree-woman.glb'"));
+});
+

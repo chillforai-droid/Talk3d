@@ -9,6 +9,7 @@ import {
   MORNING_MESSAGES,
   createNotificationsEngine,
   isValidFcmToken,
+  parseServiceAccountEnv,
   pickDailyNotification,
   safeInternalUrl,
   timingSafeSecretMatch,
@@ -223,4 +224,62 @@ test('buildAbsoluteAppUrl always produces HTTPS links, K_SERVICE alone does not 
   assert.equal(rateLimited.status, 429);
   assert.equal(rateLimited.body.code, 'RATE_LIMITED');
 });
+
+test('parseServiceAccountEnv parses raw JSON (with escaped newlines) and base64, rejects invalid inputs, and exposes clear invalid-credential guidance', async () => {
+  const fakeSa = {
+    project_id: 'my-user-proj',
+    client_email: 'firebase-adminsdk@my-user-proj.iam.gserviceaccount.com',
+    private_key: '-----BEGIN PRIVATE KEY-----\\nABC123\\n-----END PRIVATE KEY-----\\n',
+  };
+  const parsedRaw = parseServiceAccountEnv({
+    FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(fakeSa),
+  });
+  assert.ok(parsedRaw);
+  assert.equal(parsedRaw.projectId, 'my-user-proj');
+  assert.equal(parsedRaw.privateKey.includes('\nABC123\n'), true);
+
+  const parsedB64 = parseServiceAccountEnv({
+    FIREBASE_SERVICE_ACCOUNT_BASE64: Buffer.from(JSON.stringify(fakeSa), 'utf8').toString('base64'),
+  });
+  assert.ok(parsedB64);
+  assert.equal(parsedB64.clientEmail, fakeSa.client_email);
+
+  assert.equal(parseServiceAccountEnv({}), null);
+  assert.equal(parseServiceAccountEnv({ FIREBASE_SERVICE_ACCOUNT_JSON: '{bad json' }), null);
+  assert.equal(
+    parseServiceAccountEnv({ FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify({ project_id: 'x' }) }),
+    null
+  );
+
+  // Valid service account JSON marks fcmServerReady true even without K_SERVICE/FIREBASE_ADMIN_ENABLED
+  const saReady = createNotificationsEngine({
+    env: { FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify(fakeSa) },
+    projectId: 'my-user-proj',
+    localFilePath: makeTempStorePath(),
+    verifyIdToken: async () => ({ uid: 'u4' }),
+  });
+  const st = await saReady.getStatus({ headers: { authorization: 'Bearer ok' } });
+  assert.equal(st.fcmServerReady, true);
+
+  // Clear hint returned when Firebase Admin rejects credentials
+  const invalidCredEngine = createNotificationsEngine({
+    env: { FIREBASE_ADMIN_ENABLED: 'true' },
+    projectId: 'my-user-proj',
+    localFilePath: makeTempStorePath(),
+    verifyIdToken: async () => ({ uid: 'u5' }),
+    sendMulticast: async () => ({
+      successCount: 0,
+      failureCount: 1,
+      responses: [{ success: false, error: { code: 'app/invalid-credential' } }],
+    }),
+  });
+  await invalidCredEngine.updatePreferences(
+    { headers: { authorization: 'Bearer ok' } },
+    { enabled: true, token: 'fcmToken_user5_deviceA:APA91bGXYZ1234567890' }
+  );
+  const res = await invalidCredEngine.sendTestToUser({ headers: { authorization: 'Bearer ok' } });
+  assert.equal(res.status, 502);
+  assert.ok(res.body.error.includes('FIREBASE_SERVICE_ACCOUNT_JSON'));
+});
+
 

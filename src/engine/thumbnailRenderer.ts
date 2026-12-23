@@ -21,12 +21,14 @@ export function shouldUseGlbThumbnail(config: CharacterConfig): boolean {
   return (
     config.source === 'github' ||
     config.glbUrl === '/models/chicken-brown.glb' ||
-    config.glbUrl === '/models/donkey.glb'
+    config.glbUrl === '/models/donkey.glb' ||
+    config.glbUrl === '/models/indian-saree-woman.glb'
   );
 }
 
 function getGlbThumbCacheKey(config: CharacterConfig): string {
-  return `${config.id}|${config.glbUrl ?? ''}`;
+  const rev = config.glbUrl === '/models/indian-saree-woman.glb' ? '|r2' : '';
+  return `${config.id}|${config.glbUrl ?? ''}${rev}`;
 }
 
 export function readPersistedGlbThumbnail(config: CharacterConfig): string | null {
