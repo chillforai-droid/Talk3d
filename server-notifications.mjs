@@ -111,6 +111,13 @@ export function safeInternalUrl(rawUrl) {
   return val.slice(0, 120);
 }
 
+export function buildAbsoluteAppUrl(rawPath, env = process.env) {
+  const safePath = safeInternalUrl(rawPath);
+  const rawBase = String(env.APP_URL || '').trim().replace(/\/+$/, '');
+  const base = rawBase.startsWith('https://') ? rawBase : 'https://www.talk3d.online';
+  return `${base}${safePath}`;
+}
+
 export function isValidFcmToken(token) {
   if (typeof token !== 'string') return false;
   const trimmed = token.trim();
@@ -329,7 +336,7 @@ function createStore(options = {}) {
   };
 }
 
-async function defaultSendMulticast({ projectId, tokens, payload }) {
+async function defaultSendMulticast({ projectId, tokens, payload, env = process.env }) {
   const [{ getApps, initializeApp }, { getMessaging }] = await Promise.all([
     import('firebase-admin/app'),
     import('firebase-admin/messaging'),
@@ -338,6 +345,8 @@ async function defaultSendMulticast({ projectId, tokens, payload }) {
   const existing = getApps().find((a) => a.name === appName);
   const app = existing || initializeApp({ projectId }, appName);
   const messaging = getMessaging(app);
+  const safePath = safeInternalUrl(payload.url);
+  const absoluteLink = buildAbsoluteAppUrl(safePath, env);
   return messaging.sendEachForMulticast({
     tokens,
     notification: {
@@ -345,13 +354,16 @@ async function defaultSendMulticast({ projectId, tokens, payload }) {
       body: payload.body,
     },
     data: {
-      url: safeInternalUrl(payload.url),
+      url: safePath,
       slot: String(payload.slot || 'daily'),
       messageId: String(payload.id || 'daily'),
     },
     webpush: {
+      headers: {
+        Urgency: 'high',
+      },
       fcmOptions: {
-        link: safeInternalUrl(payload.url),
+        link: absoluteLink,
       },
       notification: {
         title: payload.title,
@@ -383,12 +395,14 @@ export function createNotificationsEngine(options = {}) {
   const verifyIdToken = options.verifyIdToken || ((token) => defaultVerifyIdToken(token, projectId));
   const sendMulticast = options.sendMulticast || defaultSendMulticast;
 
+  const testCooldownByUid = new Map();
+  const TEST_COOLDOWN_MS = 30_000;
+
   function hasServerFcmCredentials() {
     if (typeof options.sendMulticast === 'function') return true;
     return Boolean(
       String(env.GOOGLE_APPLICATION_CREDENTIALS || '').trim() ||
-        String(env.FIREBASE_ADMIN_ENABLED || '').trim() === 'true' ||
-        String(env.K_SERVICE || '').trim()
+        String(env.FIREBASE_ADMIN_ENABLED || '').trim() === 'true'
     );
   }
 
@@ -468,6 +482,109 @@ export function createNotificationsEngine(options = {}) {
         fcmServerReady: hasServerFcmCredentials(),
       };
     },
+    async sendTestToUser(req) {
+      const uid = await requireAuthUid(req);
+      const now = Date.now();
+      const lastSentAt = testCooldownByUid.get(uid) || 0;
+      if (now - lastSentAt < TEST_COOLDOWN_MS) {
+        const retrySec = Math.ceil((TEST_COOLDOWN_MS - (now - lastSentAt)) / 1000);
+        return {
+          status: 429,
+          body: {
+            ok: false,
+            code: 'RATE_LIMITED',
+            error: `Please wait ${retrySec}s before sending another test notification.`,
+          },
+        };
+      }
+
+      const pref = await store.getUserPref(uid);
+      const tokens = Array.isArray(pref?.tokens)
+        ? pref.tokens.filter((t) => isValidFcmToken(t))
+        : [];
+      if (tokens.length === 0) {
+        return {
+          status: 400,
+          body: {
+            ok: false,
+            code: 'NO_DEVICE_TOKEN',
+            error:
+              'No device push token is registered yet. Make sure VITE_FIREBASE_VAPID_KEY is set and turn notifications OFF then ON again.',
+          },
+        };
+      }
+
+      if (!hasServerFcmCredentials()) {
+        return {
+          status: 503,
+          body: {
+            ok: false,
+            code: 'FCM_ADMIN_NOT_CONFIGURED',
+            error:
+              'Server FCM sending is not configured yet (set FIREBASE_ADMIN_ENABLED=true or GOOGLE_APPLICATION_CREDENTIALS on a user-owned Firebase project).',
+          },
+        };
+      }
+
+      testCooldownByUid.set(uid, now);
+      const payload = {
+        id: 'test',
+        slot: 'test',
+        title: 'TALK3D Test Notification',
+        body: 'बधाई! आपके डिवाइस पर नोटिफिकेशन सही से आ रहे हैं।',
+        url: '/dashboard',
+      };
+      const resp = await sendMulticast({
+        projectId,
+        tokens,
+        payload,
+        env,
+      });
+
+      const sent = Number(resp?.successCount || 0);
+      const failed = Number(resp?.failureCount || 0);
+      const errorCodes = {};
+      const deadSet = new Set();
+      const responses = Array.isArray(resp?.responses) ? resp.responses : [];
+      for (let j = 0; j < responses.length; j++) {
+        const item = responses[j];
+        if (!item?.success) {
+          const code = String(item?.error?.code || 'unknown');
+          errorCodes[code] = (errorCodes[code] || 0) + 1;
+          if (
+            code === 'messaging/registration-token-not-registered' ||
+            code === 'messaging/invalid-registration-token'
+          ) {
+            deadSet.add(tokens[j]);
+          }
+        }
+      }
+      if (deadSet.size > 0 && pref) {
+        const kept = tokens.filter((t) => !deadSet.has(t));
+        await store.setUserPref(uid, {
+          ...pref,
+          tokens: kept,
+          updatedAtMs: Date.now(),
+        });
+      }
+
+      return {
+        status: sent > 0 ? 200 : 502,
+        body: {
+          ok: sent > 0,
+          sent,
+          failed,
+          pruned: deadSet.size,
+          errorCodes,
+          ...(sent === 0
+            ? {
+                code: 'FCM_DELIVERY_FAILED',
+                error: `Push delivery failed (${Object.keys(errorCodes).join(', ') || 'unknown'}).`,
+              }
+            : {}),
+        },
+      };
+    },
     async dispatchDaily(req, { slot } = {}) {
       const expectedSecret = String(env.CRON_SECRET || '').trim();
       if (!expectedSecret) {
@@ -538,6 +655,7 @@ export function createNotificationsEngine(options = {}) {
 
       let sent = 0;
       let failed = 0;
+      const errorCodes = {};
       const deadByUser = new Map();
       const BATCH_SIZE = 500;
 
@@ -548,6 +666,7 @@ export function createNotificationsEngine(options = {}) {
           projectId,
           tokens: batchTokens,
           payload,
+          env,
         });
         sent += Number(resp?.successCount || 0);
         failed += Number(resp?.failureCount || 0);
@@ -555,14 +674,17 @@ export function createNotificationsEngine(options = {}) {
         const responses = Array.isArray(resp?.responses) ? resp.responses : [];
         for (let j = 0; j < responses.length; j++) {
           const item = responses[j];
-          const code = String(item?.error?.code || '');
-          if (
-            code === 'messaging/registration-token-not-registered' ||
-            code === 'messaging/invalid-registration-token'
-          ) {
-            const owner = batch[j];
-            if (!deadByUser.has(owner.uid)) deadByUser.set(owner.uid, new Set());
-            deadByUser.get(owner.uid).add(owner.token);
+          if (!item?.success) {
+            const code = String(item?.error?.code || 'unknown');
+            errorCodes[code] = (errorCodes[code] || 0) + 1;
+            if (
+              code === 'messaging/registration-token-not-registered' ||
+              code === 'messaging/invalid-registration-token'
+            ) {
+              const owner = batch[j];
+              if (!deadByUser.has(owner.uid)) deadByUser.set(owner.uid, new Set());
+              deadByUser.get(owner.uid).add(owner.token);
+            }
           }
         }
       }
@@ -580,6 +702,10 @@ export function createNotificationsEngine(options = {}) {
         });
       }
 
+      if (failed > 0) {
+        console.warn('[notifications] Daily push failures:', JSON.stringify(errorCodes));
+      }
+
       return {
         status: 200,
         body: {
@@ -591,6 +717,7 @@ export function createNotificationsEngine(options = {}) {
           sent,
           failed,
           pruned,
+          ...(failed > 0 ? { errorCodes } : {}),
         },
       };
     },
@@ -623,6 +750,20 @@ export function registerNotificationRoutes(app, notificationsEngine, expressLib)
       const status = Number(err?.status) || 500;
       res.status(status).json({
         error: status < 500 ? err.message : 'Could not save notification preferences.',
+      });
+    }
+  });
+
+  app.post('/api/notifications/test', jsonSmall, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const result = await notificationsEngine.sendTestToUser(req);
+      res.status(result.status).json(result.body);
+    } catch (err) {
+      const status = Number(err?.status) || 500;
+      res.status(status).json({
+        ok: false,
+        error: status < 500 ? err.message : 'Could not send test notification.',
       });
     }
   });

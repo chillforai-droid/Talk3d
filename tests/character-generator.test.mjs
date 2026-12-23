@@ -244,3 +244,105 @@ test('generated head morph targets stay aligned in root space and shoulders/shoe
   }
 });
 
+test('all 9 generated animals mount mouth cavity, lips, teeth, tongue, and nose flush in front of their sculpted snout surface', () => {
+  for (const sp of GENERATOR_ANIMAL_LIST) {
+    const spec = {
+      ...createDefaultCharacterSpec('animal'),
+      id: `test-mouth-${sp.id}`,
+      species: sp.id,
+      furColor: sp.defaultFur,
+      furSecondaryColor: sp.defaultSecondary,
+      eyeColor: sp.defaultEye,
+    };
+    const rig = buildGeneratedCharacter(spec, undefined, true);
+    rig.root.updateMatrixWorld(true);
+
+    const head = rig.bones.head;
+    const headMesh = rig.headMorphMesh;
+    const pos = headMesh.geometry.attributes.position;
+    const invHead = head.matrixWorld.clone().invert();
+    const v = rig.root.position.clone();
+
+    const sampleFrontZ = (targetY, halfX) => {
+      let bestAboveY = Infinity;
+      let bestAboveZ = -Infinity;
+      let bestBelowY = -Infinity;
+      let bestBelowZ = -Infinity;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(headMesh.matrixWorld).applyMatrix4(invHead);
+        if (v.z <= 0 || Math.abs(v.x) > halfX) continue;
+        if (v.y >= targetY) {
+          if (v.y < bestAboveY - 0.003) {
+            bestAboveY = v.y;
+            bestAboveZ = v.z;
+          } else if (Math.abs(v.y - bestAboveY) <= 0.003 && v.z > bestAboveZ) {
+            bestAboveZ = v.z;
+          }
+        }
+        if (v.y <= targetY) {
+          if (v.y > bestBelowY + 0.003) {
+            bestBelowY = v.y;
+            bestBelowZ = v.z;
+          } else if (Math.abs(v.y - bestBelowY) <= 0.003 && v.z > bestBelowZ) {
+            bestBelowZ = v.z;
+          }
+        }
+      }
+      if (bestAboveZ > -Infinity && bestBelowZ > -Infinity && bestAboveY > bestBelowY) {
+        return bestBelowZ + (bestAboveZ - bestBelowZ) * ((targetY - bestBelowY) / (bestAboveY - bestBelowY));
+      }
+      return Math.max(bestAboveZ, bestBelowZ);
+    };
+
+    const cavity = head.getObjectByName('Face_MouthCavity');
+    const upperLip = head.getObjectByName('Face_UpperLip');
+    const lowerLip = head.getObjectByName('Face_LowerLip');
+    const teeth = head.getObjectByName('Face_UpperTeeth');
+    const tongue = head.getObjectByName('Face_Tongue');
+    const nose = head.getObjectByName('Face_AnimalNose');
+
+    assert.ok(cavity && upperLip && lowerLip && teeth && tongue && nose, `${sp.id} missing named mouth/nose meshes`);
+
+    const snoutAtMouth = sampleFrontZ(cavity.position.y, 0.05);
+    const snoutAtUpperLip = sampleFrontZ(upperLip.position.y, 0.05);
+    const snoutAtLowerLip = sampleFrontZ(lowerLip.position.y, 0.05);
+    const snoutAtNose = sampleFrontZ(nose.position.y, 0.04);
+
+    assert.ok(cavity.position.z >= snoutAtMouth + 0.003, `${sp.id} mouth cavity buried inside snout`);
+    assert.ok(cavity.position.z <= snoutAtMouth + 0.055, `${sp.id} mouth cavity floating too far in front of snout`);
+    assert.ok(upperLip.position.z >= snoutAtUpperLip + 0.005, `${sp.id} upper lip buried inside snout`);
+    assert.ok(lowerLip.position.z >= snoutAtLowerLip + 0.005, `${sp.id} lower lip buried inside snout`);
+    assert.ok(nose.position.z >= snoutAtNose + 0.005, `${sp.id} nose buried inside snout`);
+
+    if (sp.id === 'monkey') {
+      const mask = head.getObjectByName('Face_MonkeyMask');
+      assert.ok(mask, 'monkey missing Face_MonkeyMask');
+      const maskFrontZ = mask.position.z + mask.geometry.parameters.radius;
+      const snoutAtMask = sampleFrontZ(mask.position.y, 0.05);
+      assert.ok(maskFrontZ > snoutAtMask, `monkey mask front (${maskFrontZ.toFixed(3)}) buried behind snout (${snoutAtMask.toFixed(3)})`);
+      assert.ok(cavity.position.z >= maskFrontZ - 0.001, `monkey mouth (${cavity.position.z.toFixed(3)}) buried behind mask (${maskFrontZ.toFixed(3)})`);
+      assert.ok(nose.position.z >= maskFrontZ, `monkey nose (${nose.position.z.toFixed(3)}) buried behind mask (${maskFrontZ.toFixed(3)})`);
+    }
+
+    // Speaking animation visibly opens mouth, teeth, and tongue
+    rig.update(
+      {
+        timeSec: 0.5,
+        isSpeaking: true,
+        energy: 0.9,
+        onsetStrength: 0.4,
+        visemes: { rest: 0, AA: 1, EE: 0, IH: 0, OH: 0, OU: 0, FV: 0, MBP: 0 },
+        reaction: 'none',
+        action: 'none',
+      },
+      0.1
+    );
+    assert.ok(cavity.scale.y > 0.6, `${sp.id} mouth cavity did not open during AA speech (scale.y=${cavity.scale.y.toFixed(3)})`);
+    assert.equal(teeth.visible, true, `${sp.id} upper teeth should show when mouth opens`);
+    assert.equal(tongue.visible, true, `${sp.id} tongue should show when mouth opens`);
+
+    rig.dispose();
+  }
+});
+
+

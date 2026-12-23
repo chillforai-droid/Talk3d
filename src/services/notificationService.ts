@@ -165,11 +165,28 @@ export async function enableDailyNotifications(user: User): Promise<{
       const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', {
         scope: '/',
       });
+      if (!registration.active) {
+        const pending = registration.installing || registration.waiting;
+        if (pending) {
+          await new Promise<void>((resolve) => {
+            const timeout = window.setTimeout(resolve, 4000);
+            const onStateChange = () => {
+              if (pending.state === 'activated' || pending.state === 'redundant') {
+                window.clearTimeout(timeout);
+                pending.removeEventListener('statechange', onStateChange);
+                resolve();
+              }
+            };
+            pending.addEventListener('statechange', onStateChange);
+          });
+        }
+      }
+      const activeReg = (await navigator.serviceWorker.ready.catch(() => registration)) || registration;
       const messaging = await getMessagingInstance();
       if (messaging) {
         fcmToken = await getToken(messaging, {
           vapidKey,
-          serviceWorkerRegistration: registration,
+          serviceWorkerRegistration: activeReg,
         });
       }
     } catch (err) {
@@ -180,7 +197,7 @@ export async function enableDailyNotifications(user: User): Promise<{
     }
   } else {
     tokenNote =
-      ' Preference saved! Add VITE_FIREBASE_VAPID_KEY from Firebase Console to activate live push delivery.';
+      ' Warning: Device token was NOT registered because VITE_FIREBASE_VAPID_KEY is missing in your deployment env.';
   }
 
   if (fcmToken) {
@@ -294,6 +311,42 @@ export async function disableDailyNotifications(user: User): Promise<{
     return {
       ok: false,
       message: 'Network error while turning off notifications.',
+    };
+  }
+}
+
+export async function sendTestDailyNotification(user: User): Promise<{
+  ok: boolean;
+  message: string;
+}> {
+  try {
+    const idToken = await user.getIdToken();
+    const res = await fetch('/api/notifications/test', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      return {
+        ok: true,
+        message: `Test notification sent to ${Number(data.sent || 1)} device(s)!`,
+      };
+    }
+    return {
+      ok: false,
+      message:
+        typeof data.error === 'string' && data.error.trim()
+          ? data.error
+          : 'Could not send test notification.',
+    };
+  } catch {
+    return {
+      ok: false,
+      message: 'Network error while sending test notification.',
     };
   }
 }

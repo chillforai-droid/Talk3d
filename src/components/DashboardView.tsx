@@ -65,6 +65,7 @@ interface DashboardViewProps {
   notificationBusy?: boolean;
   notificationMessage?: string | null;
   onToggleDailyNotifications?: (enable: boolean) => void;
+  onSendTestNotification?: () => void;
   themePreference?: ThemePreference;
   onChangeThemePreference?: (pref: ThemePreference) => void;
 }
@@ -100,6 +101,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   notificationBusy = false,
   notificationMessage = null,
   onToggleDailyNotifications,
+  onSendTestNotification,
   themePreference = 'system',
   onChangeThemePreference,
 }) => {
@@ -712,6 +714,48 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <span className="font-bold text-slate-800 dark:text-slate-200">Evening · 6:00 PM IST</span>
                       <p className="mt-0.5">प्राइम-टाइम Shorts बनाने का रिमाइंडर</p>
                     </div>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold">
+                    <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-400">
+                      <span>
+                        Device Token:{' '}
+                        <span
+                          className={
+                            notificationStatus?.hasToken
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-amber-600 dark:text-amber-400'
+                          }
+                        >
+                          {notificationStatus?.hasToken
+                            ? `Registered (${notificationStatus.deviceCount})`
+                            : 'Not registered'}
+                        </span>
+                      </span>
+                      <span>
+                        Server Push:{' '}
+                        <span
+                          className={
+                            notificationStatus?.fcmServerReady
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-amber-600 dark:text-amber-400'
+                          }
+                        >
+                          {notificationStatus?.fcmServerReady ? 'Ready' : 'Not configured'}
+                        </span>
+                      </span>
+                    </div>
+                    {onSendTestNotification && (
+                      <button
+                        type="button"
+                        disabled={notificationBusy || notificationPermission === 'unsupported'}
+                        onClick={onSendTestNotification}
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
+                      >
+                        <Bell className="h-3.5 w-3.5" />
+                        Send Test Notification
+                      </button>
+                    )}
                   </div>
 
                   {notificationMessage && (

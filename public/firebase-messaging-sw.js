@@ -13,6 +13,14 @@ function toSafeSameOriginUrl(rawPath) {
   return self.location.origin + path;
 }
 
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
 self.addEventListener('push', (event) => {
   let payload = {};
   try {
@@ -24,11 +32,14 @@ self.addEventListener('push', (event) => {
 
   const notif = payload.notification || {};
   const data = payload.data || {};
-  const title = typeof notif.title === 'string' && notif.title.trim() ? notif.title.trim() : 'TALK3D';
+  const title =
+    (typeof notif.title === 'string' && notif.title.trim()) ||
+    (typeof data.title === 'string' && data.title.trim()) ||
+    'TALK3D';
   const body =
-    typeof notif.body === 'string' && notif.body.trim()
-      ? notif.body.trim()
-      : 'आज का नया 3D Talking Reel बनाने का समय हो गया है!';
+    (typeof notif.body === 'string' && notif.body.trim()) ||
+    (typeof data.body === 'string' && data.body.trim()) ||
+    'आज का नया 3D Talking Reel बनाने का समय हो गया है!';
   const targetUrl = toSafeSameOriginUrl(data.url || (payload.fcmOptions && payload.fcmOptions.link) || '/');
   const tag =
     typeof data.slot === 'string' && data.slot.trim()
@@ -41,7 +52,7 @@ self.addEventListener('push', (event) => {
       icon: '/favicon.svg',
       badge: '/favicon.svg',
       tag,
-      renotify: false,
+      renotify: true,
       data: { url: targetUrl },
     })
   );

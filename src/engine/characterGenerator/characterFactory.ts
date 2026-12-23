@@ -567,6 +567,65 @@ export function buildGeneratedCharacter(
     widthSegments: isSoftwareGl ? 24 : 32,
     heightSegments: isSoftwareGl ? 18 : 24,
   });
+
+  // Interpolate exact front surface Z at any Y from local head vertices BEFORE attachSkinned translates geometry to root-space!
+  const sampleLocalHeadFrontZ = (targetY: number, halfX: number): number => {
+    const hp = headGeo.attributes.position as THREE.BufferAttribute;
+    let bestAboveY = Infinity;
+    let bestAboveZ = -Infinity;
+    let bestBelowY = -Infinity;
+    let bestBelowZ = -Infinity;
+    for (let i = 0; i < hp.count; i++) {
+      const x = hp.getX(i);
+      const y = hp.getY(i);
+      const z = hp.getZ(i);
+      if (z <= 0 || Math.abs(x) > halfX) continue;
+      if (y >= targetY) {
+        if (y < bestAboveY - 0.003) {
+          bestAboveY = y;
+          bestAboveZ = z;
+        } else if (Math.abs(y - bestAboveY) <= 0.003 && z > bestAboveZ) {
+          bestAboveZ = z;
+        }
+      }
+      if (y <= targetY) {
+        if (y > bestBelowY + 0.003) {
+          bestBelowY = y;
+          bestBelowZ = z;
+        } else if (Math.abs(y - bestBelowY) <= 0.003 && z > bestBelowZ) {
+          bestBelowZ = z;
+        }
+      }
+    }
+    if (bestAboveZ > -Infinity && bestBelowZ > -Infinity && bestAboveY > bestBelowY) {
+      const t = (targetY - bestBelowY) / (bestAboveY - bestBelowY);
+      return bestBelowZ + (bestAboveZ - bestBelowZ) * t;
+    }
+    if (bestAboveZ > -Infinity) return bestAboveZ;
+    if (bestBelowZ > -Infinity) return bestBelowZ;
+    return headRadius * 0.92;
+  };
+
+  const mouthAnchorY = isAnimal ? -headRadius * 0.34 : -headRadius * 0.325;
+  const upperLipAnchorY = mouthAnchorY + headRadius * (isAnimal ? 0.056 : 0.068);
+  const lowerLipAnchorY = mouthAnchorY - headRadius * (isAnimal ? 0.056 : 0.068);
+  const noseAnchorY = isAnimal ? -headRadius * 0.14 : -headRadius * 0.095;
+
+  const mouthSampleHalfX = headRadius * 0.18;
+  const measuredMouthZ = sampleLocalHeadFrontZ(mouthAnchorY, mouthSampleHalfX);
+  const measuredUpperLipZ = sampleLocalHeadFrontZ(upperLipAnchorY, mouthSampleHalfX);
+  const measuredLowerLipZ = sampleLocalHeadFrontZ(lowerLipAnchorY, mouthSampleHalfX);
+  const measuredNoseZ = sampleLocalHeadFrontZ(noseAnchorY, headRadius * 0.14);
+
+  // Measure monkey cream muzzle mask BEFORE attachSkinned translates headGeo into root space!
+  const monkeyMaskOffset = isAnimal && spec.species === 'monkey' ? 0.012 : 0;
+  const maskCenterY = -headRadius * 0.24;
+  const maskRadiusZ = headRadius * 0.26;
+  const maskFrontZ =
+    isAnimal && spec.species === 'monkey'
+      ? sampleLocalHeadFrontZ(maskCenterY, mouthSampleHalfX) + monkeyMaskOffset
+      : 0;
+
   const headMesh = attachSkinned('Character_Head_Morph', headGeo, bodySurfaceMat, 'Head');
   headMesh.updateMorphTargets();
   morphMeshes.push(headMesh);
@@ -574,52 +633,67 @@ export function buildGeneratedCharacter(
   // Subtle face details mounted directly on the Head bone so they ride every nod, tilt & turn
   const headGroup = bones.head;
 
-  // --- Sculpted Face Features (positioned cleanly IN FRONT OF measured head surface z = 0.95..1.00 * R) ---
-  const mouthAnchorY = isAnimal ? -headRadius * 0.34 : -headRadius * 0.325;
-  const mouthSurfaceZ = isAnimal ? headRadius * 0.72 + snoutLen * 0.76 : headRadius * 0.945;
+  // --- Sculpted Face Features (mounted cleanly proud of the EXACT measured head/snout surface) ---
+  // Monkey cream muzzle mask is positioned just proud of the lower snout; mouth/nose sit cleanly in front of it
+  const mouthSurfaceZ = isAnimal
+    ? Math.max(measuredMouthZ, maskFrontZ * 0.995) + 0.004
+    : headRadius * 0.945;
+  const upperLipSurfaceZ = isAnimal
+    ? Math.max(measuredUpperLipZ, maskFrontZ * 0.995) + 0.008
+    : mouthSurfaceZ + 0.018;
+  const lowerLipSurfaceZ = isAnimal
+    ? Math.max(measuredLowerLipZ, maskFrontZ * 0.995) + 0.006
+    : mouthSurfaceZ + 0.014;
 
-  // Inner dark mouth opening seated flush on front surface (never buried inside head!)
-  const cavityGeo = track(new THREE.SphereGeometry(headRadius * 0.175, 16, 12));
-  cavityGeo.scale(1.26, 0.68, 0.32);
+  // Inner dark mouth opening seated flush on front surface (back tucks into snout; front stays clearly visible!)
+  const cavityGeo = track(new THREE.SphereGeometry(headRadius * (isAnimal ? 0.20 : 0.175), 16, 12));
+  cavityGeo.scale(1.26, 0.72, 0.34);
   const cavityMesh = new THREE.Mesh(cavityGeo, darkCavityMat);
-  cavityMesh.position.set(0, mouthAnchorY, mouthSurfaceZ);
-  cavityMesh.scale.set(0.88, 0.22, 1.0);
+  cavityMesh.name = 'Face_MouthCavity';
+  cavityMesh.position.set(0, mouthAnchorY, mouthSurfaceZ + (isAnimal ? 0.002 : 0));
+  cavityMesh.scale.set(0.88, isAnimal ? 0.28 : 0.24, 1.0);
   headGroup.add(cavityMesh);
 
   // Clean white upper teeth arch peeking neatly inside the smiling/talking mouth
-  const upperTeethGeo = track(new THREE.BoxGeometry(headRadius * 0.24, headRadius * 0.052, 0.016));
+  const upperTeethGeo = track(new THREE.BoxGeometry(headRadius * (isAnimal ? 0.26 : 0.24), headRadius * 0.056, 0.018));
   const upperTeeth = new THREE.Mesh(upperTeethGeo, teethMat);
-  upperTeeth.position.set(0, mouthAnchorY + headRadius * 0.042, mouthSurfaceZ + 0.012);
+  upperTeeth.name = 'Face_UpperTeeth';
+  upperTeeth.position.set(0, mouthAnchorY + headRadius * 0.044, mouthSurfaceZ + 0.015);
   headGroup.add(upperTeeth);
 
   // Plump rounded coral tongue nestled cleanly inside lower mouth opening
-  const tongueGeo = track(new THREE.SphereGeometry(headRadius * 0.105, 14, 10));
-  tongueGeo.scale(1.18, 0.42, 0.85);
+  const tongueGeo = track(new THREE.SphereGeometry(headRadius * (isAnimal ? 0.12 : 0.105), 14, 10));
+  tongueGeo.scale(1.18, 0.44, 0.85);
   const tongueMesh = new THREE.Mesh(tongueGeo, tongueMat);
-  tongueMesh.position.set(0, mouthAnchorY - headRadius * 0.045, mouthSurfaceZ + 0.010);
+  tongueMesh.name = 'Face_Tongue';
+  tongueMesh.position.set(0, mouthAnchorY - headRadius * 0.045, mouthSurfaceZ + 0.013);
   headGroup.add(tongueMesh);
 
-  // Sculpted upper & lower stylized lips clearly proud of the face surface
+  // Sculpted upper & lower stylized lips clearly proud of the face/snout surface
   const lipColor = isAnimal
-    ? new THREE.Color(spec.furSecondaryColor).multiplyScalar(0.65)
+    ? new THREE.Color(spec.furColor).multiplyScalar(0.28).lerp(new THREE.Color('#4B1E20'), 0.48)
     : new THREE.Color(spec.skinTone).lerp(new THREE.Color('#C85A68'), isFemale ? 0.62 : 0.44);
-  const lipMat = track(new THREE.MeshStandardMaterial({ color: lipColor, roughness: 0.42 }));
+  const lipMat = track(new THREE.MeshStandardMaterial({ color: lipColor, roughness: 0.44 }));
   let lowerLipMesh: THREE.Mesh | null = null;
-  if (!isAnimal) {
-    const upperLipGeo = track(new THREE.CapsuleGeometry(headRadius * 0.028, headRadius * 0.20, 6, 12));
+  {
+    const upperLipGeo = track(new THREE.CapsuleGeometry(headRadius * (isAnimal ? 0.025 : 0.028), headRadius * (isAnimal ? 0.23 : 0.20), 6, 12));
     upperLipGeo.rotateZ(Math.PI / 2);
     const upperLip = new THREE.Mesh(upperLipGeo, lipMat);
+    upperLip.name = 'Face_UpperLip';
     upperLip.scale.set(1.0, 0.86, 0.72);
-    upperLip.position.set(0, mouthAnchorY + headRadius * 0.068, mouthSurfaceZ + 0.018);
+    upperLip.position.set(0, upperLipAnchorY, upperLipSurfaceZ + 0.012);
     headGroup.add(upperLip);
 
-    const lowerLipGeo = track(new THREE.CapsuleGeometry(headRadius * 0.032, headRadius * 0.17, 6, 12));
+    const lowerLipGeo = track(new THREE.CapsuleGeometry(headRadius * (isAnimal ? 0.028 : 0.032), headRadius * (isAnimal ? 0.19 : 0.17), 6, 12));
     lowerLipGeo.rotateZ(Math.PI / 2);
     lowerLipMesh = new THREE.Mesh(lowerLipGeo, lipMat);
+    lowerLipMesh.name = 'Face_LowerLip';
     lowerLipMesh.scale.set(1.0, 0.92, 0.78);
-    lowerLipMesh.position.set(0, mouthAnchorY - headRadius * 0.068, mouthSurfaceZ + 0.012);
+    lowerLipMesh.position.set(0, lowerLipAnchorY, lowerLipSurfaceZ + 0.010);
     headGroup.add(lowerLipMesh);
+  }
 
+  if (!isAnimal) {
     // Subtle soft rosy cheek blush pads on outer cheeks
     const blushMat = track(
       new THREE.MeshBasicMaterial({
@@ -645,17 +719,15 @@ export function buildGeneratedCharacter(
       ear.position.set(s * headRadius * 0.91, -headRadius * 0.02, -headRadius * 0.02);
       headGroup.add(ear);
     }
-  } else {
-    // Animal jaw tongue stays on bones.jaw too for wide animal open-mouth animation
-    tongueMesh.position.set(0, mouthAnchorY - headRadius * 0.05, mouthSurfaceZ + 0.008);
   }
 
-  // Cute sculpted human nose (bridge + rounded tip + nostrils CLEARLY proud of z = 0.99*R!) / animal wet button nose
+  // Cute sculpted human nose (bridge + rounded tip + nostrils) / animal wet button nose mounted on EXACT snout tip
   if (isAnimal) {
-    const noseGeo = track(new THREE.SphereGeometry(headRadius * 0.15, 16, 12));
-    noseGeo.scale(1.25, 0.85, 0.9);
+    const noseGeo = track(new THREE.SphereGeometry(headRadius * 0.145, 16, 12));
+    noseGeo.scale(1.26, 0.84, 0.9);
     const nose = new THREE.Mesh(noseGeo, spec.species === 'cow' || spec.species === 'cat' ? pinkMat : noseDarkMat);
-    nose.position.set(0, -headRadius * 0.12, headRadius * 0.98 + snoutLen * 0.98);
+    nose.name = 'Face_AnimalNose';
+    nose.position.set(0, noseAnchorY, Math.max(measuredNoseZ, maskFrontZ * 0.96) + 0.014);
     headGroup.add(nose);
   } else {
     const noseShadeMat = track(
@@ -698,7 +770,7 @@ export function buildGeneratedCharacter(
     }
   }
 
-  // Panda eye patches / Monkey face mask
+  // Panda eye patches / Monkey cream muzzle mask (seated just behind the mouth/nose features)
   if (isAnimal && spec.species === 'panda') {
     for (const s of [-1, 1]) {
       const patchGeo = track(new THREE.SphereGeometry(headRadius * 0.24, 16, 12));
@@ -709,10 +781,11 @@ export function buildGeneratedCharacter(
       headGroup.add(patch);
     }
   } else if (isAnimal && spec.species === 'monkey') {
-    const maskGeo = track(new THREE.SphereGeometry(headRadius * 0.66, 16, 14));
-    maskGeo.scale(1.0, 0.82, 0.56);
+    const maskGeo = track(new THREE.SphereGeometry(maskRadiusZ, 20, 16));
+    maskGeo.scale(2.15, 1.48, 1.0);
     const mask = new THREE.Mesh(maskGeo, secondaryFurMat);
-    mask.position.set(0, -headRadius * 0.06, headRadius * 0.6);
+    mask.name = 'Face_MonkeyMask';
+    mask.position.set(0, maskCenterY, maskFrontZ - maskRadiusZ);
     headGroup.add(mask);
   }
 
@@ -766,12 +839,15 @@ export function buildGeneratedCharacter(
   const leftEyeParts = makeEye(bones.leftEye);
   const rightEyeParts = makeEye(bones.rightEye);
 
-  // Expressive sculpted curved Eyebrows seated cleanly proud of forehead surface
+  // Expressive sculpted curved Eyebrows seated cleanly proud of forehead surface (darker shade on animals for readable expressions)
+  const browMat = isAnimal
+    ? track(new THREE.MeshStandardMaterial({ color: new THREE.Color(spec.furColor).multiplyScalar(0.45), roughness: 0.75 }))
+    : hairMat;
   const browGeo = track(new THREE.CapsuleGeometry(headRadius * 0.032, headRadius * 0.24, 4, 10));
   browGeo.rotateZ(Math.PI / 2);
-  const browL = new THREE.Mesh(browGeo, hairMat);
+  const browL = new THREE.Mesh(browGeo, browMat);
   browL.position.set(headRadius * 0.34, headRadius * 0.41, headRadius * 0.965);
-  const browR = new THREE.Mesh(browGeo, hairMat);
+  const browR = new THREE.Mesh(browGeo, browMat);
   browR.position.set(-headRadius * 0.34, headRadius * 0.41, headRadius * 0.965);
   headGroup.add(browL, browR);
 
@@ -1093,14 +1169,14 @@ export function buildGeneratedCharacter(
     bones.jaw.rotation.x = jawOpen * 0.36;
     cavityMesh.scale.set(
       0.86 + smoothedVisemes.EE * 0.22 - smoothedVisemes.OU * 0.36 - smoothedVisemes.OH * 0.18,
-      0.16 + jawOpen * 0.92,
+      (isAnimal ? 0.24 : 0.16) + jawOpen * 0.92,
       1.0
     );
     upperTeeth.visible = jawOpen > 0.14;
     tongueMesh.visible = jawOpen > 0.12;
     tongueMesh.position.y = mouthAnchorY - headRadius * (0.032 + jawOpen * 0.055);
     if (lowerLipMesh) {
-      lowerLipMesh.position.y = mouthAnchorY - headRadius * (0.068 + jawOpen * 0.11);
+      lowerLipMesh.position.y = lowerLipAnchorY - headRadius * jawOpen * 0.11;
       lowerLipMesh.scale.x = 1.0 - smoothedVisemes.OU * 0.22 + smoothedVisemes.EE * 0.12;
     }
 

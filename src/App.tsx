@@ -100,6 +100,7 @@ import {
   hasDismissedNotificationPrompt,
   isWebPushEnvironmentSupported,
   markNotificationPromptDismissed,
+  sendTestDailyNotification,
   subscribeForegroundNotifications,
   type BrowserNotifPermission,
   type ForegroundNotificationPayload,
@@ -513,6 +514,23 @@ export default function App() {
         if (res.status) setNotifStatus(res.status);
         setNotifMessage(res.message);
       }
+    } finally {
+      setNotifBusy(false);
+    }
+  };
+
+  const handleSendTestNotification = async () => {
+    if (!authUser) {
+      await handleSignIn();
+      return;
+    }
+    setNotifBusy(true);
+    setNotifMessage(null);
+    try {
+      const res = await sendTestDailyNotification(authUser);
+      setNotifMessage(res.message);
+      const updated = await fetchNotificationStatus(authUser);
+      if (updated) setNotifStatus(updated);
     } finally {
       setNotifBusy(false);
     }
@@ -1177,6 +1195,7 @@ export default function App() {
               notificationBusy={notifBusy}
               notificationMessage={notifMessage}
               onToggleDailyNotifications={handleToggleDailyNotifications}
+              onSendTestNotification={handleSendTestNotification}
               themePreference={themePreference}
               onChangeThemePreference={setThemePreference}
             />

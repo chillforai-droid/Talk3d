@@ -53,6 +53,7 @@ app.use((req, res, next) => {
     req.path === '/api/image-to-3d' ||
     req.path === '/api/razorpay/webhook' ||
     req.path === '/api/notifications/preferences' ||
+    req.path === '/api/notifications/test' ||
     req.path === '/api/cron/daily-notifications'
   ) {
     next();

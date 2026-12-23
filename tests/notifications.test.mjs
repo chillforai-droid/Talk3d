@@ -161,8 +161,66 @@ test('NotificationPromptModal uses soft prompt only and DashboardView exposes ON
   const swSrc = read('public/firebase-messaging-sw.js');
   assert.match(swSrc, /addEventListener\('push'/);
   assert.match(swSrc, /addEventListener\('notificationclick'/);
+  assert.match(swSrc, /addEventListener\('install'/);
+  assert.match(swSrc, /skipWaiting/);
+  assert.match(swSrc, /clients\.claim/);
 
   const vercelApiSrc = read('api/index.mjs');
   assert.match(vercelApiSrc, /registerNotificationRoutes/);
   assert.match(vercelApiSrc, /createNotificationsEngine/);
+  assert.match(vercelApiSrc, /\/api\/notifications\/test/);
 });
+
+test('buildAbsoluteAppUrl always produces HTTPS links, K_SERVICE alone does not fake fcmServerReady, and test/errorCodes work', async () => {
+  const { buildAbsoluteAppUrl } = await import('../server-notifications.mjs');
+  assert.equal(buildAbsoluteAppUrl('/studio', { APP_URL: 'https://talk3d.online/' }), 'https://talk3d.online/studio');
+  assert.equal(buildAbsoluteAppUrl('/studio', { APP_URL: 'http://insecure.local' }), 'https://www.talk3d.online/studio');
+  assert.equal(buildAbsoluteAppUrl('//evil.example/x', { APP_URL: 'https://www.talk3d.online' }), 'https://www.talk3d.online/');
+
+  const localFilePath = makeTempStorePath();
+  // K_SERVICE alone (AI Studio / Cloud Run preview without Admin credentials) must NOT claim fcmServerReady
+  const envOnlyKService = createNotificationsEngine({
+    env: { K_SERVICE: 'ais-dev-preview', CRON_SECRET: 'cron-ok' },
+    projectId: 'test-proj',
+    localFilePath,
+    verifyIdToken: async () => ({ uid: 'u3' }),
+  });
+  const statusRes = await envOnlyKService.getStatus({ headers: { authorization: 'Bearer ok' } });
+  assert.equal(statusRes.fcmServerReady, false);
+
+  // Per-user test endpoint rejects when no token registered
+  const noTokRes = await envOnlyKService.sendTestToUser({ headers: { authorization: 'Bearer ok' } });
+  assert.equal(noTokRes.status, 400);
+  assert.equal(noTokRes.body.code, 'NO_DEVICE_TOKEN');
+
+  // Engine with mock sender verifies test delivery, cooldown, and dispatchDaily errorCodes summary
+  const token = 'fcmToken_user3_deviceA:APA91bGXYZ1234567890';
+  const engine = createNotificationsEngine({
+    env: { CRON_SECRET: 'cron-ok' },
+    projectId: 'test-proj',
+    localFilePath: makeTempStorePath(),
+    verifyIdToken: async () => ({ uid: 'u3' }),
+    sendMulticast: async () => ({
+      successCount: 0,
+      failureCount: 1,
+      responses: [{ success: false, error: { code: 'messaging/invalid-argument' } }],
+    }),
+  });
+  await engine.updatePreferences({ headers: { authorization: 'Bearer ok' } }, { enabled: true, token });
+  const failDispatch = await engine.dispatchDaily(
+    { headers: { authorization: 'Bearer cron-ok' } },
+    { slot: 'evening' }
+  );
+  assert.equal(failDispatch.status, 200);
+  assert.equal(failDispatch.body.failed, 1);
+  assert.equal(failDispatch.body.errorCodes['messaging/invalid-argument'], 1);
+
+  const testFail = await engine.sendTestToUser({ headers: { authorization: 'Bearer ok' } });
+  assert.equal(testFail.status, 502);
+  assert.equal(testFail.body.code, 'FCM_DELIVERY_FAILED');
+
+  const rateLimited = await engine.sendTestToUser({ headers: { authorization: 'Bearer ok' } });
+  assert.equal(rateLimited.status, 429);
+  assert.equal(rateLimited.body.code, 'RATE_LIMITED');
+});
+
