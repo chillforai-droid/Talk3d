@@ -162,6 +162,22 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
   const [objectCategory, setObjectCategory] = useState<'all' | 'vehicle' | 'furniture' | 'home' | 'village'>('all');
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
   const [selectedActor, setSelectedActor] = useState<'lead' | 'partner' | null>('lead');
+  const [autoCameraMovement, setAutoCameraMovement] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('talk3d:auto-camera-movement-v1');
+      if (saved === '0' || saved === 'false') return false;
+    } catch {
+      // Ignore storage errors
+    }
+    return true;
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('talk3d:auto-camera-movement-v1', autoCameraMovement ? 'true' : 'false');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [autoCameraMovement]);
   const [saveToast, setSaveToast] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -748,6 +764,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
       const result = await exportFullStoryVideo({
         project,
         sceneInputs,
+        autoCameraMovement,
         signal: abortCtrl.signal,
         onProgress: (pct, stage) => {
           setExportPct(pct);
@@ -981,6 +998,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                 : null
             }
             cameraShot={activeScene.cameraShot}
+            autoCameraMovement={autoCameraMovement}
             background={bgPreset}
             customBackground={activeCustomBg}
             aspectRatio={project.aspectRatio}
@@ -1990,6 +2008,25 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       <option value="fade">Fade (स्मूथ)</option>
                     </select>
                   </label>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800/80 dark:bg-[#0E1528]">
+                  <span className="truncate text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                    Auto Camera Movement (स्मूथ कैमरा)
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoCameraMovement}
+                    onClick={() => setAutoCameraMovement((prev) => !prev)}
+                    className={`min-h-[32px] shrink-0 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      autoCameraMovement
+                        ? 'bg-emerald-600 text-white hover:bg-emerald-500'
+                        : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200'
+                    }`}
+                  >
+                    {autoCameraMovement ? 'ON · Auto' : 'OFF'}
+                  </button>
                 </div>
 
                 <div className="space-y-2">

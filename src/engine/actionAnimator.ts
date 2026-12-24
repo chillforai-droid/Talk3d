@@ -561,8 +561,43 @@ export function resolveDirectorStateAtTime(
 }
 
 /**
+ * Extra camera pullback for 2-character Duet mode so both characters
+ * (positioned at ±0.68m) plus waving arms and props fit comfortably in frame.
+ */
+export function getDuetExtraZ(aspectRatio: AspectRatio): number {
+  if (aspectRatio === '9:16') return 2.45;
+  if (aspectRatio === '1:1') return 1.25;
+  return 1.05;
+}
+
+/**
+ * Extra camera pullback when rendering scenic 3D environments (tables, chairs,
+ * sofas, lamps, benches, etc.) so the entire set plus standing characters and
+ * outstretched hands stay comfortably inside the 9:16 / 1:1 safe frame.
+ */
+export function getScenicExtraZ(
+  aspectRatio: AspectRatio,
+  isScenic: boolean,
+  isDuet: boolean,
+  shot: CameraShotType
+): number {
+  if (!isScenic || shot === 'closeup') return 0;
+  if (aspectRatio === '9:16') {
+    if (isDuet) return shot === 'fullbody' ? 0.55 : 1.05;
+    return shot === 'fullbody' ? 1.15 : 2.25;
+  }
+  if (aspectRatio === '1:1') {
+    if (isDuet) return 0.35;
+    return shot === 'fullbody' ? 0.25 : 0.45;
+  }
+  return 0;
+}
+
+/**
  * Computes crisp cinematic 3D camera coordinates & lookAt targets for Close-Up,
  * Medium, Full Body, and Dynamic Auto-Camera shots across 9:16, 1:1, and 16:9.
+ * Vertical FOV is 34 deg, so portrait 9:16 needs a larger Z pullback to keep
+ * outstretched hands, props, and side scenery fully inside the frame.
  */
 export function computeCameraShotPose(
   shot: CameraShotType,
@@ -570,7 +605,8 @@ export function computeCameraShotPose(
   action: ActionType,
   timeSec: number
 ): { posX: number; posY: number; posZ: number; targetY: number } {
-  const aspectZMult = aspectRatio === '9:16' ? 1.18 : aspectRatio === '1:1' ? 1.0 : 0.92;
+  const isPortrait = aspectRatio === '9:16';
+  const aspectZMult = isPortrait ? 1.65 : aspectRatio === '1:1' ? 1.12 : 0.92;
 
   const fullBodyActions = new Set<ActionType>([
     'walk',
@@ -590,51 +626,114 @@ export function computeCameraShotPose(
 
   if (shot === 'closeup') {
     const sitDrop = action === 'sit' || action === 'lie-relax' ? -0.18 : 0;
+    const closeMult = isPortrait ? 1.52 : aspectRatio === '1:1' ? 1.08 : 0.92;
     return {
       posX: 0,
-      posY: 1.54 + sitDrop,
-      posZ: 2.38 * aspectZMult,
-      targetY: 1.48 + sitDrop,
+      posY: 1.52 + sitDrop,
+      posZ: 2.38 * closeMult,
+      targetY: 1.46 + sitDrop,
     };
   }
 
   if (shot === 'fullbody') {
+    const fullMult = isPortrait ? 1.56 : aspectRatio === '1:1' ? 1.1 : 0.92;
     return {
       posX: 0,
-      posY: 1.18,
-      posZ: 4.55 * aspectZMult,
-      targetY: 1.0,
+      posY: 1.16,
+      posZ: 4.55 * fullMult,
+      targetY: 0.98,
     };
   }
 
   if (shot === 'dynamic') {
     const isFullAction = fullBodyActions.has(action);
-    const baseZ = (isFullAction ? 4.25 : 2.95) * aspectZMult;
-    const baseTargetY = isFullAction ? 1.08 : 1.42;
-    const orbitX = Math.sin(timeSec * 0.55) * 0.52;
-    const zoomWave = Math.sin(timeSec * 0.42) * 0.32;
+    const baseZ = (isFullAction ? 4.25 : 3.25) * aspectZMult;
+    const baseTargetY = isFullAction ? 1.06 : 1.32;
+    const orbitAmp = isPortrait ? 0.24 : aspectRatio === '1:1' ? 0.36 : 0.52;
+    const orbitX = Math.sin(timeSec * 0.55) * orbitAmp;
+    const zoomWave = Math.sin(timeSec * 0.42) * (isPortrait ? 0.18 : 0.32);
     return {
       posX: orbitX,
-      posY: (isFullAction ? 1.24 : 1.52) + Math.cos(timeSec * 0.5) * 0.08,
+      posY: (isFullAction ? 1.24 : 1.48) + Math.cos(timeSec * 0.5) * 0.08,
       posZ: baseZ + zoomWave,
       targetY: baseTargetY,
     };
   }
 
-  // Default: Medium shot (auto-pulls slightly back if character is walking/sitting/working/dancing/jumping!)
+  // Default: Medium shot (auto-pulls back for full-body actions & keeps arms/props inside 9:16!)
   const needsRoom = fullBodyActions.has(action);
   if (needsRoom) {
     return {
       posX: 0,
-      posY: 1.26,
+      posY: 1.24,
       posZ: 4.15 * aspectZMult,
-      targetY: 1.06,
+      targetY: 1.04,
     };
   }
   return {
     posX: 0,
-    posY: 1.46,
+    posY: 1.44,
     posZ: 3.5 * aspectZMult,
-    targetY: 1.32,
+    targetY: 1.24,
+  };
+}
+
+export interface AutoCameraMovementOptions {
+  enabled?: boolean;
+  shot: CameraShotType;
+  aspectRatio: AspectRatio;
+  timeSec: number;
+  isDuet?: boolean;
+  activeSpeaker?: 'left' | 'right' | 'both' | 'none';
+  isSpeaking?: boolean;
+  energy?: number;
+}
+
+/**
+ * Adds gentle, cinematic automatic camera drift, speaking push-in, and Duet
+ * speaker pan on top of any base shot pose while keeping horizontal offsets
+ * tightly clamped in portrait 9:16 so hands, props, and partners never crop.
+ * When `enabled` is false, returns the exact static `basePose` untouched.
+ */
+export function applyAutoCameraMovement(
+  basePose: { posX: number; posY: number; posZ: number; targetY: number },
+  opts: AutoCameraMovementOptions
+): { posX: number; posY: number; posZ: number; targetY: number } {
+  const enabled = opts.enabled ?? true;
+  if (!enabled) return basePose;
+
+  const isPortrait = opts.aspectRatio === '9:16';
+  const isSquare = opts.aspectRatio === '1:1';
+  const t = Number.isFinite(opts.timeSec) ? opts.timeSec : 0;
+  const clampedEnergy = Math.max(0, Math.min(1, opts.energy ?? 0));
+
+  // Avoid double-stacking full sway on top of the 'dynamic' shot orbit
+  const driftScale = opts.shot === 'dynamic' ? 0.25 : 1;
+
+  // Safe horizontal sway (tighter in 9:16 portrait so side props & hands never clip)
+  const maxSwayX = (isPortrait ? 0.14 : isSquare ? 0.22 : 0.34) * driftScale;
+  const swayX = Math.sin(t * 0.42) * maxSwayX;
+
+  // Subtle vertical breathing & natural push-in during speech beats
+  const swayY = Math.cos(t * 0.36) * 0.045 * driftScale;
+  const breatheZ = Math.sin(t * 0.31) * (isPortrait ? 0.08 : 0.14) * driftScale;
+  const speakPushZ = opts.isSpeaking ? -(0.06 + clampedEnergy * 0.11) : 0.02;
+
+  // Subtle Duet speaker focus pan (clamped safe for 9:16)
+  let speakerPanX = 0;
+  if (opts.isDuet) {
+    const panAmp = isPortrait ? 0.1 : isSquare ? 0.18 : 0.24;
+    if (opts.activeSpeaker === 'left') speakerPanX = -panAmp;
+    else if (opts.activeSpeaker === 'right') speakerPanX = panAmp;
+  }
+
+  const maxTotalX = isPortrait ? 0.26 : isSquare ? 0.42 : 0.56;
+  const nextX = Math.max(-maxTotalX, Math.min(maxTotalX, basePose.posX + swayX + speakerPanX));
+
+  return {
+    posX: nextX,
+    posY: basePose.posY + swayY,
+    posZ: Math.max(1.5, basePose.posZ + breatheZ + speakPushZ),
+    targetY: basePose.targetY + (opts.isSpeaking ? 0.015 : 0),
   };
 }

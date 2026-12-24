@@ -23,7 +23,8 @@ import {
   createRestVisemes,
   sampleVisemeTimeline,
 } from './lipSyncEngine';
-import { computeCameraShotPose } from './actionAnimator';
+import { applyAutoCameraMovement, computeCameraShotPose, getDuetExtraZ, getScenicExtraZ } from './actionAnimator';
+import { isScenicEnvironmentBackground } from '../config/appConfig';
 import { drawViralSubtitlesOnCanvas } from './viralOverlayRenderer';
 import {
   getExportDimensions,
@@ -50,6 +51,7 @@ export interface StorySceneRenderInput {
 export interface ExportStoryVideoOptions {
   project: StoryProject;
   sceneInputs: StorySceneRenderInput[];
+  autoCameraMovement?: boolean;
   signal?: AbortSignal;
   onProgress?: (pct: number, stageLabel: string) => void;
 }
@@ -374,8 +376,25 @@ export async function exportFullStoryVideo(
       sceneEnv.update(bgPreset.id, t, bgPreset.type === 'transparent');
       stageObjs.update(t, sc.objects);
 
-      const camPose = computeCameraShotPose(sc.cameraShot, project.aspectRatio, sc.leadAction, t);
-      const extraZ = sc.partnerEnabled ? (project.aspectRatio === '9:16' ? 1.45 : 1.15) : 0.35;
+      const baseCamPose = computeCameraShotPose(sc.cameraShot, project.aspectRatio, sc.leadAction, t);
+      const camPose = applyAutoCameraMovement(baseCamPose, {
+        enabled: options.autoCameraMovement ?? true,
+        shot: sc.cameraShot,
+        aspectRatio: project.aspectRatio,
+        timeSec: t,
+        isDuet: sc.partnerEnabled,
+        activeSpeaker: activeLine?.speaker ?? 'left',
+        isSpeaking: sample.isSpeech,
+        energy: sample.energy,
+      });
+      const extraZ =
+        (sc.partnerEnabled ? getDuetExtraZ(project.aspectRatio) + 0.15 : 0.35) +
+        getScenicExtraZ(
+          project.aspectRatio,
+          isScenicEnvironmentBackground(bgPreset.id),
+          sc.partnerEnabled,
+          sc.cameraShot
+        );
       camera.position.set(camPose.posX, camPose.posY, camPose.posZ + extraZ);
       camera.lookAt(0, camPose.targetY, 0);
 

@@ -24,7 +24,12 @@ import type {
   ViralOverlayConfig,
   VisemeFrame,
 } from '../types/talk3d';
-import { applyAppearanceOverride, getCharacterById } from '../config/appConfig';
+import {
+  applyAppearanceOverride,
+  getCharacterById,
+  isScenicEnvironmentBackground,
+  resolveSceneCharacterPlacement,
+} from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from './characterRig';
 import { loadCustomGlbCharacter } from './gltfCharacterAdapter';
 import { preloadCutoutImage } from './imageTo3dAnalyzer';
@@ -34,7 +39,13 @@ import { mixVoiceAndMusic } from './backgroundMusic';
 import { mixSfxEventsIntoAudioBuffer } from './memeSfxEngine';
 import { detectSoftwareWebGL } from './webglDetect';
 import { disposeThumbnailRenderer } from './thumbnailRenderer';
-import { computeCameraShotPose, resolveDirectorStateAtTime } from './actionAnimator';
+import {
+  applyAutoCameraMovement,
+  computeCameraShotPose,
+  getDuetExtraZ,
+  getScenicExtraZ,
+  resolveDirectorStateAtTime,
+} from './actionAnimator';
 import { createSceneEnvironment3D } from './sceneEnvironment3D';
 import {
   computeProCameraFxTransform,
@@ -56,6 +67,9 @@ const ANIMATED_EXPORT_BG_TYPES = new Set([
   'golden-beach',
   'sakura-garden',
   'aurora-night',
+  'train-seat',
+  'coffee-shop',
+  'restaurant-dinner',
 ]);
 
 export interface VideoExportOptions {
@@ -69,6 +83,7 @@ export interface VideoExportOptions {
   viralOverlay?: ViralOverlayConfig;
   sfxEvents?: SfxEvent[];
   cameraShot?: CameraShotType;
+  autoCameraMovement?: boolean;
   timelineCues?: TimelineCue[];
   cameraFx?: CameraFxConfig;
   channelBranding?: ChannelBrandingConfig;
@@ -302,13 +317,13 @@ async function createExportScene(
 
   const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 40);
   if (aspectRatio === '9:16') {
-    camera.position.set(0, 1.48, 4.3);
+    camera.position.set(0, 1.44, 5.78);
   } else if (aspectRatio === '1:1') {
-    camera.position.set(0, 1.45, 3.55);
+    camera.position.set(0, 1.44, 3.92);
   } else {
-    camera.position.set(0, 1.46, 3.25);
+    camera.position.set(0, 1.44, 3.22);
   }
-  camera.lookAt(0, 1.32, 0);
+  camera.lookAt(0, 1.24, 0);
   camera.updateProjectionMatrix();
 
   return {
@@ -419,6 +434,7 @@ export async function exportTalkingAvatarVideo(
     viralOverlay,
     sfxEvents,
     cameraShot = 'medium',
+    autoCameraMovement = true,
     timelineCues,
     cameraFx,
     channelBranding,
@@ -484,13 +500,27 @@ export async function exportTalkingAvatarVideo(
     isLowMemory
   );
 
-  // Snap export camera to the starting cue's Camera Shot immediately
+  // Snap export camera & rigs to the starting cue's pose and scene seating immediately
   const isDuet = Boolean(duet?.enabled && exportScene.partnerRig);
-  const duetExtraZ = isDuet ? (aspectRatio === '9:16' ? 1.35 : 1.05) : 0;
+  const duetExtraZ = isDuet ? getDuetExtraZ(aspectRatio) : 0;
   const baseReaction: ReactionType = reaction ?? character.defaultReaction ?? character.emotion;
   const initialDirector = resolveDirectorStateAtTime(0, action, baseReaction, cameraShot, timelineCues);
+  const initLeadPose = resolveSceneCharacterPlacement(background.id, isDuet, 'left', initialDirector.action);
+  exportScene.rig.root.position.set(initLeadPose.x, initLeadPose.y, initLeadPose.z);
+  exportScene.rig.root.rotation.y = initLeadPose.rotY;
+  if (isDuet && exportScene.partnerRig && duet) {
+    const initRightPose = resolveSceneCharacterPlacement(background.id, true, 'right', duet.partnerAction);
+    exportScene.partnerRig.root.position.set(initRightPose.x, initRightPose.y, initRightPose.z);
+    exportScene.partnerRig.root.rotation.y = initRightPose.rotY;
+  }
   const initCam = computeCameraShotPose(initialDirector.cameraShot, aspectRatio, initialDirector.action, 0);
-  exportScene.camera.position.set(initCam.posX, initCam.posY, initCam.posZ + duetExtraZ);
+  const initScenicExtraZ = getScenicExtraZ(
+    aspectRatio,
+    isScenicEnvironmentBackground(background.id),
+    isDuet,
+    initialDirector.cameraShot
+  );
+  exportScene.camera.position.set(initCam.posX, initCam.posY, initCam.posZ + duetExtraZ + initScenicExtraZ);
   let camTargetY = initCam.targetY;
   exportScene.camera.lookAt(0, camTargetY, 0);
 
@@ -532,31 +562,61 @@ export async function exportTalkingAvatarVideo(
     const activeSpeaker = resolveDuetActiveSpeaker(duet, timeSec);
     exportScene.sceneEnv.update(background.id, timeSec, background.type === 'transparent');
 
-    // Smooth cinematic camera shot transitions during export (+ duet focus pan!)
-    const targetCam = computeCameraShotPose(director.cameraShot, aspectRatio, director.action, timeSec);
-    const speakerFocusX =
-      isDuet && director.cameraShot === 'dynamic'
+    // Smooth cinematic camera shot transitions + Auto Camera Movement during export!
+    const baseCam = computeCameraShotPose(director.cameraShot, aspectRatio, director.action, timeSec);
+    const targetCam = applyAutoCameraMovement(baseCam, {
+      enabled: autoCameraMovement,
+      shot: director.cameraShot,
+      aspectRatio,
+      timeSec,
+      isDuet,
+      activeSpeaker,
+      isSpeaking,
+      energy: frameSample.energy,
+    });
+    const legacySpeakerFocusX =
+      !autoCameraMovement && isDuet && director.cameraShot === 'dynamic'
         ? activeSpeaker === 'left'
-          ? -0.22
+          ? aspectRatio === '9:16' ? -0.14 : -0.22
           : activeSpeaker === 'right'
-            ? 0.22
+            ? aspectRatio === '9:16' ? 0.14 : 0.22
             : 0
         : 0;
     exportScene.camera.position.x = THREE.MathUtils.damp(
       exportScene.camera.position.x,
-      targetCam.posX + speakerFocusX,
+      targetCam.posX + legacySpeakerFocusX,
       5.5,
       dt
+    );
+    const frameScenicExtraZ = getScenicExtraZ(
+      aspectRatio,
+      isScenicEnvironmentBackground(background.id),
+      isDuet,
+      director.cameraShot
     );
     exportScene.camera.position.y = THREE.MathUtils.damp(exportScene.camera.position.y, targetCam.posY, 5.5, dt);
     exportScene.camera.position.z = THREE.MathUtils.damp(
       exportScene.camera.position.z,
-      targetCam.posZ + duetExtraZ,
+      targetCam.posZ + duetExtraZ + frameScenicExtraZ,
       5.5,
       dt
     );
     camTargetY = THREE.MathUtils.damp(camTargetY, targetCam.targetY, 5.5, dt);
     exportScene.camera.lookAt(0, camTargetY, 0);
+
+    // Align solo & duet characters cleanly to scenic chairs/sofas/benches or safe standing positions
+    const leadScenePose = resolveSceneCharacterPlacement(background.id, isDuet, 'left', director.action);
+    exportScene.rig.root.position.x = THREE.MathUtils.damp(exportScene.rig.root.position.x, leadScenePose.x, 14, dt);
+    exportScene.rig.root.position.y = THREE.MathUtils.damp(exportScene.rig.root.position.y, leadScenePose.y, 14, dt);
+    exportScene.rig.root.position.z = THREE.MathUtils.damp(exportScene.rig.root.position.z, leadScenePose.z, 14, dt);
+    exportScene.rig.root.rotation.y = THREE.MathUtils.damp(exportScene.rig.root.rotation.y, leadScenePose.rotY, 14, dt);
+    if (isDuet && exportScene.partnerRig && duet) {
+      const rightScenePose = resolveSceneCharacterPlacement(background.id, true, 'right', duet.partnerAction);
+      exportScene.partnerRig.root.position.x = THREE.MathUtils.damp(exportScene.partnerRig.root.position.x, rightScenePose.x, 14, dt);
+      exportScene.partnerRig.root.position.y = THREE.MathUtils.damp(exportScene.partnerRig.root.position.y, rightScenePose.y, 14, dt);
+      exportScene.partnerRig.root.position.z = THREE.MathUtils.damp(exportScene.partnerRig.root.position.z, rightScenePose.z, 14, dt);
+      exportScene.partnerRig.root.rotation.y = THREE.MathUtils.damp(exportScene.partnerRig.root.rotation.y, rightScenePose.rotY, 14, dt);
+    }
 
     const leftSpeaking = !isDuet || activeSpeaker === 'left' || activeSpeaker === 'both';
     exportScene.rig.update(

@@ -44,7 +44,17 @@ import {
   scheduleAfterDraw,
 } from '../engine/webglDetect';
 import { disposeThumbnailRenderer } from '../engine/thumbnailRenderer';
-import { computeCameraShotPose, resolveDirectorStateAtTime } from '../engine/actionAnimator';
+import {
+  applyAutoCameraMovement,
+  computeCameraShotPose,
+  getDuetExtraZ,
+  getScenicExtraZ,
+  resolveDirectorStateAtTime,
+} from '../engine/actionAnimator';
+import {
+  isScenicEnvironmentBackground,
+  resolveSceneCharacterPlacement,
+} from '../config/appConfig';
 import { createSceneEnvironment3D } from '../engine/sceneEnvironment3D';
 import {
   computeMountedSeatTransform,
@@ -71,6 +81,9 @@ const ANIMATED_BG_TYPES = new Set([
   'golden-beach',
   'sakura-garden',
   'aurora-night',
+  'train-seat',
+  'coffee-shop',
+  'restaurant-dinner',
 ]);
 
 export interface TalkingStage3DProps {
@@ -83,6 +96,7 @@ export interface TalkingStage3DProps {
   partnerAppearanceOverride?: CharacterAppearanceOverride | null;
   viralOverlay?: ViralOverlayConfig;
   cameraShot?: CameraShotType;
+  autoCameraMovement?: boolean;
   timelineCues?: TimelineCue[];
   cameraFx?: CameraFxConfig;
   channelBranding?: ChannelBrandingConfig;
@@ -127,6 +141,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   partnerAppearanceOverride = null,
   viralOverlay,
   cameraShot = 'medium',
+  autoCameraMovement = true,
   timelineCues,
   cameraFx,
   channelBranding,
@@ -197,6 +212,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     duet,
     viralOverlay,
     cameraShot,
+    autoCameraMovement,
     timelineCues,
     cameraFx,
     channelBranding,
@@ -233,6 +249,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     duet,
     viralOverlay,
     cameraShot,
+    autoCameraMovement,
     timelineCues,
     cameraFx,
     channelBranding,
@@ -273,14 +290,23 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   const onRigReadyRef = useRef(onRigReady);
   onRigReadyRef.current = onRigReady;
 
+  const [stageAspect, setStageAspect] = useState(1.25);
+
   const resetCamera = () => {
     userOrbitingRef.current = false;
     const cam = cameraRef.current;
     const ctrl = controlsRef.current;
     if (!cam || !ctrl) return;
     const shotPose = computeCameraShotPose(cameraShot, aspectRatio, action, 0);
-    const duetZoomOut = duet?.enabled ? 1.15 : 0;
-    cam.position.set(shotPose.posX, shotPose.posY, shotPose.posZ + duetZoomOut);
+    const isDuetNow = Boolean(duet?.enabled);
+    const duetZoomOut = isDuetNow ? getDuetExtraZ(aspectRatio) : 0;
+    const scenicZoomOut = getScenicExtraZ(
+      aspectRatio,
+      isScenicEnvironmentBackground(background.id),
+      isDuetNow,
+      cameraShot
+    );
+    cam.position.set(shotPose.posX, shotPose.posY, shotPose.posZ + duetZoomOut + scenicZoomOut);
     ctrl.target.set(0, shotPose.targetY, 0);
     ctrl.update();
   };
@@ -552,6 +578,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       const ch = Math.max(1, container.clientHeight);
       camera.aspect = cw / ch;
       camera.updateProjectionMatrix();
+      setStageAspect(cw / ch);
       renderer.setSize(cw, ch, false);
 
       const bgCanvas = bgCanvasRef.current;
@@ -702,38 +729,58 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       stageObjs.sync(objs, st.selectedObjectId ?? null);
       stageObjs.update(timeSec, objs);
 
-      // Smoothly damp camera to chosen Camera Shot / Dynamic Auto-Camera (+ auto zoom-out for 2-Character Duet!)
-      if (!userOrbitingRef.current || resolved.cameraShot === 'dynamic') {
-        const camPose = computeCameraShotPose(
+      // Smoothly damp camera to chosen Camera Shot + Auto Camera Movement (+ auto zoom-out for 2-Character Duet!)
+      const autoCamOn = st.autoCameraMovement ?? true;
+      if (!userOrbitingRef.current || resolved.cameraShot === 'dynamic' || autoCamOn) {
+        const baseCamPose = computeCameraShotPose(
           resolved.cameraShot,
           st.aspectRatio,
           resolved.action,
           timeSec
         );
-        const duetExtraZ = isDuet ? (st.aspectRatio === '9:16' ? 1.35 : 1.05) : 0;
-        const speakerFocusX =
-          isDuet && resolved.cameraShot === 'dynamic'
+        const camPose = applyAutoCameraMovement(baseCamPose, {
+          enabled: autoCamOn,
+          shot: resolved.cameraShot,
+          aspectRatio: st.aspectRatio,
+          timeSec,
+          isDuet,
+          activeSpeaker,
+          isSpeaking,
+          energy,
+        });
+        const duetExtraZ = isDuet ? getDuetExtraZ(st.aspectRatio) : 0;
+        const scenicExtraZ = getScenicExtraZ(
+          st.aspectRatio,
+          isScenicEnvironmentBackground(st.background.id),
+          isDuet,
+          resolved.cameraShot
+        );
+        const legacyDynamicPanX =
+          !autoCamOn && isDuet && resolved.cameraShot === 'dynamic'
             ? activeSpeaker === 'left'
-              ? -0.22
+              ? st.aspectRatio === '9:16' ? -0.14 : -0.22
               : activeSpeaker === 'right'
-                ? 0.22
+                ? st.aspectRatio === '9:16' ? 0.14 : 0.22
                 : 0
             : 0;
-        camera.position.x = THREE.MathUtils.damp(camera.position.x, camPose.posX + speakerFocusX, 5.5, dt);
-        camera.position.y = THREE.MathUtils.damp(camera.position.y, camPose.posY, 5.5, dt);
-        camera.position.z = THREE.MathUtils.damp(camera.position.z, camPose.posZ + duetExtraZ, 5.5, dt);
-        controls.target.y = THREE.MathUtils.damp(controls.target.y, camPose.targetY, 5.5, dt);
+        if (!userOrbitingRef.current || resolved.cameraShot === 'dynamic') {
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, camPose.posX + legacyDynamicPanX, 5.5, dt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, camPose.posY, 5.5, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, camPose.posZ + duetExtraZ + scenicExtraZ, 5.5, dt);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, camPose.targetY, 5.5, dt);
+        }
       }
 
-      // Update Primary 3D Character Rig (supports Story Mode mounted vehicle/seat OR free X/Y/Z/Scale placement)
+      // Update Primary 3D Character Rig (supports Story Mode mounted vehicle/seat, free X/Y/Z, or scenic seating alignment)
       if (rigRef.current) {
         const mountedLeadObj = st.leadPlacement?.mountedObjectId
           ? objs.find((o) => o.id === st.leadPlacement?.mountedObjectId)
           : undefined;
-        let leftTargetX = isDuet ? -0.68 : 0;
-        let leftTargetY = 0;
-        let leftTargetZ = 0;
-        let leftTargetRotY = isDuet ? 0.24 : 0;
+        const leadScenePose = resolveSceneCharacterPlacement(st.background.id, isDuet, 'left', resolved.action);
+        let leftTargetX = leadScenePose.x;
+        let leftTargetY = leadScenePose.y;
+        let leftTargetZ = leadScenePose.z;
+        let leftTargetRotY = leadScenePose.rotY;
         let leftTargetScale = 1;
         if (mountedLeadObj) {
           const seat = computeMountedSeatTransform(mountedLeadObj, st.leadPlacement);
@@ -782,10 +829,11 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         const mountedPartnerObj = st.partnerPlacement?.mountedObjectId
           ? objs.find((o) => o.id === st.partnerPlacement?.mountedObjectId)
           : undefined;
-        let rightTargetX = 0.68;
-        let rightTargetY = 0;
-        let rightTargetZ = 0;
-        let rightTargetRotY = -0.24;
+        const partnerScenePose = resolveSceneCharacterPlacement(st.background.id, true, 'right', st.duet.partnerAction);
+        let rightTargetX = partnerScenePose.x;
+        let rightTargetY = partnerScenePose.y;
+        let rightTargetZ = partnerScenePose.z;
+        let rightTargetRotY = partnerScenePose.rotY;
         let rightTargetScale = 1;
         if (mountedPartnerObj) {
           const seat = computeMountedSeatTransform(mountedPartnerObj, st.partnerPlacement);
@@ -1117,8 +1165,9 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
           Math.max(0.45, Math.min(2.0, st.partnerPlacement.scale ?? 1))
         );
       } else {
-        partnerRig.root.position.set(0.68, 0, 0);
-        partnerRig.root.rotation.y = -0.24;
+        const snapPose = resolveSceneCharacterPlacement(st.background.id, true, 'right', st.duet?.partnerAction);
+        partnerRig.root.position.set(snapPose.x, snapPose.y, snapPose.z);
+        partnerRig.root.rotation.y = snapPose.rotY;
         partnerRig.root.scale.setScalar(1);
       }
       partnerRig.root.userData.actorRole = 'partner';
@@ -1138,10 +1187,10 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     };
   }, [duet?.enabled, duet?.partnerCharacterId, partnerAppearanceKey, qualityMode]);
 
-  // Re-engage smooth camera framing when user picks a new Aspect Ratio, Camera Shot, Action, or Duet mode
+  // Re-engage smooth camera framing when user picks a new Aspect Ratio, Camera Shot, Action, Scene, or Duet mode
   useEffect(() => {
     userOrbitingRef.current = false;
-  }, [aspectRatio, cameraShot, action, duet?.enabled]);
+  }, [aspectRatio, cameraShot, action, duet?.enabled, background.id]);
 
   return (
     <div
@@ -1182,6 +1231,25 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         ref={overlayCanvasRef}
         className="pointer-events-none absolute inset-0 z-10 h-full w-full"
       />
+
+      {/* Live Export Safe-Frame Guide when preview box is wider than 9:16 / 1:1 export */}
+      {!compact && (() => {
+        const targetAspect = aspectRatio === '9:16' ? 9 / 16 : aspectRatio === '1:1' ? 1 : 16 / 9;
+        if (stageAspect <= targetAspect + 0.04) return null;
+        const sidePct = Math.max(0, Math.min(38, ((1 - targetAspect / stageAspect) / 2) * 100));
+        return (
+          <div className="pointer-events-none absolute inset-0 z-10" aria-hidden="true">
+            <div
+              className="absolute inset-y-0 left-0 border-r border-dashed border-white/55 bg-slate-950/32"
+              style={{ width: `${sidePct}%` }}
+            />
+            <div
+              className="absolute inset-y-0 right-0 border-l border-dashed border-white/55 bg-slate-950/32"
+              style={{ width: `${sidePct}%` }}
+            />
+          </div>
+        );
+      })()}
 
       {/* Subtle Framing Guide Overlay in Studio Mode (Mobile-safe truncation) */}
       {!compact && (

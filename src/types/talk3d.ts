@@ -295,7 +295,23 @@ export type BackgroundStyleType =
   | 'school-classroom'
   | 'temple-courtyard'
   | 'jungle-river'
-  | 'market-street';
+  | 'market-street'
+  | 'coffee-shop'
+  | 'podcast-studio'
+  | 'restaurant-dinner'
+  | 'modern-office'
+  | 'park-bench'
+  | 'living-sofa'
+  | 'train-seat'
+  | 'desi-dhaba'
+  | 'talk-show'
+  | 'rooftop-evening';
+
+export type SeatingMode =
+  | 'both-sit'
+  | 'both-stand'
+  | 'left-sit-right-stand'
+  | 'left-stand-right-sit';
 
 export type ImageTo3DRigMode = 'photo-3d' | 'stylized-3d';
 

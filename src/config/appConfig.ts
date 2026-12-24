@@ -1930,6 +1930,106 @@ export const BACKGROUND_PRESETS: BackgroundPreset[] = [
     previewCss: 'linear-gradient(180deg, #38BDF8 0%, #FDE047 45%, #B91C1C 72%, #3F3F46 100%)',
   },
   {
+    id: 'coffee-shop',
+    name: 'कॉफ़ी शॉप · Coffee Shop',
+    type: 'coffee-shop',
+    planTier: 'free',
+    primaryColor: '#78350F',
+    secondaryColor: '#F59E0B',
+    accentColor: '#FEF3C7',
+    previewCss: 'linear-gradient(180deg, #451A03 0%, #92400E 48%, #D97706 78%, #29170B 100%)',
+  },
+  {
+    id: 'podcast-studio',
+    name: 'पॉडकास्ट स्टूडियो · Podcast Studio',
+    type: 'podcast-studio',
+    planTier: 'free',
+    primaryColor: '#1E1B4B',
+    secondaryColor: '#EC4899',
+    accentColor: '#06B6D4',
+    previewCss: 'linear-gradient(135deg, #0F172A 0%, #312E81 48%, #EC4899 100%)',
+  },
+  {
+    id: 'restaurant-dinner',
+    name: 'रेस्टोरेंट · Candlelight Dinner',
+    type: 'restaurant-dinner',
+    planTier: 'free',
+    primaryColor: '#450A0A',
+    secondaryColor: '#991B1B',
+    accentColor: '#FACC15',
+    previewCss: 'linear-gradient(180deg, #1C1917 0%, #7F1D1D 52%, #B45309 88%, #1C1917 100%)',
+  },
+  {
+    id: 'modern-office',
+    name: 'मॉडर्न ऑफिस · Modern Office',
+    type: 'modern-office',
+    planTier: 'free',
+    primaryColor: '#0284C7',
+    secondaryColor: '#E2E8F0',
+    accentColor: '#334155',
+    previewCss: 'linear-gradient(180deg, #38BDF8 0%, #E0F2FE 48%, #CBD5E1 72%, #334155 100%)',
+  },
+  {
+    id: 'park-bench',
+    name: 'पार्क बेंच · Park Bench',
+    type: 'park-bench',
+    planTier: 'free',
+    primaryColor: '#16A34A',
+    secondaryColor: '#38BDF8',
+    accentColor: '#92400E',
+    previewCss: 'linear-gradient(180deg, #38BDF8 0%, #BAE6FD 42%, #22C55E 68%, #14532D 100%)',
+  },
+  {
+    id: 'living-sofa',
+    name: 'लिविंग रूम सोफा · Living Sofa',
+    type: 'living-sofa',
+    planTier: 'free',
+    primaryColor: '#F5F5F4',
+    secondaryColor: '#0F766E',
+    accentColor: '#F59E0B',
+    previewCss: 'linear-gradient(180deg, #FEF3C7 0%, #E7E5E4 54%, #0F766E 80%, #44403C 100%)',
+  },
+  {
+    id: 'train-seat',
+    name: 'ट्रेन सीट · Train Window Seat',
+    type: 'train-seat',
+    planTier: 'free',
+    primaryColor: '#0284C7',
+    secondaryColor: '#1D4ED8',
+    accentColor: '#FDE68A',
+    previewCss: 'linear-gradient(180deg, #38BDF8 0%, #22C55E 48%, #1E40AF 76%, #1E293B 100%)',
+  },
+  {
+    id: 'desi-dhaba',
+    name: 'देसी ढाबा · Desi Dhaba',
+    type: 'desi-dhaba',
+    planTier: 'free',
+    primaryColor: '#EA580C',
+    secondaryColor: '#FACC15',
+    accentColor: '#7C2D12',
+    previewCss: 'linear-gradient(180deg, #1E1B4B 0%, #9A3412 48%, #F59E0B 74%, #451A03 100%)',
+  },
+  {
+    id: 'talk-show',
+    name: 'टॉक शो · Talk Show Stage',
+    type: 'talk-show',
+    planTier: 'free',
+    primaryColor: '#1E3A8A',
+    secondaryColor: '#7C3AED',
+    accentColor: '#FACC15',
+    previewCss: 'linear-gradient(135deg, #0F172A 0%, #1E3A8A 46%, #7C3AED 82%, #F59E0B 100%)',
+  },
+  {
+    id: 'rooftop-evening',
+    name: 'रूफ़टॉप शाम · Rooftop Evening',
+    type: 'rooftop-evening',
+    planTier: 'free',
+    primaryColor: '#1E1B4B',
+    secondaryColor: '#EA580C',
+    accentColor: '#FDE047',
+    previewCss: 'linear-gradient(180deg, #0F172A 0%, #4C1D95 44%, #EA580C 74%, #1E293B 100%)',
+  },
+  {
     id: 'transparent-alpha',
     name: 'Transparent',
     type: 'transparent',
@@ -2084,6 +2184,16 @@ export const SCENIC_ENVIRONMENT_IDS: ReadonlySet<string> = new Set([
   'temple-courtyard',
   'jungle-river',
   'market-street',
+  'coffee-shop',
+  'podcast-studio',
+  'restaurant-dinner',
+  'modern-office',
+  'park-bench',
+  'living-sofa',
+  'train-seat',
+  'desi-dhaba',
+  'talk-show',
+  'rooftop-evening',
 ]);
 
 export const FURNITURE_SEATING_SCENE_IDS: ReadonlySet<string> = new Set([
@@ -2091,7 +2201,146 @@ export const FURNITURE_SEATING_SCENE_IDS: ReadonlySet<string> = new Set([
   'bedroom-palang',
   'village-chabutra',
   'tea-stall',
+  'coffee-shop',
+  'podcast-studio',
+  'restaurant-dinner',
+  'modern-office',
+  'park-bench',
+  'living-sofa',
+  'train-seat',
+  'desi-dhaba',
+  'talk-show',
+  'rooftop-evening',
 ]);
+
+export interface SceneCharacterPose {
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+}
+
+export interface SceneSeatingLayout {
+  soloSit: SceneCharacterPose;
+  soloStand: SceneCharacterPose;
+  duetLeftSit: SceneCharacterPose;
+  duetLeftStand: SceneCharacterPose;
+  duetRightSit: SceneCharacterPose;
+  duetRightStand: SceneCharacterPose;
+}
+
+/**
+ * Grounded seat & stand alignment coordinates matched directly to 3D furniture
+ * built in src/engine/sceneEnvironment3D.ts so models sit cleanly on chairs,
+ * benches, or sofas and standing partners never clip inside tables/chairs.
+ */
+export const SCENE_SEATING_LAYOUTS: Record<string, SceneSeatingLayout> = {
+  'coffee-shop': {
+    soloSit: { x: -0.64, y: 0, z: -0.2, rotY: 0.28 },
+    soloStand: { x: 0.96, y: 0, z: -0.02, rotY: -0.24 },
+    duetLeftSit: { x: -0.64, y: 0, z: -0.2, rotY: 0.32 },
+    duetLeftStand: { x: -0.98, y: 0, z: -0.02, rotY: 0.26 },
+    duetRightSit: { x: 0.64, y: 0, z: -0.2, rotY: -0.32 },
+    duetRightStand: { x: 0.98, y: 0, z: -0.02, rotY: -0.26 },
+  },
+  'podcast-studio': {
+    soloSit: { x: -0.52, y: 0, z: -0.24, rotY: 0.16 },
+    soloStand: { x: 0.98, y: 0, z: 0.04, rotY: -0.22 },
+    duetLeftSit: { x: -0.52, y: 0, z: -0.24, rotY: 0.2 },
+    duetLeftStand: { x: -1.02, y: 0, z: 0.04, rotY: 0.24 },
+    duetRightSit: { x: 0.52, y: 0, z: -0.24, rotY: -0.2 },
+    duetRightStand: { x: 1.02, y: 0, z: 0.04, rotY: -0.24 },
+  },
+  'restaurant-dinner': {
+    soloSit: { x: -0.64, y: 0, z: -0.18, rotY: 0.3 },
+    soloStand: { x: 0.96, y: 0, z: -0.02, rotY: -0.24 },
+    duetLeftSit: { x: -0.64, y: 0, z: -0.18, rotY: 0.32 },
+    duetLeftStand: { x: -0.98, y: 0, z: -0.02, rotY: 0.26 },
+    duetRightSit: { x: 0.64, y: 0, z: -0.18, rotY: -0.32 },
+    duetRightStand: { x: 0.98, y: 0, z: -0.02, rotY: -0.26 },
+  },
+  'modern-office': {
+    soloSit: { x: -0.52, y: 0, z: -0.24, rotY: 0.16 },
+    soloStand: { x: 0.98, y: 0, z: 0.04, rotY: -0.22 },
+    duetLeftSit: { x: -0.52, y: 0, z: -0.24, rotY: 0.2 },
+    duetLeftStand: { x: -1.02, y: 0, z: 0.04, rotY: 0.24 },
+    duetRightSit: { x: 0.52, y: 0, z: -0.24, rotY: -0.2 },
+    duetRightStand: { x: 1.02, y: 0, z: 0.04, rotY: -0.24 },
+  },
+  'park-bench': {
+    soloSit: { x: 0, y: 0, z: -0.14, rotY: 0 },
+    soloStand: { x: 0.86, y: 0, z: 0.18, rotY: -0.2 },
+    duetLeftSit: { x: -0.42, y: 0, z: -0.14, rotY: 0.18 },
+    duetLeftStand: { x: -0.88, y: 0, z: 0.18, rotY: 0.22 },
+    duetRightSit: { x: 0.42, y: 0, z: -0.14, rotY: -0.18 },
+    duetRightStand: { x: 0.88, y: 0, z: 0.18, rotY: -0.22 },
+  },
+  'living-sofa': {
+    soloSit: { x: 0, y: 0, z: -0.2, rotY: 0 },
+    soloStand: { x: 0.98, y: 0, z: 0.06, rotY: -0.22 },
+    duetLeftSit: { x: -0.42, y: 0, z: -0.2, rotY: 0.18 },
+    duetLeftStand: { x: -1.0, y: 0, z: 0.06, rotY: 0.24 },
+    duetRightSit: { x: 0.42, y: 0, z: -0.2, rotY: -0.18 },
+    duetRightStand: { x: 1.0, y: 0, z: 0.06, rotY: -0.24 },
+  },
+  'train-seat': {
+    soloSit: { x: -0.62, y: 0, z: -0.14, rotY: 0.26 },
+    soloStand: { x: 0.18, y: 0, z: 0.26, rotY: -0.12 },
+    duetLeftSit: { x: -0.62, y: 0, z: -0.14, rotY: 0.28 },
+    duetLeftStand: { x: -0.26, y: 0, z: 0.26, rotY: 0.14 },
+    duetRightSit: { x: 0.62, y: 0, z: -0.14, rotY: -0.28 },
+    duetRightStand: { x: 0.26, y: 0, z: 0.26, rotY: -0.14 },
+  },
+  'desi-dhaba': {
+    soloSit: { x: -0.42, y: 0, z: -0.22, rotY: 0.16 },
+    soloStand: { x: 0.96, y: 0, z: 0.06, rotY: -0.24 },
+    duetLeftSit: { x: -0.42, y: 0, z: -0.22, rotY: 0.2 },
+    duetLeftStand: { x: -0.96, y: 0, z: 0.06, rotY: 0.24 },
+    duetRightSit: { x: 0.42, y: 0, z: -0.22, rotY: -0.2 },
+    duetRightStand: { x: 0.96, y: 0, z: 0.06, rotY: -0.24 },
+  },
+  'talk-show': {
+    soloSit: { x: -0.64, y: 0, z: -0.16, rotY: 0.24 },
+    soloStand: { x: 0.96, y: 0, z: 0.02, rotY: -0.24 },
+    duetLeftSit: { x: -0.64, y: 0, z: -0.16, rotY: 0.28 },
+    duetLeftStand: { x: -0.98, y: 0, z: 0.02, rotY: 0.26 },
+    duetRightSit: { x: 0.64, y: 0, z: -0.16, rotY: -0.28 },
+    duetRightStand: { x: 0.98, y: 0, z: 0.02, rotY: -0.26 },
+  },
+  'rooftop-evening': {
+    soloSit: { x: -0.64, y: 0, z: -0.18, rotY: 0.28 },
+    soloStand: { x: 0.96, y: 0, z: -0.02, rotY: -0.24 },
+    duetLeftSit: { x: -0.64, y: 0, z: -0.18, rotY: 0.3 },
+    duetLeftStand: { x: -0.98, y: 0, z: -0.02, rotY: 0.26 },
+    duetRightSit: { x: 0.64, y: 0, z: -0.18, rotY: -0.3 },
+    duetRightStand: { x: 0.98, y: 0, z: -0.02, rotY: -0.26 },
+  },
+};
+
+export function resolveSceneCharacterPlacement(
+  backgroundId: string | undefined | null,
+  isDuet: boolean,
+  slot: 'left' | 'right',
+  action: ActionType | undefined | null
+): SceneCharacterPose {
+  const isSeated = action === 'sit' || action === 'lie-relax';
+  const layout = backgroundId ? SCENE_SEATING_LAYOUTS[backgroundId] : undefined;
+  if (layout) {
+    if (!isDuet) {
+      return isSeated ? layout.soloSit : layout.soloStand;
+    }
+    if (slot === 'left') {
+      return isSeated ? layout.duetLeftSit : layout.duetLeftStand;
+    }
+    return isSeated ? layout.duetRightSit : layout.duetRightStand;
+  }
+  return {
+    x: isDuet ? (slot === 'left' ? -0.68 : 0.68) : 0,
+    y: 0,
+    z: 0,
+    rotY: isDuet ? (slot === 'left' ? 0.24 : -0.24) : 0,
+  };
+}
 
 export function isScenicEnvironmentBackground(backgroundId?: string | null): boolean {
   return Boolean(backgroundId && SCENIC_ENVIRONMENT_IDS.has(backgroundId));

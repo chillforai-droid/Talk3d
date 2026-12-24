@@ -268,50 +268,50 @@ export function createSceneEnvironment3D(scene: THREE.Scene): SceneEnvironment3D
   homeGroup.visible = false;
   makePart(homeGroup, new THREE.BoxGeometry(2.3, 0.015, 1.45), rugMat, [0, 0.008, -0.05]);
   // Wooden side end-table + glowing warm lampshade
-  makePart(homeGroup, new THREE.CylinderGeometry(0.28, 0.28, 0.05, 20), woodMat, [-1.05, 0.62, -0.35]);
-  makePart(homeGroup, new THREE.CylinderGeometry(0.05, 0.08, 0.62, 12), darkWoodMat, [-1.05, 0.31, -0.35]);
-  makePart(homeGroup, new THREE.CylinderGeometry(0.02, 0.05, 0.22, 10), brassMat, [-1.05, 0.75, -0.35]);
-  makePart(homeGroup, new THREE.ConeGeometry(0.16, 0.22, 16, 1, true), glowMat, [-1.05, 0.9, -0.35]);
+  makePart(homeGroup, new THREE.CylinderGeometry(0.24, 0.24, 0.05, 20), woodMat, [-0.9, 0.62, -0.35]);
+  makePart(homeGroup, new THREE.CylinderGeometry(0.05, 0.08, 0.62, 12), darkWoodMat, [-0.9, 0.31, -0.35]);
+  makePart(homeGroup, new THREE.CylinderGeometry(0.02, 0.05, 0.22, 10), brassMat, [-0.9, 0.75, -0.35]);
+  makePart(homeGroup, new THREE.ConeGeometry(0.15, 0.22, 16, 1, true), glowMat, [-0.9, 0.9, -0.35]);
   // Decorative indoor potted plant on right
-  makePart(homeGroup, new THREE.CylinderGeometry(0.15, 0.11, 0.24, 14), clayMat, [1.05, 0.12, -0.35]);
-  makePart(homeGroup, new THREE.SphereGeometry(0.22, 12, 10), leafMat, [1.05, 0.36, -0.35], [0, 0, 0], [1, 1.2, 1]);
+  makePart(homeGroup, new THREE.CylinderGeometry(0.14, 0.1, 0.24, 14), clayMat, [0.9, 0.12, -0.35]);
+  makePart(homeGroup, new THREE.SphereGeometry(0.2, 12, 10), leafMat, [0.9, 0.36, -0.35], [0, 0, 0], [1, 1.2, 1]);
   root.add(homeGroup);
 
   // ================= 6. CHAI TAPRI / TEA STALL (चाय की टपरी) =================
   const teaStallGroup = new THREE.Group();
   teaStallGroup.visible = false;
   // Wooden seating bench
-  makePart(teaStallGroup, new THREE.BoxGeometry(1.55, 0.06, 0.56), woodMat, [0, 0.36, -0.14]);
-  for (const bx of [-0.66, 0.66]) {
-    makePart(teaStallGroup, new THREE.BoxGeometry(0.08, 0.36, 0.48), darkWoodMat, [bx, 0.18, -0.14]);
+  makePart(teaStallGroup, new THREE.BoxGeometry(1.42, 0.06, 0.54), woodMat, [0, 0.36, -0.14]);
+  for (const bx of [-0.6, 0.6]) {
+    makePart(teaStallGroup, new THREE.BoxGeometry(0.08, 0.36, 0.46), darkWoodMat, [bx, 0.18, -0.14]);
   }
   // Tea counter crate & steaming brass kettle on side
-  makePart(teaStallGroup, new THREE.BoxGeometry(0.56, 0.68, 0.52), woodMat, [-1.06, 0.34, -0.25]);
-  makePart(teaStallGroup, new THREE.SphereGeometry(0.14, 14, 12), brassMat, [-1.04, 0.8, -0.25]);
-  makePart(teaStallGroup, new THREE.CylinderGeometry(0.06, 0.05, 0.09, 10), clayMat, [-0.88, 0.72, -0.15]);
+  makePart(teaStallGroup, new THREE.BoxGeometry(0.48, 0.68, 0.48), woodMat, [-0.9, 0.34, -0.26]);
+  makePart(teaStallGroup, new THREE.SphereGeometry(0.13, 14, 12), brassMat, [-0.88, 0.8, -0.26]);
+  makePart(teaStallGroup, new THREE.CylinderGeometry(0.06, 0.05, 0.09, 10), clayMat, [-0.74, 0.72, -0.16]);
   root.add(teaStallGroup);
 
   // ================= 7. SCHOOL CLASSROOM (क्लासरूम) =================
   const classroomGroup = new THREE.Group();
   classroomGroup.visible = false;
   // Chalkboard stand on left
-  makePart(classroomGroup, new THREE.BoxGeometry(0.95, 0.68, 0.05), darkWoodMat, [-1.02, 1.15, -0.65], [0, 0.25, 0]);
-  makePart(classroomGroup, new THREE.BoxGeometry(0.86, 0.58, 0.06), chalkBoardMat, [-1.02, 1.15, -0.64], [0, 0.25, 0]);
-  makePart(classroomGroup, new THREE.CylinderGeometry(0.03, 0.03, 1.45, 8), darkWoodMat, [-1.35, 0.72, -0.58], [0, 0, -0.08]);
-  makePart(classroomGroup, new THREE.CylinderGeometry(0.03, 0.03, 1.45, 8), darkWoodMat, [-0.7, 0.72, -0.74], [0, 0, 0.08]);
+  makePart(classroomGroup, new THREE.BoxGeometry(0.84, 0.62, 0.05), darkWoodMat, [-0.86, 1.15, -0.65], [0, 0.22, 0]);
+  makePart(classroomGroup, new THREE.BoxGeometry(0.76, 0.52, 0.06), chalkBoardMat, [-0.86, 1.15, -0.64], [0, 0.22, 0]);
+  makePart(classroomGroup, new THREE.CylinderGeometry(0.03, 0.03, 1.45, 8), darkWoodMat, [-1.12, 0.72, -0.58], [0, 0, -0.08]);
+  makePart(classroomGroup, new THREE.CylinderGeometry(0.03, 0.03, 1.45, 8), darkWoodMat, [-0.6, 0.72, -0.74], [0, 0, 0.08]);
   // Student wooden desk on right
-  makePart(classroomGroup, new THREE.BoxGeometry(0.62, 0.05, 0.44), woodMat, [1.02, 0.64, -0.22]);
-  makePart(classroomGroup, new THREE.BoxGeometry(0.56, 0.64, 0.38), darkWoodMat, [1.02, 0.32, -0.22]);
+  makePart(classroomGroup, new THREE.BoxGeometry(0.56, 0.05, 0.42), woodMat, [0.86, 0.64, -0.22]);
+  makePart(classroomGroup, new THREE.BoxGeometry(0.5, 0.64, 0.36), darkWoodMat, [0.86, 0.32, -0.22]);
   root.add(classroomGroup);
 
   // ================= 8. TEMPLE COURTYARD (मंदिर प्रांगण) =================
   const templeGroup = new THREE.Group();
   templeGroup.visible = false;
-  makePart(templeGroup, new THREE.BoxGeometry(2.2, 0.14, 1.3), stoneMat, [0, 0.07, -0.3]);
+  makePart(templeGroup, new THREE.BoxGeometry(2.05, 0.14, 1.25), stoneMat, [0, 0.07, -0.3]);
   const diyaFlames: THREE.Mesh[] = [];
-  for (const dx of [-1.04, 1.04]) {
+  for (const dx of [-0.9, 0.9]) {
     makePart(templeGroup, new THREE.CylinderGeometry(0.06, 0.14, 0.78, 14), brassMat, [dx, 0.46, -0.28]);
-    makePart(templeGroup, new THREE.CylinderGeometry(0.18, 0.09, 0.07, 16), brassMat, [dx, 0.86, -0.28]);
+    makePart(templeGroup, new THREE.CylinderGeometry(0.16, 0.08, 0.07, 16), brassMat, [dx, 0.86, -0.28]);
     const flame = makePart(templeGroup, new THREE.ConeGeometry(0.045, 0.12, 10), glowMat, [dx, 0.96, -0.28]);
     diyaFlames.push(flame);
   }
@@ -320,21 +320,255 @@ export function createSceneEnvironment3D(scene: THREE.Scene): SceneEnvironment3D
   // ================= 9. JUNGLE RIVERBANK (नदी किनारा) =================
   const jungleGroup = new THREE.Group();
   jungleGroup.visible = false;
-  makePart(jungleGroup, new THREE.CylinderGeometry(0.16, 0.19, 1.35, 14), darkWoodMat, [-1.02, 0.16, -0.36], [0.22, 0.2, Math.PI / 2]);
-  makePart(jungleGroup, new THREE.DodecahedronGeometry(0.24, 0), stoneMat, [1.02, 0.16, -0.3]);
-  makePart(jungleGroup, new THREE.DodecahedronGeometry(0.16, 0), stoneMat, [0.78, 0.11, -0.18]);
-  makePart(jungleGroup, new THREE.SphereGeometry(0.32, 12, 10), leafMat, [-1.15, 0.36, -0.55]);
-  makePart(jungleGroup, new THREE.SphereGeometry(0.28, 12, 10), cropMat, [1.16, 0.3, -0.52]);
+  makePart(jungleGroup, new THREE.CylinderGeometry(0.15, 0.18, 1.15, 14), darkWoodMat, [-0.88, 0.16, -0.36], [0.22, 0.2, Math.PI / 2]);
+  makePart(jungleGroup, new THREE.DodecahedronGeometry(0.22, 0), stoneMat, [0.88, 0.16, -0.3]);
+  makePart(jungleGroup, new THREE.DodecahedronGeometry(0.15, 0), stoneMat, [0.68, 0.11, -0.18]);
+  makePart(jungleGroup, new THREE.SphereGeometry(0.28, 12, 10), leafMat, [-0.96, 0.34, -0.55]);
+  makePart(jungleGroup, new THREE.SphereGeometry(0.24, 12, 10), cropMat, [0.96, 0.28, -0.52]);
   root.add(jungleGroup);
 
   // ================= 10. MARKET STREET (बाज़ार गली) =================
   const marketGroup = new THREE.Group();
   marketGroup.visible = false;
-  makePart(marketGroup, new THREE.BoxGeometry(0.68, 0.56, 0.54), woodMat, [-1.05, 0.28, -0.26]);
-  makePart(marketGroup, new THREE.CylinderGeometry(0.2, 0.15, 0.18, 14), bambooMat, [-1.05, 0.65, -0.26]);
-  makePart(marketGroup, new THREE.SphereGeometry(0.11, 10, 8), glowMat, [-1.0, 0.72, -0.22]);
-  makePart(marketGroup, new THREE.BoxGeometry(0.45, 0.38, 0.42), bambooMat, [1.02, 0.19, -0.3]);
+  makePart(marketGroup, new THREE.BoxGeometry(0.58, 0.56, 0.5), woodMat, [-0.9, 0.28, -0.26]);
+  makePart(marketGroup, new THREE.CylinderGeometry(0.18, 0.14, 0.18, 14), bambooMat, [-0.9, 0.65, -0.26]);
+  makePart(marketGroup, new THREE.SphereGeometry(0.1, 10, 8), glowMat, [-0.86, 0.72, -0.22]);
+  makePart(marketGroup, new THREE.BoxGeometry(0.42, 0.38, 0.4), bambooMat, [0.88, 0.19, -0.3]);
   root.add(marketGroup);
+
+  // Helper materials for the 10 new seating/lifestyle environments
+  const metalDarkMat = track(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.36, metalness: 0.72 }));
+  const fabricTealMat = track(new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.86, metalness: 0.02 }));
+  const fabricRedMat = track(new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.88, metalness: 0.02 }));
+  const fabricBlueMat = track(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.82, metalness: 0.04 }));
+  const leatherDarkMat = track(new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.52, metalness: 0.08 }));
+  const clothWhiteMat = track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.84, metalness: 0.01 }));
+  const glassMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      roughness: 0.1,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.48,
+    })
+  );
+  const neonPinkMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xec4899, emissiveIntensity: 1.15, roughness: 0.25 })
+  );
+  const neonCyanMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 1.15, roughness: 0.25 })
+  );
+  const coffeeSteamPuffs: THREE.Mesh[] = [];
+  const dinnerFlames: THREE.Mesh[] = [];
+  const fairyBulbs: THREE.Mesh[] = [];
+  const addChair = (
+    parent: THREE.Group,
+    cx: number,
+    cz: number,
+    rotY: number,
+    seatMat: THREE.Material,
+    legMat: THREE.Material = darkWoodMat,
+    seatY = 0.36
+  ) => {
+    const cg = new THREE.Group();
+    cg.position.set(cx, 0, cz);
+    cg.rotation.y = rotY;
+    makePart(cg, new THREE.BoxGeometry(0.46, 0.055, 0.44), seatMat, [0, seatY, 0]);
+    makePart(cg, new THREE.BoxGeometry(0.46, 0.44, 0.055), seatMat, [0, seatY + 0.24, -0.2]);
+    for (const [lx, lz] of [
+      [-0.19, -0.17],
+      [0.19, -0.17],
+      [-0.19, 0.17],
+      [0.19, 0.17],
+    ] as Array<[number, number]>) {
+      makePart(cg, new THREE.CylinderGeometry(0.025, 0.02, seatY, 8), legMat, [lx, seatY * 0.5, lz]);
+    }
+    parent.add(cg);
+  };
+
+  // ================= 11. COFFEE SHOP (कॉफ़ी शॉप) =================
+  const coffeeShopGroup = new THREE.Group();
+  coffeeShopGroup.visible = false;
+  makePart(coffeeShopGroup, new THREE.BoxGeometry(2.35, 0.014, 1.55), rugMat, [0, 0.007, -0.1]);
+  // Round wooden cafe table centered cleanly in front between chairs
+  makePart(coffeeShopGroup, new THREE.CylinderGeometry(0.36, 0.36, 0.045, 24), woodMat, [0, 0.6, 0.12]);
+  makePart(coffeeShopGroup, new THREE.CylinderGeometry(0.045, 0.06, 0.58, 12), metalDarkMat, [0, 0.29, 0.12]);
+  makePart(coffeeShopGroup, new THREE.CylinderGeometry(0.24, 0.26, 0.03, 18), metalDarkMat, [0, 0.015, 0.12]);
+  // Two cafe chairs matching SCENE_SEATING_LAYOUTS['coffee-shop'] (±0.64)
+  addChair(coffeeShopGroup, -0.64, -0.22, 0.32, leatherDarkMat, darkWoodMat, 0.36);
+  addChair(coffeeShopGroup, 0.64, -0.22, -0.32, leatherDarkMat, darkWoodMat, 0.36);
+  // Two steaming ceramic coffee mugs on table
+  for (const mx of [-0.14, 0.14]) {
+    makePart(coffeeShopGroup, new THREE.CylinderGeometry(0.048, 0.04, 0.09, 12), creamMat, [mx, 0.665, 0.12]);
+    const puff = makePart(coffeeShopGroup, new THREE.SphereGeometry(0.03, 8, 6), clothWhiteMat, [mx, 0.74, 0.12]);
+    puff.castShadow = false;
+    coffeeSteamPuffs.push(puff);
+  }
+  root.add(coffeeShopGroup);
+
+  // ================= 12. PODCAST STUDIO (पॉडकास्ट स्टूडियो) =================
+  const podcastGroup = new THREE.Group();
+  podcastGroup.visible = false;
+  // Studio desk sized cleanly (width 1.56m) in front of seated hosts (z=+0.02..+0.50) so standing partners clear both desk and chairs!
+  makePart(podcastGroup, new THREE.BoxGeometry(1.56, 0.055, 0.48), darkWoodMat, [0, 0.64, 0.26]);
+  for (const lx of [-0.71, 0.71]) {
+    makePart(podcastGroup, new THREE.BoxGeometry(0.055, 0.64, 0.42), metalDarkMat, [lx, 0.32, 0.26]);
+  }
+  // Neon front desk strips matched to 1.56m desk width
+  makePart(podcastGroup, new THREE.BoxGeometry(0.7, 0.024, 0.02), neonPinkMat, [-0.36, 0.61, 0.5]);
+  makePart(podcastGroup, new THREE.BoxGeometry(0.7, 0.024, 0.02), neonCyanMat, [0.36, 0.61, 0.5]);
+  // Two studio boom microphones (angled inward below face level)
+  for (const side of [-1, 1]) {
+    makePart(podcastGroup, new THREE.CylinderGeometry(0.013, 0.013, 0.38, 8), metalDarkMat, [side * 0.42, 0.8, 0.28], [0.2, 0, side * 0.38]);
+    makePart(podcastGroup, new THREE.CapsuleGeometry(0.03, 0.07, 6, 10), metalDarkMat, [side * 0.29, 0.94, 0.24], [0, 0, Math.PI / 2]);
+  }
+  // Chairs matched to SCENE_SEATING_LAYOUTS['podcast-studio'] (±0.52)
+  addChair(podcastGroup, -0.52, -0.26, 0.2, leatherDarkMat, metalDarkMat, 0.36);
+  addChair(podcastGroup, 0.52, -0.26, -0.2, leatherDarkMat, metalDarkMat, 0.36);
+  root.add(podcastGroup);
+
+  // ================= 13. RESTAURANT DINNER (रेस्टोरेंट) =================
+  const restaurantGroup = new THREE.Group();
+  restaurantGroup.visible = false;
+  makePart(restaurantGroup, new THREE.BoxGeometry(2.25, 0.014, 1.5), rugMat, [0, 0.007, -0.1]);
+  // Dining table with draped red/white tablecloth
+  makePart(restaurantGroup, new THREE.BoxGeometry(0.76, 0.05, 0.54), clothWhiteMat, [0, 0.62, 0.14]);
+  makePart(restaurantGroup, new THREE.BoxGeometry(0.8, 0.16, 0.58), fabricRedMat, [0, 0.54, 0.14]);
+  makePart(restaurantGroup, new THREE.CylinderGeometry(0.05, 0.065, 0.58, 12), darkWoodMat, [0, 0.29, 0.14]);
+  // Plates & glasses
+  for (const px of [-0.22, 0.22]) {
+    makePart(restaurantGroup, new THREE.CylinderGeometry(0.095, 0.08, 0.02, 16), clothWhiteMat, [px, 0.655, 0.14]);
+    makePart(restaurantGroup, new THREE.CylinderGeometry(0.03, 0.024, 0.1, 10), glassMat, [px * 0.68, 0.7, 0.04]);
+  }
+  // Center flickering candle
+  makePart(restaurantGroup, new THREE.CylinderGeometry(0.024, 0.024, 0.11, 10), creamMat, [0, 0.695, 0.14]);
+  const rFlame = makePart(restaurantGroup, new THREE.ConeGeometry(0.02, 0.06, 8), glowMat, [0, 0.78, 0.14]);
+  dinnerFlames.push(rFlame);
+  addChair(restaurantGroup, -0.64, -0.2, 0.32, fabricRedMat, darkWoodMat, 0.36);
+  addChair(restaurantGroup, 0.64, -0.2, -0.32, fabricRedMat, darkWoodMat, 0.36);
+  root.add(restaurantGroup);
+
+  // ================= 14. MODERN OFFICE (मॉडर्न ऑफिस) =================
+  const officeGroup = new THREE.Group();
+  officeGroup.visible = false;
+  // Executive desk sized cleanly (width 1.54m, z=+0.02..+0.50) so standing partners clear both desk and chairs!
+  makePart(officeGroup, new THREE.BoxGeometry(1.54, 0.05, 0.48), woodMat, [0, 0.64, 0.26]);
+  makePart(officeGroup, new THREE.BoxGeometry(0.32, 0.62, 0.42), metalDarkMat, [-0.56, 0.31, 0.26]);
+  makePart(officeGroup, new THREE.BoxGeometry(0.32, 0.62, 0.42), metalDarkMat, [0.56, 0.31, 0.26]);
+  // Sleek open laptop (low height so faces stay visible) & coffee mug
+  makePart(officeGroup, new THREE.BoxGeometry(0.28, 0.016, 0.2), metalDarkMat, [-0.2, 0.675, 0.24]);
+  makePart(officeGroup, new THREE.BoxGeometry(0.28, 0.16, 0.014), metalDarkMat, [-0.2, 0.75, 0.34], [-0.22, 0, 0]);
+  makePart(officeGroup, new THREE.CylinderGeometry(0.042, 0.038, 0.085, 10), creamMat, [0.28, 0.705, 0.24]);
+  // Office chairs matched to SCENE_SEATING_LAYOUTS['modern-office'] (±0.52)
+  addChair(officeGroup, -0.52, -0.26, 0.2, leatherDarkMat, metalDarkMat, 0.36);
+  addChair(officeGroup, 0.52, -0.26, -0.2, leatherDarkMat, metalDarkMat, 0.36);
+  root.add(officeGroup);
+
+  // ================= 15. PARK BENCH (पार्क बेंच) =================
+  const parkBenchGroup = new THREE.Group();
+  parkBenchGroup.visible = false;
+  // Long wooden park bench centered cleanly behind characters (width 1.44m)
+  makePart(parkBenchGroup, new THREE.BoxGeometry(1.44, 0.055, 0.46), woodMat, [0, 0.36, -0.14]);
+  makePart(parkBenchGroup, new THREE.BoxGeometry(1.44, 0.36, 0.05), woodMat, [0, 0.64, -0.37]);
+  for (const bx of [-0.6, 0.6]) {
+    makePart(parkBenchGroup, new THREE.BoxGeometry(0.07, 0.36, 0.4), metalDarkMat, [bx, 0.18, -0.14]);
+    makePart(parkBenchGroup, new THREE.BoxGeometry(0.07, 0.42, 0.07), metalDarkMat, [bx, 0.56, -0.37]);
+  }
+  // Bushes & vintage street lamp framed inward so they show cleanly inside 9:16
+  makePart(parkBenchGroup, new THREE.SphereGeometry(0.28, 12, 10), leafMat, [-1.04, 0.28, -0.38]);
+  makePart(parkBenchGroup, new THREE.CylinderGeometry(0.042, 0.06, 1.9, 10), metalDarkMat, [1.06, 0.95, -0.45]);
+  makePart(parkBenchGroup, new THREE.SphereGeometry(0.13, 12, 10), glowMat, [1.06, 1.94, -0.45]);
+  root.add(parkBenchGroup);
+
+  // ================= 16. LIVING ROOM SOFA (लिविंग रूम सोफा) =================
+  const livingSofaGroup = new THREE.Group();
+  livingSofaGroup.visible = false;
+  makePart(livingSofaGroup, new THREE.BoxGeometry(2.25, 0.015, 1.55), rugMat, [0, 0.008, -0.02]);
+  // Cozy 2-seater teal sofa (total width 1.56m including armrests)
+  makePart(livingSofaGroup, new THREE.BoxGeometry(1.46, 0.16, 0.58), fabricTealMat, [0, 0.3, -0.22]);
+  makePart(livingSofaGroup, new THREE.BoxGeometry(1.46, 0.46, 0.14), fabricTealMat, [0, 0.62, -0.46]);
+  makePart(livingSofaGroup, new THREE.BoxGeometry(0.14, 0.34, 0.58), fabricTealMat, [-0.73, 0.44, -0.22]);
+  makePart(livingSofaGroup, new THREE.BoxGeometry(0.14, 0.34, 0.58), fabricTealMat, [0.73, 0.44, -0.22]);
+  // Warm accent throw pillows
+  makePart(livingSofaGroup, new THREE.BoxGeometry(0.22, 0.22, 0.08), quiltMat, [-0.5, 0.52, -0.37], [0.2, 0.2, 0]);
+  makePart(livingSofaGroup, new THREE.BoxGeometry(0.22, 0.22, 0.08), glowMat, [0.5, 0.52, -0.37], [0.2, -0.2, 0]);
+  // Low center coffee table in front
+  makePart(livingSofaGroup, new THREE.BoxGeometry(0.82, 0.045, 0.38), woodMat, [0, 0.32, 0.34]);
+  for (const [lx, lz] of [
+    [-0.34, 0.22],
+    [0.34, 0.22],
+    [-0.34, 0.46],
+    [0.34, 0.46],
+  ] as Array<[number, number]>) {
+    makePart(livingSofaGroup, new THREE.CylinderGeometry(0.024, 0.024, 0.32, 8), darkWoodMat, [lx, 0.16, lz]);
+  }
+  root.add(livingSofaGroup);
+
+  // ================= 17. TRAIN SEAT (ट्रेन सीट) =================
+  const trainSeatGroup = new THREE.Group();
+  trainSeatGroup.visible = false;
+  // Facing cushioned railway seats on left & right sides (±0.62)
+  for (const side of [-1, 1]) {
+    makePart(trainSeatGroup, new THREE.BoxGeometry(0.52, 0.12, 0.52), fabricBlueMat, [side * 0.62, 0.32, -0.16]);
+    makePart(trainSeatGroup, new THREE.BoxGeometry(0.52, 0.5, 0.1), fabricBlueMat, [side * 0.62, 0.6, -0.39]);
+    makePart(trainSeatGroup, new THREE.BoxGeometry(0.46, 0.26, 0.46), metalDarkMat, [side * 0.62, 0.13, -0.16]);
+  }
+  // Small window ledge table between seats
+  makePart(trainSeatGroup, new THREE.BoxGeometry(0.44, 0.04, 0.26), metalDarkMat, [0, 0.58, -0.28]);
+  makePart(trainSeatGroup, new THREE.CylinderGeometry(0.038, 0.034, 0.085, 10), clayMat, [0, 0.64, -0.28]);
+  root.add(trainSeatGroup);
+
+  // ================= 18. DESI DHABA (देसी ढाबा) =================
+  const dhabaGroup = new THREE.Group();
+  dhabaGroup.visible = false;
+  // Rustic wooden bench & front dining table sized to clear standing partners at ±0.96
+  makePart(dhabaGroup, new THREE.BoxGeometry(1.44, 0.06, 0.44), woodMat, [0, 0.36, -0.22]);
+  for (const bx of [-0.6, 0.6]) {
+    makePart(dhabaGroup, new THREE.BoxGeometry(0.075, 0.36, 0.38), darkWoodMat, [bx, 0.18, -0.22]);
+  }
+  makePart(dhabaGroup, new THREE.BoxGeometry(1.42, 0.05, 0.44), bambooMat, [0, 0.6, 0.24]);
+  for (const tx of [-0.58, 0.58]) {
+    makePart(dhabaGroup, new THREE.BoxGeometry(0.07, 0.6, 0.38), darkWoodMat, [tx, 0.3, 0.24]);
+  }
+  // Steel thali plates & lassi glass on dhaba table
+  for (const px of [-0.32, 0.32]) {
+    makePart(dhabaGroup, new THREE.CylinderGeometry(0.115, 0.105, 0.018, 16), stoneMat, [px, 0.635, 0.24]);
+    makePart(dhabaGroup, new THREE.CylinderGeometry(0.032, 0.028, 0.095, 10), stoneMat, [px * 0.55, 0.675, 0.18]);
+  }
+  root.add(dhabaGroup);
+
+  // ================= 19. TALK SHOW (टॉक शो स्टेज) =================
+  const talkShowGroup = new THREE.Group();
+  talkShowGroup.visible = false;
+  makePart(talkShowGroup, new THREE.CylinderGeometry(1.55, 1.6, 0.04, 32), metalDarkMat, [0, 0.02, -0.05]);
+  // Two stylish studio guest armchairs (±0.64) + center glass table
+  addChair(talkShowGroup, -0.64, -0.18, 0.28, fabricBlueMat, brassMat, 0.36);
+  addChair(talkShowGroup, 0.64, -0.18, -0.28, fabricBlueMat, brassMat, 0.36);
+  makePart(talkShowGroup, new THREE.CylinderGeometry(0.28, 0.28, 0.03, 20), glassMat, [0, 0.44, 0.14]);
+  makePart(talkShowGroup, new THREE.CylinderGeometry(0.048, 0.16, 0.42, 12), brassMat, [0, 0.21, 0.14]);
+  root.add(talkShowGroup);
+
+  // ================= 20. ROOFTOP EVENING (रूफ़टॉप शाम) =================
+  const rooftopGroup = new THREE.Group();
+  rooftopGroup.visible = false;
+  // Back balcony railing sized cleanly for 9:16 framing
+  makePart(rooftopGroup, new THREE.BoxGeometry(2.5, 0.05, 0.05), metalDarkMat, [0, 0.92, -0.82]);
+  for (let rx = -1.2; rx <= 1.2; rx += 0.3) {
+    makePart(rooftopGroup, new THREE.CylinderGeometry(0.015, 0.015, 0.92, 6), metalDarkMat, [rx, 0.46, -0.82]);
+  }
+  // Glowing fairy bulbs hanging along railing
+  for (let i = 0; i < 9; i++) {
+    const bx = -1.08 + i * 0.27;
+    const bulb = makePart(rooftopGroup, new THREE.SphereGeometry(0.034, 8, 8), glowMat, [bx, 0.87, -0.78]);
+    bulb.castShadow = false;
+    fairyBulbs.push(bulb);
+  }
+  // Small rooftop bistro table & chairs (±0.64)
+  makePart(rooftopGroup, new THREE.CylinderGeometry(0.34, 0.34, 0.04, 20), darkWoodMat, [0, 0.58, 0.12]);
+  makePart(rooftopGroup, new THREE.CylinderGeometry(0.04, 0.16, 0.56, 12), metalDarkMat, [0, 0.28, 0.12]);
+  addChair(rooftopGroup, -0.64, -0.2, 0.3, woodMat, metalDarkMat, 0.36);
+  addChair(rooftopGroup, 0.64, -0.2, -0.3, woodMat, metalDarkMat, 0.36);
+  root.add(rooftopGroup);
 
   const sceneMap: Record<string, THREE.Group> = {
     'village-charpai': charpaiGroup,
@@ -347,6 +581,16 @@ export function createSceneEnvironment3D(scene: THREE.Scene): SceneEnvironment3D
     'temple-courtyard': templeGroup,
     'jungle-river': jungleGroup,
     'market-street': marketGroup,
+    'coffee-shop': coffeeShopGroup,
+    'podcast-studio': podcastGroup,
+    'restaurant-dinner': restaurantGroup,
+    'modern-office': officeGroup,
+    'park-bench': parkBenchGroup,
+    'living-sofa': livingSofaGroup,
+    'train-seat': trainSeatGroup,
+    'desi-dhaba': dhabaGroup,
+    'talk-show': talkShowGroup,
+    'rooftop-evening': rooftopGroup,
   };
 
   function update(backgroundId: string, timeSec: number, hideProps = false) {
@@ -363,6 +607,25 @@ export function createSceneEnvironment3D(scene: THREE.Scene): SceneEnvironment3D
       diyaFlames.forEach((f, idx) => {
         const flicker = 0.88 + Math.sin(timeSec * 12 + idx * 2.1) * 0.14;
         f.scale.set(1, flicker, 1);
+      });
+    }
+    if (!hideProps && backgroundId === 'coffee-shop') {
+      coffeeSteamPuffs.forEach((p, idx) => {
+        const cycle = (timeSec * 0.75 + idx * 0.5) % 1;
+        p.position.y = 0.73 + cycle * 0.24;
+        p.scale.setScalar(0.55 + cycle * 0.7);
+      });
+    }
+    if (!hideProps && backgroundId === 'restaurant-dinner') {
+      dinnerFlames.forEach((f, idx) => {
+        const flicker = 0.9 + Math.sin(timeSec * 10 + idx * 1.7) * 0.16;
+        f.scale.set(1, flicker, 1);
+      });
+    }
+    if (!hideProps && backgroundId === 'rooftop-evening') {
+      fairyBulbs.forEach((b, idx) => {
+        const pulse = 0.82 + Math.sin(timeSec * 2.6 + idx * 0.8) * 0.22;
+        b.scale.setScalar(pulse);
       });
     }
   }

@@ -391,6 +391,22 @@ export const StudioView: React.FC<StudioViewProps> = ({
   }, [talkingMotionIntensity]);
   const [prop, setProp] = useState<PropType>('none');
   const [cameraShot, setCameraShot] = useState<CameraShotType>('medium');
+  const [autoCameraMovement, setAutoCameraMovement] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('talk3d:auto-camera-movement-v1');
+      if (saved === '0' || saved === 'false') return false;
+    } catch {
+      // Ignore storage access errors
+    }
+    return true;
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('talk3d:auto-camera-movement-v1', autoCameraMovement ? 'true' : 'false');
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [autoCameraMovement]);
   const [timelineCues, setTimelineCues] = useState<TimelineCue[]>([]);
   const [duet, setDuet] = useState<DuetConfig>({
     enabled: false,
@@ -1719,6 +1735,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         viralOverlay,
         sfxEvents,
         cameraShot,
+        autoCameraMovement,
         timelineCues,
         cameraFx,
         channelBranding,
@@ -2037,6 +2054,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               partnerAppearanceOverride={partnerAppearanceOverride}
               viralOverlay={viralOverlay}
               cameraShot={cameraShot}
+              autoCameraMovement={autoCameraMovement}
               timelineCues={timelineCues}
               cameraFx={cameraFx}
               channelBranding={channelBranding}
@@ -2623,6 +2641,133 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {getActionPreset(controlledAction).shortDesc}
             </p>
+
+            {/* 1-Tap Auto Camera Movement Toggle (ON by default) */}
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
+              <div className="flex min-w-0 items-center gap-2">
+                <Camera className="h-4 w-4 shrink-0 text-[#FF4D3D]" />
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                    Auto Camera Movement
+                  </div>
+                  <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    ऑटोमैटिक स्मूथ कैमरा ज़ूम &amp; पैन · 9:16 सेफ़ फ़्रेम
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoCameraMovement}
+                onClick={() => setAutoCameraMovement((prev) => !prev)}
+                className={`min-h-[36px] shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                  autoCameraMovement
+                    ? 'bg-emerald-600 text-white hover:bg-emerald-500'
+                    : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]'
+                }`}
+              >
+                {autoCameraMovement ? 'ON · Auto' : 'OFF · Static'}
+              </button>
+            </div>
+
+            {/* 1-Tap Seating Mode Controls (Solo Sit/Stand or Duet 4-Button Mix) */}
+            <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                  {duet.enabled ? 'Seating Mode · बैठना / खड़ा रहना' : 'Pose · बैठें या खड़े रहें'}
+                </span>
+                <span className="shrink-0 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                  Auto-aligns with chairs
+                </span>
+              </div>
+              {duet.enabled ? (
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {[
+                    {
+                      key: 'both-sit',
+                      label: 'Both Sit',
+                      hindi: 'दोनों बैठें',
+                      left: 'sit' as ActionType,
+                      right: 'sit' as ActionType,
+                    },
+                    {
+                      key: 'both-stand',
+                      label: 'Both Stand',
+                      hindi: 'दोनों खड़े',
+                      left: 'stand' as ActionType,
+                      right: 'stand' as ActionType,
+                    },
+                    {
+                      key: 'left-sit-right-stand',
+                      label: 'Left Sit · Right Stand',
+                      hindi: '1 बैठे · 2 खड़ा',
+                      left: 'sit' as ActionType,
+                      right: 'stand' as ActionType,
+                    },
+                    {
+                      key: 'left-stand-right-sit',
+                      label: 'Left Stand · Right Sit',
+                      hindi: '1 खड़ा · 2 बैठे',
+                      left: 'stand' as ActionType,
+                      right: 'sit' as ActionType,
+                    },
+                  ].map((opt) => {
+                    const leftIsSit = action === 'sit' || action === 'lie-relax';
+                    const rightIsSit = duet.partnerAction === 'sit' || duet.partnerAction === 'lie-relax';
+                    const active =
+                      (opt.left === 'sit' ? leftIsSit : !leftIsSit) &&
+                      (opt.right === 'sit' ? rightIsSit : !rightIsSit);
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => {
+                          setAction(opt.left);
+                          setDuet((prev) => ({ ...prev, partnerAction: opt.right }));
+                          if (cameraShot === 'closeup') setCameraShot('medium');
+                        }}
+                        className={`min-h-[42px] rounded-lg px-2 py-1.5 text-center transition-colors ${
+                          active
+                            ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                            : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]'
+                        }`}
+                      >
+                        <div className="truncate text-[11px] font-bold">{opt.label}</div>
+                        <div className="truncate text-[10px] opacity-80">{opt.hindi}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { id: 'sit' as ActionType, label: 'Sit · बैठें' },
+                    { id: 'stand' as ActionType, label: 'Stand · खड़े रहें' },
+                  ].map((opt) => {
+                    const isSit = action === 'sit' || action === 'lie-relax';
+                    const active = opt.id === 'sit' ? isSit : !isSit;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setAction(opt.id);
+                          if (cameraShot === 'closeup') setCameraShot('medium');
+                        }}
+                        className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                          active
+                            ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                            : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {ACTION_PRESETS.map((act) => {
                 const active = controlledAction === act.id;

@@ -823,6 +823,383 @@ export function drawBackgroundTo2DContext(
     }
     ctx.fillStyle = '#57534E';
     ctx.fillRect(0, height * 0.68, width, height * 0.32);
+  } else if (preset.type === 'coffee-shop') {
+    const wall = ctx.createLinearGradient(0, 0, 0, height * 0.72);
+    wall.addColorStop(0, '#2C1608');
+    wall.addColorStop(0.55, '#5C2C0E');
+    wall.addColorStop(1, '#3B1B08');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, width, height * 0.72);
+
+    // Warm sunlit arched window on back wall
+    ctx.fillStyle = '#FDE68A';
+    ctx.fillRect(width * 0.14, height * 0.14, width * 0.28, height * 0.36);
+    ctx.fillStyle = 'rgba(255,244,214,0.35)';
+    ctx.fillRect(width * 0.14, height * 0.14, width * 0.28, height * 0.36);
+    ctx.strokeStyle = '#3B1B08';
+    ctx.lineWidth = Math.max(3, width * 0.008);
+    ctx.strokeRect(width * 0.14, height * 0.14, width * 0.28, height * 0.36);
+    ctx.beginPath();
+    ctx.moveTo(width * 0.28, height * 0.14);
+    ctx.lineTo(width * 0.28, height * 0.5);
+    ctx.moveTo(width * 0.14, height * 0.32);
+    ctx.lineTo(width * 0.42, height * 0.32);
+    ctx.stroke();
+
+    // Chalkboard cafe menu + shelves on right
+    ctx.fillStyle = '#1C1917';
+    ctx.fillRect(width * 0.54, height * 0.14, width * 0.34, height * 0.28);
+    ctx.strokeStyle = '#92400E';
+    ctx.lineWidth = Math.max(3, width * 0.008);
+    ctx.strokeRect(width * 0.54, height * 0.14, width * 0.34, height * 0.28);
+    ctx.fillStyle = '#FDE68A';
+    for (let r = 0; r < 4; r++) {
+      ctx.fillRect(width * 0.58, height * (0.2 + r * 0.05), width * (0.18 + (r % 2) * 0.05), height * 0.012);
+    }
+
+    // Hanging pendant Edison bulbs + warm glow bokeh
+    for (const bx of [0.22, 0.5, 0.78]) {
+      ctx.strokeStyle = '#1C1917';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(width * bx, 0);
+      ctx.lineTo(width * bx, height * 0.13);
+      ctx.stroke();
+      const pulse = 0.24 + Math.sin(timeSec * 1.8 + bx * 5) * 0.05;
+      const g = ctx.createRadialGradient(width * bx, height * 0.14, 2, width * bx, height * 0.14, width * 0.13);
+      g.addColorStop(0, `rgba(254, 240, 138, ${pulse + 0.55})`);
+      g.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(width * bx, height * 0.14, width * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const floor = ctx.createLinearGradient(0, height * 0.7, 0, height);
+    floor.addColorStop(0, '#6B3410');
+    floor.addColorStop(1, '#261206');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, height * 0.7, width, height * 0.3);
+  } else if (preset.type === 'podcast-studio') {
+    const bg = ctx.createLinearGradient(0, 0, width, height);
+    bg.addColorStop(0, '#090D1F');
+    bg.addColorStop(0.5, '#1E1B4B');
+    bg.addColorStop(1, '#0F172A');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // Acoustic foam grid panels
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.72)';
+    const cols = 8;
+    const panelW = width / cols;
+    for (let c = 0; c < cols; c++) {
+      for (let r = 0; r < 4; r++) {
+        ctx.fillRect(c * panelW + 4, height * 0.08 + r * height * 0.14, panelW - 8, height * 0.12);
+      }
+    }
+
+    // Dual neon accent light bars (magenta left, cyan right)
+    const leftGlow = ctx.createLinearGradient(0, 0, width * 0.45, 0);
+    leftGlow.addColorStop(0, 'rgba(236, 72, 153, 0.45)');
+    leftGlow.addColorStop(1, 'rgba(236, 72, 153, 0)');
+    ctx.fillStyle = leftGlow;
+    ctx.fillRect(0, 0, width * 0.45, height * 0.72);
+    const rightGlow = ctx.createLinearGradient(width, 0, width * 0.55, 0);
+    rightGlow.addColorStop(0, 'rgba(6, 182, 212, 0.42)');
+    rightGlow.addColorStop(1, 'rgba(6, 182, 212, 0)');
+    ctx.fillStyle = rightGlow;
+    ctx.fillRect(width * 0.55, 0, width * 0.45, height * 0.72);
+
+    // Glowing ON-AIR vertical light tubes
+    ctx.fillStyle = '#EC4899';
+    ctx.fillRect(width * 0.1, height * 0.15, width * 0.012, height * 0.46);
+    ctx.fillStyle = '#22D3EE';
+    ctx.fillRect(width * 0.888, height * 0.15, width * 0.012, height * 0.46);
+
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(0, height * 0.7, width, height * 0.3);
+  } else if (preset.type === 'restaurant-dinner') {
+    const wall = ctx.createLinearGradient(0, 0, 0, height * 0.72);
+    wall.addColorStop(0, '#1C0A0A');
+    wall.addColorStop(0.55, '#450A0A');
+    wall.addColorStop(1, '#2B0808');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, width, height * 0.72);
+
+    // Velvet drapes on left & right edges
+    ctx.fillStyle = '#7F1D1D';
+    ctx.fillRect(0, 0, width * 0.16, height * 0.72);
+    ctx.fillRect(width * 0.84, 0, width * 0.16, height * 0.72);
+
+    // Night window bokeh lights in center
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(width * 0.24, height * 0.12, width * 0.52, height * 0.4);
+    ctx.strokeStyle = '#B45309';
+    ctx.lineWidth = Math.max(3, width * 0.008);
+    ctx.strokeRect(width * 0.24, height * 0.12, width * 0.52, height * 0.4);
+    for (let i = 0; i < 16; i++) {
+      const bx = width * (0.28 + ((i * 37) % 44) / 100);
+      const by = height * (0.18 + ((i * 23) % 28) / 100);
+      const twinkle = 0.25 + 0.25 * Math.sin(timeSec * 1.4 + i);
+      ctx.fillStyle = `rgba(253, 224, 71, ${twinkle})`;
+      ctx.beginPath();
+      ctx.arc(bx, by, width * 0.015, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const floor = ctx.createLinearGradient(0, height * 0.7, 0, height);
+    floor.addColorStop(0, '#3B180B');
+    floor.addColorStop(1, '#1A0B05');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, height * 0.7, width, height * 0.3);
+  } else if (preset.type === 'modern-office') {
+    // Glass skyscraper city skyline behind office wall
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.58);
+    sky.addColorStop(0, '#0284C7');
+    sky.addColorStop(1, '#BAE6FD');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height * 0.62);
+
+    ctx.fillStyle = '#475569';
+    const blds = [
+      [0.06, 0.28, 0.12],
+      [0.2, 0.18, 0.14],
+      [0.37, 0.25, 0.12],
+      [0.52, 0.14, 0.16],
+      [0.72, 0.24, 0.13],
+      [0.87, 0.3, 0.1],
+    ];
+    for (const [bx, by, bw] of blds) {
+      ctx.fillRect(width * bx, height * by, width * bw, height * 0.64 - height * by);
+    }
+
+    // Window mullions
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = Math.max(4, width * 0.012);
+    ctx.beginPath();
+    ctx.moveTo(width * 0.33, 0);
+    ctx.lineTo(width * 0.33, height * 0.62);
+    ctx.moveTo(width * 0.67, 0);
+    ctx.lineTo(width * 0.67, height * 0.62);
+    ctx.moveTo(0, height * 0.58);
+    ctx.lineTo(width, height * 0.58);
+    ctx.stroke();
+
+    // Clean modern light wall strip + wood-slate floor
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillRect(0, height * 0.58, width, height * 0.12);
+    const floor = ctx.createLinearGradient(0, height * 0.7, 0, height);
+    floor.addColorStop(0, '#64748B');
+    floor.addColorStop(1, '#1E293B');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, height * 0.7, width, height * 0.3);
+  } else if (preset.type === 'park-bench') {
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.56);
+    sky.addColorStop(0, '#0EA5E9');
+    sky.addColorStop(0.7, '#BAE6FD');
+    sky.addColorStop(1, '#FEF9C3');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height * 0.56);
+
+    // Distant park trees canopy
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#15803D' : '#166534';
+      ctx.beginPath();
+      ctx.arc(width * (0.08 + i * 0.17), height * (0.44 + (i % 2) * 0.04), width * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Lush lawn & walking path
+    const lawn = ctx.createLinearGradient(0, height * 0.54, 0, height * 0.72);
+    lawn.addColorStop(0, '#22C55E');
+    lawn.addColorStop(1, '#15803D');
+    ctx.fillStyle = lawn;
+    ctx.fillRect(0, height * 0.54, width, height * 0.18);
+    ctx.fillStyle = '#D6D3D1';
+    ctx.fillRect(0, height * 0.72, width, height * 0.28);
+  } else if (preset.type === 'living-sofa') {
+    const wall = ctx.createLinearGradient(0, 0, 0, height * 0.7);
+    wall.addColorStop(0, '#F5F5F4');
+    wall.addColorStop(1, '#E7E5E4');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, width, height * 0.7);
+
+    // Framed wall art triptych
+    const artColors = ['#0F766E', '#F59E0B', '#0369A1'];
+    artColors.forEach((col, i) => {
+      const ax = width * (0.22 + i * 0.2);
+      ctx.fillStyle = col;
+      ctx.fillRect(ax, height * 0.16, width * 0.15, height * 0.24);
+      ctx.strokeStyle = '#78350F';
+      ctx.lineWidth = Math.max(3, width * 0.006);
+      ctx.strokeRect(ax, height * 0.16, width * 0.15, height * 0.24);
+    });
+
+    // Warm baseboard & wooden living room floor
+    ctx.fillStyle = '#D6D3D1';
+    ctx.fillRect(0, height * 0.67, width, height * 0.03);
+    const floor = ctx.createLinearGradient(0, height * 0.7, 0, height);
+    floor.addColorStop(0, '#A16207');
+    floor.addColorStop(1, '#451A03');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, height * 0.7, width, height * 0.3);
+  } else if (preset.type === 'train-seat') {
+    // Coach interior walls
+    ctx.fillStyle = '#E0F2FE';
+    ctx.fillRect(0, 0, width, height * 0.72);
+    ctx.fillStyle = '#1E40AF';
+    ctx.fillRect(0, height * 0.54, width, height * 0.18);
+
+    // Wide panoramic train window with moving outdoor hills & trees!
+    const winX = width * 0.12;
+    const winY = height * 0.12;
+    const winW = width * 0.76;
+    const winH = height * 0.39;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(winX, winY, winW, winH);
+    ctx.clip();
+
+    const outSky = ctx.createLinearGradient(0, winY, 0, winY + winH);
+    outSky.addColorStop(0, '#0EA5E9');
+    outSky.addColorStop(0.65, '#BAE6FD');
+    outSky.addColorStop(0.66, '#22C55E');
+    outSky.addColorStop(1, '#15803D');
+    ctx.fillStyle = outSky;
+    ctx.fillRect(winX, winY, winW, winH);
+
+    // Parallax scrolling trees & electric poles
+    const scroll = (timeSec * width * 0.42) % (width * 0.3);
+    for (let i = -1; i < 6; i++) {
+      const tx = winX + i * width * 0.3 - scroll;
+      ctx.fillStyle = '#14532D';
+      ctx.beginPath();
+      ctx.arc(tx, winY + winH * 0.62, width * 0.065, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#78350F';
+      ctx.fillRect(tx - 4, winY + winH * 0.66, 8, winH * 0.25);
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = Math.max(5, width * 0.012);
+    ctx.strokeRect(winX, winY, winW, winH);
+
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, height * 0.72, width, height * 0.28);
+  } else if (preset.type === 'desi-dhaba') {
+    // Evening twilight sky above rustic dhaba
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.62);
+    sky.addColorStop(0, '#1E1B4B');
+    sky.addColorStop(0.55, '#7C2D12');
+    sky.addColorStop(1, '#D97706');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height * 0.62);
+
+    // Tin shed roof & warm brick dhaba wall
+    ctx.fillStyle = '#451A03';
+    ctx.fillRect(0, 0, width, height * 0.14);
+    ctx.fillStyle = '#9A3412';
+    ctx.fillRect(0, height * 0.42, width, height * 0.28);
+
+    // String of warm glowing bulbs (jhalar)
+    ctx.strokeStyle = '#1C1917';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, height * 0.16);
+    ctx.quadraticCurveTo(width * 0.5, height * 0.26, width, height * 0.16);
+    ctx.stroke();
+    for (let i = 1; i <= 9; i++) {
+      const t = i / 10;
+      const bx = width * t;
+      const by = height * (0.16 + 0.1 * (4 * t * (1 - t)));
+      ctx.fillStyle = i % 2 === 0 ? '#FDE047' : '#FB923C';
+      ctx.beginPath();
+      ctx.arc(bx, by, width * 0.012, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#57534E';
+    ctx.fillRect(0, height * 0.7, width, height * 0.3);
+  } else if (preset.type === 'talk-show') {
+    const bg = ctx.createLinearGradient(0, 0, 0, height * 0.72);
+    bg.addColorStop(0, '#0F172A');
+    bg.addColorStop(0.5, '#1E3A8A');
+    bg.addColorStop(1, '#4C1D95');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height * 0.72);
+
+    // Giant LED backdrop screen with warm skyline graphic
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(width * 0.12, height * 0.12, width * 0.76, height * 0.42);
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = Math.max(3, width * 0.008);
+    ctx.strokeRect(width * 0.12, height * 0.12, width * 0.76, height * 0.42);
+
+    // Diagonal spotlight cones
+    for (const [sx, col] of [
+      [0.24, 'rgba(250,204,21,0.12)'],
+      [0.76, 'rgba(192,132,252,0.14)'],
+    ] as Array<[number, string]>) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(width * sx, 0);
+      ctx.lineTo(width * (sx - 0.18), height * 0.72);
+      ctx.lineTo(width * (sx + 0.18), height * 0.72);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    const floor = ctx.createLinearGradient(0, height * 0.7, 0, height);
+    floor.addColorStop(0, '#1E293B');
+    floor.addColorStop(1, '#020617');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, height * 0.7, width, height * 0.3);
+  } else if (preset.type === 'rooftop-evening') {
+    const sky = ctx.createLinearGradient(0, 0, 0, height * 0.66);
+    sky.addColorStop(0, '#0F172A');
+    sky.addColorStop(0.45, '#4C1D95');
+    sky.addColorStop(0.85, '#EA580C');
+    sky.addColorStop(1, '#FDBA74');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height * 0.66);
+
+    // Glowing city skyline silhouettes & tiny lit windows
+    const heights = [0.22, 0.32, 0.18, 0.28, 0.36, 0.2, 0.3, 0.24];
+    heights.forEach((h, i) => {
+      const bx = width * (i * 0.125);
+      const bw = width * 0.12;
+      const by = height * (0.66 - h);
+      ctx.fillStyle = '#0F172A';
+      ctx.fillRect(bx, by, bw, height * h);
+      ctx.fillStyle = '#FDE047';
+      for (let wy = by + 12; wy < height * 0.64; wy += 18) {
+        if ((Math.floor(wy + i * 7) % 3) === 0) {
+          ctx.fillRect(bx + bw * 0.25, wy, bw * 0.16, 6);
+          ctx.fillRect(bx + bw * 0.6, wy + 4, bw * 0.16, 6);
+        }
+      }
+    });
+
+    // Overhead fairy string lights
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, height * 0.12);
+    ctx.quadraticCurveTo(width * 0.5, height * 0.24, width, height * 0.1);
+    ctx.stroke();
+    for (let i = 1; i <= 11; i++) {
+      const t = i / 12;
+      const lx = width * t;
+      const ly = height * (0.12 - 0.02 * t + 0.12 * (4 * t * (1 - t)));
+      ctx.fillStyle = '#FEF08A';
+      ctx.beginPath();
+      ctx.arc(lx, ly, width * 0.01, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#1E293B';
+    ctx.fillRect(0, height * 0.66, width, height * 0.34);
   }
 
   if (activeAction === 'walk' || activeAction === 'run') {

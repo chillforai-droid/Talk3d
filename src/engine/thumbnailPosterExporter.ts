@@ -16,7 +16,12 @@ import type {
   ThumbnailOverlayConfig,
   ViralOverlayConfig,
 } from '../types/talk3d';
-import { applyAppearanceOverride, getCharacterById } from '../config/appConfig';
+import {
+  applyAppearanceOverride,
+  getCharacterById,
+  isScenicEnvironmentBackground,
+  resolveSceneCharacterPlacement,
+} from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from './characterRig';
 import { loadCustomGlbCharacter } from './gltfCharacterAdapter';
 import { preloadCutoutImage } from './imageTo3dAnalyzer';
@@ -24,7 +29,7 @@ import { drawBackgroundTo2DContext } from './stageBackground';
 import { createRestVisemes } from './lipSyncEngine';
 import { detectSoftwareWebGL } from './webglDetect';
 import { disposeThumbnailRenderer } from './thumbnailRenderer';
-import { computeCameraShotPose } from './actionAnimator';
+import { computeCameraShotPose, getDuetExtraZ, getScenicExtraZ } from './actionAnimator';
 import { createSceneEnvironment3D, type SceneEnvironment3DHandle } from './sceneEnvironment3D';
 import {
   drawChannelBrandingOnCanvas,
@@ -200,11 +205,17 @@ export async function exportHdThumbnailPoster(
       } else {
         partnerRig = buildTalkingCharacter(partnerChar, isSoftwareGl);
       }
-      rig.root.position.set(-0.68, 0, 0);
-      rig.root.rotation.y = 0.24;
-      partnerRig.root.position.set(0.68, 0, 0);
-      partnerRig.root.rotation.y = -0.24;
+      const leftPose = resolveSceneCharacterPlacement(background.id, true, 'left', action);
+      rig.root.position.set(leftPose.x, leftPose.y, leftPose.z);
+      rig.root.rotation.y = leftPose.rotY;
+      const rightPose = resolveSceneCharacterPlacement(background.id, true, 'right', duet?.partnerAction);
+      partnerRig.root.position.set(rightPose.x, rightPose.y, rightPose.z);
+      partnerRig.root.rotation.y = rightPose.rotY;
       scene.add(partnerRig.root);
+    } else {
+      const soloPose = resolveSceneCharacterPlacement(background.id, false, 'left', action);
+      rig.root.position.set(soloPose.x, soloPose.y, soloPose.z);
+      rig.root.rotation.y = soloPose.rotY;
     }
 
     const baseReaction = reaction ?? character.defaultReaction ?? character.emotion;
@@ -252,8 +263,14 @@ export async function exportHdThumbnailPoster(
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 40);
     const camPose = computeCameraShotPose(cameraShot, poster.aspectRatio, action, poseTime);
-    const duetExtraZ = isDuet ? (poster.aspectRatio === '9:16' ? 1.35 : 1.05) : 0;
-    camera.position.set(camPose.posX, camPose.posY, camPose.posZ + duetExtraZ);
+    const duetExtraZ = isDuet ? getDuetExtraZ(poster.aspectRatio) : 0;
+    const scenicExtraZ = getScenicExtraZ(
+      poster.aspectRatio,
+      isScenicEnvironmentBackground(background.id),
+      isDuet,
+      cameraShot
+    );
+    camera.position.set(camPose.posX, camPose.posY, camPose.posZ + duetExtraZ + scenicExtraZ);
     camera.lookAt(0, camPose.targetY, 0);
     camera.updateProjectionMatrix();
 
