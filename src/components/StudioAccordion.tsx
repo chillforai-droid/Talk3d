@@ -12,6 +12,8 @@ export interface StudioAccordionProps {
   className?: string;
   bodyClassName?: string;
   headerRight?: React.ReactNode;
+  /** When true, renders as a clean flat section inside a tabbed panel (no nested card border or toggle). */
+  flat?: boolean;
   children: React.ReactNode;
 }
 
@@ -37,8 +39,44 @@ export const StudioAccordion: React.FC<StudioAccordionProps> = ({
   className = '',
   bodyClassName = '',
   headerRight,
+  flat = false,
   children,
 }) => {
+  if (flat) {
+    return (
+      <section className={`space-y-3 ${className}`}>
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800/80">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${ACCENT_BG[accent]}`}
+            >
+              {icon}
+            </span>
+            <div className="min-w-0">
+              <h3 className="truncate text-[13px] font-bold text-slate-900 dark:text-white">
+                {title}
+              </h3>
+              {subtitle && (
+                <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  {subtitle}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {badge && (
+              <span className="max-w-[116px] truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {badge}
+              </span>
+            )}
+            {headerRight}
+          </div>
+        </div>
+        <div className={bodyClassName}>{children}</div>
+      </section>
+    );
+  }
+
   return (
     <div
       className={`overflow-hidden rounded-2xl border border-slate-200 bg-white transition-shadow dark:border-slate-800/80 dark:bg-[#131B31] ${

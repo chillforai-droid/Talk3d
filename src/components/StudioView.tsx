@@ -299,9 +299,28 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const [isMuted, setIsMuted] = useState(false);
 
   // Customization, Action Director, Camera Shots, 3D Props, 2-Character Duet, Viral Overlays, Wardrobe, Pro VFX, Channel Branding & Scene Presets
+  type StudioStep = 'cast' | 'voice' | 'style' | 'export' | 'pro';
+  const [studioStep, setStudioStep] = useState<StudioStep>('voice');
+  const [castSubTab, setCastSubTab] = useState<'models' | 'look'>('models');
+  const [voiceSubTab, setVoiceSubTab] = useState<'tts' | 'record' | 'fx'>('tts');
+  const [styleSubTab, setStyleSubTab] = useState<'quick' | 'action' | 'scene'>('quick');
+  const [exportSubTab, setExportSubTab] = useState<'video' | 'captions'>('video');
+
   const [activeTab, setActiveTab] = useState<
     'export' | 'look' | 'director' | 'background' | 'subtitles' | 'audio'
   >('export');
+
+  const selectStudioStep = useCallback(
+    (step: StudioStep) => {
+      setStudioStep(step);
+      if (step === 'cast' && castSubTab === 'look') setActiveTab('look');
+      else if (step === 'voice' && voiceSubTab === 'fx') setActiveTab('audio');
+      else if (step === 'style' && styleSubTab === 'scene') setActiveTab('background');
+      else if (step === 'export') setActiveTab(exportSubTab === 'captions' ? 'subtitles' : 'export');
+      else if (step === 'pro') setActiveTab('director');
+    },
+    [castSubTab, voiceSubTab, styleSubTab, exportSubTab]
+  );
 
   type StudioSectionKey =
     | 'models'
@@ -314,44 +333,32 @@ export const StudioView: React.FC<StudioViewProps> = ({
     | 'tools';
 
   const stageWrapperRef = useRef<HTMLDivElement | null>(null);
-  const [mobileStagePinned, setMobileStagePinned] = useState(true);
+  const [mobileStagePinned, setMobileStagePinned] = useState(false);
   const [mobileStageExpanded, setMobileStageExpanded] = useState(false);
-  const [openSections, setOpenSections] = useState<Record<StudioSectionKey, boolean>>(() => {
-    const isDesktop = typeof window !== 'undefined' ? window.innerWidth >= 1024 : true;
-    return {
-      models: isDesktop,
-      templates: isDesktop,
-      action: isDesktop,
-      props: isDesktop,
-      reaction: isDesktop,
-      voice: isDesktop,
-      tts: isDesktop,
-      tools: isDesktop,
-    };
+  const [openSections, setOpenSections] = useState<Record<StudioSectionKey, boolean>>({
+    models: true,
+    templates: true,
+    action: true,
+    props: true,
+    reaction: true,
+    voice: true,
+    tts: true,
+    tools: true,
   });
   const toggleSection = useCallback((key: StudioSectionKey) => {
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
-  const expandAllOrCollapseMobile = useCallback((expand: boolean) => {
-    setOpenSections({
-      models: expand,
-      templates: expand,
-      action: expand,
-      props: expand,
-      reaction: expand,
-      voice: expand,
-      tts: expand,
-      tools: expand,
-    });
-  }, []);
   useEffect(() => {
     if (!initialOpenSection) return;
+    setStudioStep('voice');
     if (initialOpenSection === 'voice') {
-      setActiveTab('audio');
+      setVoiceSubTab('record');
+    } else {
+      setVoiceSubTab('tts');
     }
     setOpenSections((prev) => ({ ...prev, [initialOpenSection]: true }));
     onClearInitialOpenSection?.();
-    const targetId = initialOpenSection === 'tts' ? 'studio-tts-section' : 'studio-audio-section';
+    const targetId = initialOpenSection === 'tts' ? 'studio-tts-section' : 'studio-record-section';
     const timer = window.setTimeout(() => {
       document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 220);
@@ -1915,341 +1922,110 @@ export const StudioView: React.FC<StudioViewProps> = ({
         preload="auto"
       />
 
-      {/* Character & Any-Model + Any-Model 2-Character Pairing Bar */}
-      <div className="mb-4 rounded-2xl border border-slate-200 bg-white p-3 sm:p-3.5 dark:border-slate-800/80 dark:bg-[#131B31]">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          {/* Model 1 (Left) + Choose/Change Model 2 (Right) + Swap Controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Model 1 (Left) Pill + Direct Change Button */}
-            <div
-              className={`inline-flex min-h-[40px] items-center overflow-hidden rounded-xl transition-colors ${
+      {/* Compact 1-Line Top Character Bar (maximizes 3D stage space on mobile!) */}
+      <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-2.5 py-2 sm:px-3 dark:border-slate-800/80 dark:bg-[#131B31]">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <div
+            className={`inline-flex min-h-[38px] min-w-0 items-center overflow-hidden rounded-xl transition-colors ${
+              !isEditingPartner
+                ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                : 'border border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-100'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setEditingSlot('primary')}
+              className="inline-flex h-full min-w-0 items-center gap-1.5 px-2.5 text-xs font-bold whitespace-nowrap"
+            >
+              <span className="max-w-[96px] truncate sm:max-w-[140px]">{character.name}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openModelPicker('primary')}
+              className={`flex h-full shrink-0 items-center border-l px-2 text-[11px] font-semibold transition-colors whitespace-nowrap ${
                 !isEditingPartner
-                  ? 'bg-slate-900 text-white shadow-sm dark:bg-[#7C3AED]'
-                  : 'border border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-100'
+                  ? 'border-white/20 hover:bg-white/15'
+                  : 'border-slate-200 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800'
               }`}
             >
+              Change
+            </button>
+          </div>
+
+          {duet.enabled ? (
+            <>
               <button
                 type="button"
-                onClick={() => setEditingSlot('primary')}
-                className="inline-flex h-full items-center gap-1.5 px-3 text-xs font-bold whitespace-nowrap"
+                onClick={handleSwapModels}
+                title="Swap Left & Right"
+                aria-label="Swap Left & Right"
+                className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
               >
-                <span
-                  className={`rounded px-1.5 py-0.5 text-[10px] ${
-                    !isEditingPartner ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
-                  }`}
-                >
-                  {duet.enabled ? 'Left 1' : 'Model 1'}
-                </span>
-                <span>{character.name}</span>
+                <ArrowLeftRight className="h-3.5 w-3.5" />
               </button>
-              <button
-                type="button"
-                onClick={() => openModelPicker('primary')}
-                className={`flex h-full items-center border-l px-2.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
-                  !isEditingPartner
-                    ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]'
+              <div
+                className={`inline-flex min-h-[38px] min-w-0 items-center overflow-hidden rounded-xl transition-colors ${
+                  isEditingPartner
+                    ? 'bg-[#FF4D3D] text-white'
+                    : 'border border-[#FF4D3D]/40 bg-[#FF4D3D]/10 text-slate-900 dark:text-white'
                 }`}
               >
-                बदलें
-              </button>
-            </div>
-
-            {duet.enabled ? (
-              <>
                 <button
                   type="button"
-                  onClick={handleSwapModels}
-                  title="Swap Left & Right characters"
-                  className="inline-flex h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
+                  onClick={() => setEditingSlot('partner')}
+                  className="inline-flex h-full min-w-0 items-center px-2.5 text-xs font-bold whitespace-nowrap"
                 >
-                  <ArrowLeftRight className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Swap</span>
+                  <span className="max-w-[82px] truncate sm:max-w-[120px]">{partnerCharacter.name}</span>
                 </button>
-
-                {/* Model 2 (Right) Pill + Direct Change Model 2 Picker Button + Remove */}
-                <div
-                  className={`inline-flex min-h-[40px] items-center overflow-hidden rounded-xl transition-colors ${
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDuet((prev) => ({ ...prev, enabled: false, dialogueSpans: undefined }));
+                    setEditingSlot('primary');
+                  }}
+                  title="Remove 2nd model"
+                  aria-label="Remove 2nd model"
+                  className={`flex h-full shrink-0 items-center border-l px-2 transition-colors ${
                     isEditingPartner
-                      ? 'bg-[#FF4D3D] text-white shadow-sm'
-                      : 'border border-[#FF4D3D]/50 bg-[#FF4D3D]/10 text-slate-900 dark:text-white'
+                      ? 'border-white/20 hover:bg-black/15 text-white'
+                      : 'border-[#FF4D3D]/25 text-slate-500 hover:text-red-600 dark:text-slate-400'
                   }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => setEditingSlot('partner')}
-                    className="inline-flex h-full items-center gap-1.5 px-3 text-xs font-bold whitespace-nowrap"
-                  >
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] ${
-                        isEditingPartner ? 'bg-white/20 text-white' : 'bg-[#FF4D3D] text-white'
-                      }`}
-                    >
-                      Right 2
-                    </span>
-                    <span>{partnerCharacter.name}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openModelPicker('partner')}
-                    className={`flex h-full items-center border-l px-2.5 text-[11px] font-extrabold transition-colors whitespace-nowrap ${
-                      isEditingPartner
-                        ? 'border-white/25 bg-white/15 text-white hover:bg-white/25'
-                        : 'border-[#FF4D3D]/30 bg-white text-[#FF4D3D] hover:bg-[#FF4D3D] hover:text-white dark:bg-[#131B31]'
-                    }`}
-                  >
-                    2nd बदलें
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDuet((prev) => ({ ...prev, enabled: false, dialogueSpans: undefined }));
-                      setEditingSlot('primary');
-                    }}
-                    title="Remove 2nd model"
-                    aria-label="Remove 2nd model"
-                    className={`flex h-full items-center border-l px-2 transition-colors ${
-                      isEditingPartner
-                        ? 'border-white/20 hover:bg-black/15 text-white'
-                        : 'border-[#FF4D3D]/25 hover:bg-red-50 text-slate-500 hover:text-red-600 dark:hover:bg-red-500/15 dark:text-slate-400 dark:hover:text-red-400'
-                    }`}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                {/* Quick Who-Speaks Switcher (shown in Single-Audio Duet Mode; in Separate Dialogues each turn auto-speaks!) */}
-                {duetAudioMode === 'single' && (
-                  <div className="grid w-full grid-cols-4 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:flex sm:w-auto dark:border-slate-800/80 dark:bg-[#0E1528]">
-                    {(
-                      [
-                        { id: 'auto-alternate', label: 'बारी-बारी' },
-                        { id: 'left', label: 'Left' },
-                        { id: 'right', label: 'Right' },
-                        { id: 'both', label: 'Both' },
-                      ] as Array<{ id: DuetSpeakerMode; label: string }>
-                    ).map((mode) => (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        onClick={() => setDuet((prev) => ({ ...prev, speakerMode: mode.id }))}
-                        className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
-                          duet.speakerMode === mode.id
-                            ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
-                            : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#18223D] dark:hover:text-white'
-                        }`}
-                      >
-                        {mode.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={handleAddSecondModel}
-                className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#FF4D3D] px-3.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#EA3E2E] whitespace-nowrap sm:w-auto"
-              >
-                <Users className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">+ Choose 2nd Model · दूसरा मॉडल चुनें</span>
-              </button>
-            )}
-
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </>
+          ) : (
             <button
               type="button"
-              onClick={() => setImageTo3dSlot(isEditingPartner ? 'partner' : 'primary')}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-900 px-3 text-xs font-bold text-white transition-colors hover:bg-slate-800 whitespace-nowrap dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9] dark:border-slate-700"
+              onClick={handleAddSecondModel}
+              className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-xl border border-[#FF4D3D]/40 bg-[#FF4D3D]/10 px-2.5 text-xs font-bold text-[#FF4D3D] transition-colors hover:bg-[#FF4D3D] hover:text-white whitespace-nowrap"
             >
-              <Wand2 className="h-3.5 w-3.5 text-[#FF4D3D]" />
-              <span>Photo → 3D Rig</span>
-            </button>
-          </div>
-
-          <input
-            type="text"
-            value={projectTitle}
-            onChange={(e) => setProjectTitle(e.target.value.slice(0, 120))}
-            aria-label="Clip title"
-            placeholder="Clip title..."
-            className="min-h-[38px] w-full shrink-0 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none sm:w-56 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:focus:border-[#8B5CF6]"
-          />
-        </div>
-
-        {/* Mobile-friendly collapsible arrow toggle for all 20+ models & duet strip */}
-        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={() => toggleSection('models')}
-            aria-expanded={openSections.models}
-            className="flex min-h-[38px] flex-1 items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-1.5 text-left text-xs font-bold text-slate-800 hover:bg-slate-100 dark:bg-[#0E1528] dark:text-slate-100 dark:hover:bg-[#1E293B]"
-          >
-            <span className="truncate">
-              All Models &amp; Quick Switch · सभी मॉडल ({allAvailableCharacters.length})
-            </span>
-            <ChevronDown
-              className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 dark:text-slate-400 ${
-                openSections.models ? 'rotate-180 text-slate-900 dark:text-white' : ''
-              }`}
-            />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const anyOpen = Object.values(openSections).some(Boolean);
-              expandAllOrCollapseMobile(!anyOpen);
-            }}
-            className="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-600 hover:bg-slate-50 lg:hidden dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300 dark:hover:bg-[#18223D]"
-          >
-            {Object.values(openSections).some(Boolean) ? 'Close All' : 'Open All'}
-          </button>
-        </div>
-
-        {/* Dedicated Inline Model 1 & Model 2 Dropdown Row when Duet Mode is Active */}
-        {openSections.models && duet.enabled && (
-          <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 sm:grid-cols-2 dark:border-slate-800/80 dark:bg-[#0E1528]">
-            <div className="flex items-center gap-2">
-              <span className="shrink-0 rounded-md bg-slate-900 px-2 py-1 text-[10px] font-bold text-white dark:bg-[#7C3AED]">
-                Model 1 (Left)
-              </span>
-              <select
-                aria-label="Choose 1st Model (Left)"
-                value={character.id}
-                onChange={(e) => {
-                  const chosen =
-                    allAvailableCharacters.find((c) => c.id === e.target.value) ??
-                    getCharacterById(e.target.value);
-                  setCustomGlbUrl(undefined);
-                  onSelectCharacter(chosen);
-                  setEditingSlot('primary');
-                }}
-                className="min-h-[36px] flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:focus:border-[#8B5CF6]"
-              >
-                {allAvailableCharacters.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} · {c.emotionLabel}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="shrink-0 rounded-md bg-[#FF4D3D] px-2 py-1 text-[10px] font-bold text-white">
-                Model 2 (Right)
-              </span>
-              <select
-                aria-label="Choose 2nd Model (Right)"
-                value={duet.partnerCharacterId}
-                onChange={(e) => {
-                  const chosen =
-                    allAvailableCharacters.find((c) => c.id === e.target.value) ??
-                    getCharacterById(e.target.value);
-                  setDuet((prev) => ({
-                    ...prev,
-                    partnerCharacterId: chosen.id,
-                    partnerReaction: chosen.defaultReaction ?? prev.partnerReaction,
-                  }));
-                  setEditingSlot('partner');
-                }}
-                className="min-h-[36px] flex-1 rounded-lg border border-[#FF4D3D]/50 bg-white px-2.5 text-xs font-bold text-slate-900 focus:border-[#FF4D3D] focus:outline-none dark:bg-[#131B31] dark:text-white"
-              >
-                {allAvailableCharacters.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} · {c.emotionLabel}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => openModelPicker('partner')}
-                className="shrink-0 rounded-lg bg-[#FF4D3D] px-2.5 py-2 text-[11px] font-bold text-white hover:bg-[#EA3E2E] whitespace-nowrap"
-              >
-                All 20
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Scrollable 20-Model Quick Strip (Picks Model 1 OR Model 2 depending on selected slot!) */}
-        {openSections.models && (
-        <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          {duet.enabled && (
-            <button
-              type="button"
-              onClick={() => setEditingSlot(isEditingPartner ? 'primary' : 'partner')}
-              className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition-colors ${
-                isEditingPartner
-                  ? 'bg-[#FF4D3D] text-white'
-                  : 'bg-slate-900 text-white dark:bg-[#7C3AED]'
-              }`}
-            >
-              {isEditingPartner ? 'Picking Right 2 ⇄' : 'Picking Left 1 ⇄'}
+              <Users className="h-3.5 w-3.5 shrink-0" />
+              <span>+ Duet</span>
             </button>
           )}
-          <div className="flex shrink-0 items-center rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800/80 dark:bg-[#0E1528]">
-            {(
-              [
-                { id: 'all', label: 'All (26)' },
-                { id: 'animal', label: 'Animals' },
-                { id: 'human', label: 'Humans' },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setStudioSpeciesFilter(f.id)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors whitespace-nowrap ${
-                  studioSpeciesFilter === f.id
-                    ? 'bg-[#FF4D3D] text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-          {allAvailableCharacters.filter(
-            (c) => studioSpeciesFilter === 'all' || (c.speciesGroup ?? 'human') === studioSpeciesFilter
-          ).map((c) => {
-            const active = isEditingPartner
-              ? c.id === duet.partnerCharacterId
-              : c.id === character.id && !customGlbUrl;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => {
-                  if (isEditingPartner) {
-                    setDuet((prev) => ({ ...prev, partnerCharacterId: c.id }));
-                  } else {
-                    setCustomGlbUrl(undefined);
-                    onSelectCharacter(c);
-                  }
-                }}
-                className={`min-h-[38px] rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? isEditingPartner
-                      ? 'bg-[#FF4D3D] text-white shadow-sm'
-                      : 'bg-slate-900 text-white shadow-sm dark:bg-[#7C3AED]'
-                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]'
-                }`}
-              >
-                {c.name} · {c.emotionLabel}
-              </button>
-            );
-          })}
         </div>
-        )}
+
+        <input
+          type="text"
+          value={projectTitle}
+          onChange={(e) => setProjectTitle(e.target.value.slice(0, 120))}
+          aria-label="Clip title"
+          placeholder="Clip title..."
+          className="hidden min-h-[38px] w-52 shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none sm:block dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-white dark:focus:border-[#8B5CF6]"
+        />
       </div>
 
-      {/* Main Studio Split: 3D Stage (Left, Sticky on Mobile) + Arrow-Accordion Controls */}
+      {/* Main Studio Split: Live 3D Stage (Left) + Clean 4-Step Workspace (Right) */}
       <div className="grid grid-cols-1 items-start gap-3 sm:gap-5 lg:grid-cols-12 lg:gap-6">
-        {/* Left Column: Live 3D Stage (Pinned Sticky on Mobile!) + Clean Arrow Accordions */}
-        <div className="min-w-0 space-y-3 sm:space-y-4 lg:col-span-7">
+        {/* Left Column: Clean Full-Body 3D Stage + 1-Tap Quick Action Bar */}
+        <div className="min-w-0 space-y-2.5 lg:sticky lg:top-20 lg:col-span-7">
           <div
             ref={stageWrapperRef}
             className={`${
               mobileStagePinned ? 'sticky top-14 z-20 lg:static' : ''
-            } -mx-3 bg-[#F8F9FB]/95 px-3 pt-1 pb-2 backdrop-blur-sm sm:mx-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-0 sm:backdrop-blur-none`}
+            } -mx-3 bg-[#F8F9FB]/95 px-3 pt-1 pb-2 backdrop-blur-sm sm:mx-0 sm:bg-transparent sm:px-0 sm:pt-0 sm:pb-0 sm:backdrop-blur-none dark:bg-[#0B0F1E]/95 sm:dark:bg-transparent`}
           >
             <TalkingStage3D
               character={effectivePrimaryCharacter}
@@ -2282,78 +2058,418 @@ export const StudioView: React.FC<StudioViewProps> = ({
               subtitleSettings={subtitleSettings}
               stageClassName={
                 mobileStageExpanded
-                  ? 'h-[380px] sm:h-[460px] lg:h-[520px]'
-                  : 'h-[240px] sm:h-[310px] lg:h-[520px]'
+                  ? 'h-[440px] sm:h-[520px] lg:h-[560px]'
+                  : 'h-[320px] sm:h-[400px] lg:h-[540px]'
               }
               onRigReady={(root) => {
                 activeRigRootRef.current = root;
               }}
             />
 
-            {/* Compact Mobile Preview Bar (Pin/Scroll, Mini/Full, Quick Play/Pause) */}
-            <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-xs lg:hidden dark:border-slate-800/80 dark:bg-[#131B31]">
-              <div className="flex min-w-0 items-center gap-1.5">
+            {/* 1-Tap Quick Action Bar (Play / Voice / Export + Mobile Pin/Expand) */}
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-800/80 dark:bg-[#131B31]">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setMobileStagePinned((v) => !v)}
-                  className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
+                  title={mobileStagePinned ? 'Unpin preview' : 'Pin preview on top'}
+                  aria-label={mobileStagePinned ? 'Unpin preview' : 'Pin preview on top'}
+                  className={`inline-flex h-[40px] w-[40px] items-center justify-center rounded-xl border transition-colors lg:hidden ${
                     mobileStagePinned
-                      ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
-                      : 'border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200'
+                      ? 'border-slate-900 bg-slate-900 text-white dark:border-[#7C3AED] dark:bg-[#7C3AED]'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200'
                   }`}
                 >
-                  {mobileStagePinned ? (
-                    <Pin className="h-3.5 w-3.5" />
-                  ) : (
-                    <PinOff className="h-3.5 w-3.5" />
-                  )}
-                  <span>{mobileStagePinned ? 'Pinned' : 'Pin Top'}</span>
+                  {mobileStagePinned ? <Pin className="h-4 w-4" /> : <PinOff className="h-4 w-4" />}
                 </button>
                 <button
                   type="button"
                   onClick={() => setMobileStageExpanded((v) => !v)}
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:bg-[#1E293B]"
+                  title={mobileStageExpanded ? 'Smaller stage' : 'Larger stage'}
+                  aria-label={mobileStageExpanded ? 'Smaller stage' : 'Larger stage'}
+                  className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition-colors hover:bg-slate-100 lg:hidden dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200"
                 >
-                  {mobileStageExpanded ? (
-                    <Minimize2 className="h-3.5 w-3.5" />
-                  ) : (
-                    <Maximize2 className="h-3.5 w-3.5" />
-                  )}
-                  <span>{mobileStageExpanded ? 'Mini' : 'Full'}</span>
+                  {mobileStageExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
                 </button>
-              </div>
-              {audioBuffer && audioUrl ? (
                 <button
                   type="button"
                   onClick={() => {
-                    revealMobilePreviewIfNeeded();
-                    if (isPlaying) handlePausePlayback();
-                    else void handlePlay();
+                    if (audioBuffer && audioUrl) {
+                      revealMobilePreviewIfNeeded();
+                      if (isPlaying) handlePausePlayback();
+                      else void handlePlay();
+                    } else {
+                      selectStudioStep('voice');
+                    }
                   }}
-                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg bg-[#FF4D3D] px-3 text-[11px] font-bold text-white"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-900 transition-colors hover:bg-slate-100 whitespace-nowrap dark:border-slate-700 dark:bg-[#0E1528] dark:text-white dark:hover:bg-[#1E293B]"
                 >
-                  {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                  <span>{isPlaying ? 'Pause' : 'Preview'}</span>
+                  {audioBuffer && audioUrl ? (
+                    isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />
+                  ) : (
+                    <Mic className="h-3.5 w-3.5 text-[#FF4D3D]" />
+                  )}
+                  <span>{audioBuffer && audioUrl ? (isPlaying ? 'Pause' : 'Play') : 'Voice'}</span>
                 </button>
-              ) : (
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {audioBuffer && audioUrl && (
+                  <button
+                    type="button"
+                    onClick={() => selectStudioStep('voice')}
+                    className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200"
+                  >
+                    <Mic className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Voice</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => setOpenSections((prev) => ({ ...prev, voice: true }))}
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#FF4D3D]/10 px-2.5 text-[11px] font-bold text-[#FF4D3D]"
+                  onClick={() => selectStudioStep('export')}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#FF4D3D] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#EA3E2E] whitespace-nowrap"
                 >
-                  <Mic className="h-3.5 w-3.5" />
-                  <span>Add Voice</span>
+                  <Film className="h-3.5 w-3.5" />
+                  <span>Export</span>
                 </button>
-              )}
+              </div>
             </div>
           </div>
+        </div>
 
-          {/* 1-Tap Viral Templates Accordion (Breaking News, 2-Model Fight, Thug Life, Chai Shayari, Sad Status) */}
+        {/* Right Column: Unified 4-Step + Pro Studio Workspace */}
+        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white lg:col-span-5 dark:border-slate-800/80 dark:bg-[#131B31]">
+          {/* Primary 4-Step Navigation + Pro Drawer Tab */}
+          <div className="grid grid-cols-5 gap-1 border-b border-slate-200 p-1.5 dark:border-slate-800/80">
+            {(
+              [
+                { id: 'cast', label: 'Cast', step: '1', icon: Users },
+                { id: 'voice', label: 'Voice', step: '2', icon: Mic },
+                { id: 'style', label: 'Style', step: '3', icon: Sparkles },
+                { id: 'export', label: 'Export', step: '4', icon: Film },
+                { id: 'pro', label: 'Pro', step: '', icon: SlidersHorizontal },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = studioStep === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => selectStudioStep(item.id)}
+                  className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1E293B] dark:hover:text-white'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="max-w-full truncate">
+                    {item.step ? `${item.step}. ${item.label}` : item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Clean Contextual Sub-Tabs for the Active Step */}
+          {studioStep === 'cast' && (
+            <div className="flex items-center gap-1 border-b border-slate-100 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-[#0E1528]/70">
+              {(
+                [
+                  { id: 'models', label: 'Models' },
+                  { id: 'look', label: 'Look & FX' },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => {
+                    setCastSubTab(sub.id);
+                    if (sub.id === 'look') setActiveTab('look');
+                  }}
+                  className={`min-h-[38px] flex-1 rounded-lg px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                    castSubTab === sub.id
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-[#131B31] dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {studioStep === 'voice' && (
+            <div className="flex items-center gap-1 border-b border-slate-100 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-[#0E1528]/70">
+              {(
+                [
+                  { id: 'tts', label: 'AI Voice' },
+                  { id: 'record', label: 'Mic / File' },
+                  { id: 'fx', label: 'Voice FX' },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => {
+                    setVoiceSubTab(sub.id);
+                    if (sub.id === 'fx') setActiveTab('audio');
+                  }}
+                  className={`min-h-[38px] flex-1 rounded-lg px-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                    voiceSubTab === sub.id
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-[#131B31] dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {studioStep === 'style' && (
+            <div className="flex items-center gap-1 border-b border-slate-100 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-[#0E1528]/70">
+              {(
+                [
+                  { id: 'quick', label: 'Quick' },
+                  { id: 'action', label: 'Action' },
+                  { id: 'scene', label: 'Scene' },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => {
+                    setStyleSubTab(sub.id);
+                    if (sub.id === 'scene') setActiveTab('background');
+                  }}
+                  className={`min-h-[38px] flex-1 rounded-lg px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                    styleSubTab === sub.id
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-[#131B31] dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {studioStep === 'export' && (
+            <div className="flex items-center gap-1 border-b border-slate-100 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-[#0E1528]/70">
+              {(
+                [
+                  { id: 'video', label: 'Video' },
+                  { id: 'captions', label: 'Captions' },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => {
+                    setExportSubTab(sub.id);
+                    setActiveTab(sub.id === 'captions' ? 'subtitles' : 'export');
+                  }}
+                  className={`min-h-[38px] flex-1 rounded-lg px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                    exportSubTab === sub.id
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-[#131B31] dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-5 p-3.5 sm:p-5">
+            {/* STEP 1A: CAST — MODELS, DUET, PHOTO TO 3D RIG */}
+            {studioStep === 'cast' && castSubTab === 'models' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[13px] font-bold text-slate-900 dark:text-white">
+                      Choose Character
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {allAvailableCharacters.length} ready 3D models · Tap to switch
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openModelPicker(isEditingPartner ? 'partner' : 'primary')}
+                      className="inline-flex min-h-[38px] items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 hover:bg-slate-100 whitespace-nowrap dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-100"
+                    >
+                      All Models
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setImageTo3dSlot(isEditingPartner ? 'partner' : 'primary')}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white hover:bg-slate-800 whitespace-nowrap dark:bg-[#7C3AED]"
+                    >
+                      <Wand2 className="h-3.5 w-3.5" />
+                      <span>Photo to 3D</span>
+                    </button>
+                  </div>
+                </div>
+
+                {duet.enabled && (
+                  <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800/80 dark:bg-[#0E1528]">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <select
+                        aria-label="Choose 1st Model (Left)"
+                        value={character.id}
+                        onChange={(e) => {
+                          const chosen =
+                            allAvailableCharacters.find((c) => c.id === e.target.value) ??
+                            getCharacterById(e.target.value);
+                          setCustomGlbUrl(undefined);
+                          onSelectCharacter(chosen);
+                          setEditingSlot('primary');
+                        }}
+                        className="min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-[#131B31] dark:text-white"
+                      >
+                        {allAvailableCharacters.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            1. {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Choose 2nd Model (Right)"
+                        value={duet.partnerCharacterId}
+                        onChange={(e) => {
+                          const chosen =
+                            allAvailableCharacters.find((c) => c.id === e.target.value) ??
+                            getCharacterById(e.target.value);
+                          setDuet((prev) => ({
+                            ...prev,
+                            partnerCharacterId: chosen.id,
+                            partnerReaction: chosen.defaultReaction ?? prev.partnerReaction,
+                          }));
+                          setEditingSlot('partner');
+                        }}
+                        className="min-h-[40px] w-full rounded-lg border border-[#FF4D3D]/50 bg-white px-2.5 text-xs font-bold text-slate-900 dark:bg-[#131B31] dark:text-white"
+                      >
+                        {allAvailableCharacters.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            2. {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {duetAudioMode === 'single' && (
+                      <div className="grid grid-cols-4 gap-1 rounded-lg bg-slate-200/70 p-1 dark:bg-[#131B31]">
+                        {(
+                          [
+                            { id: 'auto-alternate', label: 'Alternate' },
+                            { id: 'left', label: 'Left' },
+                            { id: 'right', label: 'Right' },
+                            { id: 'both', label: 'Both' },
+                          ] as Array<{ id: DuetSpeakerMode; label: string }>
+                        ).map((mode) => (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() => setDuet((prev) => ({ ...prev, speakerMode: mode.id }))}
+                            className={`min-h-[34px] rounded-md text-[11px] font-bold transition-colors whitespace-nowrap ${
+                              duet.speakerMode === mode.id
+                                ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                                : 'text-slate-700 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            {mode.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800/80 dark:bg-[#0E1528]">
+                    {(
+                      [
+                        { id: 'all', label: 'All' },
+                        { id: 'animal', label: 'Animals' },
+                        { id: 'human', label: 'Humans' },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setStudioSpeciesFilter(f.id)}
+                        className={`min-h-[34px] rounded-lg px-3 text-xs font-bold transition-colors whitespace-nowrap ${
+                          studioSpeciesFilter === f.id
+                            ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  {duet.enabled && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingSlot(isEditingPartner ? 'primary' : 'partner')}
+                      className={`min-h-[36px] rounded-lg px-2.5 text-[11px] font-bold whitespace-nowrap ${
+                        isEditingPartner ? 'bg-[#FF4D3D] text-white' : 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                      }`}
+                    >
+                      {isEditingPartner ? 'Editing 2nd' : 'Editing 1st'}
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid max-h-[300px] grid-cols-2 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-3">
+                  {allAvailableCharacters
+                    .filter((c) => studioSpeciesFilter === 'all' || (c.speciesGroup ?? 'human') === studioSpeciesFilter)
+                    .map((c) => {
+                      const active = isEditingPartner
+                        ? c.id === duet.partnerCharacterId
+                        : c.id === character.id && !customGlbUrl;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            if (isEditingPartner) {
+                              setDuet((prev) => ({ ...prev, partnerCharacterId: c.id }));
+                            } else {
+                              setCustomGlbUrl(undefined);
+                              onSelectCharacter(c);
+                            }
+                          }}
+                          className={`min-h-[48px] rounded-xl border px-3 py-2 text-left transition-colors ${
+                            active
+                              ? isEditingPartner
+                                ? 'border-[#FF4D3D] bg-[#FF4D3D] text-white'
+                                : 'border-slate-900 bg-slate-900 text-white dark:border-[#7C3AED] dark:bg-[#7C3AED]'
+                              : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-100 dark:hover:bg-[#18223D]'
+                          }`}
+                        >
+                          <span className="block truncate text-xs font-bold">{c.name}</span>
+                          <span className={`block truncate text-[10px] ${active ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'}`}>
+                            {c.emotionLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+
+          {/* STEP 3A: STYLE -> QUICK (Viral Templates) */}
+          <div className={studioStep === 'style' && styleSubTab === 'quick' ? 'block' : 'hidden'}>
           <StudioAccordion
+            flat
             icon={<Flame className="h-4 w-4" />}
             accent="coral"
-            title="Viral Templates · वायरल मोड्स"
-            subtitle="1-Tap Breaking News, Fight, Shayari & Status presets"
+            title="Viral Templates"
+            subtitle="1-Tap Breaking News, Fight, Shayari & Status"
             badge={
               activeTemplateId
                 ? VIRAL_TEMPLATES.find((t) => t.id === activeTemplateId)?.title || 'Active'
@@ -2425,16 +2541,19 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             )}
           </StudioAccordion>
+          </div>
 
-          {/* Full-Body Action Director & Camera Shots Accordion */}
+          {/* STEP 3B: STYLE -> ACTION (Body Action & Camera Shot) */}
+          <div className={studioStep === 'style' && styleSubTab === 'action' ? 'block' : 'hidden'}>
           <StudioAccordion
+            flat
             icon={<Footprints className="h-4 w-4" />}
-            title={`Body Action & Camera · एक्शन`}
-            subtitle={isEditingPartner ? `Editing Right 2 · ${partnerCharacter.name}` : `Editing ${character.name}`}
+            title="Body Action & Camera"
+            subtitle={isEditingPartner ? `Editing ${partnerCharacter.name}` : `Editing ${character.name}`}
             badge={`${getActionPreset(controlledAction).label} · ${
               CAMERA_SHOT_PRESETS.find((s) => s.id === cameraShot)?.label || cameraShot
             }`}
-            open={openSections.action}
+            open={true}
             onToggle={() => toggleSection('action')}
           >
             <div>
@@ -2574,15 +2693,18 @@ export const StudioView: React.FC<StudioViewProps> = ({
             )}
           </div>
           </StudioAccordion>
+          </div>
 
-          {/* 3D Funny Props & Hand-Held Work Tools Accordion */}
+          {/* STEP 3B: STYLE -> ACTION (3D Props & Tools) */}
+          <div className={studioStep === 'style' && styleSubTab === 'action' ? 'block' : 'hidden'}>
           <StudioAccordion
+            flat
             icon={<Crown className="h-4 w-4" />}
             accent="amber"
-            title="3D Props & Tools · औजार व प्रॉप्स"
+            title="3D Props & Tools"
             subtitle={`For ${isEditingPartner ? partnerCharacter.name : character.name}`}
             badge={PROP_PRESETS.find((p) => p.id === controlledProp)?.label || 'None'}
-            open={openSections.props}
+            open={true}
             onToggle={() => toggleSection('props')}
           >
             <div>
@@ -2650,15 +2772,18 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             </div>
           </StudioAccordion>
+          </div>
 
-          {/* Live 10-Reaction Picker Accordion (Works on Model 1 & Model 2 Independently!) */}
+          {/* STEP 3A: STYLE -> QUICK (Reactions & Natural Talking Motion) */}
+          <div className={studioStep === 'style' && styleSubTab === 'quick' ? 'block' : 'hidden'}>
           <StudioAccordion
+            flat
             icon={<Sparkles className="h-4 w-4" />}
             accent="coral"
-            title="Reaction · रिएक्शन"
+            title="Reaction & Motion"
             subtitle={getReactionPreset(controlledReaction).shortDesc}
             badge={getReactionPreset(controlledReaction).label}
-            open={openSections.reaction}
+            open={true}
             onToggle={() => toggleSection('reaction')}
           >
             <div>
@@ -2736,16 +2861,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
           </div>
           </StudioAccordion>
+          </div>
 
-          {/* Voice Recording, Separate 2-Model Dialogue Builder & Audio Upload Accordion */}
+          {/* STEP 2B: VOICE -> MIC / UPLOAD (Recording, Duet Dialogues & Audio File) */}
+          <div id="studio-record-section" className={`scroll-mt-20 ${studioStep === 'voice' && voiceSubTab === 'record' ? 'block' : 'hidden'}`}>
           <StudioAccordion
+            flat
             icon={<Mic className="h-4 w-4" />}
             accent="coral"
-            title={
-              duet.enabled
-                ? 'Duet Dialogues & Voice · अलग-अलग डायलॉग'
-                : 'Voice & Audio Input · आवाज़ रिकॉर्ड करें'
-            }
+            title={duet.enabled ? 'Duet Dialogues & Voice' : 'Record or Upload Audio'}
             subtitle={
               recState === 'ready'
                 ? 'Audio synced & ready to preview'
@@ -2756,9 +2880,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 ? 'REC'
                 : recState === 'ready'
                   ? `Ready ${formatTimer(durationSec)}`
-                  : 'Mic / File'
+                  : ''
             }
-            open={openSections.voice}
+            open={true}
             onToggle={() => toggleSection('voice')}
           >
           <div
@@ -3370,16 +3494,18 @@ export const StudioView: React.FC<StudioViewProps> = ({
             )}
           </div>
           </StudioAccordion>
+          </div>
 
-          {/* Premium HostStack TTS: Text to Talking 3D Avatar Accordion */}
-          <div id="studio-tts-section" className="scroll-mt-20">
+          {/* STEP 2A: VOICE -> AI VOICE (TTS: Text to Talking 3D Avatar) */}
+          <div id="studio-tts-section" className={`scroll-mt-20 ${studioStep === 'voice' && voiceSubTab === 'tts' ? 'block' : 'hidden'}`}>
           <StudioAccordion
+            flat
             icon={<MessageSquare className="h-4 w-4" />}
             accent="indigo"
-            title="AI Voice (TTS) · लिखकर बुलवाएं"
-            subtitle="Hindi, Hinglish & English AI talking avatar voices"
-            badge={activeAudioSource === 'tts' ? 'Ready' : 'AI Voice'}
-            open={openSections.tts}
+            title="AI Voice (Text to Speech)"
+            subtitle="Type Hindi, Hinglish or English to make your character speak"
+            badge={activeAudioSource === 'tts' ? 'Ready' : ''}
+            open={true}
             onToggle={() => toggleSection('tts')}
           >
             <div className="-mx-1">
@@ -3439,78 +3565,22 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
           </StudioAccordion>
           </div>
-        </div>
 
-        {/* Right Column: Studio Controls (Export, Look/FX, Director, Scene, Captions, Audio) */}
-        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white lg:col-span-5 dark:border-slate-800/80 dark:bg-[#131B31]">
-          {/* Mobile Accordion Header for Studio Pro Tools */}
-          <button
-            type="button"
-            onClick={() => toggleSection('tools')}
-            aria-expanded={openSections.tools}
-            className="flex min-h-[52px] w-full items-center gap-2.5 px-3 py-2.5 text-left hover:bg-slate-50 lg:hidden dark:hover:bg-[#18223D]"
-          >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-[#7C3AED]">
-              <SlidersHorizontal className="h-4 w-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-bold text-slate-900 dark:text-white">
-                Export, Outfit, Scene &amp; Audio Tools
-              </span>
-              <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
-                MP4 Export · Clothes · Background · Captions · FX
-              </span>
-            </span>
-            <span className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-700 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200">
-              {activeTab}
-            </span>
-            <span
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-600 transition-transform duration-200 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-300 ${
-                openSections.tools ? 'rotate-180 border-slate-900 bg-slate-900 text-white dark:bg-[#7C3AED]' : ''
-              }`}
-              aria-hidden="true"
-            >
-              <ChevronDown className="h-4 w-4" />
-            </span>
-          </button>
-
-          <div className={`${openSections.tools ? 'block border-t border-slate-100 lg:border-t-0 dark:border-slate-800' : 'hidden lg:block'}`}>
-          {/* Segmented Studio Panel Tabs */}
-          <div className="grid grid-cols-3 gap-1 border-b border-slate-200 p-1.5 sm:grid-cols-6 sm:p-2 dark:border-slate-800/80">
-            {(
-              [
-                { id: 'export', label: 'Export', icon: Film },
-                { id: 'look', label: 'Look · FX', icon: Palette },
-                { id: 'director', label: 'Director', icon: Clapperboard },
-                { id: 'background', label: 'Scene', icon: ImageIcon },
-                { id: 'subtitles', label: 'Captions', icon: Subtitles },
-                { id: 'audio', label: 'Audio', icon: SlidersHorizontal },
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition-colors sm:px-1.5 sm:text-[11px] ${
-                    active
-                      ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1E293B] dark:hover:text-white'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="max-w-full truncate">{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="p-3.5 sm:p-5">
-            {/* TAB 1: VIDEO EXPORT */}
-            {activeTab === 'export' && (
+            {/* STEP 4A: EXPORT -> VIDEO */}
+            {studioStep === 'export' && exportSubTab === 'video' && (
               <div className="space-y-5">
+                <div className="sm:hidden">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Clip Title
+                  </label>
+                  <input
+                    type="text"
+                    value={projectTitle}
+                    onChange={(e) => setProjectTitle(e.target.value.slice(0, 120))}
+                    placeholder="My talking video..."
+                    className="mt-1.5 min-h-[42px] w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0E1528] dark:text-white"
+                  />
+                </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                     Video Aspect Ratio
@@ -3983,8 +4053,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             )}
 
-            {/* TAB 2: LOOK & PRO VIDEO EFFECTS (#5 Wardrobe + #3 Filters, Particles, Shake & Punch Zoom) */}
-            {activeTab === 'look' && (
+            {/* STEP 1B: CAST -> LOOK & FX */}
+            {studioStep === 'cast' && castSubTab === 'look' && (
               <div className="space-y-5">
                 {/* #5 Live Wardrobe & Appearance Customizer */}
                 <div>
@@ -4417,8 +4487,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             )}
 
-            {/* TAB 2: 2-CHARACTER DUET MODE + SCENE DIRECTOR TIMELINE */}
-            {activeTab === 'director' && (
+            {/* PRO: DUET CAMERA, TIMELINE DIRECTOR, OVERLAYS & PRESETS */}
+            {studioStep === 'pro' && (
               <div className="space-y-4">
                 {/* 2-Character Dialogue / Comedy Fight Mode Card */}
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
@@ -4723,8 +4793,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             )}
 
-            {/* TAB 3: BACKGROUNDS (CUSTOM USER IMAGE UPLOAD + STUDIO PRESETS) */}
-            {activeTab === 'background' && (
+            {/* STEP 3C: STYLE -> SCENE (Backgrounds & Presets) */}
+            {studioStep === 'style' && styleSubTab === 'scene' && (
               <div className="space-y-4">
                 {/* Custom User Background Upload Card */}
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
@@ -5095,8 +5165,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             )}
 
-            {/* TAB 3: SUBTITLES (HINDI & ENGLISH) */}
-            {activeTab === 'subtitles' && (
+            {/* STEP 4B: EXPORT -> CAPTIONS */}
+            {studioStep === 'export' && exportSubTab === 'captions' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -5344,8 +5414,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             )}
 
-            {/* TAB 5: AUDIO, VOICE FX, PERFORMANCE & GLB TOOLS */}
-            {activeTab === 'audio' && (
+            {/* STEP 2C: VOICE -> VOICE FX, MUSIC & GLB TOOLS */}
+            {studioStep === 'voice' && voiceSubTab === 'fx' && (
               <div id="studio-audio-section" className="scroll-mt-20 space-y-5">
                 {/* Voice Changer FX (Cartoon / Cute Kid / Chipmunk / Deep Bass) */}
                 <div>
@@ -5552,7 +5622,6 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 </div>
               </div>
             )}
-          </div>
           </div>
         </div>
       </div>
