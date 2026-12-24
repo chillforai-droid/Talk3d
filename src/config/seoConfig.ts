@@ -106,7 +106,7 @@ export function buildClientJsonLdGraph(page: AppPage): Record<string, unknown> |
   const canonicalUrl = getCanonicalUrlForPage(page);
 
   const ogImageUrl = `${origin}/og-image.jpg`;
-  const logoUrl = `${origin}/favicon.svg`;
+  const logoUrl = `${origin}/favicon-192x192.png`;
 
   const graph: Record<string, unknown>[] = [
     {

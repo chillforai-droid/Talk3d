@@ -18,7 +18,12 @@ import { isStudioArchetype } from './charStudio/types';
 import { buildStudioCharacterRig } from './charStudio/studioCharacterRig';
 import { buildVeerHeroCharacter } from './veerHeroRig';
 import { buildMeeraHeroCharacter } from './meeraHeroRig';
+import { buildKrishnaHeroCharacter } from './krishnaHeroRig';
+import { buildShivaHeroCharacter } from './shivaHeroRig';
+import { buildHanumanHeroCharacter } from './hanumanHeroRig';
 import { buildPandaHeroCharacter } from './pandaHeroRig';
+import { buildSnakeHeroCharacter } from './snakeHeroRig';
+import { buildMonkeyHeroCharacter } from './monkeyHeroRig';
 import {
   getSharedFabricBumpTexture,
   getSharedHairBumpTexture,
@@ -570,6 +575,12 @@ export function buildTalkingCharacter(
   if (archetype === 'panda') {
     return buildPandaHeroCharacter(config, isSoftwareGl);
   }
+  if (archetype === 'snake-hero') {
+    return buildSnakeHeroCharacter(config, isSoftwareGl);
+  }
+  if (archetype === 'monkey-hero') {
+    return buildMonkeyHeroCharacter(config, isSoftwareGl);
+  }
   if (isAnimalArchetype(archetype)) {
     return buildAnimalCharacter(config, isSoftwareGl);
   }
@@ -578,6 +589,15 @@ export function buildTalkingCharacter(
   }
   if (archetype === 'meera') {
     return buildMeeraHeroCharacter(config, isSoftwareGl);
+  }
+  if (archetype === 'krishna') {
+    return buildKrishnaHeroCharacter(config, isSoftwareGl);
+  }
+  if (archetype === 'shiva') {
+    return buildShivaHeroCharacter(config, isSoftwareGl);
+  }
+  if (archetype === 'hanuman') {
+    return buildHanumanHeroCharacter(config, isSoftwareGl);
   }
   if (isStudioArchetype(archetype)) {
     return buildStudioCharacterRig(config, isSoftwareGl);

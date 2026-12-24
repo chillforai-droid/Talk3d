@@ -29,11 +29,16 @@ export type AnimalArchetype =
   | 'frog'
   | 'snake'
   | 'donkey'
-  | 'panda';
+  | 'panda'
+  | 'snake-hero'
+  | 'monkey-hero';
 
 export type HumanArchetype =
   | 'veer'
   | 'meera'
+  | 'krishna'
+  | 'shiva'
+  | 'hanuman'
   | 'studio-host'
   | 'studio-indian'
   | 'studio-mythology'

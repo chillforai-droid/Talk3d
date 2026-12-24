@@ -415,7 +415,7 @@ export const ExistingModelCustomizer: React.FC<ExistingModelCustomizerProps> = (
   const isClassicHuman =
     isHuman &&
     !baseChar.generatedSpec &&
-    !['veer', 'meera', 'doom'].includes(baseChar.archetype) &&
+    !['veer', 'meera', 'krishna', 'shiva', 'hanuman', 'doom'].includes(baseChar.archetype) &&
     !baseChar.archetype.startsWith('studio-');
 
   return (

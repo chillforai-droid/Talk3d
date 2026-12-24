@@ -287,11 +287,20 @@ export function renderCharacter3DSnapshot(config: CharacterConfig): string | nul
               ? 0.2
               : 0.14;
 
-  const isStudioHero = archetype.startsWith('studio-') || archetype === 'veer' || archetype === 'meera' || archetype === 'panda';
+  const isStudioHero =
+    archetype.startsWith('studio-') ||
+    archetype === 'veer' ||
+    archetype === 'meera' ||
+    archetype === 'krishna' ||
+    archetype === 'shiva' ||
+    archetype === 'hanuman' ||
+    archetype === 'panda' ||
+    archetype === 'snake-hero' ||
+    archetype === 'monkey-hero';
   const camera = new THREE.PerspectiveCamera(32, THUMB_WIDTH / THUMB_HEIGHT, 0.1, 30);
-  if (archetype === 'panda') {
-    camera.position.set(0, 1.38, 3.08);
-    camera.lookAt(0, 1.18, 0);
+  if (archetype === 'panda' || archetype === 'monkey-hero' || archetype === 'snake-hero') {
+    camera.position.set(0, archetype === 'snake-hero' ? 1.48 : 1.38, 3.12);
+    camera.lookAt(0, archetype === 'snake-hero' ? 1.26 : 1.18, 0);
   } else if (isStudioHero) {
     camera.position.set(0, 1.54, 2.85);
     camera.lookAt(0, 1.36, 0);
