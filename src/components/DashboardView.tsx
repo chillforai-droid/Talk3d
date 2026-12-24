@@ -68,9 +68,11 @@ interface DashboardViewProps {
   onSendTestNotification?: () => void;
   themePreference?: ThemePreference;
   onChangeThemePreference?: (pref: ThemePreference) => void;
+  initialTab?: DashTab | null;
+  onClearInitialTab?: () => void;
 }
 
-type DashTab = 'videos' | 'recordings' | 'presets' | 'downloads' | 'characters' | 'settings';
+export type DashTab = 'videos' | 'recordings' | 'presets' | 'downloads' | 'characters' | 'settings';
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   userProfile,
@@ -104,8 +106,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSendTestNotification,
   themePreference = 'system',
   onChangeThemePreference,
+  initialTab = null,
+  onClearInitialTab,
 }) => {
-  const [tab, setTab] = useState<DashTab>('videos');
+  const [tab, setTab] = useState<DashTab>(initialTab || 'videos');
+  useEffect(() => {
+    if (initialTab) {
+      setTab(initialTab);
+      onClearInitialTab?.();
+    }
+  }, [initialTab, onClearInitialTab]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const previewUrlRef = useRef<string | null>(null);
   previewUrlRef.current = previewUrl;
@@ -649,7 +659,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                 </form>
 
-                <div className="border-t border-slate-100 pt-5 dark:border-slate-800">
+                <div id="notifications-settings" className="scroll-mt-24 border-t border-slate-100 pt-5 dark:border-slate-800">
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">

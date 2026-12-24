@@ -60,6 +60,7 @@ interface CharacterCreatorViewProps {
   initialSpec?: CharacterSpec | null;
   initialCharacterId?: string | null;
   initialMode?: 'existing' | 'create';
+  onBack?: () => void;
 }
 
 const BODY_SHAPES: Array<{ id: GeneratorBodyShape; label: string }> = [
@@ -363,10 +364,16 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
   initialSpec,
   initialCharacterId,
   initialMode = 'existing',
+  onBack,
 }) => {
   const [creatorMode, setCreatorMode] = useState<'existing' | 'create'>(
     initialSpec ? 'create' : initialMode
   );
+  useEffect(() => {
+    if (!initialSpec) {
+      setCreatorMode(initialMode);
+    }
+  }, [initialMode, initialSpec]);
   const [spec, setSpec] = useState<CharacterSpec>(() =>
     initialSpec ? initialSpec : { ...createDefaultCharacterSpec('human'), chassis: 'hero-studio' }
   );
@@ -811,9 +818,20 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800/80">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#7C3AED] dark:text-[#A78BFA]">
-            TALK3D Character Ecosystem
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
+              >
+                ← Back
+              </button>
+            )}
+            <p className="text-xs font-bold uppercase tracking-wider text-[#7C3AED] dark:text-[#A78BFA]">
+              TALK3D Character Ecosystem
+            </p>
+          </div>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
             Character Customizer · कस्टमाइज़ स्टूडियो
           </h1>

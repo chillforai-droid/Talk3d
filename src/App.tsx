@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Home,
   Mic,
@@ -197,37 +197,108 @@ import { useRouteSeo } from './hooks/useRouteSeo';
 export default function App() {
   const [currentPath, setCurrentPath] = useState<string>(() => window.location.pathname || '/');
   const [page, setPage] = useState<AppPage>(() => resolvePageFromPath(window.location.pathname));
-  const [showCharacterCreator, setShowCharacterCreator] = useState(false);
+  const [showCharacterCreator, setShowCharacterCreator] = useState<boolean>(
+    () => window.location.hash === '#character-creator' || window.location.hash === '#character-customizer'
+  );
+  const [creatorInitialMode, setCreatorInitialMode] = useState<'existing' | 'create'>(
+    () => (window.location.hash === '#character-creator' ? 'create' : 'existing')
+  );
+  const [dashboardInitialTab, setDashboardInitialTab] = useState<
+    'videos' | 'recordings' | 'presets' | 'downloads' | 'characters' | 'settings' | null
+  >(null);
+  const [studioInitialSection, setStudioInitialSection] = useState<'tts' | 'voice' | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { preference: themePreference, setPreference: setThemePreference } = useSystemTheme();
 
   useRouteSeo(page);
 
-  const navigateTo = (nextPage: AppPage) => {
-    setShowCharacterCreator(false);
+  const scrollToHashElement = useCallback((hashId: string) => {
+    const cleanId = hashId.replace(/^#/, '');
+    if (!cleanId) return;
+    let attempts = 0;
+    const tryScroll = () => {
+      const el = document.getElementById(cleanId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      if (attempts++ < 20) {
+        window.setTimeout(tryScroll, 100);
+      }
+    };
+    window.setTimeout(tryScroll, 40);
+  }, []);
+
+  const openCharacterCreator = useCallback((mode: 'existing' | 'create' = 'existing') => {
     setMobileMenuOpen(false);
-    const targetPath = getPathForPage(nextPage);
-    setPage(nextPage);
-    setCurrentPath(targetPath);
+    setCreatorInitialMode(mode);
+    setShowCharacterCreator(true);
+    const hash = mode === 'create' ? '#character-creator' : '#character-customizer';
     try {
-      if (window.location.pathname !== targetPath) {
-        window.history.pushState({ page: nextPage }, '', targetPath);
+      const nextUrl = `${window.location.pathname}${hash}`;
+      if (window.location.hash !== hash) {
+        window.history.pushState({ page, creatorMode: mode }, '', nextUrl);
       }
     } catch {
       // Non-fatal in restricted iframe environments
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, [page]);
+
+  const navigateTo = useCallback((nextPage: AppPage, hash?: string) => {
+    setShowCharacterCreator(false);
+    setMobileMenuOpen(false);
+    const targetPath = getPathForPage(nextPage);
+    const cleanHash = hash ? `#${hash.replace(/^#/, '')}` : '';
+    setPage(nextPage);
+    setCurrentPath(targetPath);
+    try {
+      const targetUrl = `${targetPath}${cleanHash}`;
+      if (window.location.pathname !== targetPath || window.location.hash !== cleanHash) {
+        window.history.pushState({ page: nextPage }, '', targetUrl);
+      }
+    } catch {
+      // Non-fatal in restricted iframe environments
+    }
+    if (cleanHash) {
+      scrollToHashElement(cleanHash);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [scrollToHashElement]);
 
   useEffect(() => {
-    const onPopState = () => {
+    const syncFromLocation = () => {
       const nextPath = window.location.pathname || '/';
+      const nextHash = window.location.hash || '';
       setCurrentPath(nextPath);
       setPage(resolvePageFromPath(nextPath));
+      if (nextHash === '#character-creator' || nextHash === '#character-customizer') {
+        setCreatorInitialMode(nextHash === '#character-creator' ? 'create' : 'existing');
+        setShowCharacterCreator(true);
+      } else {
+        setShowCharacterCreator(false);
+        if (nextHash === '#notifications-settings') {
+          setDashboardInitialTab('settings');
+        }
+        if (nextHash) {
+          scrollToHashElement(nextHash);
+        }
+      }
     };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+    if (window.location.hash === '#notifications-settings') {
+      setDashboardInitialTab('settings');
+      scrollToHashElement('#notifications-settings');
+    } else if (
+      window.location.hash &&
+      window.location.hash !== '#character-creator' &&
+      window.location.hash !== '#character-customizer'
+    ) {
+      scrollToHashElement(window.location.hash);
+    }
+    window.addEventListener('popstate', syncFromLocation);
+    return () => window.removeEventListener('popstate', syncFromLocation);
+  }, [scrollToHashElement]);
   const [selectedCharacter, setSelectedCharacter] = useState<CharacterConfig>(CHARACTERS[0]); // Raja Rooster default highlight
   const [selectedReaction, setSelectedReaction] = useState<ReactionType>(
     CHARACTERS[0].defaultReaction ?? CHARACTERS[0].emotion
@@ -828,11 +899,12 @@ export default function App() {
                   </a>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowCharacterCreator(true);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+              <a
+                href="#character-customizer"
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  openCharacterCreator('existing');
                 }}
                 className={`rounded-xl px-3 py-1.5 transition-colors whitespace-nowrap shrink-0 ${
                   showCharacterCreator
@@ -841,7 +913,7 @@ export default function App() {
                 }`}
               >
                 Characters
-              </button>
+              </a>
             </nav>
 
             {/* Zone 3: Wallet, Notifications, Profile & Sign In */}
@@ -855,7 +927,10 @@ export default function App() {
               </div>
               <button
                 type="button"
-                onClick={() => navigateTo('dashboard')}
+                onClick={() => {
+                  setDashboardInitialTab('settings');
+                  navigateTo('dashboard', 'notifications-settings');
+                }}
                 aria-label="Notifications"
                 title="Notifications & Account"
                 className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
@@ -938,10 +1013,14 @@ export default function App() {
                   ).map((item) => {
                     const active = !showCharacterCreator && page === item.id;
                     return (
-                      <button
+                      <a
                         key={item.id}
-                        type="button"
-                        onClick={() => navigateTo(item.id)}
+                        href={getPathForPage(item.id)}
+                        onClick={(e) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                          e.preventDefault();
+                          navigateTo(item.id);
+                        }}
                         className={`flex w-full items-center rounded-xl px-3.5 py-2.5 text-left transition-colors ${
                           active
                             ? 'bg-[#7C3AED] font-semibold text-white'
@@ -949,15 +1028,15 @@ export default function App() {
                         }`}
                       >
                         {item.label}
-                      </button>
+                      </a>
                     );
                   })}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setShowCharacterCreator(true);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                  <a
+                    href="#character-customizer"
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      e.preventDefault();
+                      openCharacterCreator('existing');
                     }}
                     className={`flex w-full items-center rounded-xl px-3.5 py-2.5 text-left transition-colors ${
                       showCharacterCreator
@@ -966,7 +1045,7 @@ export default function App() {
                     }`}
                   >
                     3D Character Creator
-                  </button>
+                  </a>
                 </nav>
               </div>
               <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
@@ -1036,6 +1115,8 @@ export default function App() {
           {showCharacterCreator && (
             <CharacterCreatorView
               initialCharacterId={selectedCharacter?.id}
+              initialMode={creatorInitialMode}
+              onBack={() => navigateTo(page)}
               onSavedCharactersChange={(specs) => setGeneratedSpecs(specs)}
               onUseCharacterInStudio={(char) => {
                 setShowCharacterCreator(false);
@@ -1070,9 +1151,11 @@ export default function App() {
               onToggleFavorite={handleToggleFavorite}
               onOpenImageTo3d={() => navigateTo('image-to-3d')}
               onOpenMotionMimic={() => navigateTo('motion-mimic')}
-              onOpenCharacterCreator={() => {
-                setShowCharacterCreator(true);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
+              onOpenCharacterCreator={(mode = 'existing') => openCharacterCreator(mode)}
+              onOpenDemo={() => navigateTo('ai-lip-sync', 'interactive-demo')}
+              onOpenTextToVideo={(char) => {
+                setStudioInitialSection('tts');
+                handleStartRecordingForCharacter(char);
               }}
               onOpenDashboard={() => navigateTo('dashboard')}
               onDeleteCustomModel={handleDeleteCustomModel}
@@ -1136,6 +1219,8 @@ export default function App() {
               onClearInitialPreset={() => setPresetToLoad(null)}
               onSaveScenePreset={handleSaveScenePreset}
               onDeleteScenePreset={handleDeleteScenePreset}
+              initialOpenSection={studioInitialSection}
+              onClearInitialOpenSection={() => setStudioInitialSection(null)}
             />
           )}
 
@@ -1199,6 +1284,8 @@ export default function App() {
               onSendTestNotification={handleSendTestNotification}
               themePreference={themePreference}
               onChangeThemePreference={setThemePreference}
+              initialTab={dashboardInitialTab}
+              onClearInitialTab={() => setDashboardInitialTab(null)}
             />
           )}
 
@@ -1330,7 +1417,17 @@ export default function App() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-5">
               <div className="sm:col-span-2 lg:col-span-2">
-                <Talk3dLogo size="md" />
+                <a
+                  href={getPathForPage('home')}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    navigateTo('home');
+                  }}
+                  className="inline-flex items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7C3AED]"
+                >
+                  <Talk3dLogo size="md" />
+                </a>
                 <p className="mt-2.5 max-w-md text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                   {APP_CONFIG.APP_TAGLINE}. Create 3D talking avatar &amp; 2-model duet videos with
                   synchronized lip movement directly in your browser.
@@ -1490,10 +1587,7 @@ export default function App() {
             <div className="flex items-center justify-center">
               <button
                 type="button"
-                onClick={() => {
-                  setShowCharacterCreator(true);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+                onClick={() => openCharacterCreator('create')}
                 aria-label="Create 3D Character"
                 className="t3d-btn-primary -mt-3 flex h-11 w-11 items-center justify-center rounded-full shadow-lg"
               >
@@ -1502,13 +1596,7 @@ export default function App() {
             </div>
             <button
               type="button"
-              onClick={() => {
-                setShowCharacterCreator(false);
-                navigateTo('home');
-                window.setTimeout(() => {
-                  document.getElementById('character-library')?.scrollIntoView({ behavior: 'smooth' });
-                }, 120);
-              }}
+              onClick={() => navigateTo('home', 'character-library')}
               className="flex h-full min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold text-slate-500 transition-colors dark:text-slate-400"
             >
               <Users className="h-5 w-5 shrink-0" />

@@ -69,7 +69,9 @@ interface HomeViewProps {
   onToggleFavorite: (charId: string) => void;
   onOpenImageTo3d?: () => void;
   onOpenMotionMimic?: () => void;
-  onOpenCharacterCreator?: () => void;
+  onOpenCharacterCreator?: (mode?: 'existing' | 'create') => void;
+  onOpenDemo?: () => void;
+  onOpenTextToVideo?: (char: CharacterConfig) => void;
   onOpenDashboard?: () => void;
   onDeleteCustomModel?: (modelId: string) => void;
 }
@@ -96,6 +98,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onOpenImageTo3d,
   onOpenMotionMimic,
   onOpenCharacterCreator,
+  onOpenDemo,
+  onOpenTextToVideo,
   onOpenDashboard,
   onDeleteCustomModel,
 }) => {
@@ -340,7 +344,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 type="button"
                 onClick={() =>
                   onOpenCharacterCreator
-                    ? onOpenCharacterCreator()
+                    ? onOpenCharacterCreator('create')
                     : onStartRecordingForCharacter(selectedCharacter)
                 }
                 className="t3d-btn-primary inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-bold shadow-md whitespace-nowrap sm:w-auto"
@@ -348,14 +352,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <Wand2 className="h-4 w-4 shrink-0" />
                 Create Your Character
               </button>
-              <button
-                type="button"
-                onClick={() => onStartRecordingForCharacter(selectedCharacter)}
+              <a
+                href="/ai-lip-sync#interactive-demo"
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  if (onOpenDemo) {
+                    onOpenDemo();
+                  } else {
+                    window.location.assign('/ai-lip-sync#interactive-demo');
+                  }
+                }}
                 className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50 whitespace-nowrap sm:w-auto dark:border-slate-700 dark:bg-[#131B31] dark:text-white dark:hover:bg-[#18223D]"
               >
                 <Play className="h-4 w-4 shrink-0 fill-current text-[#7C3AED] dark:text-[#A78BFA]" />
                 Watch Demo
-              </button>
+              </a>
             </div>
 
             {/* Extra Real Workflow Shortcuts */}
@@ -491,7 +503,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             type="button"
             onClick={() =>
               onOpenCharacterCreator
-                ? onOpenCharacterCreator()
+                ? onOpenCharacterCreator('existing')
                 : onStartRecordingForCharacter(selectedCharacter)
             }
             className="group flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#7C3AED]/60 sm:p-5 dark:border-slate-800/80 dark:bg-[#131B31] dark:hover:border-[#8B5CF6]/70"
@@ -509,7 +521,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           <button
             type="button"
-            onClick={() => onStartRecordingForCharacter(selectedCharacter)}
+            onClick={() =>
+              onOpenTextToVideo
+                ? onOpenTextToVideo(selectedCharacter)
+                : onStartRecordingForCharacter(selectedCharacter)
+            }
             className="group flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-[#7C3AED]/60 sm:p-5 dark:border-slate-800/80 dark:bg-[#131B31] dark:hover:border-[#8B5CF6]/70"
           >
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7C3AED]/12 text-[#7C3AED] dark:text-[#A78BFA]">
@@ -575,6 +591,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </h2>
               <a
                 href="#character-library"
+                onClick={(e) => {
+                  e.preventDefault();
+                  document
+                    .getElementById('character-library')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C3AED] hover:underline dark:text-[#A78BFA]"
               >
                 View All

@@ -203,6 +203,8 @@ interface StudioViewProps {
   onClearInitialPreset?: () => void;
   onSaveScenePreset?: (preset: ScenePresetRecord) => Promise<void> | void;
   onDeleteScenePreset?: (presetId: string) => void;
+  initialOpenSection?: 'tts' | 'voice' | null;
+  onClearInitialOpenSection?: () => void;
 }
 
 function formatTimer(sec: number): string {
@@ -243,6 +245,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onClearInitialPreset,
   onSaveScenePreset,
   onDeleteScenePreset,
+  initialOpenSection = null,
+  onClearInitialOpenSection,
 }) => {
   const isPaidUser = isSubscriptionActive(wallet);
   const hasActiveSubscription = isPaidUser;
@@ -339,6 +343,19 @@ export const StudioView: React.FC<StudioViewProps> = ({
       tools: expand,
     });
   }, []);
+  useEffect(() => {
+    if (!initialOpenSection) return;
+    if (initialOpenSection === 'voice') {
+      setActiveTab('audio');
+    }
+    setOpenSections((prev) => ({ ...prev, [initialOpenSection]: true }));
+    onClearInitialOpenSection?.();
+    const targetId = initialOpenSection === 'tts' ? 'studio-tts-section' : 'studio-audio-section';
+    const timer = window.setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [initialOpenSection, onClearInitialOpenSection]);
   const revealMobilePreviewIfNeeded = useCallback(() => {
     if (typeof window === 'undefined' || window.innerWidth >= 1024) return;
     if (!mobileStagePinned) {
@@ -3287,6 +3304,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </StudioAccordion>
 
           {/* Premium HostStack TTS: Text to Talking 3D Avatar Accordion */}
+          <div id="studio-tts-section" className="scroll-mt-20">
           <StudioAccordion
             icon={<MessageSquare className="h-4 w-4" />}
             accent="indigo"
@@ -3352,6 +3370,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               />
             </div>
           </StudioAccordion>
+          </div>
         </div>
 
         {/* Right Column: Studio Controls (Export, Look/FX, Director, Scene, Captions, Audio) */}
@@ -5259,7 +5278,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
             {/* TAB 5: AUDIO, VOICE FX, PERFORMANCE & GLB TOOLS */}
             {activeTab === 'audio' && (
-              <div className="space-y-5">
+              <div id="studio-audio-section" className="scroll-mt-20 space-y-5">
                 {/* Voice Changer FX (Cartoon / Cute Kid / Chipmunk / Deep Bass) */}
                 <div>
                   <div className="flex items-center justify-between gap-2">
