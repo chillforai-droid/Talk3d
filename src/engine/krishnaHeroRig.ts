@@ -1161,10 +1161,12 @@ export function buildKrishnaHeroCharacter(
         ap.bodyRotZ + sm.bodySwayZ * 0.8
       );
 
-      leftLeg.hip.rotation.x = THREE.MathUtils.damp(leftLeg.hip.rotation.x, ap.leftHipX * 0.6, 10, safeDt);
-      rightLeg.hip.rotation.x = THREE.MathUtils.damp(rightLeg.hip.rotation.x, ap.rightHipX * 0.6, 10, safeDt);
-      leftLeg.knee.rotation.x = THREE.MathUtils.damp(leftLeg.knee.rotation.x, ap.leftKneeX * 0.6, 10, safeDt);
-      rightLeg.knee.rotation.x = THREE.MathUtils.damp(rightLeg.knee.rotation.x, ap.rightKneeX * 0.6, 10, safeDt);
+      leftLeg.hip.rotation.x = THREE.MathUtils.damp(leftLeg.hip.rotation.x, ap.leftHipX * 0.6 + sm.leftHipAddX * 0.3, 10, safeDt);
+      rightLeg.hip.rotation.x = THREE.MathUtils.damp(rightLeg.hip.rotation.x, ap.rightHipX * 0.6 + sm.rightHipAddX * 0.3, 10, safeDt);
+      leftLeg.hip.rotation.z = THREE.MathUtils.damp(leftLeg.hip.rotation.z, sm.leftHipAddZ * 0.3, 10, safeDt);
+      rightLeg.hip.rotation.z = THREE.MathUtils.damp(rightLeg.hip.rotation.z, sm.rightHipAddZ * 0.3, 10, safeDt);
+      leftLeg.knee.rotation.x = THREE.MathUtils.damp(leftLeg.knee.rotation.x, ap.leftKneeX * 0.6 + sm.leftKneeAddX * 0.3, 10, safeDt);
+      rightLeg.knee.rotation.x = THREE.MathUtils.damp(rightLeg.knee.rotation.x, ap.rightKneeX * 0.6 + sm.rightKneeAddX * 0.3, 10, safeDt);
 
       const breath = Math.sin(t * 1.9) * 0.012 + sm.breathBoost;
       torsoGroup.scale.set(

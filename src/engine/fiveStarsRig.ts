@@ -1056,10 +1056,12 @@ export function buildFiveStarsCharacter(
       ap.bodyRotY + sm.bodyTwistY,
       ap.bodyRotZ + sm.bodySwayZ
     );
-    leftLeg.hipPivot.rotation.x = ap.leftHipX;
-    rightLeg.hipPivot.rotation.x = ap.rightHipX;
-    leftLeg.kneePivot.rotation.x = ap.leftKneeX;
-    rightLeg.kneePivot.rotation.x = ap.rightKneeX;
+    leftLeg.hipPivot.rotation.x = ap.leftHipX + sm.leftHipAddX;
+    rightLeg.hipPivot.rotation.x = ap.rightHipX + sm.rightHipAddX;
+    leftLeg.hipPivot.rotation.z = sm.leftHipAddZ;
+    rightLeg.hipPivot.rotation.z = sm.rightHipAddZ;
+    leftLeg.kneePivot.rotation.x = ap.leftKneeX + sm.leftKneeAddX;
+    rightLeg.kneePivot.rotation.x = ap.rightKneeX + sm.rightKneeAddX;
 
     leftShoulder.rotation.set(
       ap.armOverrideBlend > 0.01 ? ap.leftArmAddX * ap.armOverrideBlend : -0.25 + sm.leftShoulderAddX,

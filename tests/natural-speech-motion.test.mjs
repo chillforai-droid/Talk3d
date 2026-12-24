@@ -261,3 +261,157 @@ test('all personalities and intensities produce bounded finite values', () => {
     'auto scale should be livelier for laughing lively character than sleepy divine character'
   );
 });
+
+test('natural talking leg and foot motion is grounded, alternates by phrase, and respects off/actions/Motion Mimic', () => {
+  // Off returns exact zero leg/foot offsets
+  const offTracker = createSpeechMotionTracker(0);
+  const off = stepMany(offTracker, 30, (t) => ({
+    timeSec: t,
+    isSpeaking: true,
+    energy: 0.9,
+    onsetStrength: 0.8,
+    intensity: 'off',
+    personality: 'lively',
+    action: 'stand',
+  }));
+  assert.equal(off.legScale, 0);
+  assert.equal(off.leftHipAddX, 0);
+  assert.equal(off.rightHipAddX, 0);
+  assert.equal(off.leftKneeAddX, 0);
+  assert.equal(off.rightKneeAddX, 0);
+  assert.equal(off.leftHipAddZ, 0);
+  assert.equal(off.rightHipAddZ, 0);
+  assert.equal(off.leftFootAddX, 0);
+  assert.equal(off.rightFootAddX, 0);
+
+  // Standing + speaking produces positive knee bends, active leg/foot taps, and alternates side across phrases
+  const standTracker = createSpeechMotionTracker(0);
+  const phrase1 = stepMany(standTracker, 60, (t, i) => ({
+    timeSec: t,
+    isSpeaking: true,
+    energy: 0.75,
+    onsetStrength: i % 15 === 0 ? 0.75 : 0.1,
+    intensity: 'auto',
+    personality: 'lively',
+    action: 'stand',
+  }));
+  assert.ok(phrase1.legScale > 0.5, `expected active legScale, got ${phrase1.legScale}`);
+  assert.ok(phrase1.leftKneeAddX >= 0 && phrase1.rightKneeAddX >= 0, 'knees must only bend backward (>= 0)');
+  assert.ok(
+    phrase1.leftKneeAddX > 0.02 || phrase1.rightKneeAddX > 0.02,
+    'expected natural knee flex while speaking'
+  );
+  assert.ok(
+    Math.abs(phrase1.leftFootAddX) > 0.005 || Math.abs(phrase1.rightFootAddX) > 0.005,
+    'expected natural foot tap/flex while speaking'
+  );
+  const firstDiff = phrase1.leftKneeAddX - phrase1.rightKneeAddX;
+
+  // Natural pause then phrase 2 should shift primary tapping leg
+  stepMany(standTracker, 25, (t) => ({
+    timeSec: 1.0 + t,
+    isSpeaking: false,
+    energy: 0,
+    onsetStrength: 0,
+    intensity: 'auto',
+    personality: 'lively',
+    action: 'stand',
+  }));
+  const phrase2 = stepMany(standTracker, 60, (t, i) => ({
+    timeSec: 1.42 + t,
+    isSpeaking: true,
+    energy: 0.75,
+    onsetStrength: i % 15 === 0 ? 0.75 : 0.1,
+    intensity: 'auto',
+    personality: 'lively',
+    action: 'stand',
+  }));
+  const secondDiff = phrase2.leftKneeAddX - phrase2.rightKneeAddX;
+  assert.ok(
+    firstDiff * secondDiff <= 0 || Math.abs(secondDiff - firstDiff) > 0.015,
+    'expected alternating tapping leg across phrases'
+  );
+
+  // Relax on silence
+  const quiet = stepMany(standTracker, 170, (t) => ({
+    timeSec: 2.5 + t,
+    isSpeaking: false,
+    energy: 0,
+    onsetStrength: 0,
+    intensity: 'auto',
+    personality: 'lively',
+    action: 'stand',
+  }));
+  assert.ok(Math.abs(quiet.leftKneeAddX) < 0.01 && Math.abs(quiet.rightKneeAddX) < 0.01, 'knees should relax in silence');
+  assert.ok(Math.abs(quiet.leftHipAddX) < 0.01 && Math.abs(quiet.rightHipAddX) < 0.01, 'hips should relax in silence');
+
+  // Wave keeps standing leg movement active
+  const wave = stepMany(createSpeechMotionTracker(0), 40, (t) => ({
+    timeSec: t,
+    isSpeaking: true,
+    energy: 0.7,
+    onsetStrength: 0.3,
+    intensity: 'auto',
+    personality: 'graceful',
+    action: 'wave',
+  }));
+  assert.ok(wave.legScale > 0.5, 'wave should keep natural standing leg motion');
+
+  // Busy actions and Motion Mimic strictly suppress leg offsets to zero (no bleed even mid-speech)
+  for (const action of ['walk', 'dance', 'drive']) {
+    const busyTracker = createSpeechMotionTracker(0);
+    stepMany(busyTracker, 30, (t) => ({
+      timeSec: t,
+      isSpeaking: true,
+      energy: 0.8,
+      onsetStrength: 0.5,
+      intensity: 'expressive',
+      personality: 'lively',
+      action: 'stand',
+    }));
+    const busy = updateNaturalSpeechMotion(busyTracker, {
+      timeSec: 0.6,
+      dt: 1 / 60,
+      isSpeaking: true,
+      energy: 0.8,
+      onsetStrength: 0.5,
+      intensity: 'expressive',
+      personality: 'lively',
+      action,
+    });
+    assert.equal(busy.legScale, 0, `${action} must zero legScale`);
+    assert.equal(busy.leftHipAddX, 0, `${action} must zero leftHipAddX`);
+    assert.equal(busy.rightHipAddX, 0, `${action} must zero rightHipAddX`);
+    assert.equal(busy.leftKneeAddX, 0, `${action} must zero leftKneeAddX`);
+    assert.equal(busy.rightKneeAddX, 0, `${action} must zero rightKneeAddX`);
+    assert.equal(busy.leftHipAddZ, 0, `${action} must zero leftHipAddZ`);
+    assert.equal(busy.leftFootAddX, 0, `${action} must zero leftFootAddX`);
+  }
+
+  const mimic = stepMany(createSpeechMotionTracker(0), 40, (t) => ({
+    timeSec: t,
+    isSpeaking: true,
+    energy: 0.8,
+    onsetStrength: 0.5,
+    intensity: 'expressive',
+    personality: 'lively',
+    hasCustomMotion: true,
+  }));
+  assert.equal(mimic.legScale, 0);
+  assert.equal(mimic.leftHipAddX, 0);
+  assert.equal(mimic.rightKneeAddX, 0);
+
+  // Seated action scales down gently and disables hip lateral sway
+  const seated = stepMany(createSpeechMotionTracker(0), 40, (t) => ({
+    timeSec: t,
+    isSpeaking: true,
+    energy: 0.75,
+    onsetStrength: 0.4,
+    intensity: 'auto',
+    personality: 'lively',
+    action: 'sit',
+  }));
+  assert.ok(seated.legScale > 0 && seated.legScale < phrase1.legScale * 0.5, 'sit should use gentle reduced foot-tap scale');
+  assert.equal(seated.leftHipAddZ, 0, 'sit must disable lateral hip Z shift');
+  assert.equal(seated.rightHipAddZ, 0, 'sit must disable lateral hip Z shift');
+});

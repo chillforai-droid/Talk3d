@@ -1541,10 +1541,12 @@ export function buildVeerHeroCharacter(
       stool.scale.setScalar(Math.max(0.0001, stoolScale));
 
       const legK = hasCustomMotion ? 16 : 11;
-      leftLeg.hip.rotation.x = THREE.MathUtils.damp(leftLeg.hip.rotation.x, ap.leftHipX, legK, safeDt);
-      rightLeg.hip.rotation.x = THREE.MathUtils.damp(rightLeg.hip.rotation.x, ap.rightHipX, legK, safeDt);
-      leftLeg.knee.rotation.x = THREE.MathUtils.damp(leftLeg.knee.rotation.x, ap.leftKneeX, legK, safeDt);
-      rightLeg.knee.rotation.x = THREE.MathUtils.damp(rightLeg.knee.rotation.x, ap.rightKneeX, legK, safeDt);
+      leftLeg.hip.rotation.x = THREE.MathUtils.damp(leftLeg.hip.rotation.x, ap.leftHipX + sm.leftHipAddX, legK, safeDt);
+      rightLeg.hip.rotation.x = THREE.MathUtils.damp(rightLeg.hip.rotation.x, ap.rightHipX + sm.rightHipAddX, legK, safeDt);
+      leftLeg.hip.rotation.z = THREE.MathUtils.damp(leftLeg.hip.rotation.z, sm.leftHipAddZ, legK, safeDt);
+      rightLeg.hip.rotation.z = THREE.MathUtils.damp(rightLeg.hip.rotation.z, sm.rightHipAddZ, legK, safeDt);
+      leftLeg.knee.rotation.x = THREE.MathUtils.damp(leftLeg.knee.rotation.x, ap.leftKneeX + sm.leftKneeAddX, legK, safeDt);
+      rightLeg.knee.rotation.x = THREE.MathUtils.damp(rightLeg.knee.rotation.x, ap.rightKneeX + sm.rightKneeAddX, legK, safeDt);
 
       const breath = Math.sin(t * 2.15) * 0.012 + sm.breathBoost;
       torsoGroup.scale.set(

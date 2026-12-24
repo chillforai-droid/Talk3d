@@ -2837,10 +2837,12 @@ export function buildTalkingCharacter(
     }
 
     // Articulated legs & knees
-    leftLeg.hipPivot.rotation.x = ap.leftHipX;
-    rightLeg.hipPivot.rotation.x = ap.rightHipX;
-    leftLeg.kneePivot.rotation.x = ap.leftKneeX;
-    rightLeg.kneePivot.rotation.x = ap.rightKneeX;
+    leftLeg.hipPivot.rotation.x = ap.leftHipX + sm.leftHipAddX;
+    rightLeg.hipPivot.rotation.x = ap.rightHipX + sm.rightHipAddX;
+    leftLeg.hipPivot.rotation.z = sm.leftHipAddZ;
+    rightLeg.hipPivot.rotation.z = sm.rightHipAddZ;
+    leftLeg.kneePivot.rotation.x = ap.leftKneeX + sm.leftKneeAddX;
+    rightLeg.kneePivot.rotation.x = ap.rightKneeX + sm.rightKneeAddX;
 
     // Smoothly blend action arm choreography (walk swing, wave, dance, jump) with natural talking gestures
     if (ap.armOverrideBlend > 0.01) {

@@ -1490,10 +1490,14 @@ export function buildGeneratedCharacter(
       ap.bodyRotY + sm.bodyTwistY,
       ap.bodyRotZ + sm.bodySwayZ
     );
-    bones.leftUpperLeg.rotation.x = ap.leftHipX;
-    bones.rightUpperLeg.rotation.x = ap.rightHipX;
-    bones.leftLowerLeg.rotation.x = ap.leftKneeX;
-    bones.rightLowerLeg.rotation.x = ap.rightKneeX;
+    bones.leftUpperLeg.rotation.x = ap.leftHipX + sm.leftHipAddX;
+    bones.rightUpperLeg.rotation.x = ap.rightHipX + sm.rightHipAddX;
+    bones.leftUpperLeg.rotation.z = sm.leftHipAddZ;
+    bones.rightUpperLeg.rotation.z = sm.rightHipAddZ;
+    bones.leftLowerLeg.rotation.x = ap.leftKneeX + sm.leftKneeAddX;
+    bones.rightLowerLeg.rotation.x = ap.rightKneeX + sm.rightKneeAddX;
+    bones.leftFoot.rotation.x = sm.leftFootAddX;
+    bones.rightFoot.rotation.x = sm.rightFootAddX;
 
     // Head talk bounce + natural speech nod/tilt/turn
     if (hasCustomMotion) {

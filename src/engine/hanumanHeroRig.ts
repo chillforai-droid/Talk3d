@@ -950,8 +950,10 @@ export function buildHanumanHeroCharacter(
         ap.bodyRotZ + sm.bodySwayZ
       );
 
-      leftLeg.hip.rotation.x = THREE.MathUtils.damp(leftLeg.hip.rotation.x, ap.leftHipX * 0.4, 10, safeDt);
-      rightLeg.hip.rotation.x = THREE.MathUtils.damp(rightLeg.hip.rotation.x, ap.rightHipX * 0.4, 10, safeDt);
+      leftLeg.hip.rotation.x = THREE.MathUtils.damp(leftLeg.hip.rotation.x, ap.leftHipX * 0.4 + sm.leftHipAddX * 0.55, 10, safeDt);
+      rightLeg.hip.rotation.x = THREE.MathUtils.damp(rightLeg.hip.rotation.x, ap.rightHipX * 0.4 + sm.rightHipAddX * 0.55, 10, safeDt);
+      leftLeg.hip.rotation.z = THREE.MathUtils.damp(leftLeg.hip.rotation.z, sm.leftHipAddZ * 0.55, 10, safeDt);
+      rightLeg.hip.rotation.z = THREE.MathUtils.damp(rightLeg.hip.rotation.z, sm.rightHipAddZ * 0.55, 10, safeDt);
 
       const breath = Math.sin(t * 2.0) * 0.015 + sm.breathBoost;
       torsoGroup.scale.set(

@@ -1595,10 +1595,12 @@ export function buildIronDoomCharacter(
     capePivot.rotation.x = motionBillow;
     capePivot.rotation.z = activeAction === 'dance' ? Math.sin(t * 4.5) * 0.08 : 0;
 
-    leftLeg.hipPivot.rotation.x = ap.leftHipX;
-    rightLeg.hipPivot.rotation.x = ap.rightHipX;
-    leftLeg.kneePivot.rotation.x = ap.leftKneeX;
-    rightLeg.kneePivot.rotation.x = ap.rightKneeX;
+    leftLeg.hipPivot.rotation.x = ap.leftHipX + sm.leftHipAddX;
+    rightLeg.hipPivot.rotation.x = ap.rightHipX + sm.rightHipAddX;
+    leftLeg.hipPivot.rotation.z = sm.leftHipAddZ;
+    rightLeg.hipPivot.rotation.z = sm.rightHipAddZ;
+    leftLeg.kneePivot.rotation.x = ap.leftKneeX + sm.leftKneeAddX;
+    rightLeg.kneePivot.rotation.x = ap.rightKneeX + sm.rightKneeAddX;
 
     if (ap.armOverrideBlend > 0.01) {
       const b = ap.armOverrideBlend;

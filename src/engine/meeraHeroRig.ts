@@ -1307,14 +1307,17 @@ export function buildMeeraHeroCharacter(
       stool.visible = stoolScale > 0.02 && !hasCustomSeatFurniture(undefined);
       stool.scale.setScalar(Math.max(0.0001, stoolScale));
 
-      leftLeg.hip.rotation.x = THREE.MathUtils.damp(leftLeg.hip.rotation.x, ap.leftHipX, 11, safeDt);
-      rightLeg.hip.rotation.x = THREE.MathUtils.damp(rightLeg.hip.rotation.x, ap.rightHipX, 11, safeDt);
-      leftLeg.knee.rotation.x = THREE.MathUtils.damp(leftLeg.knee.rotation.x, ap.leftKneeX, 11, safeDt);
-      rightLeg.knee.rotation.x = THREE.MathUtils.damp(rightLeg.knee.rotation.x, ap.rightKneeX, 11, safeDt);
+      leftLeg.hip.rotation.x = THREE.MathUtils.damp(leftLeg.hip.rotation.x, ap.leftHipX + sm.leftHipAddX, 11, safeDt);
+      rightLeg.hip.rotation.x = THREE.MathUtils.damp(rightLeg.hip.rotation.x, ap.rightHipX + sm.rightHipAddX, 11, safeDt);
+      leftLeg.hip.rotation.z = THREE.MathUtils.damp(leftLeg.hip.rotation.z, sm.leftHipAddZ, 10, safeDt);
+      rightLeg.hip.rotation.z = THREE.MathUtils.damp(rightLeg.hip.rotation.z, sm.rightHipAddZ, 10, safeDt);
+      leftLeg.knee.rotation.x = THREE.MathUtils.damp(leftLeg.knee.rotation.x, ap.leftKneeX + sm.leftKneeAddX, 11, safeDt);
+      rightLeg.knee.rotation.x = THREE.MathUtils.damp(rightLeg.knee.rotation.x, ap.rightKneeX + sm.rightKneeAddX, 11, safeDt);
 
       // Gentle graceful lehenga skirt sway on dance/walk/talk
       const swayAmp = activeAction === 'dance' ? 0.095 : activeAction === 'walk' || activeAction === 'run' ? 0.055 : 0.012;
-      skirtMesh.rotation.z = Math.sin(t * (activeAction === 'dance' ? 6.2 : 2.1)) * swayAmp;
+      const talkSkirtSway = activeAction === 'dance' || activeAction === 'walk' || activeAction === 'run' ? 0 : sm.bodySwayZ * 0.7;
+      skirtMesh.rotation.z = Math.sin(t * (activeAction === 'dance' ? 6.2 : 2.1)) * swayAmp + talkSkirtSway;
       palluMesh.rotation.z = Math.sin(t * 2.4 + 0.6) * 0.025;
 
       const breath = Math.sin(t * 2.05) * 0.012 + sm.breathBoost;

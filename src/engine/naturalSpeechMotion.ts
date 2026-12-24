@@ -45,6 +45,10 @@ export interface SpeechMotionTracker {
   followHeadX: number;
   followHeadY: number;
   followBodyZ: number;
+  followLegLHipX: number;
+  followLegRHipX: number;
+  followLegLKneeX: number;
+  followLegRKneeX: number;
   gazePhase: number;
 }
 
@@ -91,6 +95,16 @@ export interface SpeechMotionOutput {
   rightWristAddX: number;
   rightWristAddZ: number;
   fingerCurlDelta: number;
+  /** Grounded talking leg/foot offsets (weight shift, soft knee flex, beat foot tap) */
+  legScale: number;
+  leftHipAddX: number;
+  rightHipAddX: number;
+  leftKneeAddX: number;
+  rightKneeAddX: number;
+  leftHipAddZ: number;
+  rightHipAddZ: number;
+  leftFootAddX: number;
+  rightFootAddX: number;
 }
 
 const GESTURE_SEQUENCE: ConversationalGestureMode[] = [
@@ -113,6 +127,19 @@ const NON_STANDING_BODY_ACTIONS = new Set<ActionType>([
   'work-cook',
   'work-swing',
   'lie-relax',
+  'drive',
+]);
+
+const NON_STANDING_LEG_ACTIONS = new Set<ActionType>([
+  'walk',
+  'run',
+  'dance',
+  'jump',
+  'work-dig',
+  'work-chop',
+  'work-sweep',
+  'work-cook',
+  'work-swing',
   'drive',
 ]);
 
@@ -157,6 +184,10 @@ export function createSpeechMotionTracker(initialSeed = 0): SpeechMotionTracker 
     followHeadX: 0,
     followHeadY: 0,
     followBodyZ: 0,
+    followLegLHipX: 0,
+    followLegRHipX: 0,
+    followLegLKneeX: 0,
+    followLegRKneeX: 0,
     gazePhase: initialSeed * 1.37,
   };
 }
@@ -167,20 +198,21 @@ function getPersonalityFactor(personality: SpeechMotionPersonality): {
   head: number;
   body: number;
   arm: number;
+  leg: number;
   tempo: number;
 } {
   switch (personality) {
     case 'graceful':
-      return { face: 1.0, head: 0.96, body: 0.92, arm: 0.95, tempo: 0.95 };
+      return { face: 1.0, head: 0.96, body: 0.92, arm: 0.95, leg: 0.95, tempo: 0.95 };
     case 'divine':
-      return { face: 0.85, head: 0.78, body: 0.65, arm: 0.76, tempo: 0.76 };
+      return { face: 0.85, head: 0.78, body: 0.65, arm: 0.76, leg: 0.52, tempo: 0.76 };
     case 'lively':
-      return { face: 1.18, head: 1.15, body: 1.16, arm: 1.22, tempo: 1.18 };
+      return { face: 1.18, head: 1.15, body: 1.16, arm: 1.22, leg: 1.18, tempo: 1.18 };
     case 'animal':
-      return { face: 1.12, head: 1.22, body: 1.1, arm: 0.85, tempo: 1.12 };
+      return { face: 1.12, head: 1.22, body: 1.1, arm: 0.85, leg: 1.12, tempo: 1.12 };
     case 'calm':
     default:
-      return { face: 0.92, head: 0.88, body: 0.8, arm: 0.88, tempo: 0.86 };
+      return { face: 0.92, head: 0.88, body: 0.8, arm: 0.88, leg: 0.78, tempo: 0.86 };
   }
 }
 
@@ -256,6 +288,15 @@ const ZERO_OUTPUT: SpeechMotionOutput = {
   rightWristAddX: 0,
   rightWristAddZ: 0,
   fingerCurlDelta: 0,
+  legScale: 0,
+  leftHipAddX: 0,
+  rightHipAddX: 0,
+  leftKneeAddX: 0,
+  rightKneeAddX: 0,
+  leftHipAddZ: 0,
+  rightHipAddZ: 0,
+  leftFootAddX: 0,
+  rightFootAddX: 0,
 };
 
 /**
@@ -472,6 +513,49 @@ export function updateNaturalSpeechMotion(
 
   const fingerCurlDelta = ((wO * -0.18 + wE * 0.16 + wC * 0.12) * sp + organicMed * e * 0.08) * armScale;
 
+  // 5. LEG & FOOT MOVEMENT (grounded weight shift, soft knee flex, alternating beat foot-taps)
+  const isSeatedAction = input.action === 'sit' || input.action === 'lie-relax';
+  const isLegBusy = input.action ? NON_STANDING_LEG_ACTIONS.has(input.action) : false;
+  const legScale = hasCustom || isLegBusy
+    ? 0
+    : baseScale * pf.leg * (isSeatedAction ? 0.35 : 1.0);
+
+  // Positive kneeX bends backward naturally; negative hipX brings thigh slightly forward.
+  const leftFlex = Math.max(0, organicSlow * sp);
+  const rightFlex = Math.max(0, -organicSlow * sp);
+  const tapSide = tracker.phraseIndex % 2 === 0 ? 1 : -1;
+  const beatLegWave = (Math.abs(organicMed) * e * 0.45 + beat * 0.72) * sp;
+
+  const targetLeftKnee = isSeatedAction
+    ? (tapSide === 1 ? beatLegWave * 0.28 : 0.025 * sp) * legScale
+    : (leftFlex * 0.14 + (tapSide === 1 ? beatLegWave * 0.24 : beatLegWave * 0.06)) * legScale;
+  const targetRightKnee = isSeatedAction
+    ? (tapSide === -1 ? beatLegWave * 0.28 : 0.025 * sp) * legScale
+    : (rightFlex * 0.14 + (tapSide === -1 ? beatLegWave * 0.24 : beatLegWave * 0.06)) * legScale;
+
+  const targetLeftHipX = isSeatedAction
+    ? -0.02 * sp * legScale
+    : -targetLeftKnee * 0.56 - (tapSide === 1 ? beat * 0.09 * sp * legScale : 0);
+  const targetRightHipX = isSeatedAction
+    ? -0.02 * sp * legScale
+    : -targetRightKnee * 0.56 - (tapSide === -1 ? beat * 0.09 * sp * legScale : 0);
+
+  tracker.followLegLKneeX = damp(tracker.followLegLKneeX, targetLeftKnee, 7.6, safeDt);
+  tracker.followLegRKneeX = damp(tracker.followLegRKneeX, targetRightKnee, 7.6, safeDt);
+  tracker.followLegLHipX = damp(tracker.followLegLHipX, targetLeftHipX, 8.6, safeDt);
+  tracker.followLegRHipX = damp(tracker.followLegRHipX, targetRightHipX, 8.6, safeDt);
+
+  // Subtle counter-tilt keeps hips centered over feet while upper torso sways
+  const hipZShift = isSeatedAction || legScale === 0 ? 0 : -tracker.followBodyZ * 0.55;
+  const leftFootAddX = legScale === 0
+    ? 0
+    : -(tracker.followLegLHipX + tracker.followLegLKneeX) * 0.52 +
+      (tapSide === 1 ? beat * 0.11 * sp * legScale : 0);
+  const rightFootAddX = legScale === 0
+    ? 0
+    : -(tracker.followLegRHipX + tracker.followLegRKneeX) * 0.52 +
+      (tapSide === -1 ? beat * 0.11 * sp * legScale : 0);
+
   return {
     scale: baseScale,
     speakPresence: sp,
@@ -507,5 +591,14 @@ export function updateNaturalSpeechMotion(
     rightWristAddX: z(tracker.followWristRX),
     rightWristAddZ: z((wO * 0.1 - organicMed * 0.08) * sp * armScale * rightPropFactor),
     fingerCurlDelta: z(fingerCurlDelta),
+    legScale: z(legScale),
+    leftHipAddX: legScale === 0 ? 0 : z(tracker.followLegLHipX),
+    rightHipAddX: legScale === 0 ? 0 : z(tracker.followLegRHipX),
+    leftKneeAddX: legScale === 0 ? 0 : z(tracker.followLegLKneeX),
+    rightKneeAddX: legScale === 0 ? 0 : z(tracker.followLegRKneeX),
+    leftHipAddZ: z(hipZShift),
+    rightHipAddZ: z(hipZShift),
+    leftFootAddX: z(leftFootAddX),
+    rightFootAddX: z(rightFootAddX),
   };
 }

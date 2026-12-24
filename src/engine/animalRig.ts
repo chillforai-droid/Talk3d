@@ -2033,10 +2033,12 @@ export function buildAnimalCharacter(
     }
 
     // Drive articulated animal hips & knees
-    leftLeg.hipPivot.rotation.x = ap.leftHipX * 0.88;
-    rightLeg.hipPivot.rotation.x = ap.rightHipX * 0.88;
-    leftLeg.kneePivot.rotation.x = ap.leftKneeX * 0.85;
-    rightLeg.kneePivot.rotation.x = ap.rightKneeX * 0.85;
+    leftLeg.hipPivot.rotation.x = ap.leftHipX * 0.88 + sm.leftHipAddX * 0.85;
+    rightLeg.hipPivot.rotation.x = ap.rightHipX * 0.88 + sm.rightHipAddX * 0.85;
+    leftLeg.hipPivot.rotation.z = sm.leftHipAddZ * 0.85;
+    rightLeg.hipPivot.rotation.z = sm.rightHipAddZ * 0.85;
+    leftLeg.kneePivot.rotation.x = ap.leftKneeX * 0.85 + sm.leftKneeAddX * 0.85;
+    rightLeg.kneePivot.rotation.x = ap.rightKneeX * 0.85 + sm.rightKneeAddX * 0.85;
 
     // Blend action wing/arm motion cleanly with reaction gestures & speech motion
     if (ap.armOverrideBlend > 0.01) {
