@@ -2424,7 +2424,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   )}
                 </div>
 
-                <div className="grid max-h-[300px] grid-cols-2 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-3">
+                <div className="max-h-[300px] overflow-y-auto overscroll-contain pr-0.5">
+                <div className="grid auto-rows-max grid-cols-2 gap-2 sm:grid-cols-3">
                   {allAvailableCharacters
                     .filter((c) => studioSpeciesFilter === 'all' || (c.speciesGroup ?? 'human') === studioSpeciesFilter)
                     .map((c) => {
@@ -2443,7 +2444,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                               onSelectCharacter(c);
                             }
                           }}
-                          className={`min-h-[48px] rounded-xl border px-3 py-2 text-left transition-colors ${
+                          className={`min-h-[52px] w-full rounded-xl border px-3 py-2 text-left transition-colors ${
                             active
                               ? isEditingPartner
                                 ? 'border-[#FF4D3D] bg-[#FF4D3D] text-white'
@@ -2458,6 +2459,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                         </button>
                       );
                     })}
+                </div>
                 </div>
               </div>
             )}
@@ -5640,8 +5642,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
             className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-[#131B31]"
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800/80">
-              <div>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800/80">
+              <div className="min-w-0">
                 <span
                   className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white ${
                     modelPickerSlot === 'partner' ? 'bg-[#FF4D3D]' : 'bg-slate-900'
@@ -5649,15 +5651,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 >
                   {modelPickerSlot === 'partner' ? 'Model 2 · Right Side (Duet)' : 'Model 1 · Left Side'}
                 </span>
-                <h2 className="mt-1 text-base font-extrabold text-slate-900 sm:text-lg dark:text-white">
+                <h2 className="mt-1 truncate text-base font-extrabold text-slate-900 sm:text-lg dark:text-white">
                   {modelPickerSlot === 'partner'
-                    ? 'अपना मनपसंद 2nd मॉडल चुनें · Choose 2nd Model'
-                    : 'पहला मॉडल चुनें · Choose 1st Model'}
+                    ? 'Choose 2nd Model'
+                    : 'Choose 1st Model'}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {modelPickerSlot === 'partner'
-                    ? `Paired with ${character.name} (Model 1) — किसी भी जानवर या इंसान को चुनें!`
-                    : 'Select any of the 20 animated 3D humans or animals.'}
+                    ? `Paired with ${character.name} — pick any human or animal`
+                    : `Select from ${allAvailableCharacters.length} animated 3D humans and animals.`}
                 </p>
               </div>
               <button
@@ -5671,7 +5673,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
 
             {/* Search & Species Filter Bar */}
-            <div className="flex flex-col gap-2.5 border-b border-slate-100 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-[#0E1528]">
+            <div className="flex shrink-0 flex-col gap-2.5 border-b border-slate-100 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-[#0E1528]">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
@@ -5685,9 +5687,15 @@ export const StudioView: React.FC<StudioViewProps> = ({
               <div className="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800/80 dark:bg-[#131B31]">
                 {(
                   [
-                    { id: 'all', label: 'All (26)' },
-                    { id: 'animal', label: 'Animals (12)' },
-                    { id: 'human', label: 'Humans (14)' },
+                    { id: 'all', label: `All (${allAvailableCharacters.length})` },
+                    {
+                      id: 'animal',
+                      label: `Animals (${allAvailableCharacters.filter((c) => (c.speciesGroup ?? 'human') === 'animal').length})`,
+                    },
+                    {
+                      id: 'human',
+                      label: `Humans (${allAvailableCharacters.filter((c) => (c.speciesGroup ?? 'human') === 'human').length})`,
+                    },
                   ] as const
                 ).map((f) => (
                   <button
@@ -5706,101 +5714,104 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </div>
             </div>
 
-            {/* Scrollable All-Models Visual Grid (Built-in 20 + User Photo-to-3D Rigs) */}
-            <div className="grid grid-cols-2 gap-3 overflow-y-auto p-5 sm:grid-cols-3 md:grid-cols-4">
-              {/* Quick Photo -> 3D Rig Card right inside Picker */}
-              <button
-                type="button"
-                onClick={() => {
-                  const slot = modelPickerSlot;
-                  setModelPickerSlot(null);
-                  setImageTo3dSlot(slot);
-                }}
-                className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#FF4D3D]/60 bg-[#FF4D3D]/5 p-4 text-center transition-colors hover:bg-[#FF4D3D]/10"
-              >
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FF4D3D] text-white">
-                  <Wand2 className="h-5 w-5" />
-                </div>
-                <p className="mt-2.5 text-xs font-extrabold text-slate-900 dark:text-white">Photo → 3D Rig</p>
-                <p className="mt-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                  इमेज अपलोड कर 3D मॉडल बनाएं
-                </p>
-              </button>
+            {/* Dedicated flex-1 scroll wrapper prevents mobile Chrome grid-row collapse */}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+              <div className="grid auto-rows-max grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                {/* Quick Photo -> 3D Rig Card right inside Picker */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const slot = modelPickerSlot;
+                    setModelPickerSlot(null);
+                    setImageTo3dSlot(slot);
+                  }}
+                  className="flex min-h-[168px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#FF4D3D]/60 bg-[#FF4D3D]/5 p-4 text-center transition-colors hover:bg-[#FF4D3D]/10"
+                >
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FF4D3D] text-white">
+                    <Wand2 className="h-5 w-5" />
+                  </div>
+                  <p className="mt-2.5 text-xs font-extrabold text-slate-900 dark:text-white">Photo → 3D Rig</p>
+                  <p className="mt-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    इमेज अपलोड कर 3D मॉडल बनाएं
+                  </p>
+                </button>
 
-              {allAvailableCharacters.filter((c) => {
-                const matchesSpecies =
-                  pickerSpecies === 'all' || (c.speciesGroup ?? 'human') === pickerSpecies;
-                const q = pickerSearch.trim().toLowerCase();
-                const matchesQuery =
-                  !q ||
-                  c.name.toLowerCase().includes(q) ||
-                  c.emotionLabel.toLowerCase().includes(q) ||
-                  c.tagline.toLowerCase().includes(q) ||
-                  (c.searchKeywords ?? []).some((kw) => kw.toLowerCase().includes(q));
-                return matchesSpecies && matchesQuery;
-              }).map((c) => {
-                const snap = getCachedCharacterSnapshot(c.id) || c.customRig?.cutoutImageDataUrl || null;
-                const isModel1 = c.id === character.id;
-                const isModel2 = duet.enabled && c.id === duet.partnerCharacterId;
-                const isSelectedForThisSlot =
-                  modelPickerSlot === 'partner' ? isModel2 : isModel1;
+                {allAvailableCharacters.filter((c) => {
+                  const matchesSpecies =
+                    pickerSpecies === 'all' || (c.speciesGroup ?? 'human') === pickerSpecies;
+                  const q = pickerSearch.trim().toLowerCase();
+                  const matchesQuery =
+                    !q ||
+                    c.name.toLowerCase().includes(q) ||
+                    c.emotionLabel.toLowerCase().includes(q) ||
+                    c.tagline.toLowerCase().includes(q) ||
+                    (c.searchKeywords ?? []).some((kw) => kw.toLowerCase().includes(q));
+                  return matchesSpecies && matchesQuery;
+                }).map((c) => {
+                  const snap = getCachedCharacterSnapshot(c.id) || c.customRig?.cutoutImageDataUrl || null;
+                  const isModel1 = c.id === character.id;
+                  const isModel2 = duet.enabled && c.id === duet.partnerCharacterId;
+                  const isSelectedForThisSlot =
+                    modelPickerSlot === 'partner' ? isModel2 : isModel1;
 
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => handleSelectModelFromPicker(c)}
-                    className={`group flex flex-col overflow-hidden rounded-2xl border text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${
-                      isSelectedForThisSlot
-                        ? modelPickerSlot === 'partner'
-                          ? 'border-[#FF4D3D] ring-2 ring-[#FF4D3D]/30 bg-[#FF4D3D]/5'
-                          : 'border-slate-900 ring-2 ring-slate-900/20 bg-slate-50 dark:bg-[#0E1528]'
-                        : 'border-slate-200 bg-white hover:border-slate-400 dark:border-slate-800/80 dark:bg-[#131B31]'
-                    }`}
-                  >
-                    <div
-                      className="relative flex h-28 w-full items-center justify-center overflow-hidden p-1.5"
-                      style={{ background: c.stageBackdrop }}
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => handleSelectModelFromPicker(c)}
+                      className={`group flex min-h-[168px] flex-col overflow-hidden rounded-2xl border text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${
+                        isSelectedForThisSlot
+                          ? modelPickerSlot === 'partner'
+                            ? 'border-[#FF4D3D] ring-2 ring-[#FF4D3D]/30 bg-[#FF4D3D]/5'
+                            : 'border-slate-900 ring-2 ring-slate-900/20 bg-slate-50 dark:bg-[#0E1528]'
+                          : 'border-slate-200 bg-white hover:border-slate-400 dark:border-slate-800/80 dark:bg-[#131B31]'
+                      }`}
                     >
-                      {snap ? (
-                        <img
-                          src={snap}
-                          alt={c.name}
-                          className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div
-                          className="flex h-14 w-14 items-center justify-center rounded-2xl text-xl font-extrabold text-white shadow-md"
-                          style={{ backgroundColor: c.accentColor }}
-                        >
-                          {c.name.slice(0, 2).toUpperCase()}
-                        </div>
-                      )}
-                      {isModel1 && (
-                        <span className="absolute top-1.5 left-1.5 rounded-md bg-slate-900/90 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                          Left 1
-                        </span>
-                      )}
-                      {isModel2 && (
-                        <span className="absolute top-1.5 right-1.5 rounded-md bg-[#FF4D3D] px-1.5 py-0.5 text-[9px] font-bold text-white">
-                          Right 2
-                        </span>
-                      )}
-                      {isSelectedForThisSlot && (
-                        <span className="absolute right-1.5 bottom-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow">
-                          <Check className="h-3.5 w-3.5" />
-                        </span>
-                      )}
-                    </div>
-                    <div className="p-2.5">
-                      <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">{c.name}</p>
-                      <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                        {c.emotionLabel}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
+                      <div
+                        className="relative flex h-28 w-full shrink-0 items-center justify-center overflow-hidden p-1.5"
+                        style={{ background: c.stageBackdrop }}
+                      >
+                        {snap ? (
+                          <img
+                            src={snap}
+                            alt={c.name}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div
+                            className="flex h-14 w-14 items-center justify-center rounded-2xl text-xl font-extrabold text-white shadow-md"
+                            style={{ backgroundColor: c.accentColor }}
+                          >
+                            {c.name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        {isModel1 && (
+                          <span className="absolute top-1.5 left-1.5 rounded-md bg-slate-900/90 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                            Left 1
+                          </span>
+                        )}
+                        {isModel2 && (
+                          <span className="absolute top-1.5 right-1.5 rounded-md bg-[#FF4D3D] px-1.5 py-0.5 text-[9px] font-bold text-white">
+                            Right 2
+                          </span>
+                        )}
+                        {isSelectedForThisSlot && (
+                          <span className="absolute right-1.5 bottom-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow">
+                            <Check className="h-3.5 w-3.5" />
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0 shrink-0 p-2.5">
+                        <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">{c.name}</p>
+                        <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                          {c.emotionLabel}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
