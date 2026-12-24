@@ -22,6 +22,7 @@ import type {
   StageObjectPlacement,
   SubtitleSegment,
   SubtitleSettings,
+  TalkingMotionIntensity,
   TimelineCue,
   ViralOverlayConfig,
   VisemeFrame,
@@ -77,6 +78,7 @@ export interface TalkingStage3DProps {
   reaction?: ReactionType;
   action?: ActionType;
   prop?: PropType;
+  talkingMotionIntensity?: TalkingMotionIntensity;
   duet?: DuetConfig;
   partnerAppearanceOverride?: CharacterAppearanceOverride | null;
   viralOverlay?: ViralOverlayConfig;
@@ -120,6 +122,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   reaction,
   action = 'stand',
   prop = 'none',
+  talkingMotionIntensity = 'auto',
   duet,
   partnerAppearanceOverride = null,
   viralOverlay,
@@ -190,6 +193,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     reaction,
     action,
     prop,
+    talkingMotionIntensity,
     duet,
     viralOverlay,
     cameraShot,
@@ -225,6 +229,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     reaction,
     action,
     prop,
+    talkingMotionIntensity,
     duet,
     viralOverlay,
     cameraShot,
@@ -763,6 +768,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
             reaction: resolved.reaction,
             action: resolved.action,
             prop: st.prop,
+            talkingMotionIntensity: st.talkingMotionIntensity ?? 'auto',
             backgroundId: st.background.id,
             hideStool: Boolean(mountedLeadObj),
             lookAtYaw: isDuet ? (leftSpeaking ? 0.08 : 0.24) : 0,
@@ -814,6 +820,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
             reaction: st.duet.partnerReaction,
             action: st.duet.partnerAction,
             prop: st.duet.partnerProp,
+            talkingMotionIntensity: st.talkingMotionIntensity ?? 'auto',
             backgroundId: st.background.id,
             hideStool: Boolean(mountedPartnerObj),
             lookAtYaw: rightSpeaking ? -0.08 : -0.24,

@@ -33,6 +33,8 @@ import {
 import { attachRealOutfit3D } from './outfitBuilder';
 import { createUniversalReactionVfx } from './reactionVfx';
 import { createCharacterProps } from './propBuilder';
+import type { TalkingMotionIntensity } from '../types/talk3d';
+import { createSpeechMotionTracker, updateNaturalSpeechMotion } from './naturalSpeechMotion';
 import { applyUniversalCustomization } from './universalCustomizer';
 import {
   createActionSmoother,
@@ -54,6 +56,7 @@ export interface TalkingAnimationState {
   lookAtYaw?: number;
   backgroundId?: string;
   hideStool?: boolean;
+  talkingMotionIntensity?: TalkingMotionIntensity;
   customPoseOverride?: Partial<ActionPoseOutput> | null;
 }
 
@@ -2248,6 +2251,7 @@ export function buildTalkingCharacter(
   // Internal smoothed state for frame-rate independent damping
   const smoothedVisemes: VisemeWeights = { ...ZERO_VISEMES };
   const actionSmoother = createActionSmoother();
+  const speechMotion = createSpeechMotionTracker(11);
   let smoothedEnergy = 0;
   let shockRecoil = 0;
   let speechAccent = 0;
@@ -2800,17 +2804,36 @@ export function buildTalkingCharacter(
       customPoseOverride: state.customPoseOverride,
     });
     const hasCustomMotion = Boolean(state.customPoseOverride);
+    const sm = updateNaturalSpeechMotion(speechMotion, {
+      timeSec: t,
+      dt,
+      isSpeaking,
+      energy: smoothedEnergy,
+      onsetStrength: state.onsetStrength ?? 0,
+      reaction: activeReaction ?? defaultHumanReaction,
+      action: activeAction,
+      intensity: state.talkingMotionIntensity,
+      personality:
+        archetype === 'girl' || archetype === 'love'
+          ? 'graceful'
+          : archetype === 'grandpa' || archetype === 'grandma'
+            ? 'calm'
+            : 'lively',
+      hasCustomMotion,
+      hasRightProp: Boolean(state.prop && state.prop !== 'none'),
+      seedOffset: 11.4,
+    });
     if (hasCustomMotion) {
       bodyPivot.position.y = BASE_BODY_Y + ap.bodyY;
       bodyPivot.position.z = ap.bodyZ;
       bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
     } else {
       const bodyDeltaY = bodyPivot.position.y - 0.02;
-      bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY;
+      bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY + sm.bodyBounceY;
       bodyPivot.position.z = ap.bodyZ;
-      bodyPivot.rotation.x += ap.bodyRotX;
-      bodyPivot.rotation.y = ap.bodyRotY;
-      bodyPivot.rotation.z += ap.bodyRotZ;
+      bodyPivot.rotation.x += ap.bodyRotX + sm.bodyLeanX;
+      bodyPivot.rotation.y = ap.bodyRotY + sm.bodyTwistY;
+      bodyPivot.rotation.z += ap.bodyRotZ + sm.bodySwayZ;
     }
 
     // Articulated legs & knees
@@ -2819,7 +2842,7 @@ export function buildTalkingCharacter(
     leftLeg.kneePivot.rotation.x = ap.leftKneeX;
     rightLeg.kneePivot.rotation.x = ap.rightKneeX;
 
-    // Smoothly blend action arm choreography (walk swing, wave, dance, jump) with talking gestures
+    // Smoothly blend action arm choreography (walk swing, wave, dance, jump) with natural talking gestures
     if (ap.armOverrideBlend > 0.01) {
       const b = ap.armOverrideBlend;
       leftShoulder.rotation.x = THREE.MathUtils.lerp(leftShoulder.rotation.x, ap.leftArmAddX, b);
@@ -2829,11 +2852,19 @@ export function buildTalkingCharacter(
       leftArm.elbow.rotation.x = THREE.MathUtils.lerp(leftArm.elbow.rotation.x, ap.leftElbowAddX, b);
       rightArm.elbow.rotation.x = THREE.MathUtils.lerp(rightArm.elbow.rotation.x, ap.rightElbowAddX, b);
     } else {
-      leftShoulder.rotation.x += ap.leftArmAddX;
-      rightShoulder.rotation.x += ap.rightArmAddX;
+      leftShoulder.rotation.x += ap.leftArmAddX + sm.leftShoulderAddX;
+      leftShoulder.rotation.y += sm.leftShoulderAddY;
+      leftShoulder.rotation.z += sm.leftShoulderAddZ;
+      leftArm.elbow.rotation.x += sm.leftElbowAddX;
+      leftArm.elbow.rotation.z += sm.leftElbowAddZ;
+      rightShoulder.rotation.x += ap.rightArmAddX + sm.rightShoulderAddX;
+      rightShoulder.rotation.y += sm.rightShoulderAddY;
+      rightShoulder.rotation.z += sm.rightShoulderAddZ;
+      rightArm.elbow.rotation.x += sm.rightElbowAddX;
+      rightArm.elbow.rotation.z += sm.rightElbowAddZ;
     }
 
-    // Speech syllable micro-nods, Duet partner look-at yaw & action head accents
+    // Speech-driven head nods, gaze, brow asymmetry & eye widen accents
     if (hasCustomMotion) {
       headPivot.rotation.set(
         ap.headAddX + speechAccent * 0.04,
@@ -2841,12 +2872,20 @@ export function buildTalkingCharacter(
         ap.headAddZ
       );
     } else {
-      headPivot.rotation.x += ap.headAddX + speechAccent * 0.065;
-      headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
-      headPivot.rotation.z += ap.headAddZ + Math.sin(t * 7.2) * speechAccent * 0.032;
+      headPivot.rotation.x += ap.headAddX + sm.headPitch + speechAccent * 0.025;
+      headPivot.rotation.y += ap.headAddY + sm.headYaw + (state.lookAtYaw ?? 0);
+      headPivot.rotation.z += ap.headAddZ + sm.headRoll;
     }
-    leftBrow.position.y += speechAccent * 0.016;
-    rightBrow.position.y += speechAccent * 0.016;
+    leftEye.upperLid.rotation.x -= sm.eyeWiden * 0.7;
+    rightEye.upperLid.rotation.x -= sm.eyeWiden * 0.7;
+    leftEye.irisPivot.rotation.x -= sm.gazePitch * 0.7;
+    leftEye.irisPivot.rotation.y += sm.gazeYaw * 0.7;
+    rightEye.irisPivot.rotation.x -= sm.gazePitch * 0.7;
+    rightEye.irisPivot.rotation.y += sm.gazeYaw * 0.7;
+    leftBrow.position.y += sm.browLift + sm.browAsym * 0.016;
+    rightBrow.position.y += sm.browLift - sm.browAsym * 0.016;
+    leftBrow.rotation.z += sm.browAsym * 0.36;
+    rightBrow.rotation.z += sm.browAsym * 0.36;
 
     // Update 3D Viral Props (Thug Shades, Crown, Cap, News Mic, Steaming Chai Cup)
     propRig.update(state.prop ?? 'none', t, smoothedEnergy);

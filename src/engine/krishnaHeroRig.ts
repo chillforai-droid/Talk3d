@@ -3,6 +3,7 @@ import type { ActionType, CharacterConfig, ReactionType, VisemeWeights } from '.
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
 import { hasCustomSeatFurniture } from '../config/appConfig';
 import { createActionSmoother, createStudioStool, updateActionPose } from './actionAnimator';
+import { createSpeechMotionTracker, updateNaturalSpeechMotion } from './naturalSpeechMotion';
 import { createCharacterProps } from './propBuilder';
 import { createUniversalReactionVfx } from './reactionVfx';
 import {
@@ -1107,6 +1108,7 @@ export function buildKrishnaHeroCharacter(
   );
 
   const actionSmoother = createActionSmoother();
+  const speechTracker = createSpeechMotionTracker(2);
   const mixer = new THREE.AnimationMixer(root);
   let blinkTimer = 2.6;
   let blinkPhase = 0;
@@ -1128,6 +1130,19 @@ export function buildKrishnaHeroCharacter(
         hideStool: state.hideStool,
         customPoseOverride: state.customPoseOverride,
       });
+      const sm = updateNaturalSpeechMotion(speechTracker, {
+        timeSec: t,
+        dt: safeDt,
+        isSpeaking: state.isSpeaking,
+        energy,
+        onsetStrength: state.onsetStrength ?? 0,
+        reaction: activeReaction,
+        action: activeAction,
+        intensity: state.talkingMotionIntensity,
+        personality: 'divine',
+        hasCustomMotion,
+        hasRightProp: true,
+      });
       const hideStool = Boolean(state.hideStool) || hasCustomSeatFurniture(state.backgroundId);
       stool.visible = !hideStool && ap.stoolScale > 0.02;
       if (stool.visible) stool.scale.setScalar(ap.stoolScale);
@@ -1139,15 +1154,19 @@ export function buildKrishnaHeroCharacter(
       haloMesh.rotation.z = t * 0.18;
       haloMesh.scale.setScalar(0.98 + Math.sin(t * 1.8) * 0.03);
 
-      bodyPivot.position.set(0, ap.bodyY, ap.bodyZ);
-      bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
+      bodyPivot.position.set(0, ap.bodyY + sm.bodyBounceY * 0.5, ap.bodyZ);
+      bodyPivot.rotation.set(
+        ap.bodyRotX + sm.bodyLeanX * 0.7,
+        ap.bodyRotY + sm.bodyTwistY * 0.7,
+        ap.bodyRotZ + sm.bodySwayZ * 0.8
+      );
 
       leftLeg.hip.rotation.x = THREE.MathUtils.damp(leftLeg.hip.rotation.x, ap.leftHipX * 0.6, 10, safeDt);
       rightLeg.hip.rotation.x = THREE.MathUtils.damp(rightLeg.hip.rotation.x, ap.rightHipX * 0.6, 10, safeDt);
       leftLeg.knee.rotation.x = THREE.MathUtils.damp(leftLeg.knee.rotation.x, ap.leftKneeX * 0.6, 10, safeDt);
       rightLeg.knee.rotation.x = THREE.MathUtils.damp(rightLeg.knee.rotation.x, ap.rightKneeX * 0.6, 10, safeDt);
 
-      const breath = Math.sin(t * 1.9) * 0.012 + (state.isSpeaking ? energy * 0.014 : 0);
+      const breath = Math.sin(t * 1.9) * 0.012 + sm.breathBoost;
       torsoGroup.scale.set(
         (1 + breath * 0.28) * customFit.torsoX,
         (1 + breath * 0.42) * customFit.torsoY,
@@ -1160,11 +1179,10 @@ export function buildKrishnaHeroCharacter(
       if (hasCustomMotion) {
         headGroup.rotation.set(ap.headAddX, ap.headAddY + (state.lookAtYaw ?? 0), ap.headAddZ);
       } else {
-        const talkBob = state.isSpeaking ? Math.sin(t * 7.8) * (0.016 + energy * 0.022) : 0;
-        const headYaw = (state.lookAtYaw ?? 0) + Math.sin(t * 0.65) * 0.04;
+        const headYaw = (state.lookAtYaw ?? 0) + sm.headYaw;
         headGroup.rotation.y = THREE.MathUtils.damp(headGroup.rotation.y, headYaw, 9, safeDt);
-        headGroup.rotation.x = THREE.MathUtils.damp(headGroup.rotation.x, pose.headTiltX + talkBob + ap.headAddX, 9, safeDt);
-        headGroup.rotation.z = THREE.MathUtils.damp(headGroup.rotation.z, pose.headTiltZ + Math.sin(t * 0.85) * 0.025 + ap.headAddZ, 9, safeDt);
+        headGroup.rotation.x = THREE.MathUtils.damp(headGroup.rotation.x, pose.headTiltX + sm.headPitch + ap.headAddX, 9, safeDt);
+        headGroup.rotation.z = THREE.MathUtils.damp(headGroup.rotation.z, pose.headTiltZ + sm.headRoll + ap.headAddZ, 9, safeDt);
       }
 
       blinkTimer -= safeDt;
@@ -1179,17 +1197,20 @@ export function buildKrishnaHeroCharacter(
         if (blinkPhase >= 3) blinkPhase = 0;
       }
 
-      const targetUpper = THREE.MathUtils.lerp(pose.upperLid, 0.04, blinkAmount);
+      const targetUpper = THREE.MathUtils.lerp(pose.upperLid - sm.eyeWiden * 0.12, 0.04, blinkAmount);
       const targetLower = THREE.MathUtils.lerp(pose.lowerLid, 0.14, blinkAmount);
       leftEye.upperLid.rotation.x = THREE.MathUtils.damp(leftEye.upperLid.rotation.x, targetUpper, 16, safeDt);
       rightEye.upperLid.rotation.x = THREE.MathUtils.damp(rightEye.upperLid.rotation.x, targetUpper, 16, safeDt);
       leftEye.lowerLid.rotation.x = THREE.MathUtils.damp(leftEye.lowerLid.rotation.x, targetLower, 16, safeDt);
       rightEye.lowerLid.rotation.x = THREE.MathUtils.damp(rightEye.lowerLid.rotation.x, targetLower, 16, safeDt);
 
-      leftBrow.position.y = THREE.MathUtils.damp(leftBrow.position.y, pose.browYL + energy * 0.008, 10, safeDt);
-      rightBrow.position.y = THREE.MathUtils.damp(rightBrow.position.y, pose.browYR + energy * 0.008, 10, safeDt);
-      leftBrow.rotation.z = THREE.MathUtils.damp(leftBrow.rotation.z, pose.browRotZL, 10, safeDt);
-      rightBrow.rotation.z = THREE.MathUtils.damp(rightBrow.rotation.z, pose.browRotZR, 10, safeDt);
+      leftEye.eyePivot.rotation.y = THREE.MathUtils.damp(leftEye.eyePivot.rotation.y, THREE.MathUtils.clamp((state.lookAtYaw ?? 0) * 0.3 + sm.gazeYaw, -0.2, 0.2), 12, safeDt);
+      rightEye.eyePivot.rotation.y = THREE.MathUtils.damp(rightEye.eyePivot.rotation.y, THREE.MathUtils.clamp((state.lookAtYaw ?? 0) * 0.3 + sm.gazeYaw, -0.2, 0.2), 12, safeDt);
+
+      leftBrow.position.y = THREE.MathUtils.damp(leftBrow.position.y, pose.browYL + sm.browLift, 11, safeDt);
+      rightBrow.position.y = THREE.MathUtils.damp(rightBrow.position.y, pose.browYR + sm.browLift * 0.9, 11, safeDt);
+      leftBrow.rotation.z = THREE.MathUtils.damp(leftBrow.rotation.z, pose.browRotZL + sm.browAsym, 11, safeDt);
+      rightBrow.rotation.z = THREE.MathUtils.damp(rightBrow.rotation.z, pose.browRotZR - sm.browAsym * 0.8, 11, safeDt);
 
       const jawOpen = state.isSpeaking
         ? Math.min(1, vis.AA * 0.94 + vis.OH * 0.78 + vis.EE * 0.5 + vis.IH * 0.45 + vis.OU * 0.48 + energy * 0.34)
@@ -1211,20 +1232,22 @@ export function buildKrishnaHeroCharacter(
         closedMouthLine.scale.set(pose.mouthScaleX, pose.closedFlipY, 1);
       }
 
-      // Graceful serene arm pose holding golden Bansuri flute
+      // Graceful serene arm pose holding golden Bansuri flute + natural blessing gestures
       const armBlend = hasCustomMotion ? 1.0 : THREE.MathUtils.clamp(ap.armOverrideBlend ?? 0, 0, 1);
       const armK = hasCustomMotion ? 16 : 9;
-      const beat = state.isSpeaking ? Math.sin(t * 4.4) * (0.045 + energy * 0.08) : Math.sin(t * 1.4) * 0.02;
+      const idleSway = Math.sin(t * 1.4) * 0.016;
 
-      leftArm.shoulder.rotation.x = THREE.MathUtils.damp(leftArm.shoulder.rotation.x, THREE.MathUtils.lerp(-0.12 + beat * 0.5, ap.leftArmAddX, armBlend), armK, safeDt);
-      leftArm.shoulder.rotation.z = THREE.MathUtils.damp(leftArm.shoulder.rotation.z, THREE.MathUtils.lerp(-0.16, ap.leftArmAddZ, armBlend), armK, safeDt);
-      leftArm.elbow.rotation.x = THREE.MathUtils.damp(leftArm.elbow.rotation.x, THREE.MathUtils.lerp(-0.46 + beat * 0.3, (ap.leftElbowAddX ?? 0) - 0.3, armBlend), armK, safeDt);
+      leftArm.shoulder.rotation.x = THREE.MathUtils.damp(leftArm.shoulder.rotation.x, THREE.MathUtils.lerp(-0.12 + idleSway + sm.leftShoulderAddX, ap.leftArmAddX, armBlend), armK, safeDt);
+      leftArm.shoulder.rotation.z = THREE.MathUtils.damp(leftArm.shoulder.rotation.z, THREE.MathUtils.lerp(-0.16 + sm.leftShoulderAddZ, ap.leftArmAddZ, armBlend), armK, safeDt);
+      leftArm.elbow.rotation.x = THREE.MathUtils.damp(leftArm.elbow.rotation.x, THREE.MathUtils.lerp(-0.46 + idleSway * 0.5 + sm.leftElbowAddX, (ap.leftElbowAddX ?? 0) - 0.3, armBlend), armK, safeDt);
+      leftArm.hand.root.rotation.x = THREE.MathUtils.damp(leftArm.hand.root.rotation.x, THREE.MathUtils.lerp(sm.leftWristAddX * 0.65, 0, armBlend), armK, safeDt);
+      leftArm.hand.root.rotation.z = THREE.MathUtils.damp(leftArm.hand.root.rotation.z, THREE.MathUtils.lerp(sm.leftWristAddZ * 0.65, 0, armBlend), armK, safeDt);
 
-      rightArm.shoulder.rotation.x = THREE.MathUtils.damp(rightArm.shoulder.rotation.x, THREE.MathUtils.lerp(-0.36 + beat * 0.4, ap.rightArmAddX, armBlend), armK, safeDt);
-      rightArm.shoulder.rotation.z = THREE.MathUtils.damp(rightArm.shoulder.rotation.z, THREE.MathUtils.lerp(0.18, ap.rightArmAddZ, armBlend), armK, safeDt);
-      rightArm.elbow.rotation.x = THREE.MathUtils.damp(rightArm.elbow.rotation.x, THREE.MathUtils.lerp(-0.68 + beat * 0.3, (ap.rightElbowAddX ?? 0) - 0.3, armBlend), armK, safeDt);
+      rightArm.shoulder.rotation.x = THREE.MathUtils.damp(rightArm.shoulder.rotation.x, THREE.MathUtils.lerp(-0.36 + idleSway + sm.rightShoulderAddX, ap.rightArmAddX, armBlend), armK, safeDt);
+      rightArm.shoulder.rotation.z = THREE.MathUtils.damp(rightArm.shoulder.rotation.z, THREE.MathUtils.lerp(0.18 + sm.rightShoulderAddZ, ap.rightArmAddZ, armBlend), armK, safeDt);
+      rightArm.elbow.rotation.x = THREE.MathUtils.damp(rightArm.elbow.rotation.x, THREE.MathUtils.lerp(-0.68 + idleSway * 0.5 + sm.rightElbowAddX, (ap.rightElbowAddX ?? 0) - 0.3, armBlend), armK, safeDt);
 
-      const baseCurl = state.isSpeaking ? 0.24 + Math.sin(t * 4.0) * 0.1 : 0.24;
+      const baseCurl = THREE.MathUtils.clamp(0.24 + sm.fingerCurlDelta, 0.08, 0.72);
       leftArm.hand.fingers.forEach((f, idx) => {
         f.rotation.x = THREE.MathUtils.damp(f.rotation.x, baseCurl + idx * 0.05, 10, safeDt);
       });

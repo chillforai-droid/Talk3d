@@ -14,6 +14,8 @@ export type ReactionType =
   | 'party'
   | 'sleepy';
 
+export type TalkingMotionIntensity = 'auto' | 'off' | 'normal' | 'expressive';
+
 export type AnimalArchetype =
   | 'rooster'
   | 'hen'

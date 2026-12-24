@@ -8,6 +8,7 @@ import { createUniversalReactionVfx } from './reactionVfx';
 import { createEyebrowGeometry } from './charStudio/geometry';
 import { getSharedFabricBumpTexture, getSharedSoulfulEyeTexture } from './charStudio/sharedTextures';
 import { applyUniversalCustomization } from './universalCustomizer';
+import { createSpeechMotionTracker, updateNaturalSpeechMotion } from './naturalSpeechMotion';
 
 interface SnakeReactionPose {
   upperLid: number;
@@ -780,6 +781,7 @@ export function buildSnakeHeroCharacter(
   );
 
   const actionSmoother = createActionSmoother();
+  const speechMotion = createSpeechMotionTracker(6);
   const mixer = new THREE.AnimationMixer(root);
   let blinkTimer = 1.9;
   let blinkPhase = 0;
@@ -805,11 +807,29 @@ export function buildSnakeHeroCharacter(
       stool.visible = !hideStool && ap.stoolScale > 0.02;
       if (stool.visible) stool.scale.setScalar(ap.stoolScale);
 
+      const sm = updateNaturalSpeechMotion(speechMotion, {
+        timeSec: t,
+        dt: safeDt,
+        isSpeaking: state.isSpeaking,
+        energy,
+        onsetStrength: state.onsetStrength ?? 0,
+        reaction: activeReaction,
+        action: activeAction,
+        intensity: state.talkingMotionIntensity,
+        personality: 'lively',
+        hasCustomMotion,
+        seedOffset: 6.4,
+      });
+
       // Slithery happy cobra sway & bounce
-      const sway = Math.sin(t * (activeAction === 'dance' ? 6.2 : 2.2)) * (activeAction === 'dance' ? 0.16 : 0.065);
-      const breath = Math.sin(t * 2.4) * 0.025 + (state.isSpeaking ? energy * 0.032 : 0);
-      bodyPivot.position.set(0, ap.bodyY, ap.bodyZ);
-      bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, sway * 0.4 + ap.bodyRotZ);
+      const sway = Math.sin(t * (activeAction === 'dance' ? 6.2 : 2.2)) * (activeAction === 'dance' ? 0.16 : 0.05) + sm.bodySwayZ * 1.1;
+      const breath = Math.sin(t * 2.4) * 0.025 + sm.breathBoost * 1.3;
+      bodyPivot.position.set(0, ap.bodyY + sm.bodyBounceY, ap.bodyZ);
+      bodyPivot.rotation.set(
+        ap.bodyRotX + sm.bodyLeanX,
+        ap.bodyRotY + sm.bodyTwistY,
+        sway * 0.4 + ap.bodyRotZ
+      );
 
       torsoGroup.rotation.z = sway;
       torsoGroup.scale.set(
@@ -824,18 +844,17 @@ export function buildSnakeHeroCharacter(
       const pose = SNAKE_REACTIONS[activeReaction] ?? SNAKE_REACTIONS.funny;
       blushMat.opacity = THREE.MathUtils.damp(blushMat.opacity, pose.cheekOpacity, 8, safeDt);
 
-      // Flaring cobra hood breathes with emotion & speech!
-      const targetHoodX = pose.hoodFlare + (state.isSpeaking ? energy * 0.14 : 0);
+      // Flaring cobra hood breathes with emotion, speech & beat accents!
+      const targetHoodX = pose.hoodFlare + sm.speakPresence * 0.06 + energy * 0.12 + sm.beatAccent * 0.1;
       hoodPivot.scale.x = THREE.MathUtils.damp(hoodPivot.scale.x, targetHoodX, 9, safeDt);
       hoodPivot.scale.y = THREE.MathUtils.damp(hoodPivot.scale.y, 1 + (targetHoodX - 1) * 0.35, 9, safeDt);
 
       if (hasCustomMotion) {
         headGroup.rotation.set(ap.headAddX, ap.headAddY + (state.lookAtYaw ?? 0), ap.headAddZ);
       } else {
-        const talkBob = state.isSpeaking ? Math.sin(t * 8.6) * (0.03 + energy * 0.04) : 0;
-        const headYaw = (state.lookAtYaw ?? 0) + Math.sin(t * 0.9) * 0.08;
-        const headPitch = pose.headTiltX + talkBob + ap.headAddX;
-        const headRoll = pose.headTiltZ + Math.sin(t * 1.4) * 0.05 + ap.headAddZ;
+        const headYaw = (state.lookAtYaw ?? 0) + Math.sin(t * 0.9) * 0.055 + sm.headYaw;
+        const headPitch = pose.headTiltX + sm.headPitch + ap.headAddX;
+        const headRoll = pose.headTiltZ + Math.sin(t * 1.4) * 0.032 + sm.headRoll + ap.headAddZ;
         headGroup.rotation.y = THREE.MathUtils.damp(headGroup.rotation.y, headYaw, 9, safeDt);
         headGroup.rotation.x = THREE.MathUtils.damp(headGroup.rotation.x, headPitch, 9, safeDt);
         headGroup.rotation.z = THREE.MathUtils.damp(headGroup.rotation.z, headRoll, 9, safeDt);
@@ -854,17 +873,21 @@ export function buildSnakeHeroCharacter(
         if (blinkPhase >= 3) blinkPhase = 0;
       }
 
-      const targetUpper = THREE.MathUtils.lerp(pose.upperLid, 0.05, blinkAmount);
-      const targetLower = THREE.MathUtils.lerp(pose.lowerLid, 0.14, blinkAmount);
+      const targetUpper = THREE.MathUtils.lerp(pose.upperLid - sm.eyeWiden, 0.05, blinkAmount);
+      const targetLower = THREE.MathUtils.lerp(pose.lowerLid + sm.eyeWiden * 0.25, 0.14, blinkAmount);
       leftEye.upperLid.rotation.x = THREE.MathUtils.damp(leftEye.upperLid.rotation.x, targetUpper, 16, safeDt);
       rightEye.upperLid.rotation.x = THREE.MathUtils.damp(rightEye.upperLid.rotation.x, targetUpper, 16, safeDt);
       leftEye.lowerLid.rotation.x = THREE.MathUtils.damp(leftEye.lowerLid.rotation.x, targetLower, 16, safeDt);
       rightEye.lowerLid.rotation.x = THREE.MathUtils.damp(rightEye.lowerLid.rotation.x, targetLower, 16, safeDt);
 
-      leftBrow.position.y = THREE.MathUtils.damp(leftBrow.position.y, pose.browYL + 0.05 + energy * 0.015, 10, safeDt);
-      rightBrow.position.y = THREE.MathUtils.damp(rightBrow.position.y, pose.browYR + 0.05 + energy * 0.015, 10, safeDt);
-      leftBrow.rotation.z = THREE.MathUtils.damp(leftBrow.rotation.z, pose.browRotZL, 10, safeDt);
-      rightBrow.rotation.z = THREE.MathUtils.damp(rightBrow.rotation.z, pose.browRotZR, 10, safeDt);
+      const eyeGazeY = THREE.MathUtils.clamp((state.lookAtYaw ?? 0) * 0.35 + sm.gazeYaw, -0.24, 0.24);
+      leftEye.eyePivot.rotation.set(sm.gazePitch, eyeGazeY, 0);
+      rightEye.eyePivot.rotation.set(sm.gazePitch, eyeGazeY, 0);
+
+      leftBrow.position.y = THREE.MathUtils.damp(leftBrow.position.y, pose.browYL + 0.05 + sm.browLift + sm.browAsym * 0.018, 10, safeDt);
+      rightBrow.position.y = THREE.MathUtils.damp(rightBrow.position.y, pose.browYR + 0.05 + sm.browLift - sm.browAsym * 0.018, 10, safeDt);
+      leftBrow.rotation.z = THREE.MathUtils.damp(leftBrow.rotation.z, pose.browRotZL + sm.browAsym * 0.45, 10, safeDt);
+      rightBrow.rotation.z = THREE.MathUtils.damp(rightBrow.rotation.z, pose.browRotZR + sm.browAsym * 0.45, 10, safeDt);
 
       // Hinged jaw lip-sync
       const jawOpen = state.isSpeaking

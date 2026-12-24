@@ -12,6 +12,7 @@ import {
   getSharedSoulfulEyeTexture,
 } from './charStudio/sharedTextures';
 import { applyUniversalCustomization } from './universalCustomizer';
+import { createSpeechMotionTracker, updateNaturalSpeechMotion } from './naturalSpeechMotion';
 
 interface PandaReactionPose {
   upperLid: number;
@@ -1060,6 +1061,7 @@ export function buildPandaHeroCharacter(
   );
 
   const actionSmoother = createActionSmoother();
+  const speechMotion = createSpeechMotionTracker(7);
   const mixer = new THREE.AnimationMixer(root);
 
   let blinkTimer = 1.6 + Math.random() * 2.2;
@@ -1083,9 +1085,28 @@ export function buildPandaHeroCharacter(
         customPoseOverride: state.customPoseOverride,
       });
 
+      const sm = updateNaturalSpeechMotion(speechMotion, {
+        timeSec: t,
+        dt: safeDt,
+        isSpeaking: state.isSpeaking,
+        energy,
+        onsetStrength: state.onsetStrength ?? 0,
+        reaction: activeReaction,
+        action: activeAction,
+        intensity: state.talkingMotionIntensity,
+        personality: 'lively',
+        hasCustomMotion,
+        hasRightProp: Boolean(state.prop && state.prop !== 'none'),
+        seedOffset: 7.2,
+      });
+
       // Clean per-frame reset (zero drift / cumulative spin)
-      bodyPivot.position.set(0, ap.bodyY, ap.bodyZ);
-      bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
+      bodyPivot.position.set(0, ap.bodyY + sm.bodyBounceY, ap.bodyZ);
+      bodyPivot.rotation.set(
+        ap.bodyRotX + sm.bodyLeanX,
+        ap.bodyRotY + sm.bodyTwistY,
+        ap.bodyRotZ + sm.bodySwayZ
+      );
 
       const stoolScale = state.hideStool ? 0 : ap.stoolScale;
       stool.visible = stoolScale > 0.02 && !hasCustomSeatFurniture(undefined);
@@ -1097,7 +1118,7 @@ export function buildPandaHeroCharacter(
       leftLeg.knee.rotation.x = THREE.MathUtils.damp(leftLeg.knee.rotation.x, ap.leftKneeX, legK, safeDt);
       rightLeg.knee.rotation.x = THREE.MathUtils.damp(rightLeg.knee.rotation.x, ap.rightKneeX, legK, safeDt);
 
-      const breath = Math.sin(t * 2.1) * 0.015 + (state.isSpeaking ? energy * 0.022 : 0);
+      const breath = Math.sin(t * 2.1) * 0.015 + sm.breathBoost;
       torsoGroup.scale.set(
         (1 + breath * 0.45) * customFit.torsoX,
         (1 + breath * 0.55) * customFit.torsoY,
@@ -1110,17 +1131,16 @@ export function buildPandaHeroCharacter(
       if (hasCustomMotion) {
         headGroup.rotation.set(ap.headAddX, ap.headAddY + (state.lookAtYaw ?? 0), ap.headAddZ);
       } else {
-        const talkBob = state.isSpeaking ? Math.sin(t * 8.4) * (0.026 + energy * 0.036) : 0;
-        const headYaw = (state.lookAtYaw ?? 0) + Math.sin(t * 0.72) * 0.045;
-        const headPitch = pose.headTiltX + talkBob + Math.sin(t * 1.35) * 0.018 + ap.headAddX;
-        const headRoll = pose.headTiltZ + Math.sin(t * 0.92) * 0.022 + ap.headAddZ;
+        const headYaw = (state.lookAtYaw ?? 0) + Math.sin(t * 0.72) * 0.03 + sm.headYaw;
+        const headPitch = pose.headTiltX + sm.headPitch + Math.sin(t * 1.35) * 0.012 + ap.headAddX;
+        const headRoll = pose.headTiltZ + Math.sin(t * 0.92) * 0.016 + sm.headRoll + ap.headAddZ;
         headGroup.rotation.y = THREE.MathUtils.damp(headGroup.rotation.y, headYaw, 9, safeDt);
         headGroup.rotation.x = THREE.MathUtils.damp(headGroup.rotation.x, headPitch, 9, safeDt);
         headGroup.rotation.z = THREE.MathUtils.damp(headGroup.rotation.z, headRoll, 9, safeDt);
       }
 
-      // Expressive ear wiggles responding to reaction energy & speech
-      const earBeat = Math.sin(t * (state.isSpeaking ? 9.5 : 3.2)) * (pose.earWiggleAmp + (state.isSpeaking ? energy * 0.05 : 0));
+      // Expressive ear wiggles responding to reaction energy, speech & word beats
+      const earBeat = Math.sin(t * (state.isSpeaking ? 9.5 : 3.2)) * (pose.earWiggleAmp + sm.beatAccent * 0.08 + (state.isSpeaking ? energy * 0.04 : 0));
       leftEar.rotation.z = 0.45 + earBeat;
       rightEar.rotation.z = -0.45 - earBeat;
 
@@ -1138,38 +1158,37 @@ export function buildPandaHeroCharacter(
 
       leftEye.upperLid.rotation.x = THREE.MathUtils.damp(
         leftEye.upperLid.rotation.x,
-        THREE.MathUtils.lerp(pose.upperLid, 0.04, blinkWeight),
+        THREE.MathUtils.lerp(pose.upperLid - sm.eyeWiden, 0.04, blinkWeight),
         22,
         safeDt
       );
       rightEye.upperLid.rotation.x = THREE.MathUtils.damp(
         rightEye.upperLid.rotation.x,
-        THREE.MathUtils.lerp(pose.upperLid, 0.04, blinkWeight),
+        THREE.MathUtils.lerp(pose.upperLid - sm.eyeWiden, 0.04, blinkWeight),
         22,
         safeDt
       );
       leftEye.lowerLid.rotation.x = THREE.MathUtils.damp(
         leftEye.lowerLid.rotation.x,
-        THREE.MathUtils.lerp(pose.lowerLid, 0.16, blinkWeight),
+        THREE.MathUtils.lerp(pose.lowerLid + sm.eyeWiden * 0.25, 0.16, blinkWeight),
         22,
         safeDt
       );
       rightEye.lowerLid.rotation.x = THREE.MathUtils.damp(
         rightEye.lowerLid.rotation.x,
-        THREE.MathUtils.lerp(pose.lowerLid, 0.16, blinkWeight),
+        THREE.MathUtils.lerp(pose.lowerLid + sm.eyeWiden * 0.25, 0.16, blinkWeight),
         22,
         safeDt
       );
 
-      const gazeY = THREE.MathUtils.clamp((state.lookAtYaw ?? 0) * 0.42 + Math.sin(t * 0.85) * 0.035, -0.22, 0.22);
-      leftEye.eyePivot.rotation.y = THREE.MathUtils.damp(leftEye.eyePivot.rotation.y, gazeY, 14, safeDt);
-      rightEye.eyePivot.rotation.y = THREE.MathUtils.damp(rightEye.eyePivot.rotation.y, gazeY, 14, safeDt);
+      const gazeY = THREE.MathUtils.clamp((state.lookAtYaw ?? 0) * 0.42 + sm.gazeYaw, -0.24, 0.24);
+      leftEye.eyePivot.rotation.set(sm.gazePitch, gazeY, 0);
+      rightEye.eyePivot.rotation.set(sm.gazePitch, gazeY, 0);
 
-      const browLift = state.isSpeaking ? energy * 0.018 : 0;
-      leftBrow.position.y = THREE.MathUtils.damp(leftBrow.position.y, pose.browYL + browLift, 14, safeDt);
-      rightBrow.position.y = THREE.MathUtils.damp(rightBrow.position.y, pose.browYR + browLift, 14, safeDt);
-      leftBrow.rotation.z = THREE.MathUtils.damp(leftBrow.rotation.z, pose.browRotZL, 14, safeDt);
-      rightBrow.rotation.z = THREE.MathUtils.damp(rightBrow.rotation.z, pose.browRotZR, 14, safeDt);
+      leftBrow.position.y = THREE.MathUtils.damp(leftBrow.position.y, pose.browYL + sm.browLift + sm.browAsym * 0.016, 14, safeDt);
+      rightBrow.position.y = THREE.MathUtils.damp(rightBrow.position.y, pose.browYR + sm.browLift - sm.browAsym * 0.016, 14, safeDt);
+      leftBrow.rotation.z = THREE.MathUtils.damp(leftBrow.rotation.z, pose.browRotZL + sm.browAsym * 0.42, 14, safeDt);
+      rightBrow.rotation.z = THREE.MathUtils.damp(rightBrow.rotation.z, pose.browRotZR + sm.browAsym * 0.42, 14, safeDt);
 
       // True hinged jaw lip-sync (tightly shut on MBP/rest, wide crisp opening on AA/OH)
       const speechOpen = THREE.MathUtils.clamp(
@@ -1207,16 +1226,13 @@ export function buildPandaHeroCharacter(
       }
 
       // Expressive waving/talking panda arms (clean override blend for all 15 actions & Motion Mimic)
-      const speakBeat = state.isSpeaking
-        ? Math.sin(t * 5.0) * (0.09 + energy * 0.16)
-        : Math.sin(t * 1.45) * 0.03;
-      const idleLShX = 0.04 - speakBeat * 0.4;
-      const idleLShZ = -0.2 - Math.sin(t * 1.35) * 0.025;
-      const idleLElX = -0.28 - (state.isSpeaking ? energy * 0.16 : 0);
+      const idleLShX = 0.04 + sm.leftShoulderAddX;
+      const idleLShZ = -0.2 - Math.sin(t * 1.35) * 0.025 + sm.leftShoulderAddZ;
+      const idleLElX = -0.28 + sm.leftElbowAddX;
 
-      const idleRShX = -0.26 + speakBeat;
-      const idleRShZ = 0.24 + Math.sin(t * 1.65) * 0.03;
-      const idleRElX = -0.58 + speakBeat * 0.45;
+      const idleRShX = -0.26 + sm.rightShoulderAddX;
+      const idleRShZ = 0.24 + Math.sin(t * 1.65) * 0.03 + sm.rightShoulderAddZ;
+      const idleRElX = -0.58 + sm.rightElbowAddX;
 
       const armBlend = hasCustomMotion ? 1.0 : THREE.MathUtils.clamp(ap.armOverrideBlend ?? 0, 0, 1);
       const armK = hasCustomMotion ? 16 : 9;
@@ -1224,6 +1240,12 @@ export function buildPandaHeroCharacter(
       leftArm.shoulder.rotation.x = THREE.MathUtils.damp(
         leftArm.shoulder.rotation.x,
         THREE.MathUtils.lerp(idleLShX, ap.leftArmAddX, armBlend),
+        armK,
+        safeDt
+      );
+      leftArm.shoulder.rotation.y = THREE.MathUtils.damp(
+        leftArm.shoulder.rotation.y,
+        sm.leftShoulderAddY * (1 - armBlend),
         armK,
         safeDt
       );
@@ -1239,10 +1261,24 @@ export function buildPandaHeroCharacter(
         armK,
         safeDt
       );
+      leftArm.elbow.rotation.z = THREE.MathUtils.damp(
+        leftArm.elbow.rotation.z,
+        sm.leftElbowAddZ * (1 - armBlend),
+        armK,
+        safeDt
+      );
+      leftArm.paw.rotation.x = THREE.MathUtils.damp(leftArm.paw.rotation.x, sm.leftWristAddX * (1 - armBlend), armK, safeDt);
+      leftArm.paw.rotation.z = THREE.MathUtils.damp(leftArm.paw.rotation.z, sm.leftWristAddZ * (1 - armBlend), armK, safeDt);
 
       rightArm.shoulder.rotation.x = THREE.MathUtils.damp(
         rightArm.shoulder.rotation.x,
         THREE.MathUtils.lerp(idleRShX, ap.rightArmAddX, armBlend),
+        armK,
+        safeDt
+      );
+      rightArm.shoulder.rotation.y = THREE.MathUtils.damp(
+        rightArm.shoulder.rotation.y,
+        sm.rightShoulderAddY * (1 - armBlend),
         armK,
         safeDt
       );
@@ -1258,6 +1294,14 @@ export function buildPandaHeroCharacter(
         armK,
         safeDt
       );
+      rightArm.elbow.rotation.z = THREE.MathUtils.damp(
+        rightArm.elbow.rotation.z,
+        sm.rightElbowAddZ * (1 - armBlend),
+        armK,
+        safeDt
+      );
+      rightArm.paw.rotation.x = THREE.MathUtils.damp(rightArm.paw.rotation.x, sm.rightWristAddX * (1 - armBlend), armK, safeDt);
+      rightArm.paw.rotation.z = THREE.MathUtils.damp(rightArm.paw.rotation.z, sm.rightWristAddZ * (1 - armBlend), armK, safeDt);
 
       props.update(state.prop ?? 'none', t, energy);
       vfx.update(activeReaction, t, energy, state.onsetStrength ?? 0);

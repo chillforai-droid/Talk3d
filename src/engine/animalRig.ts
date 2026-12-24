@@ -18,6 +18,7 @@ import {
 import { getSharedHairBumpTexture, getSharedSoulfulEyeTexture } from './charStudio/sharedTextures';
 import { buildSnakeCharacter } from './snakeRig';
 import { applyUniversalCustomization } from './universalCustomizer';
+import { createSpeechMotionTracker, updateNaturalSpeechMotion } from './naturalSpeechMotion';
 
 const ZERO_VISEMES: VisemeWeights = {
   rest: 1,
@@ -1561,6 +1562,7 @@ export function buildAnimalCharacter(
 
   // Persistent animation state (zero allocations in update loop)
   const actionSmoother = createActionSmoother();
+  const speechMotion = createSpeechMotionTracker(12);
   let smoothedEnergy = 0;
   let smoothedOpen = 0;
   let smoothedWide = 0;
@@ -2004,16 +2006,30 @@ export function buildAnimalCharacter(
       customPoseOverride: state.customPoseOverride,
     });
     const hasCustomMotion = Boolean(state.customPoseOverride);
+    const sm = updateNaturalSpeechMotion(speechMotion, {
+      timeSec: t,
+      dt: safeDt,
+      isSpeaking,
+      energy: smoothedEnergy,
+      onsetStrength: state.onsetStrength ?? 0,
+      reaction,
+      action: activeAction,
+      intensity: state.talkingMotionIntensity,
+      personality: 'animal',
+      hasCustomMotion,
+      hasRightProp: Boolean(state.prop && state.prop !== 'none'),
+      seedOffset: 12.2,
+    });
     if (hasCustomMotion) {
       bodyPivot.position.y = 0.02 + ap.bodyY * 0.82;
       bodyPivot.position.z = ap.bodyZ;
       bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
     } else {
-      bodyPivot.position.y += ap.bodyY * 0.82;
+      bodyPivot.position.y += ap.bodyY * 0.82 + sm.bodyBounceY;
       bodyPivot.position.z = ap.bodyZ;
-      bodyPivot.rotation.x += ap.bodyRotX;
-      bodyPivot.rotation.y += ap.bodyRotY;
-      bodyPivot.rotation.z += ap.bodyRotZ;
+      bodyPivot.rotation.x += ap.bodyRotX + sm.bodyLeanX;
+      bodyPivot.rotation.y += ap.bodyRotY + sm.bodyTwistY;
+      bodyPivot.rotation.z += ap.bodyRotZ + sm.bodySwayZ;
     }
 
     // Drive articulated animal hips & knees
@@ -2022,16 +2038,21 @@ export function buildAnimalCharacter(
     leftLeg.kneePivot.rotation.x = ap.leftKneeX * 0.85;
     rightLeg.kneePivot.rotation.x = ap.rightKneeX * 0.85;
 
-    // Blend action wing/arm motion cleanly with reaction gestures
+    // Blend action wing/arm motion cleanly with reaction gestures & speech motion
     if (ap.armOverrideBlend > 0.01) {
       const b = ap.armOverrideBlend;
       leftLimbPivot.rotation.x = THREE.MathUtils.lerp(leftLimbPivot.rotation.x, ap.leftArmAddX * 0.85, b);
       leftLimbPivot.rotation.z = THREE.MathUtils.lerp(leftLimbPivot.rotation.z, ap.leftArmAddZ * 0.95, b);
       rightLimbPivot.rotation.x = THREE.MathUtils.lerp(rightLimbPivot.rotation.x, ap.rightArmAddX * 0.85, b);
       rightLimbPivot.rotation.z = THREE.MathUtils.lerp(rightLimbPivot.rotation.z, ap.rightArmAddZ * 0.95, b);
+    } else {
+      leftLimbPivot.rotation.x += sm.leftShoulderAddX * 0.7;
+      leftLimbPivot.rotation.z += sm.leftShoulderAddZ * 0.7;
+      rightLimbPivot.rotation.x += sm.rightShoulderAddX * 0.7;
+      rightLimbPivot.rotation.z += sm.rightShoulderAddZ * 0.7;
     }
 
-    // Speech syllable micro-nods, Duet partner look-at yaw & brow accents
+    // Speech syllable nods, gaze, eye widen & brow accents
     if (hasCustomMotion) {
       headPivot.rotation.set(
         ap.headAddX + speechAccent * 0.045,
@@ -2039,12 +2060,20 @@ export function buildAnimalCharacter(
         ap.headAddZ
       );
     } else {
-      headPivot.rotation.x += ap.headAddX + speechAccent * 0.075;
-      headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
-      headPivot.rotation.z += ap.headAddZ + Math.sin(t * 7.5) * speechAccent * 0.036;
+      headPivot.rotation.x += ap.headAddX + sm.headPitch + speechAccent * 0.03;
+      headPivot.rotation.y += ap.headAddY + sm.headYaw + (state.lookAtYaw ?? 0);
+      headPivot.rotation.z += ap.headAddZ + sm.headRoll;
     }
-    leftBrow.position.y += speechAccent * 0.018;
-    rightBrow.position.y += speechAccent * 0.018;
+    leftEye.upperLid.rotation.x -= sm.eyeWiden * 0.65;
+    rightEye.upperLid.rotation.x -= sm.eyeWiden * 0.65;
+    leftEye.irisPivot.rotation.x -= sm.gazePitch * 0.7;
+    leftEye.irisPivot.rotation.y += sm.gazeYaw * 0.7;
+    rightEye.irisPivot.rotation.x -= sm.gazePitch * 0.7;
+    rightEye.irisPivot.rotation.y += sm.gazeYaw * 0.7;
+    leftBrow.position.y += sm.browLift + sm.browAsym * 0.016;
+    rightBrow.position.y += sm.browLift - sm.browAsym * 0.016;
+    leftBrow.rotation.z += sm.browAsym * 0.35;
+    rightBrow.rotation.z += sm.browAsym * 0.35;
 
     // Update 3D Viral Props (Thug Shades, Crown, Cap, News Mic, Steaming Chai Cup)
     propRig.update(state.prop ?? 'none', t, smoothedEnergy);

@@ -20,6 +20,7 @@ import {
   getSharedSkinBumpTexture,
   getSharedSoulfulEyeTexture,
 } from './charStudio/sharedTextures';
+import { createSpeechMotionTracker, updateNaturalSpeechMotion } from './naturalSpeechMotion';
 
 const ZERO_VISEMES: VisemeWeights = {
   rest: 1,
@@ -1358,6 +1359,7 @@ export function buildIronDoomCharacter(
 
   const smoothedVisemes: VisemeWeights = { ...ZERO_VISEMES };
   const actionSmoother = createActionSmoother();
+  const speechMotion = createSpeechMotionTracker(8);
   let smoothedEnergy = 0;
   let speechAccent = 0;
   let shockRecoil = 0;
@@ -1458,8 +1460,23 @@ export function buildIronDoomCharacter(
       upperLidZ = -0.16;
     }
 
-    const blinkCloseUpper = THREE.MathUtils.lerp(upperLidBase, 0.02, blinkAmount);
-    const blinkCloseLower = THREE.MathUtils.lerp(lowerLidBase, 0.02, blinkAmount * 0.6);
+    const sm = updateNaturalSpeechMotion(speechMotion, {
+      timeSec: t,
+      dt,
+      isSpeaking,
+      energy: smoothedEnergy,
+      onsetStrength: state.onsetStrength ?? 0,
+      reaction: activeReaction,
+      action: activeAction,
+      intensity: state.talkingMotionIntensity,
+      personality: 'calm',
+      hasCustomMotion: Boolean(state.customPoseOverride),
+      hasRightProp: Boolean(state.prop && state.prop !== 'none'),
+      seedOffset: 8.1,
+    });
+
+    const blinkCloseUpper = THREE.MathUtils.lerp(upperLidBase - sm.eyeWiden, 0.02, blinkAmount);
+    const blinkCloseLower = THREE.MathUtils.lerp(lowerLidBase + sm.eyeWiden * 0.22, 0.02, blinkAmount * 0.6);
 
     leftEye.upperLid.rotation.x = blinkCloseUpper;
     rightEye.upperLid.rotation.x = blinkCloseUpper;
@@ -1471,16 +1488,17 @@ export function buildIronDoomCharacter(
     const gazeX =
       activeReaction === 'shocked'
         ? Math.sin(t * 13) * 0.03
-        : Math.sin(t * 0.85) * 0.055;
-    const gazeY = Math.cos(t * 0.65) * 0.03;
+        : sm.gazeYaw + Math.sin(t * 0.85) * 0.025;
+    const gazeY = sm.gazePitch + Math.cos(t * 0.65) * 0.015;
     leftEye.irisPivot.rotation.set(-gazeY, gazeX, 0);
     rightEye.irisPivot.rotation.set(-gazeY, gazeX, 0);
     leftEye.irisPivot.scale.setScalar(pupilScale);
     rightEye.irisPivot.scale.setScalar(pupilScale);
 
-    const browRaise = smoothedEnergy * 0.012;
-    leftBrow.position.y = 0.145 + browRaise;
-    rightBrow.position.y = 0.145 + browRaise;
+    leftBrow.position.y = 0.145 + sm.browLift + sm.browAsym * 0.014;
+    rightBrow.position.y = 0.145 + sm.browLift - sm.browAsym * 0.014;
+    leftBrow.rotation.z = sm.browAsym * 0.28;
+    rightBrow.rotation.z = sm.browAsym * 0.28;
 
     const talkBounce = smoothedEnergy;
     const cmdBeat = Math.sin(t * 5.4) * talkBounce;
@@ -1557,11 +1575,11 @@ export function buildIronDoomCharacter(
       bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
     } else {
       const bodyDeltaY = bodyPivot.position.y - 0.02;
-      bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY;
+      bodyPivot.position.y = BASE_BODY_Y + bodyDeltaY + ap.bodyY + sm.bodyBounceY;
       bodyPivot.position.z = ap.bodyZ;
-      bodyPivot.rotation.x += ap.bodyRotX;
-      bodyPivot.rotation.y = ap.bodyRotY;
-      bodyPivot.rotation.z += ap.bodyRotZ;
+      bodyPivot.rotation.x += ap.bodyRotX + sm.bodyLeanX;
+      bodyPivot.rotation.y = ap.bodyRotY + sm.bodyTwistY;
+      bodyPivot.rotation.z += ap.bodyRotZ + sm.bodySwayZ;
     }
 
     const motionBillow =
@@ -1591,8 +1609,21 @@ export function buildIronDoomCharacter(
       leftArm.elbow.rotation.x = THREE.MathUtils.lerp(leftArm.elbow.rotation.x, ap.leftElbowAddX, b);
       rightArm.elbow.rotation.x = THREE.MathUtils.lerp(rightArm.elbow.rotation.x, ap.rightElbowAddX, b);
     } else {
-      leftShoulder.rotation.x += ap.leftArmAddX;
-      rightShoulder.rotation.x += ap.rightArmAddX;
+      leftShoulder.rotation.x += ap.leftArmAddX + sm.leftShoulderAddX;
+      leftShoulder.rotation.y += sm.leftShoulderAddY;
+      leftShoulder.rotation.z += sm.leftShoulderAddZ;
+      leftArm.elbow.rotation.x += sm.leftElbowAddX;
+      leftArm.elbow.rotation.z += sm.leftElbowAddZ;
+      leftArm.handGroup.rotation.x = sm.leftWristAddX;
+      leftArm.handGroup.rotation.z = sm.leftWristAddZ;
+
+      rightShoulder.rotation.x += ap.rightArmAddX + sm.rightShoulderAddX;
+      rightShoulder.rotation.y += sm.rightShoulderAddY;
+      rightShoulder.rotation.z += sm.rightShoulderAddZ;
+      rightArm.elbow.rotation.x += sm.rightElbowAddX;
+      rightArm.elbow.rotation.z += sm.rightElbowAddZ;
+      rightArm.handGroup.rotation.x = sm.rightWristAddX;
+      rightArm.handGroup.rotation.z = sm.rightWristAddZ;
     }
 
     if (hasCustomMotion) {
@@ -1602,9 +1633,9 @@ export function buildIronDoomCharacter(
         ap.headAddZ
       );
     } else {
-      headPivot.rotation.x += ap.headAddX + speechAccent * 0.055;
-      headPivot.rotation.y += ap.headAddY + (state.lookAtYaw ?? 0);
-      headPivot.rotation.z += ap.headAddZ + Math.sin(t * 6.8) * speechAccent * 0.024;
+      headPivot.rotation.x += ap.headAddX + sm.headPitch + speechAccent * 0.03;
+      headPivot.rotation.y += ap.headAddY + sm.headYaw + (state.lookAtYaw ?? 0);
+      headPivot.rotation.z += ap.headAddZ + sm.headRoll;
     }
 
     propRig.update(state.prop ?? 'none', t, smoothedEnergy);

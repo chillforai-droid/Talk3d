@@ -410,6 +410,7 @@ export async function exportFullStoryVideo(
             reaction: activeSpeaker === 'left' && activeLine ? activeLine.reaction : sc.leadReaction,
             action: activeSpeaker === 'left' && activeLine ? activeLine.action : sc.leadAction,
             prop: sc.leadProp,
+            talkingMotionIntensity: 'auto',
             backgroundId: bgPreset.id,
             hideStool: Boolean(mountedObj),
           },
@@ -450,6 +451,7 @@ export async function exportFullStoryVideo(
             action:
               activeSpeaker === 'right' && activeLine ? activeLine.action : sc.partnerAction,
             prop: sc.partnerProp,
+            talkingMotionIntensity: 'auto',
             backgroundId: bgPreset.id,
             hideStool: Boolean(mountedObj),
           },

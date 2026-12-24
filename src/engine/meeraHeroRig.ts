@@ -3,6 +3,7 @@ import type { ActionType, CharacterConfig, ReactionType, VisemeWeights } from '.
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
 import { hasCustomSeatFurniture } from '../config/appConfig';
 import { createActionSmoother, createStudioStool, updateActionPose } from './actionAnimator';
+import { createSpeechMotionTracker, updateNaturalSpeechMotion } from './naturalSpeechMotion';
 import { createCharacterProps } from './propBuilder';
 import { createUniversalReactionVfx } from './reactionVfx';
 import {
@@ -1257,6 +1258,7 @@ export function buildMeeraHeroCharacter(
   );
 
   const actionSmoother = createActionSmoother();
+  const speechTracker = createSpeechMotionTracker(0);
   const mixer = new THREE.AnimationMixer(root);
 
   let blinkTimer = 1.6 + Math.random() * 2.2;
@@ -1279,10 +1281,27 @@ export function buildMeeraHeroCharacter(
         hideStool: state.hideStool,
         customPoseOverride: state.customPoseOverride,
       });
+      const sm = updateNaturalSpeechMotion(speechTracker, {
+        timeSec: t,
+        dt: safeDt,
+        isSpeaking: state.isSpeaking,
+        energy,
+        onsetStrength: state.onsetStrength ?? 0,
+        reaction: activeReaction,
+        action: activeAction,
+        intensity: state.talkingMotionIntensity,
+        personality: 'graceful',
+        hasCustomMotion,
+        hasRightProp: Boolean(state.prop && state.prop !== 'none'),
+      });
 
       // Clean per-frame reset (zero cumulative drift)
-      bodyPivot.position.set(0, ap.bodyY, ap.bodyZ);
-      bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
+      bodyPivot.position.set(0, ap.bodyY + sm.bodyBounceY * 0.7, ap.bodyZ);
+      bodyPivot.rotation.set(
+        ap.bodyRotX + sm.bodyLeanX,
+        ap.bodyRotY + sm.bodyTwistY,
+        ap.bodyRotZ + sm.bodySwayZ
+      );
 
       const stoolScale = state.hideStool ? 0 : ap.stoolScale;
       stool.visible = stoolScale > 0.02 && !hasCustomSeatFurniture(undefined);
@@ -1298,7 +1317,7 @@ export function buildMeeraHeroCharacter(
       skirtMesh.rotation.z = Math.sin(t * (activeAction === 'dance' ? 6.2 : 2.1)) * swayAmp;
       palluMesh.rotation.z = Math.sin(t * 2.4 + 0.6) * 0.025;
 
-      const breath = Math.sin(t * 2.05) * 0.012 + (state.isSpeaking ? energy * 0.016 : 0);
+      const breath = Math.sin(t * 2.05) * 0.012 + sm.breathBoost;
       torsoGroup.scale.set(
         (1 + breath * 0.3) * customFit.torsoX,
         (1 + breath * 0.48) * customFit.torsoY,
@@ -1317,10 +1336,9 @@ export function buildMeeraHeroCharacter(
       if (hasCustomMotion) {
         headGroup.rotation.set(ap.headAddX, ap.headAddY + (state.lookAtYaw ?? 0), ap.headAddZ);
       } else {
-        const talkBob = state.isSpeaking ? Math.sin(t * 8.2) * (0.02 + energy * 0.028) : 0;
-        const headYaw = (state.lookAtYaw ?? 0) + Math.sin(t * 0.7) * 0.04;
-        const headPitch = pose.headTiltX + talkBob + Math.sin(t * 1.3) * 0.016 + ap.headAddX;
-        const headRoll = pose.headTiltZ + Math.sin(t * 0.9) * 0.022 + ap.headAddZ;
+        const headYaw = (state.lookAtYaw ?? 0) + sm.headYaw;
+        const headPitch = pose.headTiltX + sm.headPitch + ap.headAddX;
+        const headRoll = pose.headTiltZ + sm.headRoll + ap.headAddZ;
         headGroup.rotation.y = THREE.MathUtils.damp(headGroup.rotation.y, headYaw, 9, safeDt);
         headGroup.rotation.x = THREE.MathUtils.damp(headGroup.rotation.x, headPitch, 9, safeDt);
         headGroup.rotation.z = THREE.MathUtils.damp(headGroup.rotation.z, headRoll, 9, safeDt);
@@ -1339,17 +1357,23 @@ export function buildMeeraHeroCharacter(
         if (blinkPhase >= 3) blinkPhase = 0;
       }
 
-      const targetUpper = THREE.MathUtils.lerp(pose.upperLid, 0.04, blinkAmount);
+      const targetUpper = THREE.MathUtils.lerp(pose.upperLid - sm.eyeWiden * 0.14, 0.04, blinkAmount);
       const targetLower = THREE.MathUtils.lerp(pose.lowerLid, 0.14, blinkAmount);
       leftEye.upperLid.rotation.x = THREE.MathUtils.damp(leftEye.upperLid.rotation.x, targetUpper, 16, safeDt);
       rightEye.upperLid.rotation.x = THREE.MathUtils.damp(rightEye.upperLid.rotation.x, targetUpper, 16, safeDt);
       leftEye.lowerLid.rotation.x = THREE.MathUtils.damp(leftEye.lowerLid.rotation.x, targetLower, 16, safeDt);
       rightEye.lowerLid.rotation.x = THREE.MathUtils.damp(rightEye.lowerLid.rotation.x, targetLower, 16, safeDt);
 
-      leftBrow.position.y = THREE.MathUtils.damp(leftBrow.position.y, pose.browYL + energy * 0.008, 10, safeDt);
-      rightBrow.position.y = THREE.MathUtils.damp(rightBrow.position.y, pose.browYR + energy * 0.008, 10, safeDt);
-      leftBrow.rotation.z = THREE.MathUtils.damp(leftBrow.rotation.z, pose.browRotZL, 10, safeDt);
-      rightBrow.rotation.z = THREE.MathUtils.damp(rightBrow.rotation.z, pose.browRotZR, 10, safeDt);
+      const eyeGazeY = THREE.MathUtils.clamp((state.lookAtYaw ?? 0) * 0.35 + sm.gazeYaw, -0.22, 0.22);
+      leftEye.eyePivot.rotation.y = THREE.MathUtils.damp(leftEye.eyePivot.rotation.y, eyeGazeY, 12, safeDt);
+      rightEye.eyePivot.rotation.y = THREE.MathUtils.damp(rightEye.eyePivot.rotation.y, eyeGazeY, 12, safeDt);
+      leftEye.eyePivot.rotation.x = THREE.MathUtils.damp(leftEye.eyePivot.rotation.x, sm.gazePitch, 12, safeDt);
+      rightEye.eyePivot.rotation.x = THREE.MathUtils.damp(rightEye.eyePivot.rotation.x, sm.gazePitch, 12, safeDt);
+
+      leftBrow.position.y = THREE.MathUtils.damp(leftBrow.position.y, pose.browYL + sm.browLift, 11, safeDt);
+      rightBrow.position.y = THREE.MathUtils.damp(rightBrow.position.y, pose.browYR + sm.browLift * 0.92, 11, safeDt);
+      leftBrow.rotation.z = THREE.MathUtils.damp(leftBrow.rotation.z, pose.browRotZL + sm.browAsym, 11, safeDt);
+      rightBrow.rotation.z = THREE.MathUtils.damp(rightBrow.rotation.z, pose.browRotZR - sm.browAsym * 0.8, 11, safeDt);
 
       // Smooth audio viseme lip-sync
       const jawOpen = state.isSpeaking
@@ -1373,22 +1397,28 @@ export function buildMeeraHeroCharacter(
         closedMouthLine.scale.set(pose.mouthScaleX, pose.closedFlipY, 1);
       }
 
-      // Graceful expressive Indian arm pose
+      // Graceful expressive Indian arm pose + natural phrase-driven conversational gestures
       const armBlend = hasCustomMotion ? 1.0 : THREE.MathUtils.clamp(ap.armOverrideBlend ?? 0, 0, 1);
       const armK = hasCustomMotion ? 16 : 9;
-      const beat = state.isSpeaking ? Math.sin(t * 4.5) * (0.05 + energy * 0.08) : Math.sin(t * 1.4) * 0.02;
+      const idleBreath = Math.sin(t * 1.4) * 0.018;
 
-      const idleLShX = 0.04 + beat * 0.5;
-      const idleLShZ = -0.15;
-      const idleLElX = -0.34 + beat * 0.35;
+      const idleLShX = 0.04 + idleBreath + sm.leftShoulderAddX;
+      const idleLShZ = -0.15 + sm.leftShoulderAddZ;
+      const idleLElX = -0.34 + idleBreath * 0.6 + sm.leftElbowAddX;
 
-      const idleRShX = -0.22 + beat;
-      const idleRShZ = 0.16;
-      const idleRElX = -0.52 + beat * 0.4;
+      const idleRShX = -0.14 + idleBreath + sm.rightShoulderAddX;
+      const idleRShZ = 0.16 + sm.rightShoulderAddZ;
+      const idleRElX = -0.44 + idleBreath * 0.6 + sm.rightElbowAddX;
 
       leftArm.shoulder.rotation.x = THREE.MathUtils.damp(
         leftArm.shoulder.rotation.x,
         THREE.MathUtils.lerp(idleLShX, ap.leftArmAddX, armBlend),
+        armK,
+        safeDt
+      );
+      leftArm.shoulder.rotation.y = THREE.MathUtils.damp(
+        leftArm.shoulder.rotation.y,
+        THREE.MathUtils.lerp(sm.leftShoulderAddY, 0, armBlend),
         armK,
         safeDt
       );
@@ -1404,10 +1434,34 @@ export function buildMeeraHeroCharacter(
         armK,
         safeDt
       );
+      leftArm.elbow.rotation.z = THREE.MathUtils.damp(
+        leftArm.elbow.rotation.z,
+        THREE.MathUtils.lerp(sm.leftElbowAddZ, 0, armBlend),
+        armK,
+        safeDt
+      );
+      leftArm.hand.root.rotation.x = THREE.MathUtils.damp(
+        leftArm.hand.root.rotation.x,
+        THREE.MathUtils.lerp(sm.leftWristAddX * 0.7, 0, armBlend),
+        armK,
+        safeDt
+      );
+      leftArm.hand.root.rotation.z = THREE.MathUtils.damp(
+        leftArm.hand.root.rotation.z,
+        THREE.MathUtils.lerp(sm.leftWristAddZ * 0.7, 0, armBlend),
+        armK,
+        safeDt
+      );
 
       rightArm.shoulder.rotation.x = THREE.MathUtils.damp(
         rightArm.shoulder.rotation.x,
         THREE.MathUtils.lerp(idleRShX, ap.rightArmAddX, armBlend),
+        armK,
+        safeDt
+      );
+      rightArm.shoulder.rotation.y = THREE.MathUtils.damp(
+        rightArm.shoulder.rotation.y,
+        THREE.MathUtils.lerp(sm.rightShoulderAddY, 0, armBlend),
         armK,
         safeDt
       );
@@ -1423,9 +1477,27 @@ export function buildMeeraHeroCharacter(
         armK,
         safeDt
       );
+      rightArm.elbow.rotation.z = THREE.MathUtils.damp(
+        rightArm.elbow.rotation.z,
+        THREE.MathUtils.lerp(sm.rightElbowAddZ, 0, armBlend),
+        armK,
+        safeDt
+      );
+      rightArm.hand.root.rotation.x = THREE.MathUtils.damp(
+        rightArm.hand.root.rotation.x,
+        THREE.MathUtils.lerp(sm.rightWristAddX * 0.7, 0, armBlend),
+        armK,
+        safeDt
+      );
+      rightArm.hand.root.rotation.z = THREE.MathUtils.damp(
+        rightArm.hand.root.rotation.z,
+        THREE.MathUtils.lerp(sm.rightWristAddZ * 0.7, 0, armBlend),
+        armK,
+        safeDt
+      );
 
       // Gentle graceful finger curl animation while speaking or resting
-      const baseCurl = state.isSpeaking ? 0.24 + Math.sin(t * 4.2) * 0.12 : 0.24;
+      const baseCurl = THREE.MathUtils.clamp(0.24 + sm.fingerCurlDelta, 0.05, 0.8);
       leftArm.hand.fingers.forEach((f, idx) => {
         f.rotation.x = THREE.MathUtils.damp(f.rotation.x, baseCurl + idx * 0.06, 10, safeDt);
       });

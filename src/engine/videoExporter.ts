@@ -19,6 +19,7 @@ import type {
   SfxEvent,
   SubtitleSegment,
   SubtitleSettings,
+  TalkingMotionIntensity,
   TimelineCue,
   ViralOverlayConfig,
   VisemeFrame,
@@ -62,6 +63,7 @@ export interface VideoExportOptions {
   reaction?: ReactionType;
   action?: ActionType;
   prop?: PropType;
+  talkingMotionIntensity?: TalkingMotionIntensity;
   duet?: DuetConfig;
   partnerAppearanceOverride?: CharacterAppearanceOverride | null;
   viralOverlay?: ViralOverlayConfig;
@@ -411,6 +413,7 @@ export async function exportTalkingAvatarVideo(
     reaction,
     action = 'stand',
     prop = 'none',
+    talkingMotionIntensity = 'auto',
     duet,
     partnerAppearanceOverride,
     viralOverlay,
@@ -566,6 +569,7 @@ export async function exportTalkingAvatarVideo(
         reaction: director.reaction,
         action: director.action,
         prop,
+        talkingMotionIntensity,
         backgroundId: background.id,
         lookAtYaw: isDuet ? (leftSpeaking ? 0.08 : 0.24) : 0,
       },
@@ -584,6 +588,7 @@ export async function exportTalkingAvatarVideo(
           reaction: duet.partnerReaction,
           action: duet.partnerAction,
           prop: duet.partnerProp,
+          talkingMotionIntensity,
           backgroundId: background.id,
           lookAtYaw: rightSpeaking ? -0.08 : -0.24,
         },

@@ -8,6 +8,7 @@ import { createUniversalReactionVfx } from '../reactionVfx';
 import { buildCharacterRig, type CharacterRig } from './characterBuilder';
 import { STUDIO_ARCHETYPE_TO_PRESET, type CharacterPresetId, type StudioArchetype } from './types';
 import { applyUniversalCustomization } from '../universalCustomizer';
+import { createSpeechMotionTracker, updateNaturalSpeechMotion } from '../naturalSpeechMotion';
 
 interface EmotionPose {
   upperLid: number;
@@ -351,6 +352,7 @@ export function buildStudioCharacterRig(
   );
 
   const actionSmoother = createActionSmoother();
+  const speechMotion = createSpeechMotionTracker(10);
   const mixer = new THREE.AnimationMixer(root);
   let headMorphMesh: THREE.Mesh | null = null;
   rig.headGroup.traverse((obj) => {
@@ -470,9 +472,35 @@ export function buildStudioCharacterRig(
         customPoseOverride: state.customPoseOverride,
       });
 
+      const sm = updateNaturalSpeechMotion(speechMotion, {
+        timeSec: t,
+        dt: safeDt,
+        isSpeaking: state.isSpeaking,
+        energy,
+        onsetStrength: state.onsetStrength ?? 0,
+        reaction: activeReaction,
+        action: activeAction,
+        intensity: state.talkingMotionIntensity,
+        personality:
+          preset === 'mythology'
+            ? 'divine'
+            : preset === 'indian'
+              ? 'graceful'
+              : preset === 'comedy'
+                ? 'lively'
+                : 'calm',
+        hasCustomMotion,
+        hasRightProp: Boolean(state.prop && state.prop !== 'none'),
+        seedOffset: 10.3,
+      });
+
       // Reset bodyPivot cleanly each frame (zero cumulative spin/drift)
-      bodyPivot.position.set(0, ap.bodyY, ap.bodyZ);
-      bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
+      bodyPivot.position.set(0, ap.bodyY + sm.bodyBounceY, ap.bodyZ);
+      bodyPivot.rotation.set(
+        ap.bodyRotX + sm.bodyLeanX,
+        ap.bodyRotY + sm.bodyTwistY,
+        ap.bodyRotZ + sm.bodySwayZ
+      );
 
       // Stool visibility
       const stoolScale = state.hideStool ? 0 : ap.stoolScale;
@@ -480,7 +508,7 @@ export function buildStudioCharacterRig(
       stool.scale.setScalar(Math.max(0.0001, stoolScale));
 
       // Gentle breathing on torso
-      const breath = Math.sin(t * 2.15) * 0.012 + (state.isSpeaking ? energy * 0.016 : 0);
+      const breath = Math.sin(t * 2.15) * 0.012 + sm.breathBoost;
       rig.torsoGroup.scale.set(
         (1 + breath * 0.35) * customFit.torsoX,
         (1 + breath * 0.5) * customFit.torsoY,
@@ -496,10 +524,9 @@ export function buildStudioCharacterRig(
           ap.headAddZ
         );
       } else {
-        const talkBob = state.isSpeaking ? Math.sin(t * 9.2) * (0.025 + energy * 0.03) : 0;
-        const headYaw = (state.lookAtYaw ?? 0) + Math.sin(t * 0.72) * 0.04;
-        const headPitch = pose.headTiltX + talkBob + Math.sin(t * 1.3) * 0.018 + ap.headAddX;
-        const headRoll = pose.headTiltZ + Math.sin(t * 0.9) * 0.022 + ap.headAddZ;
+        const headYaw = (state.lookAtYaw ?? 0) + Math.sin(t * 0.72) * 0.025 + sm.headYaw;
+        const headPitch = pose.headTiltX + sm.headPitch + Math.sin(t * 1.3) * 0.012 + ap.headAddX;
+        const headRoll = pose.headTiltZ + Math.sin(t * 0.9) * 0.014 + sm.headRoll + ap.headAddZ;
         rig.headGroup.rotation.y = THREE.MathUtils.damp(rig.headGroup.rotation.y, headYaw, 8, safeDt);
         rig.headGroup.rotation.x = THREE.MathUtils.damp(rig.headGroup.rotation.x, headPitch, 8, safeDt);
         rig.headGroup.rotation.z = THREE.MathUtils.damp(rig.headGroup.rotation.z, headRoll, 8, safeDt);
@@ -523,40 +550,39 @@ export function buildStudioCharacterRig(
       const k = 12;
       rig.leftUpperLid.rotation.x = THREE.MathUtils.damp(
         rig.leftUpperLid.rotation.x,
-        THREE.MathUtils.lerp(pose.upperLid, closedLid, blinkWeight),
+        THREE.MathUtils.lerp(pose.upperLid - sm.eyeWiden, closedLid, blinkWeight),
         20,
         safeDt
       );
       rig.rightUpperLid.rotation.x = THREE.MathUtils.damp(
         rig.rightUpperLid.rotation.x,
-        THREE.MathUtils.lerp(pose.upperLid, closedLid, blinkWeight),
+        THREE.MathUtils.lerp(pose.upperLid - sm.eyeWiden, closedLid, blinkWeight),
         20,
         safeDt
       );
       rig.leftLowerLid.rotation.x = THREE.MathUtils.damp(
         rig.leftLowerLid.rotation.x,
-        THREE.MathUtils.lerp(pose.lowerLid, 0.15, blinkWeight),
+        THREE.MathUtils.lerp(pose.lowerLid + sm.eyeWiden * 0.22, 0.15, blinkWeight),
         20,
         safeDt
       );
       rig.rightLowerLid.rotation.x = THREE.MathUtils.damp(
         rig.rightLowerLid.rotation.x,
-        THREE.MathUtils.lerp(pose.lowerLid, 0.15, blinkWeight),
+        THREE.MathUtils.lerp(pose.lowerLid + sm.eyeWiden * 0.22, 0.15, blinkWeight),
         20,
         safeDt
       );
 
       // Subtle eye tracking saccades
-      const gazeX = THREE.MathUtils.clamp((state.lookAtYaw ?? 0) * 0.45 + Math.sin(t * 0.9) * 0.04, -0.22, 0.22);
-      rig.leftEyePivot.rotation.y = THREE.MathUtils.damp(rig.leftEyePivot.rotation.y, gazeX, 14, safeDt);
-      rig.rightEyePivot.rotation.y = THREE.MathUtils.damp(rig.rightEyePivot.rotation.y, gazeX, 14, safeDt);
+      const gazeX = THREE.MathUtils.clamp((state.lookAtYaw ?? 0) * 0.45 + sm.gazeYaw, -0.24, 0.24);
+      rig.leftEyePivot.rotation.set(sm.gazePitch, gazeX, 0);
+      rig.rightEyePivot.rotation.set(sm.gazePitch, gazeX, 0);
 
-      // Expressive eyebrows lifted dynamically with speaking energy
-      const browLift = state.isSpeaking ? energy * 0.018 : 0;
-      rig.leftBrow.position.y = THREE.MathUtils.damp(rig.leftBrow.position.y, pose.browYL + browLift, k, safeDt);
-      rig.rightBrow.position.y = THREE.MathUtils.damp(rig.rightBrow.position.y, pose.browYR + browLift, k, safeDt);
-      rig.leftBrow.rotation.z = THREE.MathUtils.damp(rig.leftBrow.rotation.z, pose.browRotZL, k, safeDt);
-      rig.rightBrow.rotation.z = THREE.MathUtils.damp(rig.rightBrow.rotation.z, pose.browRotZR, k, safeDt);
+      // Expressive eyebrows lifted dynamically with speaking energy & word beats
+      rig.leftBrow.position.y = THREE.MathUtils.damp(rig.leftBrow.position.y, pose.browYL + sm.browLift + sm.browAsym * 0.016, k, safeDt);
+      rig.rightBrow.position.y = THREE.MathUtils.damp(rig.rightBrow.position.y, pose.browYR + sm.browLift - sm.browAsym * 0.016, k, safeDt);
+      rig.leftBrow.rotation.z = THREE.MathUtils.damp(rig.leftBrow.rotation.z, pose.browRotZL + sm.browAsym * 0.4, k, safeDt);
+      rig.rightBrow.rotation.z = THREE.MathUtils.damp(rig.rightBrow.rotation.z, pose.browRotZR + sm.browAsym * 0.4, k, safeDt);
 
       // Real-time Viseme Lip-Sync mapped directly onto curved D-mouth cavity + teeth + tongue
       const jawOpen = THREE.MathUtils.clamp(
@@ -590,33 +616,37 @@ export function buildStudioCharacterRig(
         rig.closedMouthLine.scale.set(pose.mouthScaleX, pose.closedFlipY, 1.0);
       }
 
-      // Arms & hands: blend signature Style Guide pose with action/Motion Mimic arm overrides
+      // Arms & hands: blend signature Style Guide pose + natural phrase gestures with action/Motion Mimic overrides
       const sig = getSignatureArms(t, state.isSpeaking, energy);
       const armBlend = hasCustomMotion ? 1.0 : THREE.MathUtils.clamp(ap.armOverrideBlend ?? 0, 0, 1);
 
-      const targetLShX = THREE.MathUtils.lerp(sig.lShX, ap.leftArmAddX, armBlend);
-      const targetLShZ = THREE.MathUtils.lerp(sig.lShZ, ap.leftArmAddZ, armBlend);
-      const targetLElX = THREE.MathUtils.lerp(sig.lElX, (ap.leftElbowAddX ?? 0) - 0.35, armBlend);
-      const targetRShX = THREE.MathUtils.lerp(sig.rShX, ap.rightArmAddX, armBlend);
-      const targetRShZ = THREE.MathUtils.lerp(sig.rShZ, ap.rightArmAddZ, armBlend);
-      const targetRElX = THREE.MathUtils.lerp(sig.rElX, (ap.rightElbowAddX ?? 0) - 0.35, armBlend);
+      const targetLShX = THREE.MathUtils.lerp(sig.lShX + sm.leftShoulderAddX, ap.leftArmAddX, armBlend);
+      const targetLShZ = THREE.MathUtils.lerp(sig.lShZ + sm.leftShoulderAddZ, ap.leftArmAddZ, armBlend);
+      const targetLElX = THREE.MathUtils.lerp(sig.lElX + sm.leftElbowAddX, (ap.leftElbowAddX ?? 0) - 0.35, armBlend);
+      const targetRShX = THREE.MathUtils.lerp(sig.rShX + sm.rightShoulderAddX, ap.rightArmAddX, armBlend);
+      const targetRShZ = THREE.MathUtils.lerp(sig.rShZ + sm.rightShoulderAddZ, ap.rightArmAddZ, armBlend);
+      const targetRElX = THREE.MathUtils.lerp(sig.rElX + sm.rightElbowAddX, (ap.rightElbowAddX ?? 0) - 0.35, armBlend);
 
       const armK = hasCustomMotion ? 16 : 8.5;
       rig.leftShoulder.rotation.x = THREE.MathUtils.damp(rig.leftShoulder.rotation.x, targetLShX, armK, safeDt);
-      rig.leftShoulder.rotation.y = THREE.MathUtils.damp(rig.leftShoulder.rotation.y, sig.lShY * (1 - armBlend), armK, safeDt);
+      rig.leftShoulder.rotation.y = THREE.MathUtils.damp(rig.leftShoulder.rotation.y, (sig.lShY + sm.leftShoulderAddY) * (1 - armBlend), armK, safeDt);
       rig.leftShoulder.rotation.z = THREE.MathUtils.damp(rig.leftShoulder.rotation.z, targetLShZ, armK, safeDt);
       rig.leftElbow.rotation.x = THREE.MathUtils.damp(rig.leftElbow.rotation.x, targetLElX, armK, safeDt);
+      rig.leftElbow.rotation.z = THREE.MathUtils.damp(rig.leftElbow.rotation.z, sm.leftElbowAddZ * (1 - armBlend), armK, safeDt);
+      rig.leftHand.root.rotation.x = THREE.MathUtils.damp(rig.leftHand.root.rotation.x, Math.PI + sm.leftWristAddX * (1 - armBlend), armK, safeDt);
+      rig.leftHand.root.rotation.z = THREE.MathUtils.damp(rig.leftHand.root.rotation.z, sm.leftWristAddZ * (1 - armBlend), armK, safeDt);
 
       rig.rightShoulder.rotation.x = THREE.MathUtils.damp(rig.rightShoulder.rotation.x, targetRShX, armK, safeDt);
-      rig.rightShoulder.rotation.y = THREE.MathUtils.damp(rig.rightShoulder.rotation.y, sig.rShY * (1 - armBlend), armK, safeDt);
+      rig.rightShoulder.rotation.y = THREE.MathUtils.damp(rig.rightShoulder.rotation.y, (sig.rShY + sm.rightShoulderAddY) * (1 - armBlend), armK, safeDt);
       rig.rightShoulder.rotation.z = THREE.MathUtils.damp(rig.rightShoulder.rotation.z, targetRShZ, armK, safeDt);
       rig.rightElbow.rotation.x = THREE.MathUtils.damp(rig.rightElbow.rotation.x, targetRElX, armK, safeDt);
+      rig.rightElbow.rotation.z = THREE.MathUtils.damp(rig.rightElbow.rotation.z, sm.rightElbowAddZ * (1 - armBlend), armK, safeDt);
 
-      rig.rightHand.root.rotation.x = THREE.MathUtils.damp(rig.rightHand.root.rotation.x, sig.rHandRotX, armK, safeDt);
+      rig.rightHand.root.rotation.x = THREE.MathUtils.damp(rig.rightHand.root.rotation.x, sig.rHandRotX + sm.rightWristAddX * (1 - armBlend), armK, safeDt);
       rig.rightHand.root.rotation.y = THREE.MathUtils.damp(rig.rightHand.root.rotation.y, sig.rHandRotY, armK, safeDt);
-      rig.rightHand.root.rotation.z = THREE.MathUtils.damp(rig.rightHand.root.rotation.z, sig.rHandRotZ, armK, safeDt);
+      rig.rightHand.root.rotation.z = THREE.MathUtils.damp(rig.rightHand.root.rotation.z, sig.rHandRotZ + sm.rightWristAddZ * (1 - armBlend), armK, safeDt);
       rig.rightHand.fingers.forEach((f, idx) => {
-        const curl = sig.rIndexStraight && idx === 0 ? 0.02 : sig.rCurl * 1.38;
+        const curl = sig.rIndexStraight && idx === 0 ? 0.02 : THREE.MathUtils.clamp((sig.rCurl + sm.fingerCurlDelta * 0.5) * 1.38, 0.04, 1.45);
         f.rotation.x = THREE.MathUtils.damp(f.rotation.x, curl, 12, safeDt);
       });
       rig.rightHand.thumb.rotation.z = THREE.MathUtils.damp(

@@ -13,6 +13,7 @@ import {
   getSharedSkinBumpTexture,
   getSharedSoulfulEyeTexture,
 } from './charStudio/sharedTextures';
+import { createSpeechMotionTracker, updateNaturalSpeechMotion } from './naturalSpeechMotion';
 
 export type FiveStarArchetype = 'aarav' | 'siya' | 'bablu' | 'dadaji' | 'rudra';
 
@@ -932,6 +933,7 @@ export function buildFiveStarsCharacter(
 
   const smoothedVisemes: VisemeWeights = { ...ZERO_VISEMES };
   const actionSmoother = createActionSmoother();
+  const speechMotion = createSpeechMotionTracker(9);
   let smoothedEnergy = 0;
   let shockRecoil = 0;
 
@@ -1004,20 +1006,36 @@ export function buildFiveStarsCharacter(
     } else if (activeReaction === 'sleepy') {
       upperLidBase = -0.28;
     }
-    leftEye.upperLid.rotation.x = THREE.MathUtils.lerp(upperLidBase, 0.02, blinkAmt);
-    rightEye.upperLid.rotation.x = THREE.MathUtils.lerp(upperLidBase, 0.02, blinkAmt);
+    const sm = updateNaturalSpeechMotion(speechMotion, {
+      timeSec: t,
+      dt,
+      isSpeaking,
+      energy: smoothedEnergy,
+      onsetStrength: state.onsetStrength ?? 0,
+      reaction: activeReaction,
+      action: activeAction,
+      intensity: state.talkingMotionIntensity,
+      personality: archetype === 'siya' ? 'graceful' : archetype === 'dadaji' ? 'calm' : 'lively',
+      hasCustomMotion: Boolean(state.customPoseOverride),
+      hasRightProp: Boolean(state.prop && state.prop !== 'none'),
+      seedOffset: 9.2,
+    });
+
+    leftEye.upperLid.rotation.x = THREE.MathUtils.lerp(upperLidBase - sm.eyeWiden, 0.02, blinkAmt);
+    rightEye.upperLid.rotation.x = THREE.MathUtils.lerp(upperLidBase - sm.eyeWiden, 0.02, blinkAmt);
     leftEye.upperLid.rotation.z = lidZ;
     rightEye.upperLid.rotation.z = -lidZ;
 
-    const gazeX = Math.sin(t * 0.9) * 0.05;
-    const gazeY = Math.cos(t * 0.7) * 0.03;
+    const gazeX = sm.gazeYaw + Math.sin(t * 0.9) * 0.022;
+    const gazeY = sm.gazePitch + Math.cos(t * 0.7) * 0.014;
     leftEye.irisPivot.rotation.set(-gazeY, gazeX, 0);
     rightEye.irisPivot.rotation.set(-gazeY, gazeX, 0);
 
-    leftBrow.rotation.z = activeReaction === 'angry' ? -0.36 : activeReaction === 'sad' ? 0.34 : 0.08;
-    rightBrow.rotation.z = -leftBrow.rotation.z;
-    leftBrow.position.y = 0.255 + smoothedEnergy * 0.04 + (activeReaction === 'shocked' ? 0.06 : 0);
-    rightBrow.position.y = leftBrow.position.y;
+    const browBaseZ = activeReaction === 'angry' ? -0.36 : activeReaction === 'sad' ? 0.34 : 0.08;
+    leftBrow.rotation.z = browBaseZ + sm.browAsym * 0.38;
+    rightBrow.rotation.z = -browBaseZ + sm.browAsym * 0.38;
+    leftBrow.position.y = 0.255 + sm.browLift + sm.browAsym * 0.016 + (activeReaction === 'shocked' ? 0.06 : 0);
+    rightBrow.position.y = 0.255 + sm.browLift - sm.browAsym * 0.016 + (activeReaction === 'shocked' ? 0.06 : 0);
 
     const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt, {
       hideStool: state.hideStool ?? hasCustomSeatFurniture(state.backgroundId),
@@ -1027,36 +1045,47 @@ export function buildFiveStarsCharacter(
     if (state.customPoseOverride) {
       headPivot.rotation.set(ap.headAddX, ap.headAddY + (state.lookAtYaw ?? 0), ap.headAddZ);
     } else {
-      headPivot.rotation.x = Math.sin(t * 1.8) * 0.04 + smoothedEnergy * 0.06;
-      headPivot.rotation.y = Math.sin(t * 1.1) * (0.09 + smoothedEnergy * 0.07) + (state.lookAtYaw ?? 0);
-      headPivot.rotation.z = Math.sin(t * 1.4) * 0.04;
+      headPivot.rotation.x = Math.sin(t * 1.8) * 0.025 + sm.headPitch + ap.headAddX;
+      headPivot.rotation.y = Math.sin(t * 1.1) * 0.045 + sm.headYaw + ap.headAddY + (state.lookAtYaw ?? 0);
+      headPivot.rotation.z = Math.sin(t * 1.4) * 0.022 + sm.headRoll + ap.headAddZ;
     }
-    bodyPivot.position.y = BASE_BODY_Y + ap.bodyY;
+    bodyPivot.position.y = BASE_BODY_Y + ap.bodyY + sm.bodyBounceY;
     bodyPivot.position.z = ap.bodyZ;
-    bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
+    bodyPivot.rotation.set(
+      ap.bodyRotX + sm.bodyLeanX,
+      ap.bodyRotY + sm.bodyTwistY,
+      ap.bodyRotZ + sm.bodySwayZ
+    );
     leftLeg.hipPivot.rotation.x = ap.leftHipX;
     rightLeg.hipPivot.rotation.x = ap.rightHipX;
     leftLeg.kneePivot.rotation.x = ap.leftKneeX;
     rightLeg.kneePivot.rotation.x = ap.rightKneeX;
 
     leftShoulder.rotation.set(
-      ap.armOverrideBlend > 0.01 ? ap.leftArmAddX * ap.armOverrideBlend : -0.25,
-      0,
-      ap.armOverrideBlend > 0.01 ? ap.leftArmAddZ * ap.armOverrideBlend : -0.15
+      ap.armOverrideBlend > 0.01 ? ap.leftArmAddX * ap.armOverrideBlend : -0.25 + sm.leftShoulderAddX,
+      ap.armOverrideBlend > 0.01 ? 0 : sm.leftShoulderAddY,
+      ap.armOverrideBlend > 0.01 ? ap.leftArmAddZ * ap.armOverrideBlend : -0.15 + sm.leftShoulderAddZ
     );
     rightShoulder.rotation.set(
-      ap.armOverrideBlend > 0.01 ? ap.rightArmAddX * ap.armOverrideBlend : -0.25 - smoothedEnergy * 0.25,
-      0,
-      ap.armOverrideBlend > 0.01 ? ap.rightArmAddZ * ap.armOverrideBlend : 0.15
+      ap.armOverrideBlend > 0.01 ? ap.rightArmAddX * ap.armOverrideBlend : -0.25 + sm.rightShoulderAddX,
+      ap.armOverrideBlend > 0.01 ? 0 : sm.rightShoulderAddY,
+      ap.armOverrideBlend > 0.01 ? ap.rightArmAddZ * ap.armOverrideBlend : 0.15 + sm.rightShoulderAddZ
     );
     leftArm.elbow.rotation.x =
       ap.armOverrideBlend > 0.01
         ? THREE.MathUtils.lerp(-0.65, ap.leftElbowAddX, ap.armOverrideBlend)
-        : ap.leftElbowAddX - 0.65;
+        : ap.leftElbowAddX - 0.65 + sm.leftElbowAddX;
+    leftArm.elbow.rotation.z = ap.armOverrideBlend > 0.01 ? 0 : sm.leftElbowAddZ;
+    leftArm.handGroup.rotation.x = ap.armOverrideBlend > 0.01 ? 0 : sm.leftWristAddX;
+    leftArm.handGroup.rotation.z = ap.armOverrideBlend > 0.01 ? 0 : sm.leftWristAddZ;
+
     rightArm.elbow.rotation.x =
       ap.armOverrideBlend > 0.01
         ? THREE.MathUtils.lerp(-0.75, ap.rightElbowAddX, ap.armOverrideBlend)
-        : ap.rightElbowAddX - 0.75;
+        : ap.rightElbowAddX - 0.75 + sm.rightElbowAddX;
+    rightArm.elbow.rotation.z = ap.armOverrideBlend > 0.01 ? 0 : sm.rightElbowAddZ;
+    rightArm.handGroup.rotation.x = ap.armOverrideBlend > 0.01 ? 0 : sm.rightWristAddX;
+    rightArm.handGroup.rotation.z = ap.armOverrideBlend > 0.01 ? 0 : sm.rightWristAddZ;
 
     if (ap.stoolScale > 0.02) {
       stoolProp.visible = true;

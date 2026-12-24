@@ -4,6 +4,7 @@ import type { TalkingAnimationState } from '../characterRig';
 import { createActionSmoother, createStudioStool, updateActionPose } from '../actionAnimator';
 import { createCharacterProps } from '../propBuilder';
 import { createUniversalReactionVfx } from '../reactionVfx';
+import { createSpeechMotionTracker, updateNaturalSpeechMotion } from '../naturalSpeechMotion';
 import {
   bindGeometryDualBoneY,
   bindGeometrySingleBone,
@@ -1305,6 +1306,7 @@ export function buildGeneratedCharacter(
 
   const mixer = new THREE.AnimationMixer(root);
   const actionSmoother = createActionSmoother();
+  const speechMotion = createSpeechMotionTracker(13);
   const smoothedVisemes: VisemeWeights = { ...ZERO_VISEMES };
 
   let currentExpr: GeneratorExpression = spec.expression;
@@ -1452,24 +1454,59 @@ export function buildGeneratedCharacter(
 
     // Full-body action locomotion (walk, run, dance, sit, jump, work tools)
     const activeAction: ActionType = state.action ?? 'stand';
+    const hasCustomMotion = Boolean(state.customPoseOverride);
     const ap = updateActionPose(actionSmoother, activeAction, t, smoothedEnergy, dt, {
       hideStool: isAnimal || state.hideStool,
       backgroundId: state.backgroundId,
       customPoseOverride: state.customPoseOverride,
     });
+    const sm = updateNaturalSpeechMotion(speechMotion, {
+      timeSec: t,
+      dt,
+      isSpeaking: state.isSpeaking,
+      energy: smoothedEnergy,
+      onsetStrength: state.onsetStrength ?? 0,
+      reaction: rx,
+      action: activeAction,
+      intensity: state.talkingMotionIntensity,
+      personality: isAnimal ? 'animal' : 'calm',
+      hasCustomMotion,
+      hasRightProp: Boolean(state.prop && state.prop !== 'none'),
+      seedOffset: 13.5,
+    });
 
-    bones.hips.position.set(0, hipY + ap.bodyY, ap.bodyZ);
-    bones.hips.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
+    bones.leftEye.rotation.set(-sm.gazePitch * 0.7, gazeYaw + sm.gazeYaw * 0.7, 0);
+    bones.rightEye.rotation.set(-sm.gazePitch * 0.7, gazeYaw + sm.gazeYaw * 0.7, 0);
+    leftEyeParts.upperLid.rotation.x -= sm.eyeWiden * 0.65;
+    rightEyeParts.upperLid.rotation.x -= sm.eyeWiden * 0.65;
+    browL.position.y = headRadius * 0.40 + sm.browLift + sm.browAsym * 0.014;
+    browR.position.y = headRadius * 0.40 + sm.browLift - sm.browAsym * 0.014;
+    browL.rotation.z = sm.browAsym * 0.35;
+    browR.rotation.z = sm.browAsym * 0.35;
+
+    bones.hips.position.set(0, hipY + ap.bodyY + sm.bodyBounceY, ap.bodyZ);
+    bones.hips.rotation.set(
+      ap.bodyRotX + sm.bodyLeanX,
+      ap.bodyRotY + sm.bodyTwistY,
+      ap.bodyRotZ + sm.bodySwayZ
+    );
     bones.leftUpperLeg.rotation.x = ap.leftHipX;
     bones.rightUpperLeg.rotation.x = ap.rightHipX;
     bones.leftLowerLeg.rotation.x = ap.leftKneeX;
     bones.rightLowerLeg.rotation.x = ap.rightKneeX;
 
-    // Head talk bounce + gentle idle sway
-    const headPitch = active ? Math.sin(t * 5.4) * smoothedEnergy * 0.09 : Math.sin(t * 1.4) * 0.025;
-    bones.head.rotation.set(ap.headAddX + headPitch, ap.headAddY + (state.lookAtYaw ?? 0) * 0.4, ap.headAddZ + Math.sin(t * 1.2) * 0.03);
+    // Head talk bounce + natural speech nod/tilt/turn
+    if (hasCustomMotion) {
+      bones.head.rotation.set(ap.headAddX, ap.headAddY + (state.lookAtYaw ?? 0) * 0.4, ap.headAddZ);
+    } else {
+      bones.head.rotation.set(
+        ap.headAddX + sm.headPitch,
+        ap.headAddY + (state.lookAtYaw ?? 0) * 0.4 + sm.headYaw,
+        ap.headAddZ + sm.headRoll
+      );
+    }
 
-    // Hand gestures & talking animation
+    // Hand gestures & talking animation layered with natural phrase follow-through
     const gestureToUse: GeneratorHandGesture =
       activeAction === 'wave'
         ? 'wave'
@@ -1479,6 +1516,14 @@ export function buildGeneratedCharacter(
             : currentGesture
           : currentGesture;
     applyHandGestureToBones(bones, gestureToUse, t, smoothedEnergy);
+    if (!hasCustomMotion && activeAction !== 'wave') {
+      bones.leftUpperArm.rotation.x += sm.leftShoulderAddX * 0.65;
+      bones.leftUpperArm.rotation.z += sm.leftShoulderAddZ * 0.65;
+      bones.leftForeArm.rotation.x += sm.leftElbowAddX * 0.65;
+      bones.rightUpperArm.rotation.x += sm.rightShoulderAddX * 0.65;
+      bones.rightUpperArm.rotation.z += sm.rightShoulderAddZ * 0.65;
+      bones.rightForeArm.rotation.x += sm.rightElbowAddX * 0.65;
+    }
 
     // Animal ears & tail animation
     if (bones.earLeft && bones.earRight) {

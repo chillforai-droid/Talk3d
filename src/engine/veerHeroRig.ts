@@ -3,6 +3,7 @@ import type { ActionType, CharacterConfig, ReactionType, VisemeWeights } from '.
 import type { TalkingAnimationState, TalkingRigHandle } from './characterRig';
 import { hasCustomSeatFurniture } from '../config/appConfig';
 import { createActionSmoother, createStudioStool, updateActionPose } from './actionAnimator';
+import { createSpeechMotionTracker, updateNaturalSpeechMotion } from './naturalSpeechMotion';
 import { createCharacterProps } from './propBuilder';
 import { createUniversalReactionVfx } from './reactionVfx';
 import {
@@ -1490,6 +1491,7 @@ export function buildVeerHeroCharacter(
   );
 
   const actionSmoother = createActionSmoother();
+  const speechTracker = createSpeechMotionTracker(1);
   const mixer = new THREE.AnimationMixer(root);
 
   let blinkTimer = 1.8 + Math.random() * 2.2;
@@ -1512,10 +1514,27 @@ export function buildVeerHeroCharacter(
         hideStool: state.hideStool,
         customPoseOverride: state.customPoseOverride,
       });
+      const sm = updateNaturalSpeechMotion(speechTracker, {
+        timeSec: t,
+        dt: safeDt,
+        isSpeaking: state.isSpeaking,
+        energy,
+        onsetStrength: state.onsetStrength ?? 0,
+        reaction: activeReaction,
+        action: activeAction,
+        intensity: state.talkingMotionIntensity,
+        personality: 'lively',
+        hasCustomMotion,
+        hasRightProp: Boolean(state.prop && state.prop !== 'none'),
+      });
 
       // Clean per-frame reset (zero drift / cumulative spin)
-      bodyPivot.position.set(0, ap.bodyY, ap.bodyZ);
-      bodyPivot.rotation.set(ap.bodyRotX, ap.bodyRotY, ap.bodyRotZ);
+      bodyPivot.position.set(0, ap.bodyY + sm.bodyBounceY, ap.bodyZ);
+      bodyPivot.rotation.set(
+        ap.bodyRotX + sm.bodyLeanX,
+        ap.bodyRotY + sm.bodyTwistY,
+        ap.bodyRotZ + sm.bodySwayZ
+      );
 
       const stoolScale = state.hideStool ? 0 : ap.stoolScale;
       stool.visible = stoolScale > 0.02 && !hasCustomSeatFurniture(undefined);
@@ -1527,7 +1546,7 @@ export function buildVeerHeroCharacter(
       leftLeg.knee.rotation.x = THREE.MathUtils.damp(leftLeg.knee.rotation.x, ap.leftKneeX, legK, safeDt);
       rightLeg.knee.rotation.x = THREE.MathUtils.damp(rightLeg.knee.rotation.x, ap.rightKneeX, legK, safeDt);
 
-      const breath = Math.sin(t * 2.15) * 0.012 + (state.isSpeaking ? energy * 0.018 : 0);
+      const breath = Math.sin(t * 2.15) * 0.012 + sm.breathBoost;
       torsoGroup.scale.set(
         (1 + breath * 0.3) * customFit.torsoX,
         (1 + breath * 0.48) * customFit.torsoY,
@@ -1539,10 +1558,9 @@ export function buildVeerHeroCharacter(
       if (hasCustomMotion) {
         headGroup.rotation.set(ap.headAddX, ap.headAddY + (state.lookAtYaw ?? 0), ap.headAddZ);
       } else {
-        const talkBob = state.isSpeaking ? Math.sin(t * 8.6) * (0.022 + energy * 0.03) : 0;
-        const headYaw = (state.lookAtYaw ?? 0) + Math.sin(t * 0.72) * 0.04;
-        const headPitch = pose.headTiltX + talkBob + Math.sin(t * 1.35) * 0.016 + ap.headAddX;
-        const headRoll = pose.headTiltZ + Math.sin(t * 0.92) * 0.02 + ap.headAddZ;
+        const headYaw = (state.lookAtYaw ?? 0) + sm.headYaw;
+        const headPitch = pose.headTiltX + sm.headPitch + ap.headAddX;
+        const headRoll = pose.headTiltZ + sm.headRoll + ap.headAddZ;
         headGroup.rotation.y = THREE.MathUtils.damp(headGroup.rotation.y, headYaw, 9, safeDt);
         headGroup.rotation.x = THREE.MathUtils.damp(headGroup.rotation.x, headPitch, 9, safeDt);
         headGroup.rotation.z = THREE.MathUtils.damp(headGroup.rotation.z, headRoll, 9, safeDt);
@@ -1561,15 +1579,16 @@ export function buildVeerHeroCharacter(
       }
 
       const closedUpper = 0.04;
+      const openUpperTarget = pose.upperLid - sm.eyeWiden * 0.16;
       leftEye.upperLid.rotation.x = THREE.MathUtils.damp(
         leftEye.upperLid.rotation.x,
-        THREE.MathUtils.lerp(pose.upperLid, closedUpper, blinkWeight),
+        THREE.MathUtils.lerp(openUpperTarget, closedUpper, blinkWeight),
         22,
         safeDt
       );
       rightEye.upperLid.rotation.x = THREE.MathUtils.damp(
         rightEye.upperLid.rotation.x,
-        THREE.MathUtils.lerp(pose.upperLid, closedUpper, blinkWeight),
+        THREE.MathUtils.lerp(openUpperTarget, closedUpper, blinkWeight),
         22,
         safeDt
       );
@@ -1586,15 +1605,16 @@ export function buildVeerHeroCharacter(
         safeDt
       );
 
-      const gazeY = THREE.MathUtils.clamp((state.lookAtYaw ?? 0) * 0.42 + Math.sin(t * 0.85) * 0.035, -0.22, 0.22);
+      const gazeY = THREE.MathUtils.clamp((state.lookAtYaw ?? 0) * 0.42 + sm.gazeYaw, -0.22, 0.22);
       leftEye.eyePivot.rotation.y = THREE.MathUtils.damp(leftEye.eyePivot.rotation.y, gazeY, 14, safeDt);
       rightEye.eyePivot.rotation.y = THREE.MathUtils.damp(rightEye.eyePivot.rotation.y, gazeY, 14, safeDt);
+      leftEye.eyePivot.rotation.x = THREE.MathUtils.damp(leftEye.eyePivot.rotation.x, sm.gazePitch, 14, safeDt);
+      rightEye.eyePivot.rotation.x = THREE.MathUtils.damp(rightEye.eyePivot.rotation.x, sm.gazePitch, 14, safeDt);
 
-      const browLift = state.isSpeaking ? energy * 0.016 : 0;
-      leftBrow.position.y = THREE.MathUtils.damp(leftBrow.position.y, pose.browYL + browLift, 14, safeDt);
-      rightBrow.position.y = THREE.MathUtils.damp(rightBrow.position.y, pose.browYR + browLift, 14, safeDt);
-      leftBrow.rotation.z = THREE.MathUtils.damp(leftBrow.rotation.z, pose.browRotZL, 14, safeDt);
-      rightBrow.rotation.z = THREE.MathUtils.damp(rightBrow.rotation.z, pose.browRotZR, 14, safeDt);
+      leftBrow.position.y = THREE.MathUtils.damp(leftBrow.position.y, pose.browYL + sm.browLift, 14, safeDt);
+      rightBrow.position.y = THREE.MathUtils.damp(rightBrow.position.y, pose.browYR + sm.browLift * 0.92, 14, safeDt);
+      leftBrow.rotation.z = THREE.MathUtils.damp(leftBrow.rotation.z, pose.browRotZL + sm.browAsym, 14, safeDt);
+      rightBrow.rotation.z = THREE.MathUtils.damp(rightBrow.rotation.z, pose.browRotZR - sm.browAsym * 0.85, 14, safeDt);
 
       // Cohesive D-shaped smile cavity + teeth + tongue OR crisp closed smile line
       const jawOpen = THREE.MathUtils.clamp(
@@ -1629,17 +1649,15 @@ export function buildVeerHeroCharacter(
         closedMouthLine.scale.set(pose.mouthScaleX, pose.closedFlipY, 1.0);
       }
 
-      // Expressive creator arms & 5-finger gestures
-      const speakBeat = state.isSpeaking
-        ? Math.sin(t * 5.2) * (0.08 + energy * 0.14)
-        : Math.sin(t * 1.45) * 0.025;
-      const idleLShX = 0.06 - speakBeat * 0.35;
-      const idleLShZ = -0.14 - Math.sin(t * 1.3) * 0.02;
-      const idleLElX = -0.34 - (state.isSpeaking ? energy * 0.18 : 0);
+      // Expressive creator arms & 5-finger phrase-driven conversational gestures
+      const idleBreath = Math.sin(t * 1.45) * 0.02;
+      const idleLShX = 0.04 + idleBreath + sm.leftShoulderAddX;
+      const idleLShZ = -0.14 - Math.sin(t * 1.3) * 0.02 + sm.leftShoulderAddZ;
+      const idleLElX = -0.28 + idleBreath * 0.5 + sm.leftElbowAddX;
 
-      const idleRShX = -0.32 + speakBeat;
-      const idleRShZ = 0.18 + Math.sin(t * 1.6) * 0.025;
-      const idleRElX = -0.68 + speakBeat * 0.5;
+      const idleRShX = -0.14 + idleBreath + sm.rightShoulderAddX;
+      const idleRShZ = 0.16 + Math.sin(t * 1.6) * 0.02 + sm.rightShoulderAddZ;
+      const idleRElX = -0.36 + idleBreath * 0.5 + sm.rightElbowAddX;
 
       const armBlend = hasCustomMotion ? 1.0 : THREE.MathUtils.clamp(ap.armOverrideBlend ?? 0, 0, 1);
       const armK = hasCustomMotion ? 16 : 9;
@@ -1647,6 +1665,12 @@ export function buildVeerHeroCharacter(
       leftArm.shoulder.rotation.x = THREE.MathUtils.damp(
         leftArm.shoulder.rotation.x,
         THREE.MathUtils.lerp(idleLShX, ap.leftArmAddX, armBlend),
+        armK,
+        safeDt
+      );
+      leftArm.shoulder.rotation.y = THREE.MathUtils.damp(
+        leftArm.shoulder.rotation.y,
+        THREE.MathUtils.lerp(sm.leftShoulderAddY, 0, armBlend),
         armK,
         safeDt
       );
@@ -1662,10 +1686,34 @@ export function buildVeerHeroCharacter(
         armK,
         safeDt
       );
+      leftArm.elbow.rotation.z = THREE.MathUtils.damp(
+        leftArm.elbow.rotation.z,
+        THREE.MathUtils.lerp(sm.leftElbowAddZ, 0, armBlend),
+        armK,
+        safeDt
+      );
+      leftArm.hand.root.rotation.x = THREE.MathUtils.damp(
+        leftArm.hand.root.rotation.x,
+        THREE.MathUtils.lerp(sm.leftWristAddX * 0.75, 0, armBlend),
+        armK,
+        safeDt
+      );
+      leftArm.hand.root.rotation.z = THREE.MathUtils.damp(
+        leftArm.hand.root.rotation.z,
+        THREE.MathUtils.lerp(sm.leftWristAddZ * 0.75, 0, armBlend),
+        armK,
+        safeDt
+      );
 
       rightArm.shoulder.rotation.x = THREE.MathUtils.damp(
         rightArm.shoulder.rotation.x,
         THREE.MathUtils.lerp(idleRShX, ap.rightArmAddX, armBlend),
+        armK,
+        safeDt
+      );
+      rightArm.shoulder.rotation.y = THREE.MathUtils.damp(
+        rightArm.shoulder.rotation.y,
+        THREE.MathUtils.lerp(sm.rightShoulderAddY, 0, armBlend),
         armK,
         safeDt
       );
@@ -1681,8 +1729,26 @@ export function buildVeerHeroCharacter(
         armK,
         safeDt
       );
+      rightArm.elbow.rotation.z = THREE.MathUtils.damp(
+        rightArm.elbow.rotation.z,
+        THREE.MathUtils.lerp(sm.rightElbowAddZ, 0, armBlend),
+        armK,
+        safeDt
+      );
+      rightArm.hand.root.rotation.x = THREE.MathUtils.damp(
+        rightArm.hand.root.rotation.x,
+        THREE.MathUtils.lerp(sm.rightWristAddX * 0.75, 0, armBlend),
+        armK,
+        safeDt
+      );
+      rightArm.hand.root.rotation.z = THREE.MathUtils.damp(
+        rightArm.hand.root.rotation.z,
+        THREE.MathUtils.lerp(sm.rightWristAddZ * 0.75, 0, armBlend),
+        armK,
+        safeDt
+      );
 
-      const baseCurl = state.isSpeaking ? 0.28 + Math.sin(t * 4.2) * 0.14 : 0.26;
+      const baseCurl = THREE.MathUtils.clamp(0.28 + sm.fingerCurlDelta, 0.06, 0.85);
       leftArm.hand.fingers.forEach((f, idx) => {
         f.rotation.x = THREE.MathUtils.damp(f.rotation.x, baseCurl + idx * 0.05, 10, safeDt);
       });

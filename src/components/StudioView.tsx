@@ -118,6 +118,7 @@ import type {
   SubtitleSegment,
   SubtitleSettings,
   SubtitleStyle,
+  TalkingMotionIntensity,
   ThumbnailOverlayConfig,
   TimelineCue,
   VideoColorFilter,
@@ -363,6 +364,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
     }
   }, [mobileStagePinned]);
   const [action, setAction] = useState<ActionType>('stand');
+  const [talkingMotionIntensity, setTalkingMotionIntensity] = useState<TalkingMotionIntensity>(() => {
+    try {
+      const saved = window.localStorage.getItem('talk3d:talking-motion-intensity-v1');
+      if (saved === 'auto' || saved === 'normal' || saved === 'expressive' || saved === 'off') {
+        return saved;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return 'auto';
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('talk3d:talking-motion-intensity-v1', talkingMotionIntensity);
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [talkingMotionIntensity]);
   const [prop, setProp] = useState<PropType>('none');
   const [cameraShot, setCameraShot] = useState<CameraShotType>('medium');
   const [timelineCues, setTimelineCues] = useState<TimelineCue[]>([]);
@@ -1687,6 +1706,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         reaction,
         action,
         prop,
+        talkingMotionIntensity,
         duet,
         partnerAppearanceOverride,
         viralOverlay,
@@ -2236,6 +2256,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               reaction={reaction}
               action={action}
               prop={prop}
+              talkingMotionIntensity={talkingMotionIntensity}
               duet={duet}
               partnerAppearanceOverride={partnerAppearanceOverride}
               viralOverlay={viralOverlay}
@@ -2665,6 +2686,53 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </button>
                 );
               })}
+            </div>
+            <div className="mt-3.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800/80 dark:bg-[#0E1528]">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                    Talking Motion · बोलने पर फेस, बॉडी और हाथ
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Auto में कैरेक्टर और इमोशन के हिसाब से अपने-आप नेचुरल मूवमेंट होता है
+                  </p>
+                </div>
+                <span className="rounded-lg bg-violet-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
+                  {talkingMotionIntensity === 'auto'
+                    ? 'Auto ON'
+                    : talkingMotionIntensity === 'expressive'
+                      ? 'Expressive'
+                      : talkingMotionIntensity === 'normal'
+                        ? 'Normal'
+                        : 'Off'}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Talking motion intensity">
+                {(
+                  [
+                    { id: 'auto', label: 'Auto' },
+                    { id: 'normal', label: 'Normal' },
+                    { id: 'expressive', label: 'Expressive' },
+                    { id: 'off', label: 'Off' },
+                  ] as const
+                ).map((opt) => {
+                  const selected = talkingMotionIntensity === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setTalkingMotionIntensity(opt.id)}
+                      className={`min-h-[36px] rounded-lg px-2 py-1.5 text-[11px] font-bold transition-colors ${
+                        selected
+                          ? 'bg-[#7C3AED] text-white shadow-sm'
+                          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
           </StudioAccordion>
