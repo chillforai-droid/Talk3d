@@ -153,6 +153,8 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
   onOpenPlans,
 }) => {
   const isSubscribed = isSubscriptionActive(wallet);
+  const videoCreditCost = wallet?.costs?.videoGeneration ?? 20;
+  const hasEnoughStoryCredits = !wallet || wallet.availableCredits >= videoCreditCost;
 
   const [savedStories, setSavedStories] = useState<StoryProject[]>(() => loadLocalStories());
   const [project, setProject] = useState<StoryProject>(() => {
@@ -755,7 +757,10 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
   };
 
   const handleExportStory = async () => {
-    if (!isSubscribed) {
+    if (!hasEnoughStoryCredits) {
+      setErrorMsg(
+        `आपके पास पर्याप्त क्रेडिट नहीं हैं (${wallet?.availableCredits ?? 0}/${videoCreditCost} cr)। आगे एक्सपोर्ट करने के लिए प्लान या क्रेडिट खरीदें।`
+      );
       onOpenPlans();
       return;
     }
@@ -963,15 +968,15 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 <span>{exportPct}%</span>
               </>
-            ) : !isSubscribed ? (
+            ) : !hasEnoughStoryCredits ? (
               <>
                 <Lock className="h-3.5 w-3.5" />
-                <span>Export Video</span>
+                <span>Buy Credits</span>
               </>
             ) : (
               <>
                 <Download className="h-3.5 w-3.5" />
-                <span>Export Video</span>
+                <span>Export Video ({videoCreditCost} cr)</span>
               </>
             )}
           </button>

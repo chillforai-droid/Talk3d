@@ -1827,10 +1827,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const videoCreditCost = wallet?.costs?.videoGeneration ?? 20;
   const hasEnoughVideoCredits = !wallet || wallet.availableCredits >= videoCreditCost;
 
-  // Real Video Export Pipeline with subscription check + atomic credit reservation & automatic failure/cancel refund
+  // Real Video Export Pipeline with credit check + atomic credit reservation & automatic failure/cancel refund
   const handleGenerateVideo = async () => {
-    if (!hasActiveSubscription) {
-      setExportError('Active Creator Subscription required for HD Video Export.');
+    if (!hasEnoughVideoCredits) {
+      setExportError(
+        `आपके पास पर्याप्त क्रेडिट नहीं हैं (${wallet?.availableCredits ?? 0}/${videoCreditCost} cr)। आगे एक्सपोर्ट करने के लिए प्लान या क्रेडिट खरीदें।`
+      );
       onOpenPlans?.();
       return;
     }
@@ -4135,25 +4137,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     </div>
                   )}
 
-                  {!hasActiveSubscription && onOpenPlans && (
-                    <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
-                      <div>
-                        <p className="font-bold">Creator Subscription Required for HD Video Export</p>
-                        <p className="mt-0.5 text-[11px] text-amber-900 dark:text-amber-200">
-                          Activate Monthly (₹299) or Yearly (₹2,999) plan to unlock HD MP4 export, all 10 3D outfits, 10 scenic environments, hand tools &amp; AI Voice.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={onOpenPlans}
-                        className="shrink-0 rounded-xl bg-[#FF4D3D] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#EA3E2E]"
-                      >
-                        Subscribe Now
-                      </button>
-                    </div>
-                  )}
-
-                  {hasActiveSubscription && !hasEnoughVideoCredits && wallet && onOpenPlans && (
+                  {!hasEnoughVideoCredits && wallet && onOpenPlans && (
                     <InsufficientCreditsNotice
                       availableCredits={wallet.availableCredits}
                       requiredCredits={videoCreditCost}
@@ -4165,21 +4149,19 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   <button
                     type="button"
                     disabled={
-                      hasActiveSubscription
-                        ? !audioBuffer || isExporting || !hasEnoughVideoCredits
-                        : false
+                      hasEnoughVideoCredits ? !audioBuffer || isExporting : false
                     }
                     onClick={handleGenerateVideo}
                     className={`inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold shadow-sm transition-colors ${
-                      !hasActiveSubscription
+                      !hasEnoughVideoCredits
                         ? 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]'
                         : 'bg-[#FF4D3D] text-white hover:bg-[#EA3E2E] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500'
                     }`}
                   >
-                    {!hasActiveSubscription ? (
+                    {!hasEnoughVideoCredits ? (
                       <>
                         <Lock className="h-4 w-4 text-amber-400" />
-                        Subscribe to Export HD Video (₹299/mo)
+                        Buy Credits / Upgrade Plan
                       </>
                     ) : isExporting ? (
                       <>
@@ -4193,7 +4175,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       </>
                     )}
                   </button>
-                  {hasActiveSubscription && !audioBuffer && (
+                  {hasEnoughVideoCredits && !audioBuffer && (
                     <p className="text-center text-xs text-slate-500 dark:text-slate-400">
                       Record your voice first to enable video export.
                     </p>
