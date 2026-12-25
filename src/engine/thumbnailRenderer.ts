@@ -304,6 +304,7 @@ export function renderCharacter3DSnapshot(config: CharacterConfig): string | nul
     archetype === 'boss' ||
     archetype === 'aunty' ||
     archetype === 'robot' ||
+    archetype === 'santa' ||
     archetype === 'fox';
   const camera = new THREE.PerspectiveCamera(32, THUMB_WIDTH / THUMB_HEIGHT, 0.1, 30);
   if (archetype === 'panda' || archetype === 'monkey-hero' || archetype === 'snake-hero' || archetype === 'fox') {

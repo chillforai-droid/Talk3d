@@ -49,6 +49,7 @@ export type HumanArchetype =
   | 'boss'
   | 'aunty'
   | 'robot'
+  | 'santa'
   | 'studio-host'
   | 'studio-indian'
   | 'studio-mythology'

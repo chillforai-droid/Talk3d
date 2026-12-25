@@ -16,6 +16,7 @@ export type CommunityArchetype =
   | 'boss'
   | 'aunty'
   | 'robot'
+  | 'santa'
   | 'fox';
 
 const COMMUNITY_SET = new Set<string>([
@@ -26,6 +27,7 @@ const COMMUNITY_SET = new Set<string>([
   'boss',
   'aunty',
   'robot',
+  'santa',
   'fox',
 ]);
 
@@ -84,6 +86,7 @@ export function buildCommunityCastCharacter(
   const isBoss = arch === 'boss';
   const isAunty = arch === 'aunty';
   const isRobot = arch === 'robot';
+  const isSanta = arch === 'santa';
   const isFox = arch === 'fox';
   const isDivine = isGanesha || isRam;
 
@@ -252,9 +255,15 @@ export function buildCommunityCastCharacter(
     hipPivot.position.set(side * (isGanesha ? 0.17 : 0.14), hipBaseY, 0);
     bodyPivot.add(hipPivot);
 
-    const upperMat = isKid ? skinMat : isFox ? outfitMat : isDivine || isAunty ? outfitMat : accentMat;
+    const upperMat = isKid
+      ? skinMat
+      : isFox || isSanta
+        ? outfitMat
+        : isDivine || isAunty
+          ? outfitMat
+          : accentMat;
     const thigh = new THREE.Mesh(
-      track(new THREE.CapsuleGeometry(isGanesha ? 0.115 : 0.088, legLen * 0.62, 8, 12)),
+      track(new THREE.CapsuleGeometry(isGanesha || isSanta ? 0.112 : 0.088, legLen * 0.62, 8, 12)),
       upperMat
     );
     thigh.position.y = -legLen * 0.45;
@@ -270,21 +279,29 @@ export function buildCommunityCastCharacter(
       kneePivot.add(kneeRing);
     }
 
-    const shinMat = isKid ? whiteMat : isFox ? darkMat : isDivine ? skinMat : upperMat;
+    const shinMat = isKid ? whiteMat : isFox || isSanta ? darkMat : isDivine ? skinMat : upperMat;
     const shin = new THREE.Mesh(
-      track(new THREE.CapsuleGeometry(isGanesha ? 0.098 : 0.076, shinLen * 0.55, 8, 12)),
+      track(new THREE.CapsuleGeometry(isGanesha || isSanta ? 0.098 : 0.076, shinLen * 0.55, 8, 12)),
       shinMat
     );
     shin.position.y = -shinLen * 0.42;
     kneePivot.add(shin);
 
+    // Santa fluffy white boot fur cuff
+    if (isSanta) {
+      const bootCuff = new THREE.Mesh(track(new THREE.TorusGeometry(0.102, 0.032, 10, 18)), whiteMat);
+      bootCuff.rotation.x = Math.PI / 2;
+      bootCuff.position.y = -0.02;
+      kneePivot.add(bootCuff);
+    }
+
     const footPivot = new THREE.Group();
     footPivot.position.set(0, -shinLen, 0.05);
     kneePivot.add(footPivot);
 
-    const shoeMat = isDivine ? goldMat : isFox ? creamMat : isRobot ? darkMat : darkMat;
+    const shoeMat = isDivine ? goldMat : isFox ? creamMat : darkMat;
     const shoe = new THREE.Mesh(
-      track(new THREE.BoxGeometry(isGanesha ? 0.18 : 0.145, 0.085, 0.24)),
+      track(new THREE.BoxGeometry(isGanesha || isSanta ? 0.18 : 0.145, 0.085, 0.24)),
       shoeMat
     );
     shoe.position.set(0, -0.02, 0.03);
@@ -301,14 +318,14 @@ export function buildCommunityCastCharacter(
   torsoGroup.position.set(0, 0.92, 0);
   bodyPivot.add(torsoGroup);
 
-  const bellyRadius = isGanesha ? 0.36 : isBoss ? 0.31 : isAunty ? 0.28 : isFox ? 0.23 : 0.25;
+  const bellyRadius = isGanesha ? 0.36 : isSanta ? 0.34 : isBoss ? 0.31 : isAunty ? 0.28 : isFox ? 0.23 : 0.25;
   const torsoHeight = isGanesha ? 0.34 : isKid ? 0.28 : 0.38;
 
   const torsoMesh = new THREE.Mesh(
     track(new THREE.CapsuleGeometry(bellyRadius, torsoHeight, 12, 20)),
     isDivine ? skinMat : outfitMat
   );
-  torsoMesh.scale.set(1.0, 1.0, isGanesha ? 0.95 : 0.78);
+  torsoMesh.scale.set(1.0, 1.0, isGanesha || isSanta ? 0.96 : 0.78);
   torsoGroup.add(torsoMesh);
 
   // Dhoti / Saree skirt wrap for Divine & Aunty
@@ -402,6 +419,63 @@ export function buildCommunityCastCharacter(
     chestFur.position.set(0, 0.02, 0.13);
     torsoGroup.add(chestFur);
   }
+  // Santa Claus: fluffy white coat trim, black leather belt with golden buckle, coat skirt hem & festive gift sack!
+  if (isSanta) {
+    const furStrip = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.56, 0.08)), whiteMat);
+    furStrip.position.set(0, 0.02, 0.31);
+    torsoGroup.add(furStrip);
+
+    const collarFur = new THREE.Mesh(track(new THREE.TorusGeometry(0.22, 0.048, 10, 22)), whiteMat);
+    collarFur.rotation.x = Math.PI / 2;
+    collarFur.position.set(0, 0.32, 0.02);
+    torsoGroup.add(collarFur);
+
+    const coatSkirt = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(bellyRadius * 0.98, bellyRadius * 1.14, 0.26, 22)),
+      outfitMat
+    );
+    coatSkirt.position.set(0, -0.22, 0);
+    torsoGroup.add(coatSkirt);
+
+    const hemFur = new THREE.Mesh(track(new THREE.TorusGeometry(bellyRadius * 1.12, 0.048, 10, 26)), whiteMat);
+    hemFur.rotation.x = Math.PI / 2;
+    hemFur.position.set(0, -0.34, 0);
+    torsoGroup.add(hemFur);
+
+    // Black leather belt + shiny golden buckle
+    const belt = new THREE.Mesh(track(new THREE.TorusGeometry(bellyRadius * 0.99, 0.042, 10, 26)), darkMat);
+    belt.rotation.x = Math.PI / 2;
+    belt.scale.set(1.0, 0.96, 1.0);
+    belt.position.set(0, -0.05, 0.01);
+    torsoGroup.add(belt);
+
+    const buckle = new THREE.Mesh(track(new THREE.BoxGeometry(0.16, 0.125, 0.05)), goldMat);
+    buckle.position.set(0, -0.05, 0.345);
+    torsoGroup.add(buckle);
+    const buckleInner = new THREE.Mesh(track(new THREE.BoxGeometry(0.088, 0.068, 0.056)), darkMat);
+    buckleInner.position.set(0, -0.05, 0.348);
+    torsoGroup.add(buckleInner);
+
+    // Festive toy sack behind back with green ribbon & golden tie
+    const sackMat = track(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.82 }));
+    const greenMat = track(new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45 }));
+    const sack = new THREE.Mesh(track(new THREE.SphereGeometry(0.26, 16, 14)), sackMat);
+    sack.scale.set(1.0, 1.25, 0.86);
+    sack.position.set(-0.14, 0.08, -0.34);
+    torsoGroup.add(sack);
+    const sackTop = new THREE.Mesh(track(new THREE.ConeGeometry(0.1, 0.16, 10)), sackMat);
+    sackTop.position.set(-0.18, 0.42, -0.32);
+    sackTop.rotation.z = 0.25;
+    torsoGroup.add(sackTop);
+    const sackTie = new THREE.Mesh(track(new THREE.TorusGeometry(0.085, 0.018, 8, 16)), goldMat);
+    sackTie.rotation.x = Math.PI / 2;
+    sackTie.position.set(-0.16, 0.36, -0.32);
+    torsoGroup.add(sackTie);
+    const giftPeek = new THREE.Mesh(track(new THREE.BoxGeometry(0.13, 0.13, 0.12)), greenMat);
+    giftPeek.position.set(-0.04, 0.35, -0.31);
+    giftPeek.rotation.z = -0.22;
+    torsoGroup.add(giftPeek);
+  }
 
   // Shri Ram: Iconic Kodanda golden bow & quiver across back!
   if (isRam) {
@@ -454,10 +528,17 @@ export function buildCommunityCastCharacter(
 
     const forearm = new THREE.Mesh(
       track(new THREE.CapsuleGeometry(0.062, 0.16, 8, 12)),
-      isRobot ? whiteMat : isFox ? darkMat : isDoctor || isBoss || isKid ? whiteMat : skinMat
+      isRobot ? whiteMat : isFox ? darkMat : isSanta ? outfitMat : isDoctor || isBoss || isKid ? whiteMat : skinMat
     );
     forearm.position.y = -0.1;
     elbow.add(forearm);
+
+    if (isSanta) {
+      const cuff = new THREE.Mesh(track(new THREE.TorusGeometry(0.068, 0.024, 8, 16)), whiteMat);
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.y = -0.17;
+      elbow.add(cuff);
+    }
 
     const handPivot = new THREE.Group();
     handPivot.position.set(0, -0.22, 0.02);
@@ -701,8 +782,67 @@ export function buildCommunityCastCharacter(
     headPivot.add(nose);
   }
 
+  // Santa Claus: fluffy white beard (below lip-sync mouth!), curly moustache, rosy nose & drooping animated hat!
+  let santaHatTipPivot: THREE.Group | null = null;
+  if (isSanta) {
+    // Rosy round nose
+    const santaNose = new THREE.Mesh(
+      track(new THREE.SphereGeometry(0.048, 14, 12)),
+      track(new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.32 }))
+    );
+    santaNose.position.set(0, 0.108, headR * 0.99);
+    headPivot.add(santaNose);
+
+    // Bushy white handlebar moustache seated nicely above the talking jaw
+    [-1, 1].forEach((side) => {
+      const stache = new THREE.Mesh(
+        track(new THREE.CapsuleGeometry(0.036, 0.11, 8, 12)),
+        whiteMat
+      );
+      stache.rotation.z = side * 1.24;
+      stache.position.set(side * 0.078, 0.068, headR * 0.92);
+      headPivot.add(stache);
+    });
+
+    // Multi-puff fluffy white beard framing the cheeks and chin (keeps lip-sync mouth visible!)
+    const beardCenter = new THREE.Mesh(track(new THREE.SphereGeometry(0.165, 16, 14)), whiteMat);
+    beardCenter.scale.set(1.15, 0.92, 0.72);
+    beardCenter.position.set(0, -0.12, headR * 0.68);
+    headPivot.add(beardCenter);
+
+    [-1, 1].forEach((side) => {
+      const beardSide = new THREE.Mesh(track(new THREE.SphereGeometry(0.11, 12, 10)), whiteMat);
+      beardSide.position.set(side * 0.155, -0.02, headR * 0.54);
+      headPivot.add(beardSide);
+    });
+
+    // Iconic red Santa hat with fluffy white brim & animated drooping pom-pom tip
+    const hatBrim = new THREE.Mesh(track(new THREE.TorusGeometry(headR * 0.94, 0.068, 12, 26)), whiteMat);
+    hatBrim.rotation.x = Math.PI / 2;
+    hatBrim.position.set(0, 0.31, -0.01);
+    headPivot.add(hatBrim);
+
+    const hatBase = new THREE.Mesh(track(new THREE.ConeGeometry(headR * 0.88, 0.32, 18)), outfitMat);
+    hatBase.position.set(0, 0.45, -0.02);
+    hatBase.rotation.z = -0.14;
+    headPivot.add(hatBase);
+
+    santaHatTipPivot = new THREE.Group();
+    santaHatTipPivot.position.set(0.06, 0.56, -0.02);
+    headPivot.add(santaHatTipPivot);
+
+    const hatDroop = new THREE.Mesh(track(new THREE.ConeGeometry(0.13, 0.32, 14)), outfitMat);
+    hatDroop.position.set(0.14, -0.04, -0.04);
+    hatDroop.rotation.z = -1.18;
+    santaHatTipPivot.add(hatDroop);
+
+    const pomPom = new THREE.Mesh(track(new THREE.SphereGeometry(0.088, 14, 12)), whiteMat);
+    pomPom.position.set(0.28, -0.1, -0.05);
+    santaHatTipPivot.add(pomPom);
+  }
+
   // Human Hair / Bun / Aunty Bindi & Jhumkas
-  if (!isRobot && !isFox && !isGanesha) {
+  if (!isRobot && !isFox && !isGanesha && !isSanta) {
     const hairCap = new THREE.Mesh(
       track(new THREE.SphereGeometry(headR * 1.04, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56)),
       hairMat
@@ -891,6 +1031,10 @@ export function buildCommunityCastCharacter(
     }
     if (tailPivot) {
       tailPivot.rotation.y = Math.sin(t * 3.8) * 0.32;
+    }
+    if (santaHatTipPivot) {
+      santaHatTipPivot.rotation.z = Math.sin(t * 2.8) * 0.12 - state.energy * 0.18;
+      santaHatTipPivot.rotation.x = Math.cos(t * 2.2) * 0.08;
     }
 
     propRig.update(state.prop ?? 'none', t, state.energy);

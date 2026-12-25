@@ -333,8 +333,8 @@ test('procedural scene ambience engine covers key scenic environments', () => {
   assert.equal(hasSceneAmbience('non-existent-bg'), false);
 });
 
-test('8 new community cast characters, 5 new props, favorites tab, and 8 script ideas are wired cleanly', () => {
-  assert.equal(CHARACTERS.length, 51, 'Expected 51 total characters');
+test('9 new community cast characters (incl. Santa), 5 new props, favorites tab, and 8 script ideas are wired cleanly', () => {
+  assert.equal(CHARACTERS.length, 52, 'Expected 52 total characters');
   const newIds = [
     'ganesha-hero',
     'ram-hero',
@@ -343,6 +343,7 @@ test('8 new community cast characters, 5 new props, favorites tab, and 8 script 
     'sethji-boss',
     'aunty-padosi',
     'robo-hero',
+    'santa-hero',
     'lomdi-fox',
   ];
   for (const id of newIds) {
