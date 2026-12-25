@@ -418,7 +418,7 @@
       "page": "contact",
       "path": "/contact",
       "title": "Contact TALK3D Support — chillforai@gmail.com | +91 9835410429",
-      "description": "Reach the TALK3D team in India by email at chillforai@gmail.com or phone at +91 9835410429 for technical help, billing, international payments, or creator inquiries.",
+      "description": "Reach the TALK3D team in India by email at chillforai@gmail.com or talk3d.official@gmail.com, or phone at +91 9835410429 for technical help, billing, international payments, or creator inquiries.",
       "robots": "index, follow",
       "includeInSitemap": true,
       "changefreq": "monthly",
@@ -426,11 +426,11 @@
       "breadcrumbLabel": "Contact Us",
       "ogType": "website",
       "h1": "Contact the TALK3D Team",
-      "lead": "Have a question, technical issue, billing or international payment inquiry, or new 3D character request? Email us at chillforai@gmail.com or call +91 9835410429 (India).",
+      "lead": "Have a question, technical issue, billing or international payment inquiry, or new 3D character request? Email us at chillforai@gmail.com or talk3d.official@gmail.com, or call +91 9835410429 (India).",
       "sections": [
         {
           "heading": "Official Support Email & Phone",
-          "body": "Support Email: chillforai@gmail.com. Support Phone: +91 9835410429. Operating Country: India."
+          "body": "Support Emails: chillforai@gmail.com, talk3d.official@gmail.com. Support Phone: +91 9835410429. Operating Country: India."
         }
       ]
     },

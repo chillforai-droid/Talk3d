@@ -14,6 +14,7 @@ import {
 import { APP_CONFIG } from '../config/appConfig';
 
 export const SUPPORT_EMAIL = 'chillforai@gmail.com';
+export const SUPPORT_EMAIL_SECONDARY = 'talk3d.official@gmail.com';
 export const SUPPORT_PHONE = '+91 9835410429';
 export const SUPPORT_PHONE_HREF = 'tel:+919835410429';
 
@@ -27,19 +28,19 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenGuide, onOpenFaq
   const [email, setEmail] = useState('');
   const [topic, setTopic] = useState('General Support');
   const [message, setMessage] = useState('');
-  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
   const [copiedPhone, setCopiedPhone] = useState(false);
   const [copiedDraft, setCopiedDraft] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const handleCopyEmail = async () => {
+  const handleCopyEmail = async (address: string) => {
     try {
-      await navigator.clipboard.writeText(SUPPORT_EMAIL);
-      setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2500);
+      await navigator.clipboard.writeText(address);
+      setCopiedEmail(address);
+      setTimeout(() => setCopiedEmail((prev) => (prev === address ? null : prev)), 2500);
     } catch {
-      setCopiedEmail(false);
+      setCopiedEmail(null);
     }
   };
 
@@ -62,9 +63,9 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenGuide, onOpenFaq
       '',
       message.trim(),
     ];
-    return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(
-      bodyLines.join('\n')
-    )}`;
+    return `mailto:${SUPPORT_EMAIL}?cc=${encodeURIComponent(
+      SUPPORT_EMAIL_SECONDARY
+    )}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -78,7 +79,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenGuide, onOpenFaq
   };
 
   const handleCopyFullMessage = async () => {
-    const text = `To: ${SUPPORT_EMAIL}\nSubject: [${APP_CONFIG.APP_NAME}] ${topic}\nFrom: ${name.trim()} (${email.trim() || 'N/A'})\n\n${message.trim()}`;
+    const text = `To: ${SUPPORT_EMAIL}, ${SUPPORT_EMAIL_SECONDARY}\nSubject: [${APP_CONFIG.APP_NAME}] ${topic}\nFrom: ${name.trim()} (${email.trim() || 'N/A'})\n\n${message.trim()}`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedDraft(true);
@@ -115,38 +116,49 @@ export const ContactView: React.FC<ContactViewProps> = ({ onOpenGuide, onOpenFaq
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               सीधे ईमेल भेजें या एड्रेस कॉपी करें:
             </p>
-            <a
-              href={`mailto:${SUPPORT_EMAIL}`}
-              className="mt-3 block break-all font-mono-tabular text-base font-extrabold text-[#FF4D3D] hover:underline sm:text-lg"
-            >
-              {SUPPORT_EMAIL}
-            </a>
+            <div className="mt-3 space-y-2.5">
+              {[SUPPORT_EMAIL, SUPPORT_EMAIL_SECONDARY].map((addr) => (
+                <div
+                  key={addr}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5 dark:border-slate-800 dark:bg-[#0E1528]"
+                >
+                  <a
+                    href={`mailto:${addr}`}
+                    className="break-all font-mono-tabular text-sm font-extrabold text-[#FF4D3D] hover:underline sm:text-[15px]"
+                  >
+                    {addr}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyEmail(addr)}
+                    className="inline-flex min-h-[32px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]"
+                  >
+                    {copiedEmail === addr ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-600" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        Copy
+                      </>
+                    )}
+                  </button>
+                </div>
+              ))}
+            </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="mt-4">
               <a
-                href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`[${APP_CONFIG.APP_NAME}] Support Inquiry`)}`}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
+                href={`mailto:${SUPPORT_EMAIL}?cc=${encodeURIComponent(
+                  SUPPORT_EMAIL_SECONDARY
+                )}&subject=${encodeURIComponent(`[${APP_CONFIG.APP_NAME}] Support Inquiry`)}`}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
               >
                 <Send className="h-3.5 w-3.5" />
                 Open Email App
               </a>
-              <button
-                type="button"
-                onClick={handleCopyEmail}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100 dark:hover:bg-[#18223D]"
-              >
-                {copiedEmail ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    Copied!
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    Copy Gmail
-                  </>
-                )}
-              </button>
             </div>
           </div>
 

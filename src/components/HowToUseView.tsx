@@ -247,7 +247,7 @@ export const HowToUseView: React.FC<HowToUseViewProps> = ({
             <Mail className="h-5 w-5 shrink-0 text-[#FF4D3D]" />
             <div>
               <p className="text-sm font-bold text-slate-900 dark:text-white">Contact Support</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">सीधे chillforai@gmail.com पर संपर्क करें</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">सीधे chillforai@gmail.com या talk3d.official@gmail.com पर संपर्क करें</p>
             </div>
           </div>
           <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />

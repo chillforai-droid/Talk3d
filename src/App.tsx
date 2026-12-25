@@ -106,7 +106,12 @@ import {
   type ForegroundNotificationPayload,
   type NotificationStatus,
 } from './services/notificationService';
-import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_HREF } from './components/ContactView';
+import {
+  SUPPORT_EMAIL,
+  SUPPORT_EMAIL_SECONDARY,
+  SUPPORT_PHONE,
+  SUPPORT_PHONE_HREF,
+} from './components/ContactView';
 import { fetchRemoteModelsCatalog } from './services/remoteModelsService';
 
 const StudioView = lazy(() =>
@@ -1440,6 +1445,13 @@ export default function App() {
                   >
                     {SUPPORT_EMAIL}
                   </a>
+                  {' · '}
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL_SECONDARY}`}
+                    className="font-semibold text-[#7C3AED] hover:underline dark:text-[#A78BFA]"
+                  >
+                    {SUPPORT_EMAIL_SECONDARY}
+                  </a>
                 </p>
               </div>
 
@@ -1544,6 +1556,10 @@ export default function App() {
                 Contact:{' '}
                 <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:text-slate-900 hover:underline dark:hover:text-white">
                   {SUPPORT_EMAIL}
+                </a>{' '}
+                ·{' '}
+                <a href={`mailto:${SUPPORT_EMAIL_SECONDARY}`} className="hover:text-slate-900 hover:underline dark:hover:text-white">
+                  {SUPPORT_EMAIL_SECONDARY}
                 </a>{' '}
                 ·{' '}
                 <a href={SUPPORT_PHONE_HREF} className="hover:text-slate-900 hover:underline dark:hover:text-white">

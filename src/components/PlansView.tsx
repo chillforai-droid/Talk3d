@@ -522,6 +522,13 @@ export const PlansView: React.FC<PlansViewProps> = ({
                 className="font-semibold text-[#FF4D3D] hover:underline"
               >
                 chillforai@gmail.com
+              </a>
+              {' / '}
+              <a
+                href="mailto:talk3d.official@gmail.com"
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                talk3d.official@gmail.com
               </a>{' '}
               or call{' '}
               <a

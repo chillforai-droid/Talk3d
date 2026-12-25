@@ -14,7 +14,12 @@ import {
 } from 'lucide-react';
 import { APP_CONFIG, CHARACTERS } from '../config/appConfig';
 import { FAQ_SEO_ITEMS } from '../config/seoConfig';
-import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_HREF } from './ContactView';
+import {
+  SUPPORT_EMAIL,
+  SUPPORT_EMAIL_SECONDARY,
+  SUPPORT_PHONE,
+  SUPPORT_PHONE_HREF,
+} from './ContactView';
 
 /* =========================
    1. ABOUT US PAGE
@@ -268,6 +273,13 @@ export const PrivacyPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onO
                 className="font-semibold text-[#FF4D3D] hover:underline"
               >
                 {SUPPORT_EMAIL}
+              </a>
+              {' / '}
+              <a
+                href={`mailto:${SUPPORT_EMAIL_SECONDARY}`}
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                {SUPPORT_EMAIL_SECONDARY}
               </a>{' '}
               or call{' '}
               <a
@@ -375,6 +387,13 @@ export const TermsOfServiceView: React.FC<{ onOpenContact: () => void }> = ({ on
                 className="font-semibold text-[#FF4D3D] hover:underline"
               >
                 {SUPPORT_EMAIL}
+              </a>
+              {' / '}
+              <a
+                href={`mailto:${SUPPORT_EMAIL_SECONDARY}`}
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                {SUPPORT_EMAIL_SECONDARY}
               </a>{' '}
               or call{' '}
               <a
@@ -474,6 +493,13 @@ export const RefundPolicyView: React.FC<{ onOpenContact: () => void }> = ({ onOp
                 className="font-semibold text-[#FF4D3D] hover:underline"
               >
                 {SUPPORT_EMAIL}
+              </a>
+              {' / '}
+              <a
+                href={`mailto:${SUPPORT_EMAIL_SECONDARY}`}
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                {SUPPORT_EMAIL_SECONDARY}
               </a>{' '}
               or call{' '}
               <a
@@ -557,6 +583,13 @@ export const ShippingPolicyView: React.FC<{ onOpenContact: () => void }> = ({ on
                 className="font-semibold text-[#FF4D3D] hover:underline"
               >
                 {SUPPORT_EMAIL}
+              </a>
+              {' / '}
+              <a
+                href={`mailto:${SUPPORT_EMAIL_SECONDARY}`}
+                className="font-semibold text-[#FF4D3D] hover:underline"
+              >
+                {SUPPORT_EMAIL_SECONDARY}
               </a>{' '}
               or call{' '}
               <a
