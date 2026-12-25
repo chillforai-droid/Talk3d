@@ -273,6 +273,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       const species = c.speciesGroup ?? 'human';
       const matchesCat =
         activeCategory === 'all' ||
+        (activeCategory === 'favorites' && favoriteIds.includes(c.id)) ||
         (activeCategory === 'style-stars' && c.archetype.startsWith('studio-')) ||
         (activeCategory === 'animal' && species === 'animal') ||
         (activeCategory === 'human' && species === 'human') ||

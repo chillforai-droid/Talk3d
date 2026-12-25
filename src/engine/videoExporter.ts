@@ -14,6 +14,7 @@ import type {
   CustomBackgroundConfig,
   DuetConfig,
   ExportQuality,
+  IntroCardConfig,
   LightingMoodId,
   MusicMood,
   PropType,
@@ -55,6 +56,7 @@ import { createSceneEnvironment3D } from './sceneEnvironment3D';
 import {
   computeProCameraFxTransform,
   drawChannelBrandingOnCanvas,
+  drawIntroCardOnCanvas,
   drawParticlesOnCanvas,
   drawViralOverlayOnCanvas,
   drawViralSubtitlesOnCanvas,
@@ -86,6 +88,7 @@ export interface VideoExportOptions {
   duet?: DuetConfig;
   partnerAppearanceOverride?: CharacterAppearanceOverride | null;
   viralOverlay?: ViralOverlayConfig;
+  introCard?: IntroCardConfig;
   sfxEvents?: SfxEvent[];
   cameraShot?: CameraShotType;
   autoCameraMovement?: boolean;
@@ -442,6 +445,7 @@ export async function exportTalkingAvatarVideo(
     duet,
     partnerAppearanceOverride,
     viralOverlay,
+    introCard,
     sfxEvents,
     cameraShot = 'medium',
     autoCameraMovement = true,
@@ -726,6 +730,7 @@ export async function exportTalkingAvatarVideo(
     // Draw crisp Particles VFX, Broadcast Overlays, Karaoke Subtitles & Channel Branding without blur/filter distortion
     drawParticlesOnCanvas(ctx, width, height, timeSec, cameraFx?.particleEffect);
     drawViralOverlayOnCanvas(ctx, width, height, timeSec, viralOverlay);
+    drawIntroCardOnCanvas(ctx, width, height, timeSec, introCard);
     const hasBottomTicker = viralOverlay?.mode === 'breaking-news';
     drawViralSubtitlesOnCanvas(
       ctx,

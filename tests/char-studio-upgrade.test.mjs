@@ -18,8 +18,8 @@ function readWorkspaceFile(relPath) {
   return fs.readFileSync(path.join(process.cwd(), relPath), 'utf8');
 }
 
-test('6 official TALK3D Style Guide characters are registered and mapped (43 total)', () => {
-  assert.equal(CHARACTERS.length, 43, 'Expected 43 total built-in characters (17 Animals + 26 Humans incl. Veer, Meera, Krishna, Shiva, Hanuman, Bobo, Naagraj & Bantu)');
+test('6 official TALK3D Style Guide characters are registered and mapped (51 total)', () => {
+  assert.equal(CHARACTERS.length, 51, 'Expected 51 total built-in characters (18 Animals + 33 Humans incl. 8 new community cast heroes)');
 
   for (const arch of EXPECTED_STUDIO_ARCHETYPES) {
     assert.equal(isStudioArchetype(arch), true, `Expected ${arch} to pass isStudioArchetype`);
@@ -31,13 +31,15 @@ test('6 official TALK3D Style Guide characters are registered and mapped (43 tot
   }
 
   const allTab = EMOTION_CATEGORIES.find((c) => c.id === 'all');
+  const favTab = EMOTION_CATEGORIES.find((c) => c.id === 'favorites');
   const styleTab = EMOTION_CATEGORIES.find((c) => c.id === 'style-stars');
   const animalTab = EMOTION_CATEGORIES.find((c) => c.id === 'animal');
   const humanTab = EMOTION_CATEGORIES.find((c) => c.id === 'human');
-  assert.ok(allTab?.label.includes('43'), 'All filter label should reflect 43 characters');
+  assert.ok(allTab?.label.includes('51'), 'All filter label should reflect 51 characters');
+  assert.ok(favTab, 'Favorites filter tab should be present');
   assert.ok(styleTab?.label.includes('6'), 'Style Stars filter label should reflect 6 characters');
-  assert.ok(animalTab?.label.includes('17'), 'Animals filter label should reflect 17 characters');
-  assert.ok(humanTab?.label.includes('26'), 'Humans filter label should reflect 26 characters');
+  assert.ok(animalTab?.label.includes('18'), 'Animals filter label should reflect 18 characters');
+  assert.ok(humanTab?.label.includes('33'), 'Humans filter label should reflect 33 characters');
 });
 
 test('studioCharacterRig implements full TalkingRigHandle contract and Motion Mimic override', () => {

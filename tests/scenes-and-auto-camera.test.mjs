@@ -3,9 +3,14 @@ import test from 'node:test';
 import {
   ACTION_PRESETS,
   BACKGROUND_PRESETS,
+  CHARACTERS,
+  EMOTION_CATEGORIES,
   FURNITURE_SEATING_SCENE_IDS,
   LIGHTING_MOOD_PRESETS,
+  PROP_PRESETS,
+  REACTION_PRESETS,
   SCENIC_ENVIRONMENT_IDS,
+  SCRIPT_IDEA_PRESETS,
   VIRAL_TEMPLATES,
   isSeatedActionType,
   resolveLightingMoodParams,
@@ -20,6 +25,7 @@ import {
 } from '../src/engine/actionAnimator.ts';
 import { hasSceneAmbience, getSceneAmbienceLabel } from '../src/engine/sceneAmbience.ts';
 import { isPunchKeyword } from '../src/engine/viralOverlayRenderer.ts';
+import { buildCommunityCastCharacter, isCommunityArchetype } from '../src/engine/communityCastRig.ts';
 
 const NEW_SCENE_IDS = [
   'coffee-shop',
@@ -99,14 +105,23 @@ test('all 10 new scenes produce finite, non-overlapping poses and clear table ed
   }
 });
 
-test('all 10 scenic environments + arms stay inside 9:16 portrait safe frame for Solo and Duet', () => {
+test('all 10 scenic environments + arms stay inside 9:16 portrait safe frame for Solo and Duet', async () => {
+  const fs = await import('node:fs');
   const halfWAtZ = (z) => Math.tan((34 * Math.PI) / 360) * z * (9 / 16);
-  const armReach = 0.28;
+  const armReach = 0.36;
 
+  // Guard against OrbitControls.maxDistance silently clamping 9:16 Duet scenic shots
+  const stageSrc = fs.readFileSync('src/components/TalkingStage3D.tsx', 'utf8');
+  const maxDistMatch = stageSrc.match(/controls\.maxDistance\s*=\s*([0-9.]+)/);
+  assert.ok(maxDistMatch, 'Expected controls.maxDistance declaration in TalkingStage3D.tsx');
+  const maxDistance = Number(maxDistMatch[1]);
+
+  let worstCaseZ = 0;
   for (const id of NEW_SCENE_IDS) {
     // Solo Stand medium 9:16
     const soloBase = computeCameraShotPose('medium', '9:16', 'stand', 0);
     const soloZ = soloBase.posZ + getScenicExtraZ('9:16', true, false, 'medium');
+    worstCaseZ = Math.max(worstCaseZ, soloZ);
     const soloHalfW = halfWAtZ(soloZ);
     const soloStand = resolveSceneCharacterPlacement(id, false, 'left', 'stand');
     const requiredSoloW = Math.max(Math.abs(soloStand.x) + armReach, FURNITURE_HALF_WIDTHS[id]);
@@ -115,29 +130,60 @@ test('all 10 scenic environments + arms stay inside 9:16 portrait safe frame for
       `${id} Solo 9:16 halfW=${soloHalfW.toFixed(2)}m < required ${requiredSoloW.toFixed(2)}m`
     );
 
-    // Duet Stand medium 9:16 at peak auto-camera speaking pan
-    const duetBase = computeCameraShotPose('medium', '9:16', 'stand', 0);
-    const duetCam = applyAutoCameraMovement(duetBase, {
-      enabled: true,
-      shot: 'medium',
-      aspectRatio: '9:16',
-      timeSec: Math.PI / 0.84,
-      isDuet: true,
-      activeSpeaker: 'right',
-      isSpeaking: true,
-      energy: 0.9,
-    });
-    const duetZ =
-      duetCam.posZ + getDuetExtraZ('9:16') + getScenicExtraZ('9:16', true, true, 'medium');
-    const duetHalfW = halfWAtZ(duetZ);
-    const rightStand = resolveSceneCharacterPlacement(id, true, 'right', 'stand');
-    const visibleLeftSpan = duetHalfW - Math.abs(duetCam.posX);
-    const requiredDuetW = Math.max(Math.abs(rightStand.x) + armReach, FURNITURE_HALF_WIDTHS[id]);
-    assert.ok(
-      visibleLeftSpan >= requiredDuetW - 0.04,
-      `${id} Duet 9:16 worst-case span=${visibleLeftSpan.toFixed(2)}m < required ${requiredDuetW.toFixed(2)}m`
-    );
+    // Duet across all 4 seating combinations (sit/sit, stand/stand, sit/stand, stand/sit)
+    for (const [leftAct, rightAct] of [
+      ['sit', 'sit'],
+      ['stand', 'stand'],
+      ['sit', 'stand'],
+      ['stand', 'sit'],
+    ]) {
+      const leadPose = resolveSceneCharacterPlacement(id, true, 'left', leftAct);
+      const partnerPose = resolveSceneCharacterPlacement(id, true, 'right', rightAct);
+      const outerX = Math.max(Math.abs(leadPose.x), Math.abs(partnerPose.x));
+      const requiredDuetW = Math.max(outerX + armReach, FURNITURE_HALF_WIDTHS[id]);
+
+      const duetBase = computeCameraShotPose('medium', '9:16', leftAct, 0);
+      const extraZ = getDuetExtraZ('9:16') + getScenicExtraZ('9:16', true, true, 'medium');
+      worstCaseZ = Math.max(worstCaseZ, duetBase.posZ + extraZ);
+
+      const smoothCam = applyAutoCameraMovement(duetBase, {
+        enabled: true,
+        shot: 'medium',
+        aspectRatio: '9:16',
+        timeSec: Math.PI / 0.84,
+        isDuet: true,
+        activeSpeaker: 'right',
+        isSpeaking: true,
+        energy: 0.9,
+      });
+      const smoothSpan = halfWAtZ(smoothCam.posZ + extraZ) - Math.abs(smoothCam.posX);
+      assert.ok(
+        smoothSpan >= requiredDuetW,
+        `${id} Duet (${leftAct}/${rightAct}) smooth-auto 9:16 span=${smoothSpan.toFixed(2)}m < required ${requiredDuetW.toFixed(2)}m`
+      );
+
+      const podcastCam = applyPodcastAutoCutPose(duetBase, {
+        enabled: true,
+        shot: 'medium',
+        aspectRatio: '9:16',
+        timeSec: 0,
+        isDuet: true,
+        activeSpeaker: 'right',
+        isSpeaking: true,
+        energy: 0.9,
+      });
+      const podcastSpan = halfWAtZ(podcastCam.posZ + extraZ) - Math.abs(podcastCam.posX);
+      assert.ok(
+        podcastSpan >= requiredDuetW,
+        `${id} Duet (${leftAct}/${rightAct}) podcast-cut 9:16 span=${podcastSpan.toFixed(2)}m < required ${requiredDuetW.toFixed(2)}m`
+      );
+    }
   }
+
+  assert.ok(
+    maxDistance >= worstCaseZ + 1.5,
+    `TalkingStage3D controls.maxDistance=${maxDistance} would clamp worst-case 9:16 Duet scenic camera Z=${worstCaseZ.toFixed(2)}`
+  );
 });
 
 test('applyAutoCameraMovement returns exact basePose when disabled', () => {
@@ -285,4 +331,59 @@ test('procedural scene ambience engine covers key scenic environments', () => {
     assert.ok(getSceneAmbienceLabel(id).length > 0);
   }
   assert.equal(hasSceneAmbience('non-existent-bg'), false);
+});
+
+test('8 new community cast characters, 5 new props, favorites tab, and 8 script ideas are wired cleanly', () => {
+  assert.equal(CHARACTERS.length, 51, 'Expected 51 total characters');
+  const newIds = [
+    'ganesha-hero',
+    'ram-hero',
+    'chintu-kid',
+    'doctor-hero',
+    'sethji-boss',
+    'aunty-padosi',
+    'robo-hero',
+    'lomdi-fox',
+  ];
+  for (const id of newIds) {
+    const ch = CHARACTERS.find((c) => c.id === id);
+    assert.ok(ch, `Missing CHARACTERS entry for ${id}`);
+    assert.equal(isCommunityArchetype(ch.archetype), true, `Expected ${ch.archetype} to match isCommunityArchetype`);
+    assert.equal(ch.planTier, 'free', `Expected ${id} to be free`);
+    const rig = buildCommunityCastCharacter(ch, false);
+    assert.ok(rig.root && rig.mixer && rig.headMorphMesh, `Incomplete rig for ${id}`);
+    rig.update(
+      {
+        timeSec: 1.2,
+        isSpeaking: true,
+        energy: 0.72,
+        visemes: { rest: 0, AA: 0.65, EE: 0.1, IH: 0, OH: 0.15, OU: 0, FV: 0, MBP: 0 },
+        reaction: ch.defaultReaction ?? 'funny',
+        action: 'sip-drink',
+        prop: 'coffee-mug',
+      },
+      0.016
+    );
+    rig.dispose();
+  }
+
+  const propIds = new Set(PROP_PRESETS.map((p) => p.id));
+  for (const p of ['smartphone', 'coffee-mug', 'mini-laptop', 'bouquet', 'mic-stand']) {
+    assert.ok(propIds.has(p), `Missing PROP_PRESETS entry for ${p}`);
+  }
+
+  assert.ok(
+    EMOTION_CATEGORIES.some((c) => c.id === 'favorites'),
+    'Expected favorites tab in EMOTION_CATEGORIES'
+  );
+
+  const actionIds = new Set(ACTION_PRESETS.map((a) => a.id));
+  const reactionIds = new Set(REACTION_PRESETS.map((r) => r.id));
+  assert.equal(SCRIPT_IDEA_PRESETS.length, 8, 'Expected 8 Hindi/Hinglish script ideas');
+  for (const idea of SCRIPT_IDEA_PRESETS) {
+    assert.ok(idea.title.length > 0 && idea.text.length > 10, `Invalid script idea ${idea.id}`);
+    assert.ok(actionIds.has(idea.suggestedAction), `Invalid action ${idea.suggestedAction} in ${idea.id}`);
+    assert.ok(propIds.has(idea.suggestedProp), `Invalid prop ${idea.suggestedProp} in ${idea.id}`);
+    assert.ok(reactionIds.has(idea.suggestedReaction), `Invalid reaction ${idea.suggestedReaction} in ${idea.id}`);
+  }
 });

@@ -2,6 +2,7 @@ import type {
   CameraFxConfig,
   ChannelBrandingConfig,
   DuetConfig,
+  IntroCardConfig,
   ParticleEffectType,
   SfxEvent,
   SubtitleSegment,
@@ -668,4 +669,97 @@ export function drawChannelBrandingOnCanvas(
   }
   ctx.restore();
 }
+
+/**
+ * Draws a punchy, cinematic Hook Intro Card over the opening 1–2.5s of a Reel/Short
+ * so viewers stop scrolling immediately. Used in both live preview & MP4/WebM export.
+ */
+export function drawIntroCardOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  timeSec: number,
+  introCard?: IntroCardConfig | null
+): void {
+  if (!introCard?.enabled) return;
+  const title = (introCard.title || '').trim();
+  if (!title) return;
+  const dur = Math.max(0.8, Math.min(3.5, introCard.durationSec || 1.6));
+  if (timeSec < 0 || timeSec > dur) return;
+
+  const fadeIn = Math.min(1, timeSec / 0.22);
+  const fadeOut = timeSec > dur - 0.35 ? Math.max(0, (dur - timeSec) / 0.35) : 1;
+  const alpha = Math.max(0, Math.min(1, fadeIn * fadeOut));
+  if (alpha <= 0.01) return;
+
+  const unit = Math.min(width, height);
+  const scalePop = 0.92 + 0.08 * Math.min(1, timeSec / 0.22);
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  // Soft top-to-bottom cinematic vignette so headline pops crisply
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+  bgGrad.addColorStop(0, 'rgba(15, 23, 42, 0.72)');
+  bgGrad.addColorStop(0.5, 'rgba(15, 23, 42, 0.35)');
+  bgGrad.addColorStop(1, 'rgba(15, 23, 42, 0.72)');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.translate(width / 2, height * 0.44);
+  ctx.scale(scalePop, scalePop);
+
+  const cardW = Math.min(width * 0.88, unit * 0.9);
+  const titleSize = Math.round(unit * 0.072);
+  const subSize = Math.round(unit * 0.036);
+  const sub = (introCard.subtitle || '').trim();
+
+  ctx.font = `900 ${titleSize}px "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Wrap title up to 2 crisp lines
+  const words = title.split(/\s+/);
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(next).width > cardW * 0.86 && cur) {
+      lines.push(cur);
+      cur = w;
+    } else {
+      cur = next;
+    }
+  }
+  if (cur) lines.push(cur);
+  const drawLines = lines.slice(0, 2);
+
+  const lineH = titleSize * 1.18;
+  const totalH = drawLines.length * lineH + (sub ? subSize * 1.9 : 0) + unit * 0.08;
+  const boxX = -cardW / 2;
+  const boxY = -totalH / 2;
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+  drawRoundedRect(ctx, boxX, boxY, cardW, totalH, unit * 0.04);
+  ctx.fill();
+  ctx.lineWidth = Math.max(3, unit * 0.008);
+  ctx.strokeStyle = '#FF4D3D';
+  ctx.stroke();
+
+  let y = boxY + unit * 0.04 + lineH * 0.52;
+  ctx.fillStyle = '#FFFFFF';
+  for (const l of drawLines) {
+    ctx.fillText(l, 0, y);
+    y += lineH;
+  }
+
+  if (sub) {
+    ctx.font = `700 ${subSize}px "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, sans-serif`;
+    ctx.fillStyle = '#FDE047';
+    ctx.fillText(sub.slice(0, 48), 0, y + subSize * 0.45);
+  }
+
+  ctx.restore();
+}
+
 

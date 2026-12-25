@@ -51,6 +51,7 @@ import {
   Sun,
   History,
   RectangleVertical,
+  Copy,
 } from 'lucide-react';
 import { StudioAccordion } from './StudioAccordion';
 import {
@@ -81,6 +82,7 @@ import {
   REACTION_PRESETS,
   REAL_OUTFIT_PRESETS,
   SCENIC_ENVIRONMENT_IDS,
+  SCRIPT_IDEA_PRESETS,
   VIDEO_COLOR_FILTERS,
   VIRAL_TEMPLATES,
   VOICE_EFFECT_PRESETS,
@@ -109,6 +111,7 @@ import type {
   ExportFeedbackContext,
   ExportQuality,
   FeedbackSubmitPayload,
+  IntroCardConfig,
   LightingMoodId,
   MemeSfxType,
   MusicMood,
@@ -509,6 +512,38 @@ export const StudioView: React.FC<StudioViewProps> = ({
     headline: 'BREAKING NEWS · ताज़ा ख़बर: आज की सबसे बड़ी कॉमेडी रिपोर्ट LIVE!',
     subline: 'LIVE 24×7',
   });
+  const [introCard, setIntroCard] = useState<IntroCardConfig>(() => {
+    const fallback: IntroCardConfig = {
+      enabled: false,
+      title: 'रुको! ये देखो',
+      subtitle: 'Subscribe for more',
+      durationSec: 1.6,
+    };
+    try {
+      const raw = window.localStorage.getItem('talk3d:intro-card-v1');
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw) as Partial<IntroCardConfig>;
+      return {
+        enabled: Boolean(parsed.enabled),
+        title: typeof parsed.title === 'string' ? parsed.title.slice(0, 60) : fallback.title,
+        subtitle: typeof parsed.subtitle === 'string' ? parsed.subtitle.slice(0, 60) : fallback.subtitle,
+        durationSec:
+          typeof parsed.durationSec === 'number' && parsed.durationSec >= 0.8 && parsed.durationSec <= 4
+            ? parsed.durationSec
+            : fallback.durationSec,
+      };
+    } catch {
+      return fallback;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('talk3d:intro-card-v1', JSON.stringify(introCard));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [introCard]);
+  const [copiedScriptId, setCopiedScriptId] = useState<string | null>(null);
   const [sfxEvents, setSfxEvents] = useState<SfxEvent[]>([]);
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
   const [suggestedScript, setSuggestedScript] = useState<string | null>(null);
@@ -1835,6 +1870,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         duet,
         partnerAppearanceOverride,
         viralOverlay,
+        introCard,
         sfxEvents,
         cameraShot,
         autoCameraMovement,
@@ -2181,6 +2217,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               duet={duet}
               partnerAppearanceOverride={partnerAppearanceOverride}
               viralOverlay={viralOverlay}
+              introCard={introCard}
               cameraShot={cameraShot}
               autoCameraMovement={autoCameraMovement}
               cameraBehaviorMode={cameraBehaviorMode}
@@ -3129,6 +3166,45 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 );
               })}
             </div>
+            {/* 1-Tap Punchline Reaction Burst (Reaction + Live Meme SFX) */}
+            <div className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 dark:border-amber-500/30 dark:bg-amber-500/10">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-950 dark:text-amber-100">
+                  <Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                  1-Tap Punchline · रिएक्शन + SFX
+                </p>
+                <span className="text-[10px] font-medium text-amber-800/80 dark:text-amber-200/80">
+                  {audioBuffer ? 'टाइमलाइन में सेव होगा' : 'लाइव टेस्ट'}
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {(
+                  [
+                    { label: 'वाह!', reaction: 'love', sfx: 'airhorn' },
+                    { label: 'अरे रुको!', reaction: 'angry', sfx: 'scratch' },
+                    { label: 'शॉक्ड!', reaction: 'shocked', sfx: 'vine-boom' },
+                    { label: 'हँसी!', reaction: 'laughing', sfx: 'laugh' },
+                    { label: 'धमाका!', reaction: 'party', sfx: 'drum-roll' },
+                  ] as Array<{ label: string; reaction: ReactionType; sfx: MemeSfxType }>
+                ).map((punch) => (
+                  <button
+                    key={punch.label}
+                    type="button"
+                    onClick={() => {
+                      if (isEditingPartner) {
+                        setDuet((prev) => ({ ...prev, partnerReaction: punch.reaction }));
+                      } else {
+                        onSelectReaction(punch.reaction);
+                      }
+                      handleTriggerMemeSfx(punch.sfx, Boolean(audioBuffer));
+                    }}
+                    className="min-h-[38px] rounded-lg border border-amber-300/80 bg-white px-1 text-[11px] font-bold text-slate-900 shadow-xs transition-colors hover:bg-[#FF4D3D] hover:border-[#FF4D3D] hover:text-white active:scale-95 dark:border-amber-400/30 dark:bg-[#131B31] dark:text-amber-50 dark:hover:bg-[#FF4D3D]"
+                  >
+                    {punch.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="mt-3.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 dark:border-slate-800/80 dark:bg-[#0E1528]">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -3879,6 +3955,84 @@ export const StudioView: React.FC<StudioViewProps> = ({
                 exportedExtension={exportedVideo?.extension}
                 onDownloadVideo={handleDownloadVideo}
               />
+              {/* Ready-Made Hindi / Hinglish Script Ideas */}
+              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-800/80 dark:bg-[#0E1528]">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                    <Sparkles className="h-3.5 w-3.5 text-[#7C3AED]" />
+                    रेडी स्क्रिप्ट आइडिया · Hindi / Hinglish Scripts
+                  </p>
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    Copy या Pose सेट करें
+                  </span>
+                </div>
+                <div className="grid max-h-[250px] grid-cols-1 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2">
+                  {SCRIPT_IDEA_PRESETS.map((idea) => {
+                    const isCopied = copiedScriptId === idea.id;
+                    return (
+                      <div
+                        key={idea.id}
+                        className="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-[#131B31]"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-1.5">
+                            <p className="truncate text-[11px] font-bold text-slate-900 dark:text-white">
+                              {idea.title}
+                            </p>
+                            <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              {idea.category}
+                            </span>
+                          </div>
+                          <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                            {idea.text}
+                          </p>
+                        </div>
+                        <div className="mt-2 flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(idea.text).catch(() => {});
+                              setCopiedScriptId(idea.id);
+                              window.setTimeout(() => {
+                                setCopiedScriptId((prev) => (prev === idea.id ? null : prev));
+                              }, 1600);
+                            }}
+                            className={`inline-flex min-h-[30px] flex-1 items-center justify-center gap-1 rounded-md px-2 text-[10px] font-bold transition-colors ${
+                              isCopied
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]'
+                            }`}
+                          >
+                            {isCopied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                            {isCopied ? 'Copied!' : 'Copy'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isEditingPartner) {
+                                setDuet((prev) => ({
+                                  ...prev,
+                                  partnerAction: idea.suggestedAction,
+                                  partnerProp: idea.suggestedProp,
+                                  partnerReaction: idea.suggestedReaction,
+                                }));
+                              } else {
+                                setAction(idea.suggestedAction);
+                                setProp(idea.suggestedProp);
+                                onSelectReaction(idea.suggestedReaction);
+                              }
+                              setSuggestedScript(idea.text);
+                            }}
+                            className="inline-flex min-h-[30px] items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-2.5 text-[10px] font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:bg-[#1E293B]"
+                          >
+                            Apply Pose
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </StudioAccordion>
           </div>
@@ -5301,6 +5455,79 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       placeholder="Type breaking news or headline..."
                       className="mt-2.5 min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white dark:focus:border-[#8B5CF6]"
                     />
+                  )}
+                </div>
+
+                {/* Hook Intro Card (First 1–2s Opening Banner on Preview & Export) */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Film className="h-4 w-4 text-[#FF4D3D]" />
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                        Hook Intro Card · शुरुआती कार्ड
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={introCard.enabled}
+                      onClick={() =>
+                        setIntroCard((prev) => ({ ...prev, enabled: !prev.enabled }))
+                      }
+                      className={`inline-flex min-h-[28px] items-center rounded-md px-2.5 text-[10px] font-bold transition-colors ${
+                        introCard.enabled
+                          ? 'bg-[#FF4D3D] text-white'
+                          : 'border border-slate-300 bg-white text-slate-600 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-300'
+                      }`}
+                    >
+                      {introCard.enabled ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+                  {introCard.enabled && (
+                    <div className="mt-2.5 space-y-2">
+                      <input
+                        type="text"
+                        value={introCard.title}
+                        onChange={(e) =>
+                          setIntroCard((prev) => ({
+                            ...prev,
+                            title: e.target.value.slice(0, 60),
+                          }))
+                        }
+                        placeholder="Hook headline (e.g. रुको! ये देखो)"
+                        className="min-h-[38px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white"
+                      />
+                      <input
+                        type="text"
+                        value={introCard.subtitle ?? ''}
+                        onChange={(e) =>
+                          setIntroCard((prev) => ({
+                            ...prev,
+                            subtitle: e.target.value.slice(0, 60),
+                          }))
+                        }
+                        placeholder="Subtitle (optional, e.g. Subscribe for more)"
+                        className="min-h-[36px] w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-slate-900 focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200"
+                      />
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[1.2, 1.6, 2.2].map((dur) => (
+                          <button
+                            key={dur}
+                            type="button"
+                            onClick={() =>
+                              setIntroCard((prev) => ({ ...prev, durationSec: dur }))
+                            }
+                            className={`min-h-[32px] rounded-lg text-[11px] font-bold transition-colors ${
+                              Math.abs(introCard.durationSec - dur) < 0.05
+                                ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200'
+                            }`}
+                          >
+                            {dur}s
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
                 </div>
 

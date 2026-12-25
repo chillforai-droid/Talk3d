@@ -526,6 +526,177 @@ export function createCharacterProps(config: PropMountConfig): CharacterPropRig 
   wrenchGroup.add(wJawHead);
   handMount.add(wrenchGroup);
 
+  // ================= 16. SMARTPHONE (फ़ोन) =================
+  const phoneGroup = new THREE.Group();
+  phoneGroup.name = 'Prop_Smartphone';
+  phoneGroup.position.set(0, 0.05, 0.08);
+  phoneGroup.rotation.set(-0.28, -0.15, 0.08);
+  phoneGroup.visible = false;
+
+  const phoneBody = new THREE.Mesh(track(new THREE.BoxGeometry(0.115, 0.22, 0.018)), jetFrameMat);
+  phoneGroup.add(phoneBody);
+  const phoneScreenMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.72,
+      roughness: 0.12,
+      metalness: 0.2,
+    })
+  );
+  const phoneScreen = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.195, 0.006)), phoneScreenMat);
+  phoneScreen.position.z = 0.009;
+  phoneGroup.add(phoneScreen);
+  const phoneCam = new THREE.Mesh(track(new THREE.BoxGeometry(0.04, 0.045, 0.008)), darkIronMat);
+  phoneCam.position.set(-0.028, 0.072, -0.01);
+  phoneGroup.add(phoneCam);
+  const phoneNotch = new THREE.Mesh(track(new THREE.BoxGeometry(0.04, 0.01, 0.008)), jetFrameMat);
+  phoneNotch.position.set(0, 0.085, 0.011);
+  phoneGroup.add(phoneNotch);
+  handMount.add(phoneGroup);
+
+  // ================= 17. COFFEE MUG (कॉफ़ी मग) =================
+  const coffeeGroup = new THREE.Group();
+  coffeeGroup.name = 'Prop_CoffeeMug';
+  coffeeGroup.position.set(0, 0.03, 0.1);
+  coffeeGroup.visible = false;
+
+  const mugCeramicMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.28, metalness: 0.06 })
+  );
+  const coffeeTopMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.25, metalness: 0.04 })
+  );
+  const mugSleeveMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85, metalness: 0.02 })
+  );
+  const mugOuter = new THREE.Mesh(track(new THREE.CylinderGeometry(0.095, 0.082, 0.19, 20)), mugCeramicMat);
+  coffeeGroup.add(mugOuter);
+  const mugSleeve = new THREE.Mesh(track(new THREE.CylinderGeometry(0.092, 0.087, 0.085, 20)), mugSleeveMat);
+  mugSleeve.position.y = -0.01;
+  coffeeGroup.add(mugSleeve);
+  const mugHandle = new THREE.Mesh(track(new THREE.TorusGeometry(0.052, 0.016, 10, 16, Math.PI)), mugCeramicMat);
+  mugHandle.rotation.z = -Math.PI / 2;
+  mugHandle.position.set(0.088, 0.0, 0);
+  coffeeGroup.add(mugHandle);
+  const mugLiquid = new THREE.Mesh(track(new THREE.CylinderGeometry(0.082, 0.082, 0.015, 18)), coffeeTopMat);
+  mugLiquid.position.y = 0.088;
+  coffeeGroup.add(mugLiquid);
+  const latteFoam = new THREE.Mesh(track(new THREE.SphereGeometry(0.03, 10, 8)), whiteMat);
+  latteFoam.scale.set(1.2, 0.28, 0.9);
+  latteFoam.position.set(0, 0.096, 0);
+  coffeeGroup.add(latteFoam);
+  const coffeeSteam: THREE.Mesh[] = [];
+  for (let i = 0; i < 3; i++) {
+    const puff = new THREE.Mesh(steamGeo, steamMat);
+    coffeeGroup.add(puff);
+    coffeeSteam.push(puff);
+  }
+  handMount.add(coffeeGroup);
+
+  // ================= 18. MINI LAPTOP (लैपटॉप) =================
+  const laptopGroup = new THREE.Group();
+  laptopGroup.name = 'Prop_MiniLaptop';
+  laptopGroup.position.set(-0.08, 0.02, 0.14);
+  laptopGroup.rotation.set(0.16, 0.12, 0);
+  laptopGroup.visible = false;
+
+  const lapBase = new THREE.Mesh(track(new THREE.BoxGeometry(0.36, 0.018, 0.24)), chromeMat);
+  laptopGroup.add(lapBase);
+  const lapKeys = new THREE.Mesh(track(new THREE.BoxGeometry(0.31, 0.008, 0.14)), jetFrameMat);
+  lapKeys.position.set(0, 0.012, -0.02);
+  laptopGroup.add(lapKeys);
+  const lapLidPivot = new THREE.Group();
+  lapLidPivot.position.set(0, 0.01, -0.115);
+  lapLidPivot.rotation.x = -0.35;
+  const lapLid = new THREE.Mesh(track(new THREE.BoxGeometry(0.36, 0.24, 0.015)), chromeMat);
+  lapLid.position.y = 0.12;
+  lapLidPivot.add(lapLid);
+  const lapScreenMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.45,
+      roughness: 0.18,
+    })
+  );
+  const lapScreen = new THREE.Mesh(track(new THREE.BoxGeometry(0.325, 0.205, 0.006)), lapScreenMat);
+  lapScreen.position.set(0, 0.12, 0.009);
+  lapLidPivot.add(lapScreen);
+  laptopGroup.add(lapLidPivot);
+  handMount.add(laptopGroup);
+
+  // ================= 19. FLOWER BOUQUET (फूल) =================
+  const bouquetGroup = new THREE.Group();
+  bouquetGroup.name = 'Prop_Bouquet';
+  bouquetGroup.position.set(0, 0.06, 0.08);
+  bouquetGroup.rotation.set(0.24, 0, 0.14);
+  bouquetGroup.visible = false;
+
+  const wrapMat = track(new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.85 }));
+  const leafMat = track(new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.72 }));
+  const rosePinkMat = track(new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.55 }));
+  const marigoldMat = track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6 }));
+
+  const wrapCone = new THREE.Mesh(track(new THREE.ConeGeometry(0.14, 0.34, 14, 1, false)), wrapMat);
+  wrapCone.rotation.x = Math.PI;
+  wrapCone.position.y = -0.02;
+  bouquetGroup.add(wrapCone);
+  const ribbon = new THREE.Mesh(track(new THREE.TorusGeometry(0.065, 0.016, 8, 16)), rubyMat);
+  ribbon.rotation.x = Math.PI / 2;
+  ribbon.position.y = -0.08;
+  bouquetGroup.add(ribbon);
+  const flowerGeo = track(new THREE.SphereGeometry(0.048, 10, 8));
+  const flowerOffsets: Array<[number, number, number, THREE.Material]> = [
+    [0, 0.19, 0.02, rubyMat],
+    [-0.075, 0.165, 0.04, rosePinkMat],
+    [0.075, 0.165, 0.04, marigoldMat],
+    [-0.045, 0.21, -0.04, marigoldMat],
+    [0.045, 0.21, -0.04, rosePinkMat],
+    [0, 0.16, 0.08, rubyMat],
+  ];
+  flowerOffsets.forEach(([fx, fy, fz, fm]) => {
+    const fl = new THREE.Mesh(flowerGeo, fm);
+    fl.position.set(fx, fy, fz);
+    bouquetGroup.add(fl);
+  });
+  for (let i = 0; i < 4; i++) {
+    const ang = (i / 4) * Math.PI * 2;
+    const leaf = new THREE.Mesh(track(new THREE.BoxGeometry(0.05, 0.09, 0.012)), leafMat);
+    leaf.position.set(Math.cos(ang) * 0.11, 0.13, Math.sin(ang) * 0.11);
+    leaf.rotation.z = -Math.cos(ang) * 0.65;
+    leaf.rotation.x = Math.sin(ang) * 0.65;
+    bouquetGroup.add(leaf);
+  }
+  handMount.add(bouquetGroup);
+
+  // ================= 20. PODCAST MIC STAND (पॉडकास्ट माइक) =================
+  const micStandGroup = new THREE.Group();
+  micStandGroup.name = 'Prop_MicStand';
+  micStandGroup.position.set(0, 0.08, 0.06);
+  micStandGroup.rotation.set(0.28, 0, 0.1);
+  micStandGroup.visible = false;
+
+  const msStem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.018, 0.022, 0.36, 12)), jetFrameMat);
+  msStem.position.y = -0.06;
+  micStandGroup.add(msStem);
+  const msShock = new THREE.Mesh(track(new THREE.TorusGeometry(0.072, 0.01, 8, 20)), chromeMat);
+  msShock.position.y = 0.14;
+  micStandGroup.add(msShock);
+  const msBody = new THREE.Mesh(track(new THREE.CylinderGeometry(0.044, 0.04, 0.18, 16)), darkIronMat);
+  msBody.position.y = 0.16;
+  micStandGroup.add(msBody);
+  const msGrill = new THREE.Mesh(track(new THREE.CylinderGeometry(0.046, 0.046, 0.09, 16)), chromeMat);
+  msGrill.position.y = 0.24;
+  micStandGroup.add(msGrill);
+  const msLed = new THREE.Mesh(
+    track(new THREE.SphereGeometry(0.012, 8, 8)),
+    track(new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.2 }))
+  );
+  msLed.position.set(0, 0.14, 0.045);
+  micStandGroup.add(msLed);
+  handMount.add(micStandGroup);
+
   function update(prop: PropType, timeSec: number, energy: number) {
     shadesGroup.visible = prop === 'sunglasses';
     crownGroup.visible = prop === 'crown';
@@ -543,6 +714,11 @@ export function createCharacterProps(config: PropMountConfig): CharacterPropRig 
     lathiGroup.visible = prop === 'walking-stick';
     docKitGroup.visible = prop === 'doctor-kit';
     wrenchGroup.visible = prop === 'wrench-pana';
+    phoneGroup.visible = prop === 'smartphone';
+    coffeeGroup.visible = prop === 'coffee-mug';
+    laptopGroup.visible = prop === 'mini-laptop';
+    bouquetGroup.visible = prop === 'bouquet';
+    micStandGroup.visible = prop === 'mic-stand';
 
     if (crownGroup.visible) {
       crownGroup.rotation.y = Math.sin(timeSec * 1.4) * 0.06;
@@ -569,6 +745,35 @@ export function createCharacterProps(config: PropMountConfig): CharacterPropRig 
         const s = Math.sin(phase * Math.PI) * (0.65 + phase * 0.75);
         puff.scale.setScalar(Math.max(0.01, s));
       });
+    }
+
+    if (coffeeGroup.visible) {
+      coffeeGroup.rotation.z = Math.sin(timeSec * 1.5) * 0.035;
+      coffeeSteam.forEach((puff, idx) => {
+        const phase = (timeSec * 0.7 + idx * 0.33) % 1;
+        puff.position.set(
+          Math.sin(timeSec * 2.8 + idx * 2) * 0.03,
+          0.12 + phase * 0.24,
+          Math.cos(timeSec * 2.2 + idx) * 0.022
+        );
+        puff.scale.setScalar(Math.max(0.01, Math.sin(phase * Math.PI) * (0.6 + phase * 0.7)));
+      });
+    }
+
+    if (phoneGroup.visible) {
+      phoneScreenMat.emissiveIntensity = 0.65 + Math.sin(timeSec * 3.1) * 0.12 + energy * 0.18;
+    }
+
+    if (laptopGroup.visible) {
+      lapScreenMat.emissiveIntensity = 0.4 + Math.sin(timeSec * 2.4) * 0.08 + energy * 0.14;
+    }
+
+    if (bouquetGroup.visible) {
+      bouquetGroup.rotation.z = 0.14 + Math.sin(timeSec * 1.8) * 0.04;
+    }
+
+    if (micStandGroup.visible) {
+      micStandGroup.rotation.z = 0.1 - energy * 0.08;
     }
   }
 

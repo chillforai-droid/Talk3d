@@ -16,6 +16,7 @@ import type {
   CharacterStagePlacement,
   CustomBackgroundConfig,
   DuetConfig,
+  IntroCardConfig,
   LightingMoodId,
   PropType,
   ReactionType,
@@ -68,6 +69,7 @@ import {
 import {
   computeProCameraFxTransform,
   drawChannelBrandingOnCanvas,
+  drawIntroCardOnCanvas,
   drawParticlesOnCanvas,
   drawViralOverlayOnCanvas,
   drawViralSubtitlesOnCanvas,
@@ -99,6 +101,7 @@ export interface TalkingStage3DProps {
   duet?: DuetConfig;
   partnerAppearanceOverride?: CharacterAppearanceOverride | null;
   viralOverlay?: ViralOverlayConfig;
+  introCard?: IntroCardConfig;
   cameraShot?: CameraShotType;
   autoCameraMovement?: boolean;
   cameraBehaviorMode?: CameraBehaviorMode;
@@ -147,6 +150,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   duet,
   partnerAppearanceOverride = null,
   viralOverlay,
+  introCard,
   cameraShot = 'medium',
   autoCameraMovement = true,
   cameraBehaviorMode,
@@ -221,6 +225,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     talkingMotionIntensity,
     duet,
     viralOverlay,
+    introCard,
     cameraShot,
     autoCameraMovement,
     cameraBehaviorMode,
@@ -260,6 +265,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     talkingMotionIntensity,
     duet,
     viralOverlay,
+    introCard,
     cameraShot,
     autoCameraMovement,
     cameraBehaviorMode,
@@ -434,7 +440,8 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     controls.enablePan = false;
     controls.enableZoom = true;
     controls.minDistance = 1.65;
-    controls.maxDistance = 6.2;
+    // Must stay above worst-case 9:16 Duet scenic pullback (~11.5m) so standing models never clip
+    controls.maxDistance = 16;
     controls.minPolarAngle = Math.PI * 0.25;
     controls.maxPolarAngle = Math.PI * 0.64;
     controls.minAzimuthAngle = -Math.PI * 0.55;
@@ -969,6 +976,13 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
             st.cameraFx?.particleEffect
           );
           drawViralOverlayOnCanvas(ovCtx, ovCanvas.width, ovCanvas.height, timeSec, st.viralOverlay);
+          drawIntroCardOnCanvas(
+            ovCtx,
+            ovCanvas.width,
+            ovCanvas.height,
+            st.isPlaying ? timeSec : 0.6,
+            st.introCard
+          );
           const hasBottomTicker = st.viralOverlay?.mode === 'breaking-news';
           if (st.subtitleSettings?.enabled && st.subtitles.length > 0 && st.isPlaying) {
             drawViralSubtitlesOnCanvas(

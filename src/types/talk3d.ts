@@ -33,7 +33,8 @@ export type AnimalArchetype =
   | 'donkey'
   | 'panda'
   | 'snake-hero'
-  | 'monkey-hero';
+  | 'monkey-hero'
+  | 'fox';
 
 export type HumanArchetype =
   | 'veer'
@@ -41,6 +42,13 @@ export type HumanArchetype =
   | 'krishna'
   | 'shiva'
   | 'hanuman'
+  | 'ganesha'
+  | 'ram'
+  | 'school-kid'
+  | 'doctor'
+  | 'boss'
+  | 'aunty'
+  | 'robot'
   | 'studio-host'
   | 'studio-indian'
   | 'studio-mythology'
@@ -68,6 +76,7 @@ export type CharacterSpeciesGroup = 'human' | 'animal';
 
 export type CharacterFilterId =
   | 'all'
+  | 'favorites'
   | 'style-stars'
   | 'animal'
   | 'human'
@@ -180,7 +189,12 @@ export type PropType =
   | 'cricket-bat'
   | 'walking-stick'
   | 'doctor-kit'
-  | 'wrench-pana';
+  | 'wrench-pana'
+  | 'smartphone'
+  | 'coffee-mug'
+  | 'mini-laptop'
+  | 'bouquet'
+  | 'mic-stand';
 
 export interface PropPreset {
   id: PropType;
@@ -218,6 +232,23 @@ export interface ViralOverlayConfig {
   mode: OverlayMode;
   headline: string;
   subline?: string;
+}
+
+export interface IntroCardConfig {
+  enabled: boolean;
+  title: string;
+  subtitle?: string;
+  durationSec: number;
+}
+
+export interface ScriptIdeaPreset {
+  id: string;
+  category: 'comedy' | 'bhakti' | 'podcast' | 'motivation' | 'school';
+  title: string;
+  text: string;
+  suggestedAction?: ActionType;
+  suggestedProp?: PropType;
+  suggestedReaction?: ReactionType;
 }
 
 export type DuetSpeakerMode = 'auto-alternate' | 'left' | 'right' | 'both';

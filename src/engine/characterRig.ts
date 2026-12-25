@@ -24,6 +24,7 @@ import { buildHanumanHeroCharacter } from './hanumanHeroRig';
 import { buildPandaHeroCharacter } from './pandaHeroRig';
 import { buildSnakeHeroCharacter } from './snakeHeroRig';
 import { buildMonkeyHeroCharacter } from './monkeyHeroRig';
+import { buildCommunityCastCharacter, isCommunityArchetype } from './communityCastRig';
 import {
   getSharedFabricBumpTexture,
   getSharedHairBumpTexture,
@@ -583,6 +584,9 @@ export function buildTalkingCharacter(
   }
   if (archetype === 'monkey-hero') {
     return buildMonkeyHeroCharacter(config, isSoftwareGl);
+  }
+  if (isCommunityArchetype(archetype)) {
+    return buildCommunityCastCharacter(config, isSoftwareGl);
   }
   if (isAnimalArchetype(archetype)) {
     return buildAnimalCharacter(config, isSoftwareGl);

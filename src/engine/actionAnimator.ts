@@ -700,7 +700,7 @@ export function getScenicExtraZ(
 ): number {
   if (!isScenic || shot === 'closeup') return 0;
   if (aspectRatio === '9:16') {
-    if (isDuet) return shot === 'fullbody' ? 0.55 : 1.05;
+    if (isDuet) return shot === 'fullbody' ? 0.85 : 1.45;
     return shot === 'fullbody' ? 1.15 : 2.25;
   }
   if (aspectRatio === '1:1') {
