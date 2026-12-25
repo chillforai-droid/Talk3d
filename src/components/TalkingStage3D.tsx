@@ -7,6 +7,7 @@ import type {
   ActionType,
   AspectRatio,
   BackgroundPreset,
+  CameraBehaviorMode,
   CameraFxConfig,
   CameraShotType,
   ChannelBrandingConfig,
@@ -15,6 +16,7 @@ import type {
   CharacterStagePlacement,
   CustomBackgroundConfig,
   DuetConfig,
+  LightingMoodId,
   PropType,
   ReactionType,
   RenderQualityMode,
@@ -46,6 +48,7 @@ import {
 import { disposeThumbnailRenderer } from '../engine/thumbnailRenderer';
 import {
   applyAutoCameraMovement,
+  applyPodcastAutoCutPose,
   computeCameraShotPose,
   getDuetExtraZ,
   getScenicExtraZ,
@@ -53,6 +56,7 @@ import {
 } from '../engine/actionAnimator';
 import {
   isScenicEnvironmentBackground,
+  resolveLightingMoodParams,
   resolveSceneCharacterPlacement,
 } from '../config/appConfig';
 import { createSceneEnvironment3D } from '../engine/sceneEnvironment3D';
@@ -97,6 +101,9 @@ export interface TalkingStage3DProps {
   viralOverlay?: ViralOverlayConfig;
   cameraShot?: CameraShotType;
   autoCameraMovement?: boolean;
+  cameraBehaviorMode?: CameraBehaviorMode;
+  lightingMood?: LightingMoodId;
+  fitFrame?: boolean;
   timelineCues?: TimelineCue[];
   cameraFx?: CameraFxConfig;
   channelBranding?: ChannelBrandingConfig;
@@ -142,6 +149,9 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   viralOverlay,
   cameraShot = 'medium',
   autoCameraMovement = true,
+  cameraBehaviorMode,
+  lightingMood = 'auto',
+  fitFrame = false,
   timelineCues,
   cameraFx,
   channelBranding,
@@ -213,6 +223,8 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     viralOverlay,
     cameraShot,
     autoCameraMovement,
+    cameraBehaviorMode,
+    lightingMood,
     timelineCues,
     cameraFx,
     channelBranding,
@@ -250,6 +262,8 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     viralOverlay,
     cameraShot,
     autoCameraMovement,
+    cameraBehaviorMode,
+    lightingMood,
     timelineCues,
     cameraFx,
     channelBranding,
@@ -729,8 +743,22 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       stageObjs.sync(objs, st.selectedObjectId ?? null);
       stageObjs.update(timeSec, objs);
 
-      // Smoothly damp camera to chosen Camera Shot + Auto Camera Movement (+ auto zoom-out for 2-Character Duet!)
-      const autoCamOn = st.autoCameraMovement ?? true;
+      // Smoothly adapt 3-point lighting rig to the selected Lighting Mood preset
+      const mood = resolveLightingMoodParams(st.background.id, st.lightingMood ?? 'auto');
+      hemi.color.lerp(new THREE.Color(mood.hemiSky), Math.min(1, dt * 6));
+      hemi.groundColor.lerp(new THREE.Color(mood.hemiGround), Math.min(1, dt * 6));
+      hemi.intensity = THREE.MathUtils.damp(hemi.intensity, mood.hemiInt, 6, dt);
+      keyLight.color.lerp(new THREE.Color(mood.keyColor), Math.min(1, dt * 6));
+      keyLight.intensity = THREE.MathUtils.damp(keyLight.intensity, mood.keyInt, 6, dt);
+      fillLight.color.lerp(new THREE.Color(mood.fillColor), Math.min(1, dt * 6));
+      fillLight.intensity = THREE.MathUtils.damp(fillLight.intensity, mood.fillInt, 6, dt);
+      rimLight.color.lerp(new THREE.Color(mood.rimColor), Math.min(1, dt * 6));
+      rimLight.intensity = THREE.MathUtils.damp(rimLight.intensity, mood.rimInt, 6, dt);
+
+      // Smoothly damp camera to chosen Camera Shot + Auto Camera / Podcast Auto-Cut (+ auto zoom-out for 2-Character Duet!)
+      const effectiveCamMode: CameraBehaviorMode =
+        st.cameraBehaviorMode ?? ((st.autoCameraMovement ?? true) ? 'smooth-auto' : 'static');
+      const autoCamOn = effectiveCamMode !== 'static';
       if (!userOrbitingRef.current || resolved.cameraShot === 'dynamic' || autoCamOn) {
         const baseCamPose = computeCameraShotPose(
           resolved.cameraShot,
@@ -738,7 +766,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
           resolved.action,
           timeSec
         );
-        const camPose = applyAutoCameraMovement(baseCamPose, {
+        const camOpts = {
           enabled: autoCamOn,
           shot: resolved.cameraShot,
           aspectRatio: st.aspectRatio,
@@ -747,7 +775,11 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
           activeSpeaker,
           isSpeaking,
           energy,
-        });
+        };
+        const camPose =
+          effectiveCamMode === 'podcast-cut'
+            ? applyPodcastAutoCutPose(baseCamPose, camOpts)
+            : applyAutoCameraMovement(baseCamPose, camOpts);
         const duetExtraZ = isDuet ? getDuetExtraZ(st.aspectRatio) : 0;
         const scenicExtraZ = getScenicExtraZ(
           st.aspectRatio,
@@ -763,11 +795,12 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
                 ? st.aspectRatio === '9:16' ? 0.14 : 0.22
                 : 0
             : 0;
+        const camDamp = effectiveCamMode === 'podcast-cut' ? 9.5 : 5.5;
         if (!userOrbitingRef.current || resolved.cameraShot === 'dynamic') {
-          camera.position.x = THREE.MathUtils.damp(camera.position.x, camPose.posX + legacyDynamicPanX, 5.5, dt);
-          camera.position.y = THREE.MathUtils.damp(camera.position.y, camPose.posY, 5.5, dt);
-          camera.position.z = THREE.MathUtils.damp(camera.position.z, camPose.posZ + duetExtraZ + scenicExtraZ, 5.5, dt);
-          controls.target.y = THREE.MathUtils.damp(controls.target.y, camPose.targetY, 5.5, dt);
+          camera.position.x = THREE.MathUtils.damp(camera.position.x, camPose.posX + legacyDynamicPanX, camDamp, dt);
+          camera.position.y = THREE.MathUtils.damp(camera.position.y, camPose.posY, camDamp, dt);
+          camera.position.z = THREE.MathUtils.damp(camera.position.z, camPose.posZ + duetExtraZ + scenicExtraZ, camDamp, dt);
+          controls.target.y = THREE.MathUtils.damp(controls.target.y, camPose.targetY, camDamp, dt);
         }
       }
 
@@ -1195,9 +1228,17 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full overflow-hidden rounded-2xl border border-slate-200/80 select-none ${
-        stageClassName ||
-        (compact ? 'h-[320px] sm:h-[380px]' : 'h-[390px] sm:h-[470px] lg:h-[520px]')
+      className={`relative overflow-hidden rounded-2xl border border-slate-200/80 select-none ${
+        fitFrame && !compact
+          ? aspectRatio === '9:16'
+            ? 'mx-auto aspect-[9/16] w-full max-w-[300px] sm:max-w-[320px]'
+            : aspectRatio === '1:1'
+              ? 'mx-auto aspect-square w-full max-w-[440px]'
+              : 'mx-auto aspect-video w-full'
+          : `w-full ${
+              stageClassName ||
+              (compact ? 'h-[320px] sm:h-[380px]' : 'h-[390px] sm:h-[470px] lg:h-[520px]')
+            }`
       }`}
       style={
         background.type === 'transparent'

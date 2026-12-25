@@ -48,6 +48,9 @@ import {
   Minimize2,
   Pin,
   PinOff,
+  Sun,
+  History,
+  RectangleVertical,
 } from 'lucide-react';
 import { StudioAccordion } from './StudioAccordion';
 import {
@@ -69,7 +72,9 @@ import {
   getCharacterById,
   getMemeSfxPreset,
   getReactionPreset,
+  isSeatedActionType,
   isSubscriptionActive,
+  LIGHTING_MOOD_PRESETS,
   MEME_SFX_PRESETS,
   PARTICLE_EFFECTS,
   PROP_PRESETS,
@@ -86,6 +91,7 @@ import {
 import type {
   ActionType,
   AspectRatio,
+  CameraBehaviorMode,
   CameraFxConfig,
   CameraShotType,
   ChannelBrandingConfig,
@@ -103,6 +109,7 @@ import type {
   ExportFeedbackContext,
   ExportQuality,
   FeedbackSubmitPayload,
+  LightingMoodId,
   MemeSfxType,
   MusicMood,
   OverlayMode,
@@ -111,6 +118,7 @@ import type {
   PropType,
   ReactionType,
   RealOutfitId,
+  RecentExportItem,
   RenderQualityMode,
   ScenePresetRecord,
   SfxEvent,
@@ -158,6 +166,11 @@ import {
   audioBufferToWavBlob,
   renderProceduralMusicTrack,
 } from '../engine/backgroundMusic';
+import {
+  createLiveSceneAmbienceController,
+  getSceneAmbienceLabel,
+  hasSceneAmbience,
+} from '../engine/sceneAmbience';
 import { playMemeSfxLive } from '../engine/memeSfxEngine';
 import { exportCharacterToGlb } from '../engine/gltfCharacterAdapter';
 import {
@@ -391,22 +404,90 @@ export const StudioView: React.FC<StudioViewProps> = ({
   }, [talkingMotionIntensity]);
   const [prop, setProp] = useState<PropType>('none');
   const [cameraShot, setCameraShot] = useState<CameraShotType>('medium');
-  const [autoCameraMovement, setAutoCameraMovement] = useState<boolean>(() => {
+  const [cameraBehaviorMode, setCameraBehaviorMode] = useState<CameraBehaviorMode>(() => {
     try {
-      const saved = window.localStorage.getItem('talk3d:auto-camera-movement-v1');
-      if (saved === '0' || saved === 'false') return false;
+      const savedMode = window.localStorage.getItem('talk3d:camera-mode-v1');
+      if (savedMode === 'smooth-auto' || savedMode === 'podcast-cut' || savedMode === 'static') {
+        return savedMode;
+      }
+      const savedLegacy = window.localStorage.getItem('talk3d:auto-camera-movement-v1');
+      if (savedLegacy === '0' || savedLegacy === 'false') return 'static';
     } catch {
       // Ignore storage access errors
+    }
+    return 'smooth-auto';
+  });
+  const autoCameraMovement = cameraBehaviorMode !== 'static';
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('talk3d:camera-mode-v1', cameraBehaviorMode);
+      window.localStorage.setItem('talk3d:auto-camera-movement-v1', autoCameraMovement ? 'true' : 'false');
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [cameraBehaviorMode, autoCameraMovement]);
+
+  const [lightingMood, setLightingMood] = useState<LightingMoodId>(() => {
+    try {
+      const saved = window.localStorage.getItem('talk3d:lighting-mood-v1');
+      if (saved === 'auto' || saved === 'day' || saved === 'sunset' || saved === 'cozy' || saved === 'neon' || saved === 'studio') {
+        return saved;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return 'auto';
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('talk3d:lighting-mood-v1', lightingMood);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [lightingMood]);
+
+  const [sceneAmbienceEnabled, setSceneAmbienceEnabled] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('talk3d:scene-ambience-v1');
+      if (saved === '0' || saved === 'false') return false;
+    } catch {
+      // Ignore storage errors
     }
     return true;
   });
   useEffect(() => {
     try {
-      window.localStorage.setItem('talk3d:auto-camera-movement-v1', autoCameraMovement ? 'true' : 'false');
+      window.localStorage.setItem('talk3d:scene-ambience-v1', sceneAmbienceEnabled ? 'true' : 'false');
     } catch {
-      // Ignore storage access errors
+      // Ignore storage errors
     }
-  }, [autoCameraMovement]);
+  }, [sceneAmbienceEnabled]);
+
+  const [fitFramePreview, setFitFramePreview] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('talk3d:fit-frame-preview-v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('talk3d:fit-frame-preview-v1', fitFramePreview ? 'true' : 'false');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [fitFramePreview]);
+
+  const [recentExports, setRecentExports] = useState<RecentExportItem[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('talk3d:recent-exports-v1');
+      const parsed = raw ? (JSON.parse(raw) as RecentExportItem[]) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, 6) : [];
+    } catch {
+      return [];
+    }
+  });
+  const liveAmbienceRef = useRef<ReturnType<typeof createLiveSceneAmbienceController> | null>(null);
   const [timelineCues, setTimelineCues] = useState<TimelineCue[]>([]);
   const [duet, setDuet] = useState<DuetConfig>({
     enabled: false,
@@ -734,6 +815,26 @@ export const StudioView: React.FC<StudioViewProps> = ({
     raf = requestAnimationFrame(syncTime);
     return () => cancelAnimationFrame(raf);
   }, [isPlaying, isMuted, volume]);
+
+  // Sync procedural scene ambience bed during live preview playback
+  useEffect(() => {
+    if (!liveAmbienceRef.current) {
+      liveAmbienceRef.current = createLiveSceneAmbienceController();
+    }
+    const ctrl = liveAmbienceRef.current;
+    if (isPlaying && sceneAmbienceEnabled && !isMuted && hasSceneAmbience(backgroundId)) {
+      ctrl.start(backgroundId, Math.max(0.25, volume * 0.85));
+    } else {
+      ctrl.stop();
+    }
+  }, [isPlaying, sceneAmbienceEnabled, isMuted, backgroundId, volume]);
+
+  useEffect(() => {
+    return () => {
+      liveAmbienceRef.current?.dispose();
+      liveAmbienceRef.current = null;
+    };
+  }, []);
 
   const stopMusicPreview = () => {
     try {
@@ -1623,6 +1724,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         background: selectedBackground,
         customBackground,
         customGlbUrl,
+        lightingMood,
         poster: posterConfig,
       });
       const url = URL.createObjectURL(res.blob);
@@ -1736,6 +1838,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
         sfxEvents,
         cameraShot,
         autoCameraMovement,
+        cameraBehaviorMode,
+        lightingMood,
+        sceneAmbienceEnabled,
         timelineCues,
         cameraFx,
         channelBranding,
@@ -1793,6 +1898,29 @@ export const StudioView: React.FC<StudioViewProps> = ({
         updatedAtMs: Date.now(),
         hasLocalAudio: true,
         hasLocalVideo: true,
+      });
+
+      const historyItem: RecentExportItem = {
+        id: `exp-${Date.now()}`,
+        title: resolvedTitle,
+        characterName: duet.enabled
+          ? `${character.name} + ${getCharacterById(duet.partnerCharacterId).name}`
+          : character.name,
+        backgroundId,
+        aspectRatio,
+        format: result.extension,
+        durationSec: Number(result.durationSec.toFixed(1)),
+        sizeMb: Number((result.blob.size / (1024 * 1024)).toFixed(2)),
+        createdAtMs: Date.now(),
+      };
+      setRecentExports((prev) => {
+        const next = [historyItem, ...prev].slice(0, 6);
+        try {
+          window.localStorage.setItem('talk3d:recent-exports-v1', JSON.stringify(next));
+        } catch {
+          // Ignore storage quota errors
+        }
+        return next;
       });
 
       // Automatically prompt user for feedback after every successful video generation
@@ -2055,6 +2183,9 @@ export const StudioView: React.FC<StudioViewProps> = ({
               viralOverlay={viralOverlay}
               cameraShot={cameraShot}
               autoCameraMovement={autoCameraMovement}
+              cameraBehaviorMode={cameraBehaviorMode}
+              lightingMood={lightingMood}
+              fitFrame={fitFramePreview}
               timelineCues={timelineCues}
               cameraFx={cameraFx}
               channelBranding={channelBranding}
@@ -2108,6 +2239,21 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition-colors hover:bg-slate-100 lg:hidden dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200"
                 >
                   {mobileStageExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFitFramePreview((v) => !v)}
+                  title={`Fit ${aspectRatio} exact preview frame`}
+                  aria-label={`Fit ${aspectRatio} exact preview frame`}
+                  aria-pressed={fitFramePreview}
+                  className={`inline-flex h-[40px] items-center gap-1 rounded-xl border px-2.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                    fitFramePreview
+                      ? 'border-slate-900 bg-slate-900 text-white dark:border-[#7C3AED] dark:bg-[#7C3AED]'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200'
+                  }`}
+                >
+                  <RectangleVertical className="h-3.5 w-3.5" />
+                  <span>{fitFramePreview ? `Fit ${aspectRatio}` : 'Fit'}</span>
                 </button>
                 <button
                   type="button"
@@ -2642,43 +2788,67 @@ export const StudioView: React.FC<StudioViewProps> = ({
               {getActionPreset(controlledAction).shortDesc}
             </p>
 
-            {/* 1-Tap Auto Camera Movement Toggle (ON by default) */}
-            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
-              <div className="flex min-w-0 items-center gap-2">
-                <Camera className="h-4 w-4 shrink-0 text-[#FF4D3D]" />
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                    Auto Camera Movement
-                  </div>
-                  <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                    ऑटोमैटिक स्मूथ कैमरा ज़ूम &amp; पैन · 9:16 सेफ़ फ़्रेम
-                  </div>
+            {/* 3-Mode Auto Camera Selector (Smooth Auto / Podcast Auto-Cut / Static OFF) */}
+            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <Camera className="h-4 w-4 shrink-0 text-[#FF4D3D]" />
+                  <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                    Camera Mode · ऑटो कैमरा
+                  </span>
                 </div>
+                <span className="shrink-0 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                  9:16 Safe
+                </span>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={autoCameraMovement}
-                onClick={() => setAutoCameraMovement((prev) => !prev)}
-                className={`min-h-[36px] shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-                  autoCameraMovement
-                    ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                    : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]'
-                }`}
-              >
-                {autoCameraMovement ? 'ON · Auto' : 'OFF · Static'}
-              </button>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'smooth-auto', label: 'Auto Smooth', hindi: 'स्मूथ ज़ूम' },
+                    { id: 'podcast-cut', label: 'Podcast Cut', hindi: 'स्पीकर फोकस' },
+                    { id: 'static', label: 'Static OFF', hindi: 'बंद' },
+                  ] as Array<{ id: CameraBehaviorMode; label: string; hindi: string }>
+                ).map((mode) => {
+                  const active = cameraBehaviorMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setCameraBehaviorMode(mode.id)}
+                      className={`min-h-[40px] rounded-lg px-2 py-1.5 text-center transition-colors ${
+                        active
+                          ? 'bg-emerald-600 text-white'
+                          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#1E293B]'
+                      }`}
+                    >
+                      <div className="truncate text-[11px] font-bold">{mode.label}</div>
+                      <div className="truncate text-[10px] opacity-85">{mode.hindi}</div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* 1-Tap Seating Mode Controls (Solo Sit/Stand or Duet 4-Button Mix) */}
+            {/* 1-Tap Seating Mode Controls (Solo Sit/Stand or Duet 4-Button Mix + Swap L↔R) */}
             <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
                   {duet.enabled ? 'Seating Mode · बैठना / खड़ा रहना' : 'Pose · बैठें या खड़े रहें'}
                 </span>
-                <span className="shrink-0 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                  Auto-aligns with chairs
-                </span>
+                {duet.enabled ? (
+                  <button
+                    type="button"
+                    onClick={handleSwapModels}
+                    className="inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[10px] font-bold text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-100"
+                  >
+                    <ArrowLeftRight className="h-3 w-3" />
+                    Swap L↔R
+                  </button>
+                ) : (
+                  <span className="shrink-0 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                    Auto-aligns with chairs
+                  </span>
+                )}
               </div>
               {duet.enabled ? (
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -2712,8 +2882,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       right: 'sit' as ActionType,
                     },
                   ].map((opt) => {
-                    const leftIsSit = action === 'sit' || action === 'lie-relax';
-                    const rightIsSit = duet.partnerAction === 'sit' || duet.partnerAction === 'lie-relax';
+                    const leftIsSit = isSeatedActionType(action);
+                    const rightIsSit = isSeatedActionType(duet.partnerAction);
                     const active =
                       (opt.left === 'sit' ? leftIsSit : !leftIsSit) &&
                       (opt.right === 'sit' ? rightIsSit : !rightIsSit);
@@ -2744,7 +2914,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     { id: 'sit' as ActionType, label: 'Sit · बैठें' },
                     { id: 'stand' as ActionType, label: 'Stand · खड़े रहें' },
                   ].map((opt) => {
-                    const isSit = action === 'sit' || action === 'lie-relax';
+                    const isSit = isSeatedActionType(action);
                     const active = opt.id === 'sit' ? isSit : !isSit;
                     return (
                       <button
@@ -3958,6 +4128,33 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </div>
                 )}
 
+                {recentExports.length > 0 && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800/80 dark:bg-[#0E1528]">
+                    <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                      <History className="h-3.5 w-3.5 text-[#FF4D3D]" />
+                      Recent Exports · हाल ही के वीडियो
+                    </div>
+                    <div className="space-y-1.5">
+                      {recentExports.slice(0, 4).map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] dark:border-slate-800/80 dark:bg-[#131B31]"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate font-bold text-slate-900 dark:text-white">{item.title}</div>
+                            <div className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                              {item.characterName} · {item.aspectRatio}
+                            </div>
+                          </div>
+                          <span className="font-mono-tabular shrink-0 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                            {item.format.toUpperCase()} · {item.durationSec}s · {item.sizeMb}MB
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* #2 CHANNEL BRANDING & WATERMARK SYSTEM */}
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
                   <div className="flex items-center justify-between gap-2">
@@ -5107,10 +5304,55 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   )}
                 </div>
 
+                {/* Lighting Mood Presets & Procedural Scene Ambience Audio */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800/80 dark:bg-[#0E1528]">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                      <Sun className="h-3.5 w-3.5 text-amber-500" />
+                      Lighting Mood · रोशनी
+                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={sceneAmbienceEnabled}
+                      onClick={() => setSceneAmbienceEnabled((v) => !v)}
+                      className={`inline-flex min-h-[28px] items-center gap-1 rounded-md px-2 text-[10px] font-bold transition-colors ${
+                        sceneAmbienceEnabled
+                          ? 'bg-emerald-600 text-white'
+                          : 'border border-slate-300 bg-white text-slate-600 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-300'
+                      }`}
+                    >
+                      {sceneAmbienceEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+                      Ambience {sceneAmbienceEnabled ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                    {LIGHTING_MOOD_PRESETS.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setLightingMood(m.id)}
+                        className={`min-h-[36px] rounded-lg px-2 py-1 text-[11px] font-bold transition-colors ${
+                          lightingMood === m.id
+                            ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                            : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  {hasSceneAmbience(backgroundId) && (
+                    <p className="mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                      Background sound: {getSceneAmbienceLabel(backgroundId)} (auto-mixed during Play &amp; Export)
+                    </p>
+                  )}
+                </div>
+
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-bold text-slate-900 dark:text-white">
-                      10 Scenic 3D Environments · गाँव, खेत, घर, चारपाई व पलंग (With 3D Props)
+                      20 Scenic 3D Environments · कॉफ़ी शॉप, पॉडकास्ट, ट्रेन, ढाबा व गाँव
                     </p>
                     {!hasActiveSubscription && (
                       <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">

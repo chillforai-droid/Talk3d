@@ -25,6 +25,7 @@ import {
 import type {
   ActionType,
   AspectRatio,
+  CameraBehaviorMode,
   CharacterConfig,
   CharacterStagePlacement,
   CreditWalletState,
@@ -32,6 +33,7 @@ import type {
   CustomRigModel,
   DuetConfig,
   ExportQuality,
+  LightingMoodId,
   MusicMood,
   PropType,
   ReactionType,
@@ -51,6 +53,7 @@ import {
   BACKGROUND_PRESETS,
   CAMERA_SHOT_PRESETS,
   CHARACTERS,
+  LIGHTING_MOOD_PRESETS,
   PROP_PRESETS,
   REACTION_PRESETS,
   REAL_OUTFIT_PRESETS,
@@ -58,7 +61,9 @@ import {
   customRigToCharacterConfig,
   getBackgroundById,
   getCharacterById,
+  isSeatedActionType,
   isSubscriptionActive,
+  resolveSceneCharacterPlacement,
 } from '../config/appConfig';
 import {
   STAGE_OBJECT_PRESETS,
@@ -162,9 +167,51 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
   const [objectCategory, setObjectCategory] = useState<'all' | 'vehicle' | 'furniture' | 'home' | 'village'>('all');
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
   const [selectedActor, setSelectedActor] = useState<'lead' | 'partner' | null>('lead');
-  const [autoCameraMovement, setAutoCameraMovement] = useState<boolean>(() => {
+  const [cameraBehaviorMode, setCameraBehaviorMode] = useState<CameraBehaviorMode>(() => {
     try {
+      const savedMode = window.localStorage.getItem('talk3d:camera-mode-v1');
+      if (savedMode === 'smooth-auto' || savedMode === 'podcast-cut' || savedMode === 'static') {
+        return savedMode;
+      }
       const saved = window.localStorage.getItem('talk3d:auto-camera-movement-v1');
+      if (saved === '0' || saved === 'false') return 'static';
+    } catch {
+      // Ignore storage errors
+    }
+    return 'smooth-auto';
+  });
+  const autoCameraMovement = cameraBehaviorMode !== 'static';
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('talk3d:camera-mode-v1', cameraBehaviorMode);
+      window.localStorage.setItem('talk3d:auto-camera-movement-v1', autoCameraMovement ? 'true' : 'false');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [cameraBehaviorMode, autoCameraMovement]);
+
+  const [lightingMood, setLightingMood] = useState<LightingMoodId>(() => {
+    try {
+      const saved = window.localStorage.getItem('talk3d:lighting-mood-v1');
+      if (saved === 'auto' || saved === 'day' || saved === 'sunset' || saved === 'cozy' || saved === 'neon' || saved === 'studio') {
+        return saved;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return 'auto';
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('talk3d:lighting-mood-v1', lightingMood);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [lightingMood]);
+
+  const [sceneAmbienceEnabled, setSceneAmbienceEnabled] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('talk3d:scene-ambience-v1');
       if (saved === '0' || saved === 'false') return false;
     } catch {
       // Ignore storage errors
@@ -173,11 +220,11 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
   });
   useEffect(() => {
     try {
-      window.localStorage.setItem('talk3d:auto-camera-movement-v1', autoCameraMovement ? 'true' : 'false');
+      window.localStorage.setItem('talk3d:scene-ambience-v1', sceneAmbienceEnabled ? 'true' : 'false');
     } catch {
       // Ignore storage errors
     }
-  }, [autoCameraMovement]);
+  }, [sceneAmbienceEnabled]);
   const [saveToast, setSaveToast] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -765,6 +812,9 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
         project,
         sceneInputs,
         autoCameraMovement,
+        cameraBehaviorMode,
+        lightingMood,
+        sceneAmbienceEnabled,
         signal: abortCtrl.signal,
         onProgress: (pct, stage) => {
           setExportPct(pct);
@@ -999,6 +1049,8 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             }
             cameraShot={activeScene.cameraShot}
             autoCameraMovement={autoCameraMovement}
+            cameraBehaviorMode={cameraBehaviorMode}
+            lightingMood={lightingMood}
             background={bgPreset}
             customBackground={activeCustomBg}
             aspectRatio={project.aspectRatio}
@@ -2010,23 +2062,127 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                   </label>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800/80 dark:bg-[#0E1528]">
-                  <span className="truncate text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                    Auto Camera Movement (स्मूथ कैमरा)
+                {/* 3-Mode Camera + Lighting Mood + Scene Ambience */}
+                <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'smooth-auto', label: 'Auto Smooth' },
+                        { id: 'podcast-cut', label: 'Podcast Cut' },
+                        { id: 'static', label: 'Static OFF' },
+                      ] as Array<{ id: CameraBehaviorMode; label: string }>
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setCameraBehaviorMode(m.id)}
+                        className={`min-h-[34px] rounded-md px-2 py-1 text-[11px] font-bold transition-colors ${
+                          cameraBehaviorMode === m.id
+                            ? 'bg-emerald-600 text-white'
+                            : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label="Lighting mood"
+                      value={lightingMood}
+                      onChange={(e) => setLightingMood(e.target.value as LightingMoodId)}
+                      className="min-h-[34px] flex-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold dark:border-slate-700 dark:bg-[#131B31]"
+                    >
+                      {LIGHTING_MOOD_PRESETS.map((lm) => (
+                        <option key={lm.id} value={lm.id}>
+                          Light: {lm.label} ({lm.hindiLabel})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={sceneAmbienceEnabled}
+                      onClick={() => setSceneAmbienceEnabled((v) => !v)}
+                      className={`min-h-[34px] shrink-0 rounded-md px-2.5 text-[11px] font-bold ${
+                        sceneAmbienceEnabled
+                          ? 'bg-emerald-600 text-white'
+                          : 'border border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200'
+                      }`}
+                    >
+                      Ambience {sceneAmbienceEnabled ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 4-Button Seating Mode for Scene Characters (Auto-aligns with chairs/sofas/desks) */}
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800/80 dark:bg-[#0E1528]">
+                  <span className="mb-1.5 block text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                    Seating Mode · बैठना / खड़ा रहना
                   </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoCameraMovement}
-                    onClick={() => setAutoCameraMovement((prev) => !prev)}
-                    className={`min-h-[32px] shrink-0 rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
-                      autoCameraMovement
-                        ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                        : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200'
-                    }`}
-                  >
-                    {autoCameraMovement ? 'ON · Auto' : 'OFF'}
-                  </button>
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                    {(
+                      activeScene.partnerEnabled
+                        ? [
+                            { key: 'both-sit', label: 'Both Sit', left: 'sit' as ActionType, right: 'sit' as ActionType },
+                            { key: 'both-stand', label: 'Both Stand', left: 'stand' as ActionType, right: 'stand' as ActionType },
+                            { key: 'l-sit-r-stand', label: 'L Sit · R Stand', left: 'sit' as ActionType, right: 'stand' as ActionType },
+                            { key: 'l-stand-r-sit', label: 'L Stand · R Sit', left: 'stand' as ActionType, right: 'sit' as ActionType },
+                          ]
+                        : [
+                            { key: 'solo-sit', label: 'Sit · बैठें', left: 'sit' as ActionType, right: 'sit' as ActionType },
+                            { key: 'solo-stand', label: 'Stand · खड़े', left: 'stand' as ActionType, right: 'stand' as ActionType },
+                          ]
+                    ).map((opt) => {
+                      const lSit = isSeatedActionType(activeScene.leadAction);
+                      const rSit = isSeatedActionType(activeScene.partnerAction);
+                      const isActive = activeScene.partnerEnabled
+                        ? (opt.left === 'sit' ? lSit : !lSit) && (opt.right === 'sit' ? rSit : !rSit)
+                        : opt.left === 'sit' ? lSit : !lSit;
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() =>
+                            updateActiveScene((s) => {
+                              const leadPose = resolveSceneCharacterPlacement(s.backgroundId, s.partnerEnabled, 'left', opt.left);
+                              const partnerPose = resolveSceneCharacterPlacement(s.backgroundId, true, 'right', opt.right);
+                              return {
+                                ...s,
+                                leadAction: opt.left,
+                                partnerAction: s.partnerEnabled ? opt.right : s.partnerAction,
+                                leadPlacement: {
+                                  ...s.leadPlacement,
+                                  mountedObjectId: null,
+                                  x: leadPose.x,
+                                  y: leadPose.y,
+                                  z: leadPose.z,
+                                  rotY: leadPose.rotY,
+                                },
+                                partnerPlacement: s.partnerEnabled
+                                  ? {
+                                      ...s.partnerPlacement,
+                                      mountedObjectId: null,
+                                      x: partnerPose.x,
+                                      y: partnerPose.y,
+                                      z: partnerPose.z,
+                                      rotY: partnerPose.rotY,
+                                    }
+                                  : s.partnerPlacement,
+                              };
+                            })
+                          }
+                          className={`min-h-[36px] rounded-md px-2 py-1 text-[10px] font-bold transition-colors ${
+                            isActive
+                              ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
+                              : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="space-y-2">

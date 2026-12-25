@@ -128,6 +128,12 @@ const NON_STANDING_BODY_ACTIONS = new Set<ActionType>([
   'work-swing',
   'lie-relax',
   'drive',
+  'sip-drink',
+  'use-phone',
+  'type-laptop',
+  'clap',
+  'facepalm',
+  'point-explain',
 ]);
 
 const NON_STANDING_LEG_ACTIONS = new Set<ActionType>([
@@ -141,6 +147,7 @@ const NON_STANDING_LEG_ACTIONS = new Set<ActionType>([
   'work-cook',
   'work-swing',
   'drive',
+  'type-laptop',
 ]);
 
 function z(v: number): number {
@@ -514,7 +521,8 @@ export function updateNaturalSpeechMotion(
   const fingerCurlDelta = ((wO * -0.18 + wE * 0.16 + wC * 0.12) * sp + organicMed * e * 0.08) * armScale;
 
   // 5. LEG & FOOT MOVEMENT (grounded weight shift, soft knee flex, alternating beat foot-taps)
-  const isSeatedAction = input.action === 'sit' || input.action === 'lie-relax';
+  const isSeatedAction =
+    input.action === 'sit' || input.action === 'lie-relax' || input.action === 'type-laptop';
   const isLegBusy = input.action ? NON_STANDING_LEG_ACTIONS.has(input.action) : false;
   const legScale = hasCustom || isLegBusy
     ? 0

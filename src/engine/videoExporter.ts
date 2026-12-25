@@ -5,6 +5,7 @@ import type {
   ActionType,
   AspectRatio,
   BackgroundPreset,
+  CameraBehaviorMode,
   CameraFxConfig,
   CameraShotType,
   ChannelBrandingConfig,
@@ -13,6 +14,7 @@ import type {
   CustomBackgroundConfig,
   DuetConfig,
   ExportQuality,
+  LightingMoodId,
   MusicMood,
   PropType,
   ReactionType,
@@ -28,6 +30,7 @@ import {
   applyAppearanceOverride,
   getCharacterById,
   isScenicEnvironmentBackground,
+  resolveLightingMoodParams,
   resolveSceneCharacterPlacement,
 } from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from './characterRig';
@@ -37,10 +40,12 @@ import { drawBackgroundTo2DContext } from './stageBackground';
 import { createRestVisemes, sampleVisemeTimeline } from './lipSyncEngine';
 import { mixVoiceAndMusic } from './backgroundMusic';
 import { mixSfxEventsIntoAudioBuffer } from './memeSfxEngine';
+import { mixSceneAmbienceIntoAudioBuffer } from './sceneAmbience';
 import { detectSoftwareWebGL } from './webglDetect';
 import { disposeThumbnailRenderer } from './thumbnailRenderer';
 import {
   applyAutoCameraMovement,
+  applyPodcastAutoCutPose,
   computeCameraShotPose,
   getDuetExtraZ,
   getScenicExtraZ,
@@ -84,6 +89,9 @@ export interface VideoExportOptions {
   sfxEvents?: SfxEvent[];
   cameraShot?: CameraShotType;
   autoCameraMovement?: boolean;
+  cameraBehaviorMode?: CameraBehaviorMode;
+  lightingMood?: LightingMoodId;
+  sceneAmbienceEnabled?: boolean;
   timelineCues?: TimelineCue[];
   cameraFx?: CameraFxConfig;
   channelBranding?: ChannelBrandingConfig;
@@ -185,7 +193,9 @@ async function createExportScene(
   width: number,
   height: number,
   aspectRatio: AspectRatio,
-  useLowMemoryGl: boolean
+  useLowMemoryGl: boolean,
+  backgroundId?: string,
+  lightingMood: LightingMoodId = 'auto'
 ) {
   const isSoftwareGl = detectSoftwareWebGL();
   const webglCanvas = document.createElement('canvas');
@@ -238,19 +248,19 @@ async function createExportScene(
   scene.environment = envTex;
   pmrem.dispose();
 
-  // Studio 3-point lighting rig matching live preview
-  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.85);
+  const moodParams = resolveLightingMoodParams(backgroundId, lightingMood);
+  const hemi = new THREE.HemisphereLight(moodParams.hemiSky, moodParams.hemiGround, moodParams.hemiInt);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.9);
+  const keyLight = new THREE.DirectionalLight(moodParams.keyColor, moodParams.keyInt);
   keyLight.position.set(2.4, 3.6, 3.8);
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight(0xffe4e6, 0.55);
+  const fillLight = new THREE.DirectionalLight(moodParams.fillColor, moodParams.fillInt);
   fillLight.position.set(-2.2, 1.3, 2.8);
   scene.add(fillLight);
 
-  const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.2);
+  const rimLight = new THREE.DirectionalLight(moodParams.rimColor, moodParams.rimInt);
   rimLight.position.set(-2.8, 2.6, -2.5);
   scene.add(rimLight);
 
@@ -435,6 +445,9 @@ export async function exportTalkingAvatarVideo(
     sfxEvents,
     cameraShot = 'medium',
     autoCameraMovement = true,
+    cameraBehaviorMode,
+    lightingMood = 'auto',
+    sceneAmbienceEnabled = true,
     timelineCues,
     cameraFx,
     channelBranding,
@@ -486,6 +499,7 @@ export async function exportTalkingAvatarVideo(
   onProgress?.(4, 'Preparing voice, music & meme SFX...');
   const voiceAndMusic = await mixVoiceAndMusic(voiceBuffer, musicMood);
   const mixedAudio = await mixSfxEventsIntoAudioBuffer(voiceAndMusic, sfxEvents);
+  mixSceneAmbienceIntoAudioBuffer(mixedAudio, background.id, sceneAmbienceEnabled, 1);
   throwIfAborted(signal);
 
   onProgress?.(10, 'Preparing 3D studio stage...');
@@ -497,7 +511,9 @@ export async function exportTalkingAvatarVideo(
     width,
     height,
     aspectRatio,
-    isLowMemory
+    isLowMemory,
+    background.id,
+    lightingMood
   );
 
   // Snap export camera & rigs to the starting cue's pose and scene seating immediately
@@ -562,10 +578,12 @@ export async function exportTalkingAvatarVideo(
     const activeSpeaker = resolveDuetActiveSpeaker(duet, timeSec);
     exportScene.sceneEnv.update(background.id, timeSec, background.type === 'transparent');
 
-    // Smooth cinematic camera shot transitions + Auto Camera Movement during export!
+    // Smooth cinematic camera shot transitions + Auto Camera / Podcast Auto-Cut during export!
+    const effectiveCamMode: CameraBehaviorMode =
+      cameraBehaviorMode ?? (autoCameraMovement ? 'smooth-auto' : 'static');
     const baseCam = computeCameraShotPose(director.cameraShot, aspectRatio, director.action, timeSec);
-    const targetCam = applyAutoCameraMovement(baseCam, {
-      enabled: autoCameraMovement,
+    const camOpts = {
+      enabled: effectiveCamMode !== 'static',
       shot: director.cameraShot,
       aspectRatio,
       timeSec,
@@ -573,19 +591,24 @@ export async function exportTalkingAvatarVideo(
       activeSpeaker,
       isSpeaking,
       energy: frameSample.energy,
-    });
+    };
+    const targetCam =
+      effectiveCamMode === 'podcast-cut'
+        ? applyPodcastAutoCutPose(baseCam, camOpts)
+        : applyAutoCameraMovement(baseCam, camOpts);
     const legacySpeakerFocusX =
-      !autoCameraMovement && isDuet && director.cameraShot === 'dynamic'
+      effectiveCamMode === 'static' && isDuet && director.cameraShot === 'dynamic'
         ? activeSpeaker === 'left'
           ? aspectRatio === '9:16' ? -0.14 : -0.22
           : activeSpeaker === 'right'
             ? aspectRatio === '9:16' ? 0.14 : 0.22
             : 0
         : 0;
+    const camDamp = effectiveCamMode === 'podcast-cut' ? 9.5 : 5.5;
     exportScene.camera.position.x = THREE.MathUtils.damp(
       exportScene.camera.position.x,
       targetCam.posX + legacySpeakerFocusX,
-      5.5,
+      camDamp,
       dt
     );
     const frameScenicExtraZ = getScenicExtraZ(
@@ -594,14 +617,14 @@ export async function exportTalkingAvatarVideo(
       isDuet,
       director.cameraShot
     );
-    exportScene.camera.position.y = THREE.MathUtils.damp(exportScene.camera.position.y, targetCam.posY, 5.5, dt);
+    exportScene.camera.position.y = THREE.MathUtils.damp(exportScene.camera.position.y, targetCam.posY, camDamp, dt);
     exportScene.camera.position.z = THREE.MathUtils.damp(
       exportScene.camera.position.z,
       targetCam.posZ + duetExtraZ + frameScenicExtraZ,
-      5.5,
+      camDamp,
       dt
     );
-    camTargetY = THREE.MathUtils.damp(camTargetY, targetCam.targetY, 5.5, dt);
+    camTargetY = THREE.MathUtils.damp(camTargetY, targetCam.targetY, camDamp, dt);
     exportScene.camera.lookAt(0, camTargetY, 0);
 
     // Align solo & duet characters cleanly to scenic chairs/sofas/benches or safe standing positions

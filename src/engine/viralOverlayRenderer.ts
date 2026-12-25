@@ -75,6 +75,28 @@ export function getActiveSubtitleKaraoke(
   return { segment: seg, words, activeWordIndex, wordProgress };
 }
 
+const PUNCH_KEYWORDS = new Set([
+  'भाई', 'वाह', 'अरे', 'सही', 'कमाल', 'जबरदस्त', 'धमाका', 'ब्रेकिंग', 'वायरल',
+  'पैसा', 'सपना', 'दिल', 'सच', 'रोको', 'रुको', 'मज़ा', 'मजा', 'बवाल', 'खतरनाक',
+  'wow', 'omg', 'stop', 'wait', 'live', 'breaking', 'free', 'secret', 'viral',
+  'boom', 'epic', 'crazy', 'insane', 'bro', 'bhai', 'wah', 'are', 'kamaal',
+  'zabardast', 'dhamaka', 'sach', 'paisa', 'sahi', 'bawaal', 'shocking',
+]);
+
+/**
+ * Returns true if a subtitle word is an energetic Hindi/Hinglish/English punch word
+ * or carries expressive punctuation ('!', '?') so captions highlight it automatically.
+ */
+export function isPunchKeyword(rawWord: string): boolean {
+  const trimmed = rawWord.trim();
+  if (!trimmed) return false;
+  if (/[!?]/.test(trimmed)) return true;
+  const cleaned = trimmed
+    .toLowerCase()
+    .replace(/^[("'“‘]+|[)"'”’.,।:;-]+$/g, '');
+  return PUNCH_KEYWORDS.has(cleaned);
+}
+
 /**
  * Draws Reels-style Bouncing Karaoke, Bold Reel, or Classic subtitles directly onto a 2D canvas
  * (used for 100% consistent MP4/WebM export burn-in).
@@ -166,7 +188,7 @@ export function drawViralSubtitlesOnCanvas(
     return;
   }
 
-  // KARAOKE or BOLD-REEL: Bouncing active word pop + vibrant pill highlight!
+  // KARAOKE or BOLD-REEL: Bouncing active word pop + punch keyword accent highlight!
   const startY = centerY - totalHeight / 2;
   ctx.textAlign = 'left';
 
@@ -178,7 +200,12 @@ export function drawViralSubtitlesOnCanvas(
     line.forEach((item) => {
       const isActive = item.index === activeWordIndex;
       const isSpoken = item.index < activeWordIndex;
-      const popBounce = isActive ? 1 + Math.sin(Math.min(1, wordProgress * 2.2) * Math.PI) * 0.18 : 1.0;
+      const isKeyword = !isActive && isPunchKeyword(item.text);
+      const popBounce = isActive
+        ? 1 + Math.sin(Math.min(1, wordProgress * 2.2) * Math.PI) * 0.18
+        : isKeyword
+          ? 1.06
+          : 1.0;
 
       ctx.save();
       const wordCenterX = cursorX + item.width / 2;
@@ -208,9 +235,11 @@ export function drawViralSubtitlesOnCanvas(
         ? style === 'bold-reel'
           ? '#FFFFFF'
           : '#0F172A'
-        : isSpoken
-          ? settings.color || '#FFFFFF'
-          : 'rgba(255, 255, 255, 0.88)';
+        : isKeyword
+          ? '#FDE047'
+          : isSpoken
+            ? settings.color || '#FFFFFF'
+            : 'rgba(255, 255, 255, 0.88)';
 
       if (!(isActive && style === 'karaoke')) {
         ctx.strokeText(item.text, -item.width / 2, 0);

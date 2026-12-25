@@ -98,7 +98,29 @@ export type ActionType =
   | 'work-cook'
   | 'work-swing'
   | 'lie-relax'
-  | 'drive';
+  | 'drive'
+  | 'sip-drink'
+  | 'use-phone'
+  | 'type-laptop'
+  | 'clap'
+  | 'facepalm'
+  | 'point-explain';
+
+export type LightingMoodId = 'auto' | 'day' | 'sunset' | 'cozy' | 'neon' | 'studio';
+
+export type CameraBehaviorMode = 'smooth-auto' | 'podcast-cut' | 'static';
+
+export interface RecentExportItem {
+  id: string;
+  title: string;
+  characterName: string;
+  backgroundId: string;
+  aspectRatio: AspectRatio;
+  format: string;
+  durationSec: number;
+  sizeMb: number;
+  createdAtMs: number;
+}
 
 export interface ActionPreset {
   id: ActionType;

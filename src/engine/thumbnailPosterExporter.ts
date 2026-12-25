@@ -11,6 +11,7 @@ import type {
   CharacterConfig,
   CustomBackgroundConfig,
   DuetConfig,
+  LightingMoodId,
   PropType,
   ReactionType,
   ThumbnailOverlayConfig,
@@ -20,6 +21,7 @@ import {
   applyAppearanceOverride,
   getCharacterById,
   isScenicEnvironmentBackground,
+  resolveLightingMoodParams,
   resolveSceneCharacterPlacement,
 } from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from './characterRig';
@@ -53,6 +55,7 @@ export interface ThumbnailPosterOptions {
   background: BackgroundPreset;
   customBackground?: CustomBackgroundConfig | null;
   customGlbUrl?: string;
+  lightingMood?: LightingMoodId;
   poster: ThumbnailOverlayConfig;
 }
 
@@ -102,6 +105,7 @@ export async function exportHdThumbnailPoster(
     background,
     customBackground = null,
     customGlbUrl,
+    lightingMood = 'auto',
     poster,
   } = options;
 
@@ -148,15 +152,16 @@ export async function exportHdThumbnailPoster(
   scene.environment = envTex;
   pmrem.dispose();
 
-  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.88);
+  const moodParams = resolveLightingMoodParams(background.id, lightingMood);
+  const hemi = new THREE.HemisphereLight(moodParams.hemiSky, moodParams.hemiGround, moodParams.hemiInt);
   scene.add(hemi);
-  const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.95);
+  const keyLight = new THREE.DirectionalLight(moodParams.keyColor, moodParams.keyInt);
   keyLight.position.set(2.4, 3.6, 3.8);
   scene.add(keyLight);
-  const fillLight = new THREE.DirectionalLight(0xffe4e6, 0.58);
+  const fillLight = new THREE.DirectionalLight(moodParams.fillColor, moodParams.fillInt);
   fillLight.position.set(-2.2, 1.3, 2.8);
   scene.add(fillLight);
-  const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.25);
+  const rimLight = new THREE.DirectionalLight(moodParams.rimColor, moodParams.rimInt);
   rimLight.position.set(-2.8, 2.6, -2.5);
   scene.add(rimLight);
 

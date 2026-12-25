@@ -248,7 +248,47 @@ export const ACTION_PRESETS: ActionPreset[] = [
     shortDesc: 'Seated steering & handlebar grip with smooth engine vibration for Bike, Car & Tractor',
     requiresSubscription: true,
   },
+  {
+    id: 'sip-drink',
+    label: 'Sip Chai/Coffee',
+    hindiLabel: 'चाय/कॉफ़ी पीना',
+    shortDesc: 'Lifts cup smoothly for natural sips while seated or chatting in cafe & dhaba scenes',
+  },
+  {
+    id: 'use-phone',
+    label: 'Use Phone',
+    hindiLabel: 'फ़ोन देखना',
+    shortDesc: 'Looks at phone with scrolling thumb motion and natural head glances',
+  },
+  {
+    id: 'type-laptop',
+    label: 'Laptop Typing',
+    hindiLabel: 'लैपटॉप टाइपिंग',
+    shortDesc: 'Seated rhythmic typing hands ideal for Modern Office & Podcast desks',
+  },
+  {
+    id: 'clap',
+    label: 'Clap / Cheer',
+    hindiLabel: 'ताली बजाना',
+    shortDesc: 'Energetic celebratory clapping palms with happy bounce',
+  },
+  {
+    id: 'facepalm',
+    label: 'Facepalm',
+    hindiLabel: 'माथा पकड़ना',
+    shortDesc: 'Hilarious comedy reaction hand-to-forehead shake',
+  },
+  {
+    id: 'point-explain',
+    label: 'Point & Explain',
+    hindiLabel: 'समझाना',
+    shortDesc: 'Expressive teaching & podcast debate hand-pointing gesture',
+  },
 ];
+
+export function isSeatedActionType(action?: ActionType | null): boolean {
+  return action === 'sit' || action === 'lie-relax' || action === 'type-laptop';
+}
 
 export function getActionPreset(action: ActionType): ActionPreset {
   return ACTION_PRESETS.find((a) => a.id === action) ?? ACTION_PRESETS[0];
@@ -406,7 +446,255 @@ export const VIRAL_TEMPLATES: ViralTemplatePreset[] = [
       headline: '💔 दिल की बात...',
     },
   },
+  {
+    id: 'coffee-shop-gossip',
+    title: 'Coffee Shop Gossip',
+    hindiTitle: 'कॉफ़ी शॉप गपशप',
+    tagline: 'Cozy cafe table · 2 models sitting with warm steaming cups & ambience!',
+    suggestedScript: 'अरे यार सच बताओ, कल ऑफिस में असली क्या हुआ था? कॉफ़ी ठंडी हो रही है!',
+    reaction: 'funny',
+    action: 'sip-drink',
+    prop: 'chai-cup',
+    cameraShot: 'medium',
+    backgroundId: 'coffee-shop',
+    musicMood: 'romantic',
+    subtitleStyle: 'karaoke',
+    overlay: { mode: 'none', headline: '' },
+    duet: {
+      enabled: true,
+      partnerReaction: 'shocked',
+      partnerAction: 'sit',
+      partnerProp: 'none',
+      speakerMode: 'auto-alternate',
+      turnIntervalSec: 2.8,
+    },
+  },
+  {
+    id: 'podcast-debate',
+    title: 'Viral Podcast Debate',
+    hindiTitle: 'पॉडकास्ट बहस',
+    tagline: 'Neon podcast desk with twin boom mics & speaker auto-cut camera!',
+    suggestedScript: 'देखो भाई सीधा सवाल है — ज़िंदगी में पैसा ज़्यादा ज़रूरी है या सुकून?',
+    reaction: 'angry',
+    action: 'point-explain',
+    prop: 'none',
+    cameraShot: 'medium',
+    backgroundId: 'podcast-studio',
+    musicMood: 'dramatic',
+    subtitleStyle: 'bold-reel',
+    overlay: { mode: 'none', headline: '' },
+    duet: {
+      enabled: true,
+      partnerReaction: 'laughing',
+      partnerAction: 'sit',
+      partnerProp: 'none',
+      speakerMode: 'auto-alternate',
+      turnIntervalSec: 2.6,
+    },
+  },
+  {
+    id: 'train-comedy',
+    title: 'Train Window Comedy',
+    hindiTitle: 'ट्रेन सीट कॉमेडी',
+    tagline: 'Moving outdoor scenery outside the train window with funny banter!',
+    suggestedScript: 'भाई ये सीट मेरी है विंडो वाली! — अरे टिकट देखो, मैं पहले आया हूँ!',
+    reaction: 'funny',
+    action: 'sit',
+    prop: 'none',
+    cameraShot: 'medium',
+    backgroundId: 'train-seat',
+    musicMood: 'comedy',
+    subtitleStyle: 'karaoke',
+    overlay: { mode: 'none', headline: '' },
+    duet: {
+      enabled: true,
+      partnerReaction: 'shocked',
+      partnerAction: 'stand',
+      partnerProp: 'sunglasses',
+      speakerMode: 'auto-alternate',
+      turnIntervalSec: 2.6,
+    },
+  },
+  {
+    id: 'dhaba-adda',
+    title: 'Desi Dhaba Adda',
+    hindiTitle: 'देसी ढाबा अड्डा',
+    tagline: 'Evening fairy lights, rustic bench & steel thali with friendly banter!',
+    suggestedScript: 'ओ छोटू, दो गरम चाय और तड़का दाल लगा दे! आज तो पूरी रात चर्चा चलेगी!',
+    reaction: 'laughing',
+    action: 'sit',
+    prop: 'chai-cup',
+    cameraShot: 'medium',
+    backgroundId: 'desi-dhaba',
+    musicMood: 'comedy',
+    subtitleStyle: 'bold-reel',
+    overlay: { mode: 'none', headline: '' },
+    duet: {
+      enabled: true,
+      partnerReaction: 'party',
+      partnerAction: 'clap',
+      partnerProp: 'none',
+      speakerMode: 'auto-alternate',
+      turnIntervalSec: 2.8,
+    },
+  },
+  {
+    id: 'office-meeting',
+    title: 'Modern Office Drama',
+    hindiTitle: 'ऑफिस मीटिंग ड्रामा',
+    tagline: 'Boss standing vs employee typing at laptop in front of city skyline!',
+    suggestedScript: 'सर मैंने रिपोर्ट पूरी बना ली है! — तो फिर मेल क्यों नहीं आया अब तक?',
+    reaction: 'shocked',
+    action: 'type-laptop',
+    prop: 'none',
+    cameraShot: 'medium',
+    backgroundId: 'modern-office',
+    musicMood: 'dramatic',
+    subtitleStyle: 'karaoke',
+    overlay: { mode: 'none', headline: '' },
+    duet: {
+      enabled: true,
+      partnerReaction: 'angry',
+      partnerAction: 'point-explain',
+      partnerProp: 'sunglasses',
+      speakerMode: 'auto-alternate',
+      turnIntervalSec: 2.7,
+    },
+  },
 ];
+
+export interface LightingMoodPreset {
+  id: 'auto' | 'day' | 'sunset' | 'cozy' | 'neon' | 'studio';
+  label: string;
+  hindiLabel: string;
+  hemiSky: number;
+  hemiGround: number;
+  hemiInt: number;
+  keyColor: number;
+  keyInt: number;
+  fillColor: number;
+  fillInt: number;
+  rimColor: number;
+  rimInt: number;
+}
+
+export const LIGHTING_MOOD_PRESETS: LightingMoodPreset[] = [
+  {
+    id: 'auto',
+    label: 'Auto',
+    hindiLabel: 'सीन के हिसाब से',
+    hemiSky: 0xdbeafe,
+    hemiGround: 0x334155,
+    hemiInt: 0.88,
+    keyColor: 0xfff4e6,
+    keyInt: 1.9,
+    fillColor: 0xffe4e6,
+    fillInt: 0.55,
+    rimColor: 0x93c5fd,
+    rimInt: 1.2,
+  },
+  {
+    id: 'day',
+    label: 'Day',
+    hindiLabel: 'दिन की धूप',
+    hemiSky: 0xe0f2fe,
+    hemiGround: 0x64748b,
+    hemiInt: 1.05,
+    keyColor: 0xffffff,
+    keyInt: 2.15,
+    fillColor: 0xbae6fd,
+    fillInt: 0.65,
+    rimColor: 0xfef9c3,
+    rimInt: 0.95,
+  },
+  {
+    id: 'sunset',
+    label: 'Sunset',
+    hindiLabel: 'शाम गोल्डन',
+    hemiSky: 0xfed7aa,
+    hemiGround: 0x451a03,
+    hemiInt: 0.82,
+    keyColor: 0xfb923c,
+    keyInt: 2.05,
+    fillColor: 0xfda4af,
+    fillInt: 0.55,
+    rimColor: 0xfde047,
+    rimInt: 1.35,
+  },
+  {
+    id: 'cozy',
+    label: 'Cozy',
+    hindiLabel: 'गर्म कैफ़े',
+    hemiSky: 0xfef3c7,
+    hemiGround: 0x451a03,
+    hemiInt: 0.78,
+    keyColor: 0xfcd34d,
+    keyInt: 1.85,
+    fillColor: 0xfed7aa,
+    fillInt: 0.52,
+    rimColor: 0xf59e0b,
+    rimInt: 1.1,
+  },
+  {
+    id: 'neon',
+    label: 'Neon',
+    hindiLabel: 'नाइट नियॉन',
+    hemiSky: 0x818cf8,
+    hemiGround: 0x0f172a,
+    hemiInt: 0.72,
+    keyColor: 0xf472b6,
+    keyInt: 1.65,
+    fillColor: 0x22d3ee,
+    fillInt: 0.85,
+    rimColor: 0x38bdf8,
+    rimInt: 1.75,
+  },
+  {
+    id: 'studio',
+    label: 'Studio',
+    hindiLabel: 'क्लीन स्टूडियो',
+    hemiSky: 0xf1f5f9,
+    hemiGround: 0x334155,
+    hemiInt: 0.95,
+    keyColor: 0xfffbeb,
+    keyInt: 2.0,
+    fillColor: 0xe2e8f0,
+    fillInt: 0.7,
+    rimColor: 0x93c5fd,
+    rimInt: 1.25,
+  },
+];
+
+const AUTO_SCENE_LIGHTING_MAP: Record<string, LightingMoodPreset['id']> = {
+  'coffee-shop': 'cozy',
+  'desi-dhaba': 'cozy',
+  'tea-stall': 'sunset',
+  'restaurant-dinner': 'cozy',
+  'living-sofa': 'cozy',
+  'home-interior': 'cozy',
+  'podcast-studio': 'neon',
+  'neon-stage': 'neon',
+  'talk-show': 'neon',
+  'rooftop-evening': 'sunset',
+  'temple-courtyard': 'sunset',
+  'golden-beach': 'sunset',
+  'park-bench': 'day',
+  'modern-office': 'day',
+  'train-seat': 'day',
+  'village-farm': 'day',
+  'jungle-river': 'day',
+  'market-street': 'day',
+  'school-classroom': 'day',
+};
+
+export function resolveLightingMoodParams(
+  backgroundId?: string | null,
+  mood: LightingMoodPreset['id'] = 'auto'
+): LightingMoodPreset {
+  const effectiveId: LightingMoodPreset['id'] =
+    mood === 'auto' ? (backgroundId && AUTO_SCENE_LIGHTING_MAP[backgroundId]) || 'studio' : mood;
+  return LIGHTING_MOOD_PRESETS.find((p) => p.id === effectiveId) ?? LIGHTING_MOOD_PRESETS[0];
+}
 
 export const EMOTION_CATEGORIES: Array<{ id: CharacterFilterId; label: string }> = [
   { id: 'all', label: 'All (43)' },
@@ -2323,7 +2611,7 @@ export function resolveSceneCharacterPlacement(
   slot: 'left' | 'right',
   action: ActionType | undefined | null
 ): SceneCharacterPose {
-  const isSeated = action === 'sit' || action === 'lie-relax';
+  const isSeated = isSeatedActionType(action);
   const layout = backgroundId ? SCENE_SEATING_LAYOUTS[backgroundId] : undefined;
   if (layout) {
     if (!isDuet) {

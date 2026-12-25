@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type {
+  CameraBehaviorMode,
   CustomBackgroundConfig,
+  LightingMoodId,
   StoryProject,
   StoryScene,
   SubtitleSegment,
@@ -12,6 +14,8 @@ import {
   applyAppearanceOverride,
   getBackgroundById,
   getCharacterById,
+  isScenicEnvironmentBackground,
+  resolveLightingMoodParams,
 } from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from './characterRig';
 import { loadCustomGlbCharacter } from './gltfCharacterAdapter';
@@ -23,8 +27,14 @@ import {
   createRestVisemes,
   sampleVisemeTimeline,
 } from './lipSyncEngine';
-import { applyAutoCameraMovement, computeCameraShotPose, getDuetExtraZ, getScenicExtraZ } from './actionAnimator';
-import { isScenicEnvironmentBackground } from '../config/appConfig';
+import {
+  applyAutoCameraMovement,
+  applyPodcastAutoCutPose,
+  computeCameraShotPose,
+  getDuetExtraZ,
+  getScenicExtraZ,
+} from './actionAnimator';
+import { mixSceneAmbienceIntoAudioBuffer } from './sceneAmbience';
 import { drawViralSubtitlesOnCanvas } from './viralOverlayRenderer';
 import {
   getExportDimensions,
@@ -52,6 +62,9 @@ export interface ExportStoryVideoOptions {
   project: StoryProject;
   sceneInputs: StorySceneRenderInput[];
   autoCameraMovement?: boolean;
+  cameraBehaviorMode?: CameraBehaviorMode;
+  lightingMood?: LightingMoodId;
+  sceneAmbienceEnabled?: boolean;
   signal?: AbortSignal;
   onProgress?: (pct: number, stageLabel: string) => void;
 }
@@ -192,6 +205,14 @@ export async function exportFullStoryVideo(
   }
 
   const masterBuffer = await offline.startRendering();
+  if (options.sceneAmbienceEnabled ?? true) {
+    mixSceneAmbienceIntoAudioBuffer(
+      masterBuffer,
+      sceneInputs[0]?.scene.backgroundId,
+      true,
+      0.85
+    );
+  }
   checkAbort();
 
   onProgress?.(16, 'Analyzing lip-sync across scenes…');
@@ -236,7 +257,8 @@ export async function exportFullStoryVideo(
   scene3d.environment = envTex;
   pmrem.dispose();
 
-  scene3d.add(new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.9));
+  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.9);
+  scene3d.add(hemi);
   const key = new THREE.DirectionalLight(0xfff4e6, 1.9);
   key.position.set(2.4, 3.6, 3.8);
   scene3d.add(key);
@@ -373,20 +395,37 @@ export async function exportFullStoryVideo(
       const activeLine = span.lineSpans.find((l) => t >= l.startSec && t <= l.endSec);
       const activeSpeaker = activeLine?.speaker ?? 'left';
 
+      const mood = resolveLightingMoodParams(bgPreset.id, options.lightingMood ?? 'auto');
+      hemi.color.setHex(mood.hemiSky);
+      hemi.groundColor.setHex(mood.hemiGround);
+      hemi.intensity = mood.hemiInt;
+      key.color.setHex(mood.keyColor);
+      key.intensity = mood.keyInt;
+      fill.color.setHex(mood.fillColor);
+      fill.intensity = mood.fillInt;
+      rim.color.setHex(mood.rimColor);
+      rim.intensity = mood.rimInt;
+
       sceneEnv.update(bgPreset.id, t, bgPreset.type === 'transparent');
       stageObjs.update(t, sc.objects);
 
+      const camMode: CameraBehaviorMode =
+        options.cameraBehaviorMode ?? ((options.autoCameraMovement ?? true) ? 'smooth-auto' : 'static');
       const baseCamPose = computeCameraShotPose(sc.cameraShot, project.aspectRatio, sc.leadAction, t);
-      const camPose = applyAutoCameraMovement(baseCamPose, {
-        enabled: options.autoCameraMovement ?? true,
+      const camOpts = {
+        enabled: camMode !== 'static',
         shot: sc.cameraShot,
         aspectRatio: project.aspectRatio,
         timeSec: t,
         isDuet: sc.partnerEnabled,
-        activeSpeaker: activeLine?.speaker ?? 'left',
+        activeSpeaker: activeLine?.speaker ?? ('none' as const),
         isSpeaking: sample.isSpeech,
         energy: sample.energy,
-      });
+      };
+      const camPose =
+        camMode === 'podcast-cut'
+          ? applyPodcastAutoCutPose(baseCamPose, camOpts)
+          : applyAutoCameraMovement(baseCamPose, camOpts);
       const extraZ =
         (sc.partnerEnabled ? getDuetExtraZ(project.aspectRatio) + 0.15 : 0.35) +
         getScenicExtraZ(

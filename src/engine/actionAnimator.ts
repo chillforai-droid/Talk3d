@@ -396,6 +396,123 @@ export function updateActionPose(
     headAddX = -0.08;
     headAddY = steer * 0.09 + Math.sin(t * 1.1) * 0.05;
     stoolScale = 0;
+  } else if (action === 'sip-drink') {
+    // Rhythmic sipping gesture: lifts cup/mug up to mouth every ~4s, tilts head back slightly
+    const cycle = (t * 0.25) % 1;
+    const raise =
+      cycle < 0.22
+        ? THREE.MathUtils.smoothstep(cycle, 0, 0.22)
+        : cycle < 0.44
+          ? 1
+          : cycle < 0.66
+            ? 1 - THREE.MathUtils.smoothstep(cycle, 0.44, 0.66)
+            : 0;
+    bodyY = Math.sin(t * 2.0) * 0.012;
+    bodyRotX = -raise * 0.05 + 0.02;
+    bodyRotY = Math.sin(t * 1.1) * 0.04;
+    armOverrideBlend = 0.88;
+    leftArmAddX = -0.25;
+    leftArmAddZ = -0.1;
+    leftElbowAddX = -0.45;
+    rightArmAddX = -0.78 - raise * 0.88;
+    rightArmAddZ = 0.24 - raise * 0.12;
+    rightElbowAddX = -0.75 - raise * 0.72;
+    headAddX = -raise * 0.18 + Math.sin(t * 1.6) * 0.03;
+    headAddY = Math.sin(t * 0.9) * 0.08 * (1 - raise * 0.6);
+  } else if (action === 'use-phone') {
+    // Looks down at phone held in both hands with tiny scrolling thumb/wrist motion
+    const glanceUp = Math.pow(Math.max(0, Math.sin(t * 0.55)), 8);
+    const scrollBob = Math.sin(t * 6.5) * 0.035;
+    bodyY = Math.sin(t * 1.9) * 0.01;
+    bodyRotX = 0.09 - glanceUp * 0.08;
+    bodyRotZ = Math.sin(t * 1.2) * 0.025;
+    armOverrideBlend = 0.92;
+    leftArmAddX = -0.82;
+    leftArmAddZ = -0.24;
+    rightArmAddX = -0.86 + scrollBob * 0.5;
+    rightArmAddZ = 0.24;
+    leftElbowAddX = -0.92;
+    rightElbowAddX = -0.96 + scrollBob;
+    headAddX = 0.28 - glanceUp * 0.28;
+    headAddY = Math.sin(t * 0.85) * 0.06;
+    headAddZ = Math.sin(t * 1.15) * 0.03;
+  } else if (action === 'type-laptop') {
+    // Seated comfortably while hands tap rapidly on an imaginary/table keyboard
+    const tapL = Math.sin(t * 14.5) * 0.08;
+    const tapR = Math.sin(t * 14.5 + Math.PI * 0.85) * 0.08;
+    const lean = Math.sin(t * 1.6) * 0.025;
+    bodyY = -0.16;
+    bodyZ = -0.02;
+    bodyRotX = 0.14 + lean;
+    bodyRotY = Math.sin(t * 1.1) * 0.04;
+    leftHipX = -1.25;
+    rightHipX = -1.25;
+    leftKneeX = 1.2;
+    rightKneeX = 1.2;
+    armOverrideBlend = 0.96;
+    leftArmAddX = -0.88 + tapL * 0.45;
+    leftArmAddZ = -0.16;
+    rightArmAddX = -0.88 + tapR * 0.45;
+    rightArmAddZ = 0.16;
+    leftElbowAddX = -0.78 + tapL;
+    rightElbowAddX = -0.78 + tapR;
+    headAddX = 0.16 + lean * 0.5;
+    headAddY = Math.sin(t * 1.7) * 0.07;
+    stoolScale = hideStool ? 0 : 1;
+  } else if (action === 'clap') {
+    // Enthusiastic applause converging hands cleanly in front of chest
+    const c = Math.sin(t * 10.5);
+    const meet = Math.max(0, c);
+    bodyY = Math.abs(Math.sin(t * 5.25)) * 0.065;
+    bodyRotX = -0.04 + Math.sin(t * 5.25) * 0.04;
+    bodyRotZ = Math.sin(t * 2.6) * 0.045;
+    leftHipX = -0.08;
+    rightHipX = -0.08;
+    leftKneeX = 0.14;
+    rightKneeX = 0.14;
+    armOverrideBlend = 0.95;
+    leftArmAddX = -1.06;
+    rightArmAddX = -1.06;
+    leftArmAddZ = -0.18 + meet * 0.42;
+    rightArmAddZ = 0.18 - meet * 0.42;
+    leftElbowAddX = -0.72;
+    rightElbowAddX = -0.72;
+    headAddX = -0.06 + meet * 0.04;
+    headAddY = Math.sin(t * 2.8) * 0.12;
+  } else if (action === 'facepalm') {
+    // Comedic forehead slap with gentle shaking head & slump
+    const shake = Math.sin(t * 7.2);
+    const drop = 0.5 + 0.5 * Math.sin(t * 1.4);
+    bodyY = -0.03 - drop * 0.03;
+    bodyRotX = 0.16 + drop * 0.05;
+    bodyRotZ = shake * 0.04;
+    armOverrideBlend = 0.95;
+    leftArmAddX = -0.18;
+    leftArmAddZ = -0.18;
+    leftElbowAddX = -0.35;
+    rightArmAddX = -2.08;
+    rightArmAddZ = 0.34;
+    rightElbowAddX = -1.28;
+    headAddX = 0.24 + drop * 0.06;
+    headAddY = shake * 0.18;
+    headAddZ = shake * 0.06;
+  } else if (action === 'point-explain') {
+    // Confident explainer/debate gesture: right arm forward & waving on points
+    const beat = Math.sin(t * 4.2);
+    const pulse = Math.sin(t * 2.1);
+    bodyY = Math.abs(beat) * 0.025;
+    bodyRotX = 0.06;
+    bodyRotY = -0.16 + pulse * 0.12;
+    bodyRotZ = pulse * 0.035;
+    armOverrideBlend = 0.92;
+    leftArmAddX = -0.38 + pulse * 0.18;
+    leftArmAddZ = -0.22;
+    leftElbowAddX = -0.58;
+    rightArmAddX = -1.22 + beat * 0.16;
+    rightArmAddZ = 0.12 + pulse * 0.14;
+    rightElbowAddX = -0.22 + Math.abs(beat) * 0.16;
+    headAddX = -0.03 + Math.abs(beat) * 0.08;
+    headAddY = 0.12 - pulse * 0.1;
   }
 
   // Override pose channels when driven by Video-to-3D Motion Mimic
@@ -622,10 +739,11 @@ export function computeCameraShotPose(
     'work-swing',
     'lie-relax',
     'drive',
+    'type-laptop',
   ]);
 
   if (shot === 'closeup') {
-    const sitDrop = action === 'sit' || action === 'lie-relax' ? -0.18 : 0;
+    const sitDrop = action === 'sit' || action === 'lie-relax' || action === 'type-laptop' ? -0.18 : 0;
     const closeMult = isPortrait ? 1.52 : aspectRatio === '1:1' ? 1.08 : 0.92;
     return {
       posX: 0,
@@ -735,5 +853,55 @@ export function applyAutoCameraMovement(
     posY: basePose.posY + swayY,
     posZ: Math.max(1.5, basePose.posZ + breatheZ + speakPushZ),
     targetY: basePose.targetY + (opts.isSpeaking ? 0.015 : 0),
+  };
+}
+
+/**
+ * Podcast Auto-Cut camera mode:
+ * In Duet mode, smoothly cuts/zooms toward the active speaker ('left' / 'right')
+ * and pulls back to a balanced wide two-shot when both or neither are speaking.
+ * Horizontal shift & zoom are tightly clamped in 9:16 so nobody clips out of frame.
+ */
+export function applyPodcastAutoCutPose(
+  basePose: { posX: number; posY: number; posZ: number; targetY: number },
+  opts: AutoCameraMovementOptions
+): { posX: number; posY: number; posZ: number; targetY: number } {
+  const isPortrait = opts.aspectRatio === '9:16';
+  const isSquare = opts.aspectRatio === '1:1';
+  const t = Number.isFinite(opts.timeSec) ? opts.timeSec : 0;
+  const microBreathX = Math.sin(t * 0.35) * (isPortrait ? 0.03 : 0.05);
+  const microBreathZ = Math.cos(t * 0.28) * 0.04;
+
+  if (!opts.isDuet) {
+    // Solo podcast cut: subtle speaking punch-in every phrase beat
+    const punch = opts.isSpeaking ? (isPortrait ? -0.18 : -0.32) : 0.08;
+    return {
+      posX: basePose.posX + microBreathX,
+      posY: basePose.posY + (opts.isSpeaking ? 0.02 : 0),
+      posZ: Math.max(1.6, basePose.posZ + punch + microBreathZ),
+      targetY: basePose.targetY + (opts.isSpeaking ? 0.03 : 0),
+    };
+  }
+
+  const focusLeft = opts.activeSpeaker === 'left';
+  const focusRight = opts.activeSpeaker === 'right';
+  if (focusLeft || focusRight) {
+    const dir = focusLeft ? -1 : 1;
+    const shiftX = dir * (isPortrait ? 0.22 : isSquare ? 0.42 : 0.56);
+    const zoomIn = isPortrait ? -0.22 : isSquare ? -0.36 : -0.46;
+    return {
+      posX: basePose.posX + shiftX + microBreathX,
+      posY: basePose.posY + 0.03,
+      posZ: Math.max(1.8, basePose.posZ + zoomIn + microBreathZ),
+      targetY: basePose.targetY + 0.04,
+    };
+  }
+
+  // Wide balanced two-shot on silence or simultaneous speech
+  return {
+    posX: basePose.posX + microBreathX,
+    posY: basePose.posY,
+    posZ: basePose.posZ + 0.08 + microBreathZ,
+    targetY: basePose.targetY,
   };
 }
