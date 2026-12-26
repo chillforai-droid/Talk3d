@@ -52,6 +52,7 @@ import {
   getScenicExtraZ,
   resolveDirectorStateAtTime,
 } from './actionAnimator';
+import { resolveAutoReactionAtTime } from './dialogueReactionEngine';
 import { createSceneEnvironment3D } from './sceneEnvironment3D';
 import {
   computeProCameraFxTransform,
@@ -85,6 +86,7 @@ export interface VideoExportOptions {
   action?: ActionType;
   prop?: PropType;
   talkingMotionIntensity?: TalkingMotionIntensity;
+  autoDialogueReactions?: boolean;
   duet?: DuetConfig;
   partnerAppearanceOverride?: CharacterAppearanceOverride | null;
   viralOverlay?: ViralOverlayConfig;
@@ -442,6 +444,7 @@ export async function exportTalkingAvatarVideo(
     action = 'stand',
     prop = 'none',
     talkingMotionIntensity = 'auto',
+    autoDialogueReactions = true,
     duet,
     partnerAppearanceOverride,
     viralOverlay,
@@ -646,6 +649,17 @@ export async function exportTalkingAvatarVideo(
     }
 
     const leftSpeaking = !isDuet || activeSpeaker === 'left' || activeSpeaker === 'both';
+    const leadReaction = resolveAutoReactionAtTime({
+      timeSec,
+      speaker: 'left',
+      baseReaction: director.reaction,
+      enabled: autoDialogueReactions,
+      subtitles,
+      duet,
+      timelineCues,
+      isDuet,
+      activeSpeaker,
+    });
     exportScene.rig.update(
       {
         timeSec,
@@ -653,7 +667,7 @@ export async function exportTalkingAvatarVideo(
         energy: leftSpeaking ? frameSample.energy : frameSample.energy * 0.15,
         onsetStrength: leftSpeaking ? frameSample.onsetStrength : 0,
         visemes: leftSpeaking ? frameSample.weights : createRestVisemes(),
-        reaction: director.reaction,
+        reaction: leadReaction,
         action: director.action,
         prop,
         talkingMotionIntensity,
@@ -665,6 +679,16 @@ export async function exportTalkingAvatarVideo(
 
     if (isDuet && exportScene.partnerRig && duet) {
       const rightSpeaking = activeSpeaker === 'right' || activeSpeaker === 'both';
+      const partnerReaction = resolveAutoReactionAtTime({
+        timeSec,
+        speaker: 'right',
+        baseReaction: duet.partnerReaction,
+        enabled: autoDialogueReactions,
+        subtitles,
+        duet,
+        isDuet: true,
+        activeSpeaker,
+      });
       exportScene.partnerRig.update(
         {
           timeSec: timeSec + 0.35,
@@ -672,7 +696,7 @@ export async function exportTalkingAvatarVideo(
           energy: rightSpeaking ? frameSample.energy : frameSample.energy * 0.15,
           onsetStrength: rightSpeaking ? frameSample.onsetStrength : 0,
           visemes: rightSpeaking ? frameSample.weights : createRestVisemes(),
-          reaction: duet.partnerReaction,
+          reaction: partnerReaction,
           action: duet.partnerAction,
           prop: duet.partnerProp,
           talkingMotionIntensity,

@@ -16,6 +16,7 @@ import {
   Plus,
   Save,
   Sofa,
+  Sparkles,
   Square,
   Trash2,
   Upload,
@@ -86,6 +87,7 @@ import {
 } from '../services/billingService';
 import { analyzeAudioBufferToVisemeTimeline } from '../engine/lipSyncEngine';
 import { exportFullStoryVideo } from '../engine/storyVideoExporter';
+import { detectReactionFromDialogue } from '../engine/dialogueReactionEngine';
 import { pickSupportedAudioMimeType } from '../engine/voiceRecorder';
 
 type InspectorTab = 'scene' | 'cast' | 'objects' | 'dialogues' | 'audio';
@@ -2239,6 +2241,24 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                     e.target.value = '';
                   }}
                 />
+                {activeScene.dialogues.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateActiveScene((s) => ({
+                        ...s,
+                        dialogues: s.dialogues.map((d) => {
+                          const hit = detectReactionFromDialogue(d.text);
+                          return hit ? { ...d, reaction: hit.reaction } : d;
+                        }),
+                      }))
+                    }
+                    className="inline-flex w-full min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200 dark:hover:bg-emerald-500/20"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Auto-Set Reactions from Dialogues · डायलॉग से रिएक्शन सेट करें
+                  </button>
+                )}
                 {activeScene.dialogues.map((line, i) => {
                   const hasAudio = lineAudioReadyIds.has(line.id);
                   const isBusy = busyLineId === line.id;
@@ -2281,14 +2301,18 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       <textarea
                         rows={2}
                         value={line.text}
-                        onChange={(e) =>
+                        onChange={(e) => {
+                          const nextText = e.target.value;
+                          const hit = detectReactionFromDialogue(nextText);
                           updateActiveScene((s) => ({
                             ...s,
                             dialogues: s.dialogues.map((d) =>
-                              d.id === line.id ? { ...d, text: e.target.value } : d
+                              d.id === line.id
+                                ? { ...d, text: nextText, reaction: hit ? hit.reaction : d.reaction }
+                                : d
                             ),
-                          }))
-                        }
+                          }));
+                        }}
                         placeholder="यहाँ डायलॉग लिखें…"
                         className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-[#FF4D3D] focus:outline-none dark:border-slate-800/80 dark:bg-[#131B31] dark:text-white"
                       />

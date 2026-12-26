@@ -188,6 +188,7 @@ import {
 } from '../services/localMediaStore';
 import { getCachedCharacterSnapshot } from '../engine/thumbnailRenderer';
 import { stitchDuetDialogueTurns } from '../engine/duetDialogueEngine';
+import { summarizeDialogueReactions } from '../engine/dialogueReactionEngine';
 
 interface StudioViewProps {
   character: CharacterConfig;
@@ -405,6 +406,22 @@ export const StudioView: React.FC<StudioViewProps> = ({
       // Ignore storage access errors
     }
   }, [talkingMotionIntensity]);
+  const [autoDialogueReactions, setAutoDialogueReactions] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('talk3d:auto-dialogue-reactions-v1');
+      if (saved === '0' || saved === 'false') return false;
+    } catch {
+      // Ignore storage access errors
+    }
+    return true;
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('talk3d:auto-dialogue-reactions-v1', autoDialogueReactions ? 'true' : 'false');
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [autoDialogueReactions]);
   const [prop, setProp] = useState<PropType>('none');
   const [cameraShot, setCameraShot] = useState<CameraShotType>('medium');
   const [cameraBehaviorMode, setCameraBehaviorMode] = useState<CameraBehaviorMode>(() => {
@@ -1877,6 +1894,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         action,
         prop,
         talkingMotionIntensity,
+        autoDialogueReactions,
         duet,
         partnerAppearanceOverride,
         viralOverlay,
@@ -2224,6 +2242,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               action={action}
               prop={prop}
               talkingMotionIntensity={talkingMotionIntensity}
+              autoDialogueReactions={autoDialogueReactions}
               duet={duet}
               partnerAppearanceOverride={partnerAppearanceOverride}
               viralOverlay={viralOverlay}
@@ -3300,6 +3319,33 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     </button>
                   );
                 })}
+              </div>
+            </div>
+            <div className="mt-3 rounded-xl border border-emerald-200/80 bg-emerald-50/70 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                    Auto Dialogue Reactions · डायलॉग से रिएक्शन
+                  </p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    {subtitles.length > 0
+                      ? `${summarizeDialogueReactions(subtitles).length} / ${subtitles.length} लाइन में ऑटो रिएक्शन मिला`
+                      : 'बोलते हुए डायलॉग (Hindi/English) के हिसाब से खुद रिएक्शन बदलेगा'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoDialogueReactions}
+                  onClick={() => setAutoDialogueReactions((v) => !v)}
+                  className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                    autoDialogueReactions
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200'
+                  }`}
+                >
+                  {autoDialogueReactions ? 'Auto ON' : 'Off'}
+                </button>
               </div>
             </div>
           </div>
