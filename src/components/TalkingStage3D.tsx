@@ -36,6 +36,7 @@ import {
   getCharacterById,
 } from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from '../engine/characterRig';
+import { getRigHeightScale } from '../engine/universalCustomizer';
 import { loadCustomGlbCharacter } from '../engine/gltfCharacterAdapter';
 import { preloadCutoutImage } from '../engine/imageTo3dAnalyzer';
 import { drawBackgroundTo2DContext } from '../engine/stageBackground';
@@ -840,8 +841,9 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         rigRef.current.root.position.y = THREE.MathUtils.damp(rigRef.current.root.position.y, leftTargetY, 14, dt);
         rigRef.current.root.position.z = THREE.MathUtils.damp(rigRef.current.root.position.z, leftTargetZ, 14, dt);
         rigRef.current.root.rotation.y = THREE.MathUtils.damp(rigRef.current.root.rotation.y, leftTargetRotY, 14, dt);
-        const curLS = rigRef.current.root.scale.x || 1;
-        const nextLS = THREE.MathUtils.damp(curLS, leftTargetScale, 14, dt);
+        const leadHeightMul = getRigHeightScale(rigRef.current.root);
+        const curLS = rigRef.current.root.scale.x || leadHeightMul;
+        const nextLS = THREE.MathUtils.damp(curLS, leftTargetScale * leadHeightMul, 14, dt);
         rigRef.current.root.scale.setScalar(nextLS);
 
         const leftSpeaking = !isDuet || activeSpeaker === 'left' || activeSpeaker === 'both';
@@ -893,8 +895,9 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         partnerRigRef.current.root.position.y = THREE.MathUtils.damp(partnerRigRef.current.root.position.y, rightTargetY, 14, dt);
         partnerRigRef.current.root.position.z = THREE.MathUtils.damp(partnerRigRef.current.root.position.z, rightTargetZ, 14, dt);
         partnerRigRef.current.root.rotation.y = THREE.MathUtils.damp(partnerRigRef.current.root.rotation.y, rightTargetRotY, 14, dt);
-        const curPS = partnerRigRef.current.root.scale.x || 1;
-        const nextPS = THREE.MathUtils.damp(curPS, rightTargetScale, 14, dt);
+        const partnerHeightMul = getRigHeightScale(partnerRigRef.current.root);
+        const curPS = partnerRigRef.current.root.scale.x || partnerHeightMul;
+        const nextPS = THREE.MathUtils.damp(curPS, rightTargetScale * partnerHeightMul, 14, dt);
         partnerRigRef.current.root.scale.setScalar(nextPS);
 
         const rightSpeaking = activeSpeaker === 'right' || activeSpeaker === 'both';
@@ -1114,19 +1117,20 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       const mountedObj = st.leadPlacement?.mountedObjectId
         ? objs.find((o) => o.id === st.leadPlacement?.mountedObjectId)
         : undefined;
+      const leadHeightMul = getRigHeightScale(nextRig.root);
       if (mountedObj) {
         const seat = computeMountedSeatTransform(mountedObj, st.leadPlacement);
         nextRig.root.position.set(seat.x, seat.y, seat.z);
         nextRig.root.rotation.y = seat.rotY;
-        nextRig.root.scale.setScalar(seat.scale);
+        nextRig.root.scale.setScalar(seat.scale * leadHeightMul);
       } else if (st.leadPlacement) {
         nextRig.root.position.set(st.leadPlacement.x, st.leadPlacement.y ?? 0, st.leadPlacement.z);
         nextRig.root.rotation.y = st.leadPlacement.rotY;
-        nextRig.root.scale.setScalar(Math.max(0.45, Math.min(2.0, st.leadPlacement.scale ?? 1)));
+        nextRig.root.scale.setScalar(Math.max(0.45, Math.min(2.0, st.leadPlacement.scale ?? 1)) * leadHeightMul);
       } else if (st.duet?.enabled) {
         nextRig.root.position.set(-0.68, 0, 0);
         nextRig.root.rotation.y = 0.24;
-        nextRig.root.scale.setScalar(1);
+        nextRig.root.scale.setScalar(leadHeightMul);
       }
       nextRig.root.userData.actorRole = 'lead';
 
@@ -1196,11 +1200,12 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       const mountedObj = st.partnerPlacement?.mountedObjectId
         ? objs.find((o) => o.id === st.partnerPlacement?.mountedObjectId)
         : undefined;
+      const partnerHeightMul = getRigHeightScale(partnerRig.root);
       if (mountedObj) {
         const seat = computeMountedSeatTransform(mountedObj, st.partnerPlacement);
         partnerRig.root.position.set(seat.x, seat.y, seat.z);
         partnerRig.root.rotation.y = seat.rotY;
-        partnerRig.root.scale.setScalar(seat.scale);
+        partnerRig.root.scale.setScalar(seat.scale * partnerHeightMul);
       } else if (st.partnerPlacement) {
         partnerRig.root.position.set(
           st.partnerPlacement.x,
@@ -1209,13 +1214,13 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         );
         partnerRig.root.rotation.y = st.partnerPlacement.rotY;
         partnerRig.root.scale.setScalar(
-          Math.max(0.45, Math.min(2.0, st.partnerPlacement.scale ?? 1))
+          Math.max(0.45, Math.min(2.0, st.partnerPlacement.scale ?? 1)) * partnerHeightMul
         );
       } else {
         const snapPose = resolveSceneCharacterPlacement(st.background.id, true, 'right', st.duet?.partnerAction);
         partnerRig.root.position.set(snapPose.x, snapPose.y, snapPose.z);
         partnerRig.root.rotation.y = snapPose.rotY;
-        partnerRig.root.scale.setScalar(1);
+        partnerRig.root.scale.setScalar(partnerHeightMul);
       }
       partnerRig.root.userData.actorRole = 'partner';
 

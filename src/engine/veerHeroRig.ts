@@ -982,6 +982,10 @@ export function buildVeerHeroCharacter(
   const jeanCuffGeo = track(new THREE.CylinderGeometry(0.055, 0.053, 0.034, 20));
   const kneeStitchGeo = track(new THREE.BoxGeometry(0.064, 0.003, 0.006));
 
+  const sneakerUpperMat = track(bomberMat.clone());
+  const sneakerAccentMat = track(navyMat.clone());
+  const sneakerWhiteMat = track(creamWhiteMat.clone());
+
   const buildLeg = (side: -1 | 1) => {
     const hip = new THREE.Group();
     hip.name = side < 0 ? 'veer_left_hip' : 'veer_right_hip';
@@ -1038,7 +1042,7 @@ export function buildVeerHeroCharacter(
     // Cancel hip splay so shoe sole sits 100% flat on y = 0 + natural outward toe-out
     ankle.rotation.z = side * -0.018;
     ankle.rotation.y = side * 0.1;
-    ankle.add(buildChunkySneaker(side, bomberMat, navyMat, creamWhiteMat, soleMat, tealGlowMat, track));
+    ankle.add(buildChunkySneaker(side, sneakerUpperMat, sneakerAccentMat, sneakerWhiteMat, soleMat, tealGlowMat, track));
     knee.add(ankle);
 
     bodyPivot.add(hip);
@@ -1481,7 +1485,7 @@ export function buildVeerHeroCharacter(
       neckY: 0.44,
       neckZ: 0.05,
       bottomMats: [joggerMat],
-      shoeMats: [soleMat, creamWhiteMat],
+      shoeMats: [soleMat, sneakerUpperMat, sneakerWhiteMat, sneakerAccentMat],
       outfitMats: [bomberMat],
       accentMats: [navyMat],
       skinMats: [skinMat],

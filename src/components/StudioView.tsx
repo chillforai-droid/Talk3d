@@ -582,6 +582,17 @@ export const StudioView: React.FC<StudioViewProps> = ({
     Record<string, CharacterAppearanceOverride>
   >(() => loadSavedAppearanceOverrides());
 
+  useEffect(() => {
+    const fresh = loadSavedAppearanceOverrides();
+    if (character.appearanceOverride && Object.keys(character.appearanceOverride).length > 0) {
+      fresh[character.id] = {
+        ...(fresh[character.id] ?? {}),
+        ...character.appearanceOverride,
+      };
+    }
+    setAppearanceByCharId(fresh);
+  }, [character.id, character.appearanceOverride]);
+
   // #6 Cloud Save & "My Scene Presets"
   const [presetNameInput, setPresetNameInput] = useState('');
   const [savingPreset, setSavingPreset] = useState(false);

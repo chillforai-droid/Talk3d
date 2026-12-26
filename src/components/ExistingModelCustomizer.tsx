@@ -147,21 +147,53 @@ export const ExistingModelCustomizer: React.FC<ExistingModelCustomizerProps> = (
     [catalog, selectedId]
   );
 
+  const lastSelectedIdRef = useRef<string>(selectedId);
+  const lastFramedCharIdRef = useRef<string | null>(null);
   const [draftOverride, setDraftOverride] = useState<CharacterAppearanceOverride>(
     () => savedOverrides[selectedId] ?? {}
   );
 
+  // Sync selected model when initialCharacterId prop changes from parent (e.g. clicking Customize on a specific card)
   useEffect(() => {
+    if (
+      initialCharacterId &&
+      initialCharacterId !== selectedId &&
+      catalog.some((c) => c.id === initialCharacterId)
+    ) {
+      setSelectedId(initialCharacterId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialCharacterId]);
+
+  // Only reset draftOverride when switching to a DIFFERENT model — never wipe unsaved edits on save/re-render
+  useEffect(() => {
+    if (lastSelectedIdRef.current === selectedId) return;
+    lastSelectedIdRef.current = selectedId;
     setDraftOverride(savedOverrides[selectedId] ?? {});
     if (baseChar?.defaultReaction) {
       setReaction(baseChar.defaultReaction);
     }
-  }, [selectedId, baseChar, savedOverrides]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
 
   const customizedChar = useMemo(
     () => applyAppearanceOverride(baseChar, draftOverride),
     [baseChar, draftOverride]
   );
+
+  // Smoothly debounce live 3D rig rebuilds during continuous slider/color dragging (instant on model change)
+  const [previewChar, setPreviewChar] = useState<CharacterConfig>(customizedChar);
+  useEffect(() => {
+    if (previewChar.id !== customizedChar.id) {
+      setPreviewChar(customizedChar);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setPreviewChar(customizedChar);
+    }, 75);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customizedChar]);
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -374,16 +406,24 @@ export const ExistingModelCustomizer: React.FC<ExistingModelCustomizerProps> = (
     };
   }, []);
 
-  // Rebuild 3D rig whenever model or customization changes
+  // Rebuild 3D rig whenever model or customization changes (safe try/catch + preserve Face/Full zoom while editing)
   useEffect(() => {
     const scene = sceneRef.current;
-    if (!scene || !customizedChar) return;
+    if (!scene || !previewChar) return;
     if (rigRef.current) {
       scene.remove(rigRef.current.root);
       rigRef.current.dispose();
       rigRef.current = null;
     }
-    const nextRig = buildTalkingCharacter(customizedChar, isSoftwareRef.current);
+    let nextRig: TalkingRigHandle;
+    try {
+      nextRig = buildTalkingCharacter(previewChar, isSoftwareRef.current);
+      setWebglError(null);
+    } catch (err) {
+      console.error('Failed to build customized character rig:', err);
+      setWebglError('इस मॉडल का 3D प्रीव्यू लोड नहीं हो पाया — कृपया दूसरा रंग/मॉडल चुनें।');
+      return;
+    }
     // Ensure rig sits flush on studio floor
     nextRig.root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(nextRig.root);
@@ -393,23 +433,26 @@ export const ExistingModelCustomizer: React.FC<ExistingModelCustomizerProps> = (
     scene.add(nextRig.root);
     rigRef.current = nextRig;
 
-    // Gentle auto-frame around new model height
-    const cam = cameraRef.current;
-    const ctrl = controlsRef.current;
-    if (cam && ctrl) {
-      nextRig.root.updateMatrixWorld(true);
-      const framed = new THREE.Box3().setFromObject(nextRig.root);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      framed.getSize(size);
-      framed.getCenter(center);
-      const h = Math.max(1.2, Math.min(size.y, 3.8));
-      const dist = Math.max(2.9, h * 1.95);
-      cam.position.set(0, center.y + h * 0.08, dist);
-      ctrl.target.set(0, center.y, 0);
-      ctrl.update();
+    // Auto-frame camera ONLY when switching to a different character so Face zoom stays locked while editing!
+    if (lastFramedCharIdRef.current !== previewChar.id) {
+      lastFramedCharIdRef.current = previewChar.id;
+      const cam = cameraRef.current;
+      const ctrl = controlsRef.current;
+      if (cam && ctrl) {
+        nextRig.root.updateMatrixWorld(true);
+        const framed = new THREE.Box3().setFromObject(nextRig.root);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        framed.getSize(size);
+        framed.getCenter(center);
+        const h = Math.max(1.2, Math.min(size.y, 3.8));
+        const dist = Math.max(2.9, h * 1.95);
+        cam.position.set(0, center.y + h * 0.08, dist);
+        ctrl.target.set(0, center.y, 0);
+        ctrl.update();
+      }
     }
-  }, [customizedChar]);
+  }, [previewChar]);
 
   const isHuman = baseChar.speciesGroup !== 'animal';
   const isClassicHuman =
@@ -736,7 +779,7 @@ export const ExistingModelCustomizer: React.FC<ExistingModelCustomizerProps> = (
                     );
                   })}
                 </div>
-                {(draftOverride.glassesStyle ?? 'none') !== 'none' && (
+                {(draftOverride.glassesStyle ?? (draftOverride.hasGlasses ? 'round' : 'none')) !== 'none' && (
                   <div className="mt-2.5">
                     <ColorRow
                       label="Glasses Frame Color"

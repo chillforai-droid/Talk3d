@@ -96,7 +96,7 @@ export function buildHeroChassisConfig(
     hipSize: Number(((spec.hipSize ?? 1.0) * shapeAdj.hip).toFixed(2)),
     shoulderSize: Number(((spec.shoulderSize ?? 1.0) * shapeAdj.shoulder).toFixed(2)),
     heightScale: Number(((spec.heightScale ?? 1.0) * shapeAdj.height).toFixed(2)),
-    headScale: shapeAdj.head,
+    headScale: Number(((baseConfig?.appearanceOverride?.headScale ?? 1.0) * shapeAdj.head).toFixed(2)),
   };
 
   return {

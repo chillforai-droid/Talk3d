@@ -146,8 +146,9 @@ test('New Hero-chassis custom characters use Veer (male), Meera Indian Hero (fem
   assert.ok(animalRig.root.getObjectByName('Custom_Headwear_crown'));
   animalRig.dispose();
 
-  // 4. Creator defaults to hero-studio chassis
+  // 4. Creator defaults to classic-skinned (so all dress/hair/bottom/shoe/animal controls work live) and still supports hero-studio
   const creatorSrc = fs.readFileSync('src/components/CharacterCreatorView.tsx', 'utf8');
-  assert.ok(creatorSrc.includes("chassis: 'hero-studio'"));
+  assert.ok(creatorSrc.includes("chassis: 'classic-skinned'"));
+  assert.ok(creatorSrc.includes("id: 'hero-studio'"));
   assert.ok(creatorSrc.includes('buildHeroChassisCharacter'));
 });

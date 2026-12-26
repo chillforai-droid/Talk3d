@@ -25,6 +25,17 @@ export interface UniversalCustomizerAnchors {
   accentMats?: Array<THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial>;
   skinMats?: Array<THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial>;
   hairMats?: Array<THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial>;
+  eyeMats?: Array<THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial>;
+}
+
+/**
+ * Returns the persisted heightScale multiplier set by applyUniversalCustomization.
+ * Render/export loops multiply placement scale by this so Height Scale stays intact.
+ */
+export function getRigHeightScale(root: THREE.Object3D | null | undefined): number {
+  const raw = root?.userData?.customHeightScale;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 1;
+  return THREE.MathUtils.clamp(raw, 0.84, 1.22);
 }
 
 export interface UniversalFitMultipliers {
@@ -291,54 +302,36 @@ export function applyUniversalCustomization(
   const ov = config?.appearanceOverride;
   if (!ov) return fit;
 
-  // 1. Live material color overrides (pants/jeans, shoes, outfit, accent, skin, hair)
-  if (ov.bottomColor && anchors.bottomMats?.length) {
-    const col = safeHex(ov.bottomColor, '#2B4266');
-    anchors.bottomMats.forEach((m) => {
+  // 1. Live material color overrides (pants/jeans, shoes, outfit, accent, skin, hair, eyes)
+  // Clear baked albedo `.map` textures so the chosen color isn't darkened/multiplied by the old color!
+  const applyFlatColor = (
+    mats: Array<THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial> | undefined,
+    rawHex: string | undefined,
+    fallback: string
+  ) => {
+    if (!rawHex || !mats?.length) return;
+    const col = safeHex(rawHex, fallback);
+    mats.forEach((m) => {
+      if (m.map) m.map = null;
       m.color.set(col);
       m.needsUpdate = true;
     });
-  }
-  if (ov.shoeColor && anchors.shoeMats?.length) {
-    const col = safeHex(ov.shoeColor, '#1E293B');
-    anchors.shoeMats.forEach((m) => {
-      m.color.set(col);
-      m.needsUpdate = true;
-    });
-  }
-  if (ov.outfitColor && anchors.outfitMats?.length) {
-    const col = safeHex(ov.outfitColor, config?.outfitColor || '#7C3AED');
-    anchors.outfitMats.forEach((m) => {
-      m.color.set(col);
-      m.needsUpdate = true;
-    });
-  }
-  if (ov.outfitAccent && anchors.accentMats?.length) {
-    const col = safeHex(ov.outfitAccent, config?.outfitAccent || '#F59E0B');
-    anchors.accentMats.forEach((m) => {
-      m.color.set(col);
-      m.needsUpdate = true;
-    });
-  }
-  if (ov.skinColor && anchors.skinMats?.length) {
-    const col = safeHex(ov.skinColor, config?.skinColor || '#E8B89A');
-    anchors.skinMats.forEach((m) => {
-      m.color.set(col);
-      m.needsUpdate = true;
-    });
-  }
-  if (ov.hairColor && anchors.hairMats?.length) {
-    const col = safeHex(ov.hairColor, config?.hairColor || '#1F2937');
-    anchors.hairMats.forEach((m) => {
-      m.color.set(col);
-      m.needsUpdate = true;
-    });
-  }
+  };
+  applyFlatColor(anchors.bottomMats, ov.bottomColor, '#2B4266');
+  applyFlatColor(anchors.shoeMats, ov.shoeColor, '#1E293B');
+  applyFlatColor(anchors.outfitMats, ov.outfitColor, config?.outfitColor || '#7C3AED');
+  applyFlatColor(anchors.accentMats, ov.outfitAccent, config?.outfitAccent || '#F59E0B');
+  applyFlatColor(anchors.skinMats, ov.skinColor, config?.skinColor || '#E8B89A');
+  applyFlatColor(anchors.hairMats, ov.hairColor, config?.hairColor || '#1F2937');
+  applyFlatColor(anchors.eyeMats, ov.eyeColor, config?.eyeColor || '#3B82F6');
 
-  // 2. Grounded Height & Head scale (safe, non-destructive multiplication)
+  // 2. Grounded Height & Head scale (safe, non-destructive multiplication + persisted metadata)
   if (ov.heightScale !== undefined && Number.isFinite(ov.heightScale)) {
     const h = THREE.MathUtils.clamp(ov.heightScale, 0.84, 1.22);
     anchors.root.scale.multiplyScalar(h);
+    anchors.root.userData.customHeightScale = h;
+  } else {
+    anchors.root.userData.customHeightScale = 1;
   }
   if (ov.headScale !== undefined && Number.isFinite(ov.headScale)) {
     const hs = THREE.MathUtils.clamp(ov.headScale, 0.8, 1.28);

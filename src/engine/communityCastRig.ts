@@ -250,18 +250,29 @@ export function buildCommunityCastCharacter(
   const legLen = 0.3;
   const shinLen = 0.28;
 
+  const baseUpperMat = isKid
+    ? skinMat
+    : isFox || isSanta
+      ? outfitMat
+      : isDivine || isAunty
+        ? outfitMat
+        : accentMat;
+  const bottomMat = track(
+    isBoss || isDoctor || isRobot
+      ? accentMat.clone()
+      : isSanta
+        ? darkMat.clone()
+        : baseUpperMat.clone()
+  );
+  const baseShoeMat = isDivine ? goldMat : isFox ? creamMat : darkMat;
+  const footwearMat = track(baseShoeMat.clone());
+
   const makeLeg = (side: -1 | 1) => {
     const hipPivot = new THREE.Group();
     hipPivot.position.set(side * (isGanesha ? 0.17 : 0.14), hipBaseY, 0);
     bodyPivot.add(hipPivot);
 
-    const upperMat = isKid
-      ? skinMat
-      : isFox || isSanta
-        ? outfitMat
-        : isDivine || isAunty
-          ? outfitMat
-          : accentMat;
+    const upperMat = isBoss || isDoctor || isRobot ? bottomMat : baseUpperMat;
     const thigh = new THREE.Mesh(
       track(new THREE.CapsuleGeometry(isGanesha || isSanta ? 0.112 : 0.088, legLen * 0.62, 8, 12)),
       upperMat
@@ -279,7 +290,15 @@ export function buildCommunityCastCharacter(
       kneePivot.add(kneeRing);
     }
 
-    const shinMat = isKid ? whiteMat : isFox || isSanta ? darkMat : isDivine ? skinMat : upperMat;
+    const shinMat = isKid
+      ? whiteMat
+      : isSanta
+        ? bottomMat
+        : isFox
+          ? darkMat
+          : isDivine
+            ? skinMat
+            : upperMat;
     const shin = new THREE.Mesh(
       track(new THREE.CapsuleGeometry(isGanesha || isSanta ? 0.098 : 0.076, shinLen * 0.55, 8, 12)),
       shinMat
@@ -299,10 +318,9 @@ export function buildCommunityCastCharacter(
     footPivot.position.set(0, -shinLen, 0.05);
     kneePivot.add(footPivot);
 
-    const shoeMat = isDivine ? goldMat : isFox ? creamMat : darkMat;
     const shoe = new THREE.Mesh(
       track(new THREE.BoxGeometry(isGanesha || isSanta ? 0.18 : 0.145, 0.085, 0.24)),
-      shoeMat
+      footwearMat
     );
     shoe.position.set(0, -0.02, 0.03);
     footPivot.add(shoe);
@@ -900,16 +918,21 @@ export function buildCommunityCastCharacter(
       root,
       headPivot,
       bodyPivot,
-      torsoGroup: bodyPivot,
+      torsoGroup,
       leftHandPivot: leftArm.handPivot,
       rightHandPivot: rightArm.handPivot,
       eyeY: 0.15,
       eyeZ: headR * 0.94,
-      crownY: 0.44,
+      crownY: isSanta ? 0.58 : 0.44,
       headScale: 0.96,
       isAnimal: isFox,
       outfitMats: [outfitMat],
+      accentMats: [accentMat],
+      bottomMats: [bottomMat],
+      shoeMats: [footwearMat],
       skinMats: [skinMat],
+      hairMats: [hairMat],
+      eyeMats: [irisMat],
     },
     track
   );
@@ -929,7 +952,7 @@ export function buildCommunityCastCharacter(
     const rs = REACTION_STYLES[rx];
 
     const hideStool = Boolean(state.hideStool) || hasCustomSeatFurniture(state.backgroundId);
-    const pose = updateActionPose(actionSmoother, act, t, safeDt, state.energy, {
+    const pose = updateActionPose(actionSmoother, act, t, state.energy, safeDt, {
       hideStool,
       customPoseOverride: state.customPoseOverride,
     });

@@ -375,7 +375,7 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
     }
   }, [initialMode, initialSpec]);
   const [spec, setSpec] = useState<CharacterSpec>(() =>
-    initialSpec ? initialSpec : { ...createDefaultCharacterSpec('human'), chassis: 'hero-studio' }
+    initialSpec ? initialSpec : { ...createDefaultCharacterSpec('human'), chassis: 'classic-skinned' }
   );
   const [savedSpecs, setSavedSpecs] = useState<CharacterSpec[]>(() => loadSavedGeneratedSpecs());
   const [cameraView, setCameraView] = useState<CameraView>('full');
@@ -687,6 +687,7 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
     spec.accessory,
   ].join('|');
 
+  const lastCreateFrameKeyRef = useRef<string>('');
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
@@ -702,23 +703,34 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
       heroRigRef.current = null;
     }
 
-    if (spec.chassis === 'hero-studio') {
-      const heroRig = buildHeroChassisCharacter(spec, undefined, detectSoftwareWebGL());
-      heroRig.root.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(heroRig.root);
-      if (Number.isFinite(box.min.y) && Math.abs(box.min.y) > 0.005) {
-        heroRig.root.position.y -= box.min.y;
+    try {
+      if (spec.chassis === 'hero-studio') {
+        const heroRig = buildHeroChassisCharacter(spec, undefined, detectSoftwareWebGL());
+        heroRig.root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(heroRig.root);
+        if (Number.isFinite(box.min.y) && Math.abs(box.min.y) > 0.005) {
+          heroRig.root.position.y -= box.min.y;
+        }
+        scene.add(heroRig.root);
+        heroRigRef.current = heroRig;
+      } else {
+        const rig = buildGeneratedCharacter(spec, undefined, detectSoftwareWebGL());
+        rig.applyExpression(spec.expression);
+        rig.applyGesture(spec.handGesture, 0, 0.5);
+        scene.add(rig.root);
+        rigRef.current = rig;
       }
-      scene.add(heroRig.root);
-      heroRigRef.current = heroRig;
-    } else {
-      const rig = buildGeneratedCharacter(spec, undefined, detectSoftwareWebGL());
-      rig.applyExpression(spec.expression);
-      rig.applyGesture(spec.handGesture, 0, 0.5);
-      scene.add(rig.root);
-      rigRef.current = rig;
+      setWebglError(null);
+    } catch (err) {
+      console.error('Failed to build custom character preview:', err);
+      setWebglError('कस्टम कैरेक्टर का 3D प्रीव्यू बनाने में दिक्कत आई — कृपया दूसरी स्टाइल या रंग चुनें।');
+      return;
     }
-    applyCameraFraming(cameraView);
+    const frameKey = `${spec.id}|${spec.chassis ?? 'classic-skinned'}|${spec.kind}|${spec.species}`;
+    if (lastCreateFrameKeyRef.current !== frameKey) {
+      lastCreateFrameKeyRef.current = frameKey;
+      applyCameraFraming(cameraView);
+    }
     setQaReport(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rebuildKey, creatorMode]);
@@ -730,8 +742,25 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
     }, 3600);
   }, []);
 
+  const GEOMETRY_CUSTOM_KEYS = new Set<keyof CharacterSpec>([
+    'hairStyle',
+    'outfitStyle',
+    'bottomStyle',
+    'shoeStyle',
+    'faceShape',
+  ]);
+
   const updateSpec = <K extends keyof CharacterSpec>(key: K, value: CharacterSpec[K]) => {
-    setSpec((prev) => ({ ...prev, [key]: value }));
+    setSpec((prev) => {
+      const needsCustomRig =
+        prev.chassis === 'hero-studio' &&
+        (GEOMETRY_CUSTOM_KEYS.has(key) || (key === 'species' && value !== 'panda'));
+      if (needsCustomRig) {
+        showToast('Full Custom 3D मोड ऑन — अब कपड़े, बाल, पैंट और जूते लाइव बदलेंगे!');
+        return { ...prev, [key]: value, chassis: 'classic-skinned' };
+      }
+      return { ...prev, [key]: value };
+    });
   };
 
   const handleSave = () => {
@@ -845,7 +874,7 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
             <button
               type="button"
               onClick={() =>
-                setSpec({ ...makeRandomizedSpec(spec.kind), chassis: spec.chassis ?? 'hero-studio' })
+                setSpec({ ...makeRandomizedSpec(spec.kind), chassis: spec.chassis ?? 'classic-skinned' })
               }
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
             >
@@ -855,7 +884,7 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
             <button
               type="button"
               onClick={() =>
-                setSpec({ ...createDefaultCharacterSpec(spec.kind), chassis: spec.chassis ?? 'hero-studio' })
+                setSpec({ ...createDefaultCharacterSpec(spec.kind), chassis: spec.chassis ?? 'classic-skinned' })
               }
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
             >
@@ -1081,10 +1110,10 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                     </span>
                     <div className="mt-1.5 grid grid-cols-2 gap-2">
                       {([
-                        { id: 'hero-studio' as const, label: 'Hero 3D Style · नया ढाँचा' },
-                        { id: 'classic-skinned' as const, label: 'Classic GLB Rig' },
+                        { id: 'classic-skinned' as const, label: 'Full Custom 3D · सब बदलें' },
+                        { id: 'hero-studio' as const, label: 'Hero Preset (Veer/Meera/Panda)' },
                       ]).map((opt) => {
-                        const active = (spec.chassis ?? 'hero-studio') === opt.id;
+                        const active = (spec.chassis ?? 'classic-skinned') === opt.id;
                         return (
                           <button
                             key={opt.id}
@@ -1102,13 +1131,13 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                       })}
                     </div>
                     <p className="mt-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                      {(spec.chassis ?? 'hero-studio') === 'hero-studio'
+                      {(spec.chassis ?? 'classic-skinned') === 'hero-studio'
                         ? spec.kind === 'animal'
-                          ? 'Uses the new Bobo Panda plush 3D chassis with full custom colors, glasses & jewelry.'
+                          ? 'Fixed Bobo Panda preset (colors, glasses & jewelry). Picking another species switches to Full Custom 3D.'
                           : spec.gender === 'female'
-                            ? 'Uses the new Meera Indian Hero 3D chassis (kajal eyes, bindi, gajra bun, jhumkas, zari lehenga-choli & dupatta).'
-                            : 'Uses the new Veer Hero 3D chassis (zip denim jeans, sculpted face, swept hair & 5-finger hands).'
-                        : 'Uses the procedural skinned GLB rig (with 14 ARKit morphs & separate top/bottom meshes).'}
+                            ? 'Fixed Meera Indian Hero preset (colors, glasses & jewelry). Picking another dress/hair switches to Full Custom 3D.'
+                            : 'Fixed Veer Hero preset (colors, glasses & jewelry). Picking another dress/hair switches to Full Custom 3D.'
+                        : 'Full Custom 3D rig: change hair style, top/dress, bottom/dhoti/lehenga/saree, shoes, face shape & all 9 animals live.'}
                     </p>
                   </div>
 
@@ -1122,7 +1151,7 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                           onClick={() =>
                             setSpec((prev) => ({
                               ...createDefaultCharacterSpec(kind),
-                              chassis: prev.chassis ?? 'hero-studio',
+                              chassis: prev.chassis ?? 'classic-skinned',
                               name: prev.name || createDefaultCharacterSpec(kind).name,
                             }))
                           }
@@ -1167,13 +1196,20 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                             key={sp.id}
                             type="button"
                             onClick={() =>
-                              setSpec((prev) => ({
-                                ...prev,
-                                species: sp.id,
-                                furColor: sp.defaultFur,
-                                furSecondaryColor: sp.defaultSecondary,
-                                eyeColor: sp.defaultEye,
-                              }))
+                              setSpec((prev) => {
+                                const switchRig = prev.chassis === 'hero-studio' && sp.id !== 'panda';
+                                if (switchRig) {
+                                  showToast('Full Custom 3D मोड ऑन — सभी 9 जानवर अब लाइव दिखेंगे!');
+                                }
+                                return {
+                                  ...prev,
+                                  chassis: switchRig ? 'classic-skinned' : prev.chassis,
+                                  species: sp.id,
+                                  furColor: sp.defaultFur,
+                                  furSecondaryColor: sp.defaultSecondary,
+                                  eyeColor: sp.defaultEye,
+                                };
+                              })
                             }
                             className={`rounded-xl border px-2 py-2 text-center text-[11px] font-bold transition-colors ${
                               spec.species === sp.id
@@ -1277,6 +1313,19 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
 
               {activeTab === 'style' && (
                 <>
+                  {(spec.chassis ?? 'classic-skinned') === 'hero-studio' && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+                      <span>Hero Preset चालू है — बाल, ड्रेस या पैंट चुनते ही Full Custom 3D ऑन हो जाएगा।</span>
+                      <button
+                        type="button"
+                        onClick={() => updateSpec('chassis', 'classic-skinned')}
+                        className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-amber-700"
+                      >
+                        Full Custom
+                      </button>
+                    </div>
+                  )}
+
                   {spec.kind === 'human' && (
                     <div>
                       <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -1287,7 +1336,19 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                           <button
                             key={preset.label}
                             type="button"
-                            onClick={() => setSpec((prev) => ({ ...prev, ...preset.patch }))}
+                            onClick={() =>
+                              setSpec((prev) => {
+                                const switchRig = prev.chassis === 'hero-studio';
+                                if (switchRig) {
+                                  showToast('Full Custom 3D मोड ऑन — ड्रेस और बाल लाइव बदल गए!');
+                                }
+                                return {
+                                  ...prev,
+                                  ...preset.patch,
+                                  chassis: switchRig ? 'classic-skinned' : prev.chassis,
+                                };
+                              })
+                            }
                             className="rounded-lg border border-[#7C3AED]/35 bg-[#7C3AED]/10 px-2.5 py-1.5 text-[11px] font-bold text-[#7C3AED] hover:bg-[#7C3AED] hover:text-white dark:text-[#C4B5FD]"
                           >
                             {preset.label}
@@ -1386,7 +1447,13 @@ export const CharacterCreatorView: React.FC<CharacterCreatorViewProps> = ({
                             type="button"
                             onClick={() => updateSpec('bottomStyle', b.id)}
                             className={`rounded-lg border px-2 py-2 text-[11px] font-semibold ${
-                              (spec.bottomStyle ?? 'jeans') === b.id
+                              (spec.bottomStyle && spec.bottomStyle !== 'auto'
+                                ? spec.bottomStyle
+                                : spec.outfitStyle === 'saree'
+                                  ? 'saree-drape'
+                                  : spec.outfitStyle === 'dress'
+                                    ? 'skirt'
+                                    : 'pants') === b.id
                                 ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
                                 : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-[#18223D]'
                             }`}

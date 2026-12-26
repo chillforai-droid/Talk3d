@@ -18,6 +18,7 @@ import {
   resolveLightingMoodParams,
 } from '../config/appConfig';
 import { buildTalkingCharacter, type TalkingRigHandle } from './characterRig';
+import { getRigHeightScale } from './universalCustomizer';
 import { loadCustomGlbCharacter } from './gltfCharacterAdapter';
 import { createSceneEnvironment3D } from './sceneEnvironment3D';
 import { computeMountedSeatTransform, createStageObjectsManager } from './stageObjects3D';
@@ -441,11 +442,12 @@ export async function exportFullStoryVideo(
         const mountedObj = sc.leadPlacement.mountedObjectId
           ? sc.objects.find((o) => o.id === sc.leadPlacement.mountedObjectId)
           : undefined;
+        const leadHeightMul = getRigHeightScale(rigs.lead.root);
         if (mountedObj) {
           const seat = computeMountedSeatTransform(mountedObj, sc.leadPlacement);
           rigs.lead.root.position.set(seat.x, seat.y, seat.z);
           rigs.lead.root.rotation.y = seat.rotY;
-          rigs.lead.root.scale.setScalar(seat.scale);
+          rigs.lead.root.scale.setScalar(seat.scale * leadHeightMul);
         } else {
           rigs.lead.root.position.set(
             sc.leadPlacement.x,
@@ -454,7 +456,7 @@ export async function exportFullStoryVideo(
           );
           rigs.lead.root.rotation.y = sc.leadPlacement.rotY;
           rigs.lead.root.scale.setScalar(
-            Math.max(0.45, Math.min(2.0, sc.leadPlacement.scale ?? 1))
+            Math.max(0.45, Math.min(2.0, sc.leadPlacement.scale ?? 1)) * leadHeightMul
           );
         }
         const speaking = activeSpeaker === 'left' && sample.isSpeech;
@@ -480,11 +482,12 @@ export async function exportFullStoryVideo(
         const mountedObj = sc.partnerPlacement.mountedObjectId
           ? sc.objects.find((o) => o.id === sc.partnerPlacement.mountedObjectId)
           : undefined;
+        const partnerHeightMul = getRigHeightScale(rigs.partner.root);
         if (mountedObj) {
           const seat = computeMountedSeatTransform(mountedObj, sc.partnerPlacement);
           rigs.partner.root.position.set(seat.x, seat.y, seat.z);
           rigs.partner.root.rotation.y = seat.rotY;
-          rigs.partner.root.scale.setScalar(seat.scale);
+          rigs.partner.root.scale.setScalar(seat.scale * partnerHeightMul);
         } else {
           rigs.partner.root.position.set(
             sc.partnerPlacement.x,
@@ -493,7 +496,7 @@ export async function exportFullStoryVideo(
           );
           rigs.partner.root.rotation.y = sc.partnerPlacement.rotY;
           rigs.partner.root.scale.setScalar(
-            Math.max(0.45, Math.min(2.0, sc.partnerPlacement.scale ?? 1))
+            Math.max(0.45, Math.min(2.0, sc.partnerPlacement.scale ?? 1)) * partnerHeightMul
           );
         }
         const speaking = activeSpeaker === 'right' && sample.isSpeech;
