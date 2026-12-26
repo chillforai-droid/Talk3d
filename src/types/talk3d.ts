@@ -34,7 +34,17 @@ export type AnimalArchetype =
   | 'panda'
   | 'snake-hero'
   | 'monkey-hero'
-  | 'fox';
+  | 'fox'
+  | 'funny-frog'
+  | 'funny-goat'
+  | 'funny-rooster'
+  | 'funny-pig'
+  | 'funny-donkey'
+  | 'funny-duck'
+  | 'funny-camel'
+  | 'funny-squirrel'
+  | 'funny-gorilla'
+  | 'funny-cat';
 
 export type HumanArchetype =
   | 'veer'

@@ -26,6 +26,7 @@ import {
 import { hasSceneAmbience, getSceneAmbienceLabel } from '../src/engine/sceneAmbience.ts';
 import { isPunchKeyword } from '../src/engine/viralOverlayRenderer.ts';
 import { buildCommunityCastCharacter, isCommunityArchetype } from '../src/engine/communityCastRig.ts';
+import { buildFunnyViralPackCharacter, isFunnyViralPackArchetype } from '../src/engine/funnyViralPackRig.ts';
 
 const NEW_SCENE_IDS = [
   'coffee-shop',
@@ -359,7 +360,7 @@ test('procedural scene ambience engine covers key scenic environments', () => {
 });
 
 test('14 community cast characters (incl. Santa + 5 funny viral models), 5 new props, favorites tab, and 8 script ideas are wired cleanly', () => {
-  assert.equal(CHARACTERS.length, 57, 'Expected 57 total characters');
+  assert.equal(CHARACTERS.length, 67, 'Expected 67 total characters');
   const newIds = [
     'ganesha-hero',
     'ram-hero',
@@ -416,5 +417,42 @@ test('14 community cast characters (incl. Santa + 5 funny viral models), 5 new p
     assert.ok(actionIds.has(idea.suggestedAction), `Invalid action ${idea.suggestedAction} in ${idea.id}`);
     assert.ok(propIds.has(idea.suggestedProp), `Invalid prop ${idea.suggestedProp} in ${idea.id}`);
     assert.ok(reactionIds.has(idea.suggestedReaction), `Invalid reaction ${idea.suggestedReaction} in ${idea.id}`);
+  }
+});
+
+test('10 funny viral animal 3D characters build, animate, and dispose cleanly', () => {
+  const funnyIds = [
+    'motu-mendhak',
+    'bakra-bhai',
+    'patla-murga',
+    'chashmewala-suar',
+    'gadha-guru',
+    'batakh-babu',
+    'oont-pahalwan',
+    'gilhari-rani',
+    'pahalwan-gorilla',
+    'aalsi-billi',
+  ];
+  for (const id of funnyIds) {
+    const ch = CHARACTERS.find((c) => c.id === id);
+    assert.ok(ch, `Missing CHARACTERS entry for ${id}`);
+    assert.equal(ch.speciesGroup, 'animal', `Expected ${id} to be animal`);
+    assert.equal(ch.planTier, 'free', `Expected ${id} to be free`);
+    assert.equal(isFunnyViralPackArchetype(ch.archetype), true, `Expected ${ch.archetype} to pass isFunnyViralPackArchetype`);
+    const rig = buildFunnyViralPackCharacter(ch, false);
+    assert.ok(rig.root && rig.mixer && rig.headMorphMesh, `Incomplete rig for ${id}`);
+    rig.update(
+      {
+        timeSec: 1.0,
+        isSpeaking: true,
+        energy: 0.78,
+        visemes: { rest: 0, AA: 0.65, EE: 0.1, IH: 0, OH: 0.15, OU: 0, FV: 0, MBP: 0 },
+        reaction: ch.defaultReaction ?? 'funny',
+        action: 'dance',
+        prop: 'none',
+      },
+      0.016
+    );
+    rig.dispose();
   }
 });

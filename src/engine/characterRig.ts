@@ -25,6 +25,7 @@ import { buildPandaHeroCharacter } from './pandaHeroRig';
 import { buildSnakeHeroCharacter } from './snakeHeroRig';
 import { buildMonkeyHeroCharacter } from './monkeyHeroRig';
 import { buildCommunityCastCharacter, isCommunityArchetype } from './communityCastRig';
+import { buildFunnyViralPackCharacter, isFunnyViralPackArchetype } from './funnyViralPackRig';
 import {
   getSharedFabricBumpTexture,
   getSharedHairBumpTexture,
@@ -587,6 +588,9 @@ export function buildTalkingCharacter(
   }
   if (isCommunityArchetype(archetype)) {
     return buildCommunityCastCharacter(config, isSoftwareGl);
+  }
+  if (isFunnyViralPackArchetype(archetype)) {
+    return buildFunnyViralPackCharacter(config, isSoftwareGl);
   }
   if (isAnimalArchetype(archetype)) {
     return buildAnimalCharacter(config, isSoftwareGl);

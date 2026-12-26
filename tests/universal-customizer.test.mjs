@@ -126,7 +126,7 @@ test('Universal customizer works on Veer, Bobo Panda, Studio Stars, Classic Huma
   }
 });
 
-test('All 57 built-in characters (including Santa, Community Cast & 5 Funny Viral models) customize cleanly with full overrides', () => {
+test('All 67 built-in characters (including Santa, Community Cast, 5 Funny Viral humans & 10 Funny Viral animals) customize cleanly with full overrides', () => {
   for (const base of CHARACTERS) {
     const customized = applyAppearanceOverride(base, {
       outfitColor: '#2563EB',
