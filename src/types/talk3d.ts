@@ -1041,9 +1041,44 @@ export interface CharacterStagePlacement {
 
 export type StoryDialogueAudioSource = 'tts' | 'record' | 'upload';
 
+export type StoryKeyframeTargetType = 'actor' | 'object' | 'camera';
+
+export type StoryKeyframeEasing = 'linear' | 'easeInOut' | 'easeOut' | 'hold';
+
+export interface StoryKeyframe {
+  id: string;
+  targetType: StoryKeyframeTargetType;
+  /** 'lead' | 'partner' | extraActor.id | object.id | 'camera' */
+  targetId: string;
+  timeSec: number;
+  easing: StoryKeyframeEasing;
+  x?: number;
+  y?: number;
+  z?: number;
+  rotY?: number;
+  scale?: number;
+  action?: ActionType;
+  reaction?: ReactionType;
+  cameraShot?: CameraShotType;
+  driving?: boolean;
+}
+
+export interface StoryExtraActor {
+  id: string;
+  label?: string;
+  characterId: string;
+  realOutfitId?: RealOutfitId;
+  prop: PropType;
+  action: ActionType;
+  reaction: ReactionType;
+  placement: CharacterStagePlacement;
+}
+
 export interface StoryDialogueLine {
   id: string;
   speaker: 'left' | 'right';
+  /** Optional extended speaker id ('lead' | 'partner' | extraActor.id) for 3-6 actor scenes */
+  speakerId?: string;
   text: string;
   voiceId: string;
   audioSource: StoryDialogueAudioSource;
@@ -1076,6 +1111,12 @@ export interface StoryScene {
   partnerAction: ActionType;
   partnerReaction: ReactionType;
   partnerPlacement: CharacterStagePlacement;
+  /** Additional characters (3rd, 4th, 5th, 6th) in this scene for full cartoon casts */
+  extraActors?: StoryExtraActor[];
+  /** Per-actor, per-object, and camera keyframe animation timeline */
+  keyframes?: StoryKeyframe[];
+  /** Optional explicit duration in seconds (for silent walking/driving scenes or extended holds) */
+  sceneDurationSec?: number;
   objects: StageObjectPlacement[];
   dialogues: StoryDialogueLine[];
 }

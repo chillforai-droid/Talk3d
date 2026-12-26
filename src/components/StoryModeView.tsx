@@ -42,6 +42,9 @@ import type {
   StageObjectPlacement,
   StageObjectType,
   StoryDialogueLine,
+  StoryExtraActor,
+  StoryKeyframe,
+  StoryKeyframeTargetType,
   StoryProject,
   StoryScene,
   SubtitleSegment,
@@ -88,6 +91,19 @@ import {
 import { analyzeAudioBufferToVisemeTimeline } from '../engine/lipSyncEngine';
 import { exportFullStoryVideo } from '../engine/storyVideoExporter';
 import { detectReactionFromDialogue } from '../engine/dialogueReactionEngine';
+import {
+  MAX_EXTRA_STORY_ACTORS,
+  applyMotionPresetKeyframes,
+  clearTargetKeyframes,
+  getSceneActorsList,
+  getStorySceneDurationSec,
+  removeStoryKeyframe,
+  resolveDialogueSpeakerId,
+  snapTimeSec,
+  upsertStoryKeyframe,
+  type StoryMotionPresetId,
+} from '../engine/storyKeyframeEngine';
+import { StoryTimelineEditor } from './StoryTimelineEditor';
 import { pickSupportedAudioMimeType } from '../engine/voiceRecorder';
 
 type InspectorTab = 'scene' | 'cast' | 'objects' | 'dialogues' | 'audio';
@@ -171,6 +187,12 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
   const [objectCategory, setObjectCategory] = useState<'all' | 'vehicle' | 'furniture' | 'home' | 'village'>('all');
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
   const [selectedActor, setSelectedActor] = useState<'lead' | 'partner' | null>('lead');
+  const [selectedExtraActorId, setSelectedExtraActorId] = useState<string | null>(null);
+  const [timelineScrubTime, setTimelineScrubTime] = useState<number>(0);
+  const [timelineTarget, setTimelineTarget] = useState<{ type: StoryKeyframeTargetType; id: string }>({
+    type: 'actor',
+    id: 'lead',
+  });
   const [cameraBehaviorMode, setCameraBehaviorMode] = useState<CameraBehaviorMode>(() => {
     try {
       const savedMode = window.localStorage.getItem('talk3d:camera-mode-v1');
@@ -250,6 +272,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
   const [previewSubs, setPreviewSubs] = useState<SubtitleSegment[]>([]);
   const [previewPlayingFull, setPreviewPlayingFull] = useState(false);
   const previewTimerRef = useRef<number | null>(null);
+  const [activePreviewSpeakerId, setActivePreviewSpeakerId] = useState<string | null>(null);
 
   // Custom uploaded background image elements cached by sceneId
   const [customBgImages, setCustomBgImages] = useState<Record<string, HTMLImageElement>>({});
@@ -695,25 +718,30 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
     }
 
     if (playableLines.length === 0) {
-      // Visual live animation preview even without audio generated yet
+      // Visual live keyframe animation preview even without audio generated yet
+      playStartWallRef.current = performance.now();
       setIsPlayingPreview(true);
       setPreviewPlayingFull(fullStory);
       if (fullStory && project.scenes.length > 1) {
         let idx = 0;
         const step = () => {
-          setActiveSceneId(project.scenes[idx].id);
+          const curScene = project.scenes[idx];
+          setActiveSceneId(curScene.id);
+          playStartWallRef.current = performance.now();
+          const durMs = Math.round(getStorySceneDurationSec(curScene) * 1000);
           idx++;
           if (idx < project.scenes.length) {
-            previewTimerRef.current = window.setTimeout(step, 2600);
+            previewTimerRef.current = window.setTimeout(step, durMs);
           } else {
-            previewTimerRef.current = window.setTimeout(() => stopPreview(), 2400);
+            previewTimerRef.current = window.setTimeout(() => stopPreview(), durMs);
           }
         };
         step();
       } else {
-        previewTimerRef.current = window.setTimeout(() => stopPreview(), 3200);
+        const durMs = Math.round(getStorySceneDurationSec(sc) * 1000);
+        previewTimerRef.current = window.setTimeout(() => stopPreview(), durMs);
       }
-      flashToast('लाइव 3D प्रीव्यू चल रहा है (आवाज़ के लिए TTS/रिकॉर्ड जोड़ें)');
+      flashToast('लाइव 3D की-फ्रेम प्रीव्यू चल रहा है');
       return;
     }
 
@@ -798,6 +826,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
               return {
                 lineId: l.id,
                 speaker: l.speaker,
+                speakerId: resolveDialogueSpeakerId(l),
                 buffer: buf,
                 text: l.text,
                 reaction: l.reaction,
@@ -882,6 +911,246 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
   };
 
   const selectedObj = activeScene.objects.find((o) => o.id === selectedObjectId) ?? null;
+
+  // Keep timeline playhead smoothly advancing while live preview plays
+  useEffect(() => {
+    if (!isPlayingPreview) return;
+    let raf = 0;
+    const dur = getStorySceneDurationSec(activeScene);
+    const tick = () => {
+      const elapsed = Math.max(0, (performance.now() - playStartWallRef.current) / 1000);
+      setTimelineScrubTime(snapTimeSec(Math.min(dur, elapsed)));
+      // Track active speaker during audio preview so extra actors lip-sync too!
+      let cur = 0.05;
+      let spk: string | null = null;
+      for (const l of activeScene.dialogues) {
+        const buf = lineBuffersRef.current.get(l.id);
+        if (!buf) continue;
+        if (elapsed >= cur && elapsed <= cur + buf.duration) {
+          spk = resolveDialogueSpeakerId(l);
+          break;
+        }
+        cur += buf.duration + 0.25;
+      }
+      setActivePreviewSpeakerId(spk);
+      if (elapsed < dur) raf = window.requestAnimationFrame(tick);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      setActivePreviewSpeakerId(null);
+    };
+  }, [isPlayingPreview, activeScene]);
+
+  // Reset timeline playhead when switching scenes
+  useEffect(() => {
+    setTimelineScrubTime(0);
+    setSelectedExtraActorId(null);
+  }, [activeSceneId]);
+
+  const handleAddExtraActor = () => {
+    const existing = activeScene.extraActors ?? [];
+    if (existing.length >= MAX_EXTRA_STORY_ACTORS) {
+      flashToast(`एक सीन में अधिकतम ${MAX_EXTRA_STORY_ACTORS + 2} कैरेक्टर रख सकते हैं`);
+      return;
+    }
+    const presets = ['motu-mendhak', 'bakra-bhai', 'gilhari-rani', 'batakh-babu', 'pahalwan-gorilla', 'chintu-kid'];
+    const usedIds = new Set([
+      activeScene.leadCharacterId,
+      activeScene.partnerCharacterId,
+      ...existing.map((a) => a.characterId),
+    ]);
+    const pick = presets.find((id) => !usedIds.has(id)) ?? allCharacters[existing.length % allCharacters.length]?.id ?? 'veer-hero';
+    const xOffsets = [-1.6, 1.6, -2.3, 2.3];
+    const zOffsets = [-0.5, -0.5, -0.9, -0.9];
+    const idx = existing.length;
+    const newActor: StoryExtraActor = {
+      id: `actor-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      label: `Model ${idx + 3}`,
+      characterId: pick,
+      realOutfitId: 'default',
+      prop: 'none',
+      action: 'stand',
+      reaction: 'funny',
+      placement: {
+        x: xOffsets[idx] ?? 0,
+        y: 0,
+        z: zOffsets[idx] ?? -0.5,
+        rotY: idx % 2 === 0 ? 0.25 : -0.25,
+        scale: 0.95,
+      },
+    };
+    updateActiveScene((s) => ({ ...s, extraActors: [...(s.extraActors ?? []), newActor] }));
+    setSelectedActor(null);
+    setSelectedObjectId(null);
+    setSelectedExtraActorId(newActor.id);
+    setTimelineTarget({ type: 'actor', id: newActor.id });
+    flashToast(`${newActor.label} सीन में जुड़ गया!`);
+  };
+
+  const handleUpdateExtraActor = (id: string, patch: Partial<StoryExtraActor>) => {
+    updateActiveScene((s) => ({
+      ...s,
+      extraActors: (s.extraActors ?? []).map((a) => (a.id === id ? { ...a, ...patch } : a)),
+    }));
+  };
+
+  const handleRemoveExtraActor = (id: string) => {
+    updateActiveScene((s) => ({
+      ...s,
+      extraActors: (s.extraActors ?? []).filter((a) => a.id !== id),
+      keyframes: (s.keyframes ?? []).filter((k) => !(k.targetType === 'actor' && k.targetId === id)),
+    }));
+    if (selectedExtraActorId === id) {
+      setSelectedExtraActorId(null);
+      setSelectedActor('lead');
+      setTimelineTarget({ type: 'actor', id: 'lead' });
+    }
+  };
+
+  const handleAddKeyframeAtPlayhead = () => {
+    const t = snapTimeSec(timelineScrubTime);
+    updateActiveScene((s) => {
+      if (timelineTarget.type === 'camera') {
+        return {
+          ...s,
+          keyframes: upsertStoryKeyframe(s.keyframes, {
+            targetType: 'camera',
+            targetId: 'camera',
+            timeSec: t,
+            easing: 'hold',
+            cameraShot: s.cameraShot,
+          }),
+        };
+      }
+      if (timelineTarget.type === 'object') {
+        const obj = s.objects.find((o) => o.id === timelineTarget.id);
+        if (!obj) return s;
+        return {
+          ...s,
+          keyframes: upsertStoryKeyframe(s.keyframes, {
+            targetType: 'object',
+            targetId: obj.id,
+            timeSec: t,
+            easing: 'easeInOut',
+            x: obj.x,
+            z: obj.z,
+            rotY: obj.rotationY,
+            scale: obj.scale,
+            driving: Boolean(obj.driving),
+          }),
+        };
+      }
+      if (timelineTarget.id === 'lead') {
+        return {
+          ...s,
+          keyframes: upsertStoryKeyframe(s.keyframes, {
+            targetType: 'actor',
+            targetId: 'lead',
+            timeSec: t,
+            easing: 'easeInOut',
+            x: s.leadPlacement.x,
+            y: s.leadPlacement.y ?? 0,
+            z: s.leadPlacement.z,
+            rotY: s.leadPlacement.rotY,
+            scale: s.leadPlacement.scale ?? 1,
+            action: s.leadAction,
+            reaction: s.leadReaction,
+          }),
+        };
+      }
+      if (timelineTarget.id === 'partner') {
+        return {
+          ...s,
+          keyframes: upsertStoryKeyframe(s.keyframes, {
+            targetType: 'actor',
+            targetId: 'partner',
+            timeSec: t,
+            easing: 'easeInOut',
+            x: s.partnerPlacement.x,
+            y: s.partnerPlacement.y ?? 0,
+            z: s.partnerPlacement.z,
+            rotY: s.partnerPlacement.rotY,
+            scale: s.partnerPlacement.scale ?? 1,
+            action: s.partnerAction,
+            reaction: s.partnerReaction,
+          }),
+        };
+      }
+      const extra = (s.extraActors ?? []).find((a) => a.id === timelineTarget.id);
+      if (!extra) return s;
+      return {
+        ...s,
+        keyframes: upsertStoryKeyframe(s.keyframes, {
+          targetType: 'actor',
+          targetId: extra.id,
+          timeSec: t,
+          easing: 'easeInOut',
+          x: extra.placement.x,
+          y: extra.placement.y ?? 0,
+          z: extra.placement.z,
+          rotY: extra.placement.rotY,
+          scale: extra.placement.scale ?? 1,
+          action: extra.action,
+          reaction: extra.reaction,
+        }),
+      };
+    });
+    flashToast(`Keyframe @ ${t.toFixed(1)}s सेव हो गया ◆`);
+  };
+
+  const handleApplyMotionPreset = (preset: StoryMotionPresetId) => {
+    const dur = getStorySceneDurationSec(activeScene);
+    updateActiveScene((s) => {
+      let baseX = 0;
+      let baseY = 0;
+      let baseZ = 0;
+      let baseScale = 1;
+      let baseReaction: ReactionType = s.leadReaction;
+      if (timelineTarget.type === 'object') {
+        const obj = s.objects.find((o) => o.id === timelineTarget.id);
+        if (obj) {
+          baseX = obj.x;
+          baseZ = obj.z;
+          baseScale = obj.scale;
+        }
+      } else if (timelineTarget.id === 'lead') {
+        baseX = s.leadPlacement.x;
+        baseY = s.leadPlacement.y ?? 0;
+        baseZ = s.leadPlacement.z;
+        baseScale = s.leadPlacement.scale ?? 1;
+        baseReaction = s.leadReaction;
+      } else if (timelineTarget.id === 'partner') {
+        baseX = s.partnerPlacement.x;
+        baseY = s.partnerPlacement.y ?? 0;
+        baseZ = s.partnerPlacement.z;
+        baseScale = s.partnerPlacement.scale ?? 1;
+        baseReaction = s.partnerReaction;
+      } else {
+        const extra = (s.extraActors ?? []).find((a) => a.id === timelineTarget.id);
+        if (extra) {
+          baseX = extra.placement.x;
+          baseY = extra.placement.y ?? 0;
+          baseZ = extra.placement.z;
+          baseScale = extra.placement.scale ?? 1;
+          baseReaction = extra.reaction;
+        }
+      }
+      return {
+        ...s,
+        keyframes: applyMotionPresetKeyframes(s.keyframes, preset, timelineTarget.id, {
+          durationSec: dur,
+          baseX,
+          baseY,
+          baseZ,
+          baseScale,
+          baseReaction,
+        }),
+      };
+    });
+    setTimelineScrubTime(0);
+    flashToast('एनिमेशन जुड़ गया! Play दबाकर देखें ✨');
+  };
   const filteredObjectPresets =
     objectCategory === 'all'
       ? STAGE_OBJECT_PRESETS
@@ -1078,18 +1347,45 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             interactiveObjects={true}
             selectedObjectId={selectedObjectId}
             selectedActor={selectedActor}
+            selectedActorId={selectedExtraActorId}
+            extraActors={activeScene.extraActors}
+            storySceneForKeyframes={activeScene}
+            storyScrubTimeSec={timelineScrubTime}
+            activeSpeakerId={activePreviewSpeakerId}
             leadPlacement={activeScene.leadPlacement}
             partnerPlacement={activeScene.partnerPlacement}
             onSelectActor={(role) => {
               setSelectedActor(role);
-              if (role) setSelectedObjectId(null);
+              if (role) {
+                setSelectedObjectId(null);
+                setSelectedExtraActorId(null);
+                setTimelineTarget({ type: 'actor', id: role });
+              }
+            }}
+            onSelectExtraActor={(actorId) => {
+              setSelectedExtraActorId(actorId);
+              if (actorId) {
+                setSelectedActor(null);
+                setSelectedObjectId(null);
+                setTimelineTarget({ type: 'actor', id: actorId });
+              }
             }}
             onMoveCharacterPlacement={(role, x, z) =>
               handleUpdateCharacterPlacement(role, { x, z })
             }
+            onMoveExtraActor={(actorId, x, z) => {
+              const cur = (activeScene.extraActors ?? []).find((a) => a.id === actorId);
+              if (cur) {
+                handleUpdateExtraActor(actorId, { placement: { ...cur.placement, x, z } });
+              }
+            }}
             onSelectStageObject={(id) => {
               setSelectedObjectId(id);
-              if (id) setSelectedActor(null);
+              if (id) {
+                setSelectedActor(null);
+                setSelectedExtraActorId(null);
+                setTimelineTarget({ type: 'object', id });
+              }
             }}
             onMoveStageObject={(id, x, z) => handleUpdateObject(id, { x, z })}
             isPaidUser={isSubscribed}
@@ -1515,6 +1811,70 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
               </div>
             );
           })()}
+
+          {/* Pro Cartoon Video Editor: Visual Keyframe Timeline */}
+          <StoryTimelineEditor
+            scene={activeScene}
+            getCharacterName={(charId) =>
+              allCharacters.find((c) => c.id === charId)?.name ?? charId
+            }
+            scrubTimeSec={timelineScrubTime}
+            isPlaying={isPlayingPreview}
+            selectedTarget={timelineTarget}
+            onSelectTarget={(target) => {
+              setTimelineTarget(target);
+              if (target.type === 'actor') {
+                if (target.id === 'lead' || target.id === 'partner') {
+                  setSelectedActor(target.id);
+                  setSelectedExtraActorId(null);
+                  setSelectedObjectId(null);
+                } else {
+                  setSelectedActor(null);
+                  setSelectedObjectId(null);
+                  setSelectedExtraActorId(target.id);
+                }
+              } else if (target.type === 'object') {
+                setSelectedActor(null);
+                setSelectedExtraActorId(null);
+                setSelectedObjectId(target.id);
+              }
+            }}
+            onScrubTime={(t) => {
+              stopPreview();
+              setTimelineScrubTime(t);
+            }}
+            onTogglePlay={() => {
+              if (isPlayingPreview) stopPreview();
+              else void playSceneAudio(activeScene, false);
+            }}
+            onRestart={() => {
+              stopPreview();
+              setTimelineScrubTime(0);
+            }}
+            onAddKeyframeAtPlayhead={handleAddKeyframeAtPlayhead}
+            onUpdateKeyframe={(id: string, patch: Partial<StoryKeyframe>) =>
+              updateActiveScene((s) => ({
+                ...s,
+                keyframes: (s.keyframes ?? []).map((k) => (k.id === id ? { ...k, ...patch } : k)),
+              }))
+            }
+            onDeleteKeyframe={(id: string) =>
+              updateActiveScene((s) => ({
+                ...s,
+                keyframes: removeStoryKeyframe(s.keyframes, id),
+              }))
+            }
+            onClearTargetKeyframes={() =>
+              updateActiveScene((s) => ({
+                ...s,
+                keyframes: clearTargetKeyframes(s.keyframes, timelineTarget.type, timelineTarget.id),
+              }))
+            }
+            onApplyMotionPreset={handleApplyMotionPreset}
+            onChangeSceneDuration={(sec) =>
+              updateActiveScene((s) => ({ ...s, sceneDurationSec: sec }))
+            }
+          />
 
           {/* Scene Timeline Strip */}
           <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800/80 dark:bg-[#131B31]">
@@ -1993,6 +2353,128 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                     </>
                   )}
                 </div>
+
+                {/* Extra Characters (Model 3, 4, 5, 6 — Full Cartoon Cast!) */}
+                <div className="space-y-2.5 rounded-xl border border-violet-200 bg-violet-50/40 p-3 dark:border-violet-500/30 dark:bg-violet-500/10">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                        More Characters · और कैरेक्टर ({(activeScene.extraActors?.length ?? 0)}/{MAX_EXTRA_STORY_ACTORS})
+                      </p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                        एक सीन में कुल 6 कैरेक्टर तक जोड़ें और हर किसी को टाइमलाइन से चलाएँ!
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={(activeScene.extraActors?.length ?? 0) >= MAX_EXTRA_STORY_ACTORS}
+                      onClick={handleAddExtraActor}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#7C3AED] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#6D28D9] disabled:opacity-40"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add Character
+                    </button>
+                  </div>
+
+                  {(activeScene.extraActors ?? []).map((extra, idx) => (
+                    <div
+                      key={extra.id}
+                      onClick={() => {
+                        setSelectedActor(null);
+                        setSelectedObjectId(null);
+                        setSelectedExtraActorId(extra.id);
+                        setTimelineTarget({ type: 'actor', id: extra.id });
+                      }}
+                      className={`space-y-2 rounded-lg border bg-white p-2.5 dark:bg-[#131B31] ${
+                        selectedExtraActorId === extra.id
+                          ? 'border-[#7C3AED] ring-1 ring-[#7C3AED]'
+                          : 'border-slate-200 dark:border-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                          {extra.label || `Model ${idx + 3}`}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${extra.label || `Model ${idx + 3}`}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveExtraActor(extra.id);
+                          }}
+                          className="text-red-500 hover:text-red-700"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <select
+                        value={extra.characterId}
+                        onChange={(e) => handleUpdateExtraActor(extra.id, { characterId: e.target.value })}
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-[#0E1528]"
+                      >
+                        {allCharacters.map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                      </select>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <select
+                          aria-label="Extra actor action"
+                          value={extra.action}
+                          onChange={(e) => handleUpdateExtraActor(extra.id, { action: e.target.value as ActionType })}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-[#0E1528]"
+                        >
+                          {ACTION_PRESETS.map((a) => (
+                            <option key={a.id} value={a.id}>{a.hindiLabel}</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Extra actor reaction"
+                          value={extra.reaction}
+                          onChange={(e) => handleUpdateExtraActor(extra.id, { reaction: e.target.value as ReactionType })}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-[#0E1528]"
+                        >
+                          {REACTION_PRESETS.map((r) => (
+                            <option key={r.id} value={r.id}>{r.hindiLabel}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                        <label>
+                          X ({extra.placement.x.toFixed(1)})
+                          <input
+                            type="range"
+                            min={-3.5}
+                            max={3.5}
+                            step={0.1}
+                            value={extra.placement.x}
+                            onChange={(e) =>
+                              handleUpdateExtraActor(extra.id, {
+                                placement: { ...extra.placement, x: Number(e.target.value) },
+                              })
+                            }
+                            className="w-full accent-[#7C3AED]"
+                          />
+                        </label>
+                        <label>
+                          Z ({extra.placement.z.toFixed(1)})
+                          <input
+                            type="range"
+                            min={-2.5}
+                            max={2.0}
+                            step={0.1}
+                            value={extra.placement.z}
+                            onChange={(e) =>
+                              handleUpdateExtraActor(extra.id, {
+                                placement: { ...extra.placement, z: Number(e.target.value) },
+                              })
+                            }
+                            className="w-full accent-[#7C3AED]"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -2269,19 +2751,27 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         <div className="flex items-center gap-2">
                           <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Line {i + 1}</span>
                           <select
-                            value={line.speaker}
-                            onChange={(e) =>
+                            value={resolveDialogueSpeakerId(line)}
+                            onChange={(e) => {
+                              const nextSpeakerId = e.target.value;
+                              const nextLegacySpeaker: 'left' | 'right' =
+                                nextSpeakerId === 'partner' ? 'right' : 'left';
                               updateActiveScene((s) => ({
                                 ...s,
                                 dialogues: s.dialogues.map((d) =>
-                                  d.id === line.id ? { ...d, speaker: e.target.value as 'left' | 'right' } : d
+                                  d.id === line.id
+                                    ? { ...d, speaker: nextLegacySpeaker, speakerId: nextSpeakerId }
+                                    : d
                                 ),
-                              }))
-                            }
+                              }));
+                            }}
                             className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold dark:border-slate-800/80 dark:bg-[#131B31]"
                           >
-                            <option value="left">Model 1 (Left)</option>
-                            <option value="right">Model 2 (Right)</option>
+                            {getSceneActorsList(activeScene).map((actor) => (
+                              <option key={actor.id} value={actor.id}>
+                                {allCharacters.find((c) => c.id === actor.characterId)?.name ?? actor.roleLabel} ({actor.roleLabel})
+                              </option>
+                            ))}
                           </select>
                         </div>
                         <button

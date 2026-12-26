@@ -36,6 +36,11 @@ import {
   getScenicExtraZ,
 } from './actionAnimator';
 import { mixSceneAmbienceIntoAudioBuffer } from './sceneAmbience';
+import {
+  getStorySceneDurationSec,
+  resolveDialogueSpeakerId,
+  resolveStorySceneFrame,
+} from './storyKeyframeEngine';
 import { drawViralSubtitlesOnCanvas } from './viralOverlayRenderer';
 import {
   getExportDimensions,
@@ -47,6 +52,7 @@ import { detectSoftwareWebGL } from './webglDetect';
 export interface StoryRenderedLineAudio {
   lineId: string;
   speaker: 'left' | 'right';
+  speakerId?: string;
   buffer: AudioBuffer;
   text: string;
   reaction: StoryScene['leadReaction'];
@@ -79,6 +85,7 @@ interface TimelineSpan {
   lineSpans: Array<{
     lineId: string;
     speaker: 'left' | 'right';
+    speakerId: string;
     startSec: number;
     endSec: number;
     text: string;
@@ -134,8 +141,12 @@ export async function exportFullStoryVideo(
     const lineSpans: TimelineSpan['lineSpans'] = [];
 
     if (input.lineAudios.length === 0) {
-      // Hold silent scene for 2.6 seconds so users can still showcase vehicles/objects
-      cursorSec += 2.6;
+      // Hold silent scene for configured keyframe/scene duration (at least 2.6s)
+      const silentDur =
+        (input.scene.keyframes?.length ?? 0) > 0 || input.scene.sceneDurationSec
+          ? getStorySceneDurationSec(input.scene)
+          : 2.6;
+      cursorSec += silentDur;
     } else {
       for (let li = 0; li < input.lineAudios.length; li++) {
         const la = input.lineAudios[li];
@@ -145,6 +156,7 @@ export async function exportFullStoryVideo(
         lineSpans.push({
           lineId: la.lineId,
           speaker: la.speaker,
+          speakerId: resolveDialogueSpeakerId(la),
           startSec: lStart,
           endSec: lEnd,
           text: la.text,
@@ -161,6 +173,11 @@ export async function exportFullStoryVideo(
           });
         }
         cursorSec = lEnd + (li < input.lineAudios.length - 1 ? 0.25 : 0.2);
+      }
+      // If keyframes extend beyond dialogue audio, extend scene hold smoothly
+      const maxKfEnd = (input.scene.keyframes ?? []).reduce((m, k) => Math.max(m, k.timeSec + 0.3), 0);
+      if (maxKfEnd > cursorSec - sceneStart) {
+        cursorSec = sceneStart + maxKfEnd;
       }
     }
 
@@ -274,9 +291,14 @@ export async function exportFullStoryVideo(
   const sceneEnv = createSceneEnvironment3D(scene3d);
   const stageObjs = createStageObjectsManager(scene3d);
 
-  const rigs: { lead: TalkingRigHandle | null; partner: TalkingRigHandle | null } = {
+  const rigs: {
+    lead: TalkingRigHandle | null;
+    partner: TalkingRigHandle | null;
+    extras: Map<string, TalkingRigHandle>;
+  } = {
     lead: null,
     partner: null,
+    extras: new Map(),
   };
   let mountedSceneIdx = -1;
 
@@ -291,6 +313,11 @@ export async function exportFullStoryVideo(
       rigs.partner.dispose();
       rigs.partner = null;
     }
+    rigs.extras.forEach((rig) => {
+      scene3d.remove(rig.root);
+      rig.dispose();
+    });
+    rigs.extras.clear();
   };
 
   const mountSceneActors = async (span: TimelineSpan) => {
@@ -324,6 +351,23 @@ export async function exportFullStoryVideo(
           )
         : buildTalkingCharacter(partnerChar, isSoftware);
       scene3d.add(rigs.partner.root);
+    }
+
+    for (const extra of sc.extraActors ?? []) {
+      const baseExtra = getCharacterById(extra.characterId);
+      const extraChar = applyAppearanceOverride(
+        baseExtra,
+        extra.realOutfitId && extra.realOutfitId !== 'default'
+          ? { realOutfitId: extra.realOutfitId }
+          : null
+      );
+      const extraRig = extraChar.glbUrl
+        ? await loadCustomGlbCharacter(extraChar.glbUrl).catch(() =>
+            buildTalkingCharacter(extraChar, isSoftware)
+          )
+        : buildTalkingCharacter(extraChar, isSoftware);
+      rigs.extras.set(extra.id, extraRig);
+      scene3d.add(extraRig.root);
     }
 
     stageObjs.sync(sc.objects, null);
@@ -391,9 +435,16 @@ export async function exportFullStoryVideo(
       }
 
       const sc = span.scene;
+      const localSceneT = Math.max(0, t - span.startSec);
+      const storyFrame = (sc.keyframes?.length ?? 0) > 0
+        ? resolveStorySceneFrame(sc, localSceneT)
+        : null;
+      const frameObjs = storyFrame ? storyFrame.objects : sc.objects;
+      const frameShot = storyFrame ? storyFrame.cameraShot : sc.cameraShot;
       const bgPreset = getBackgroundById(sc.backgroundId);
       const sample = sampleVisemeTimeline(visemeTimeline, t);
       const activeLine = span.lineSpans.find((l) => t >= l.startSec && t <= l.endSec);
+      const activeSpeakerId = activeLine?.speakerId ?? 'lead';
       const activeSpeaker = activeLine?.speaker ?? 'left';
 
       const mood = resolveLightingMoodParams(bgPreset.id, options.lightingMood ?? 'auto');
@@ -408,17 +459,19 @@ export async function exportFullStoryVideo(
       rim.intensity = mood.rimInt;
 
       sceneEnv.update(bgPreset.id, t, bgPreset.type === 'transparent', sc.partnerEnabled);
-      stageObjs.update(t, sc.objects);
+      stageObjs.sync(frameObjs, null);
+      stageObjs.update(t, frameObjs);
 
       const camMode: CameraBehaviorMode =
         options.cameraBehaviorMode ?? ((options.autoCameraMovement ?? true) ? 'smooth-auto' : 'static');
-      const baseCamPose = computeCameraShotPose(sc.cameraShot, project.aspectRatio, sc.leadAction, t);
+      const leadActionForCam = storyFrame?.actors.lead?.action ?? sc.leadAction;
+      const baseCamPose = computeCameraShotPose(frameShot, project.aspectRatio, leadActionForCam, t);
       const camOpts = {
         enabled: camMode !== 'static',
-        shot: sc.cameraShot,
+        shot: frameShot,
         aspectRatio: project.aspectRatio,
         timeSec: t,
-        isDuet: sc.partnerEnabled,
+        isDuet: sc.partnerEnabled || (sc.extraActors?.length ?? 0) > 0,
         activeSpeaker: activeLine?.speaker ?? ('none' as const),
         isSpeaking: sample.isSpeech,
         energy: sample.energy,
@@ -428,26 +481,31 @@ export async function exportFullStoryVideo(
           ? applyPodcastAutoCutPose(baseCamPose, camOpts)
           : applyAutoCameraMovement(baseCamPose, camOpts);
       const extraZ =
-        (sc.partnerEnabled ? getDuetExtraZ(project.aspectRatio) + 0.15 : 0.35) +
+        (sc.partnerEnabled || (sc.extraActors?.length ?? 0) > 0 ? getDuetExtraZ(project.aspectRatio) + 0.25 : 0.35) +
         getScenicExtraZ(
           project.aspectRatio,
           isScenicEnvironmentBackground(bgPreset.id),
           sc.partnerEnabled,
-          sc.cameraShot
+          frameShot
         );
       camera.position.set(camPose.posX, camPose.posY, camPose.posZ + extraZ);
       camera.lookAt(0, camPose.targetY, 0);
 
       if (rigs.lead) {
         const mountedObj = sc.leadPlacement.mountedObjectId
-          ? sc.objects.find((o) => o.id === sc.leadPlacement.mountedObjectId)
+          ? frameObjs.find((o) => o.id === sc.leadPlacement.mountedObjectId)
           : undefined;
         const leadHeightMul = getRigHeightScale(rigs.lead.root);
+        const kfLead = storyFrame?.actors.lead;
         if (mountedObj) {
           const seat = computeMountedSeatTransform(mountedObj, sc.leadPlacement);
           rigs.lead.root.position.set(seat.x, seat.y, seat.z);
           rigs.lead.root.rotation.y = seat.rotY;
           rigs.lead.root.scale.setScalar(seat.scale * leadHeightMul);
+        } else if (kfLead?.hasKeyframes) {
+          rigs.lead.root.position.set(kfLead.x, kfLead.y, kfLead.z);
+          rigs.lead.root.rotation.y = kfLead.rotY;
+          rigs.lead.root.scale.setScalar(kfLead.scale * leadHeightMul);
         } else {
           rigs.lead.root.position.set(
             sc.leadPlacement.x,
@@ -459,7 +517,7 @@ export async function exportFullStoryVideo(
             Math.max(0.45, Math.min(2.0, sc.leadPlacement.scale ?? 1)) * leadHeightMul
           );
         }
-        const speaking = activeSpeaker === 'left' && sample.isSpeech;
+        const speaking = activeSpeakerId === 'lead' && sample.isSpeech;
         rigs.lead.update(
           {
             timeSec: t,
@@ -467,8 +525,8 @@ export async function exportFullStoryVideo(
             energy: speaking ? sample.energy : 0,
             onsetStrength: speaking ? sample.onsetStrength : 0,
             visemes: speaking ? sample.weights : createRestVisemes(),
-            reaction: activeSpeaker === 'left' && activeLine ? activeLine.reaction : sc.leadReaction,
-            action: activeSpeaker === 'left' && activeLine ? activeLine.action : sc.leadAction,
+            reaction: activeSpeakerId === 'lead' && activeLine ? activeLine.reaction : (kfLead?.reaction ?? sc.leadReaction),
+            action: activeSpeakerId === 'lead' && activeLine ? activeLine.action : (kfLead?.action ?? sc.leadAction),
             prop: sc.leadProp,
             talkingMotionIntensity: 'auto',
             backgroundId: bgPreset.id,
@@ -480,14 +538,19 @@ export async function exportFullStoryVideo(
 
       if (rigs.partner && sc.partnerEnabled) {
         const mountedObj = sc.partnerPlacement.mountedObjectId
-          ? sc.objects.find((o) => o.id === sc.partnerPlacement.mountedObjectId)
+          ? frameObjs.find((o) => o.id === sc.partnerPlacement.mountedObjectId)
           : undefined;
         const partnerHeightMul = getRigHeightScale(rigs.partner.root);
+        const kfP = storyFrame?.actors.partner;
         if (mountedObj) {
           const seat = computeMountedSeatTransform(mountedObj, sc.partnerPlacement);
           rigs.partner.root.position.set(seat.x, seat.y, seat.z);
           rigs.partner.root.rotation.y = seat.rotY;
           rigs.partner.root.scale.setScalar(seat.scale * partnerHeightMul);
+        } else if (kfP?.hasKeyframes) {
+          rigs.partner.root.position.set(kfP.x, kfP.y, kfP.z);
+          rigs.partner.root.rotation.y = kfP.rotY;
+          rigs.partner.root.scale.setScalar(kfP.scale * partnerHeightMul);
         } else {
           rigs.partner.root.position.set(
             sc.partnerPlacement.x,
@@ -499,7 +562,7 @@ export async function exportFullStoryVideo(
             Math.max(0.45, Math.min(2.0, sc.partnerPlacement.scale ?? 1)) * partnerHeightMul
           );
         }
-        const speaking = activeSpeaker === 'right' && sample.isSpeech;
+        const speaking = (activeSpeakerId === 'partner' || (activeSpeaker === 'right' && !activeLine?.speakerId)) && sample.isSpeech;
         rigs.partner.update(
           {
             timeSec: t + 0.3,
@@ -508,9 +571,9 @@ export async function exportFullStoryVideo(
             onsetStrength: speaking ? sample.onsetStrength : 0,
             visemes: speaking ? sample.weights : createRestVisemes(),
             reaction:
-              activeSpeaker === 'right' && activeLine ? activeLine.reaction : sc.partnerReaction,
+              speaking && activeLine ? activeLine.reaction : (kfP?.reaction ?? sc.partnerReaction),
             action:
-              activeSpeaker === 'right' && activeLine ? activeLine.action : sc.partnerAction,
+              speaking && activeLine ? activeLine.action : (kfP?.action ?? sc.partnerAction),
             prop: sc.partnerProp,
             talkingMotionIntensity: 'auto',
             backgroundId: bgPreset.id,
@@ -519,6 +582,50 @@ export async function exportFullStoryVideo(
           dt
         );
       }
+
+      // Render Extra Story Mode Actors (3rd, 4th, 5th, 6th characters)
+      (sc.extraActors ?? []).forEach((extra, idx) => {
+        const extraRig = rigs.extras.get(extra.id);
+        if (!extraRig) return;
+        const mountedObj = extra.placement.mountedObjectId
+          ? frameObjs.find((o) => o.id === extra.placement.mountedObjectId)
+          : undefined;
+        const hMul = getRigHeightScale(extraRig.root);
+        const kfExtra = storyFrame?.actors[extra.id];
+        if (mountedObj) {
+          const seat = computeMountedSeatTransform(mountedObj, extra.placement);
+          extraRig.root.position.set(seat.x, seat.y, seat.z);
+          extraRig.root.rotation.y = seat.rotY;
+          extraRig.root.scale.setScalar(seat.scale * hMul);
+        } else if (kfExtra?.hasKeyframes) {
+          extraRig.root.position.set(kfExtra.x, kfExtra.y, kfExtra.z);
+          extraRig.root.rotation.y = kfExtra.rotY;
+          extraRig.root.scale.setScalar(kfExtra.scale * hMul);
+        } else {
+          extraRig.root.position.set(extra.placement.x, extra.placement.y ?? 0, extra.placement.z);
+          extraRig.root.rotation.y = extra.placement.rotY;
+          extraRig.root.scale.setScalar(
+            Math.max(0.45, Math.min(2.0, extra.placement.scale ?? 1)) * hMul
+          );
+        }
+        const speaking = activeSpeakerId === extra.id && sample.isSpeech;
+        extraRig.update(
+          {
+            timeSec: t + (idx + 2) * 0.25,
+            isSpeaking: speaking,
+            energy: speaking ? sample.energy : 0,
+            onsetStrength: speaking ? sample.onsetStrength : 0,
+            visemes: speaking ? sample.weights : createRestVisemes(),
+            reaction: speaking && activeLine ? activeLine.reaction : (kfExtra?.reaction ?? extra.reaction),
+            action: speaking && activeLine ? activeLine.action : (kfExtra?.action ?? extra.action),
+            prop: extra.prop,
+            talkingMotionIntensity: 'auto',
+            backgroundId: bgPreset.id,
+            hideStool: Boolean(mountedObj),
+          },
+          dt
+        );
+      });
 
       renderer.render(scene3d, camera);
 

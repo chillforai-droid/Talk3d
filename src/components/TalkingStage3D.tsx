@@ -23,6 +23,8 @@ import type {
   RenderQualityMode,
   SfxEvent,
   StageObjectPlacement,
+  StoryExtraActor,
+  StoryScene,
   SubtitleSegment,
   SubtitleSettings,
   TalkingMotionIntensity,
@@ -57,6 +59,7 @@ import {
   resolveDirectorStateAtTime,
 } from '../engine/actionAnimator';
 import { resolveAutoReactionAtTime } from '../engine/dialogueReactionEngine';
+import { resolveStorySceneFrame } from '../engine/storyKeyframeEngine';
 import {
   isScenicEnvironmentBackground,
   resolveLightingMoodParams,
@@ -137,8 +140,15 @@ export interface TalkingStage3DProps {
   leadPlacement?: CharacterStagePlacement | null;
   partnerPlacement?: CharacterStagePlacement | null;
   selectedActor?: 'lead' | 'partner' | null;
+  selectedActorId?: string | null;
+  extraActors?: StoryExtraActor[];
+  storySceneForKeyframes?: StoryScene | null;
+  storyScrubTimeSec?: number | null;
+  activeSpeakerId?: string | null;
   onSelectActor?: (role: 'lead' | 'partner' | null) => void;
+  onSelectExtraActor?: (actorId: string | null) => void;
   onMoveCharacterPlacement?: (role: 'lead' | 'partner', x: number, z: number) => void;
+  onMoveExtraActor?: (actorId: string, x: number, z: number) => void;
   onSelectStageObject?: (id: string | null) => void;
   onMoveStageObject?: (id: string, x: number, z: number) => void;
   onRigReady?: (root: THREE.Group | null) => void;
@@ -187,8 +197,15 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   leadPlacement = null,
   partnerPlacement = null,
   selectedActor = null,
+  selectedActorId = null,
+  extraActors,
+  storySceneForKeyframes = null,
+  storyScrubTimeSec = null,
+  activeSpeakerId = null,
   onSelectActor,
+  onSelectExtraActor,
   onMoveCharacterPlacement,
+  onMoveExtraActor,
   onSelectStageObject,
   onMoveStageObject,
   onRigReady,
@@ -258,8 +275,15 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     leadPlacement,
     partnerPlacement,
     selectedActor,
+    selectedActorId,
+    extraActors,
+    storySceneForKeyframes,
+    storyScrubTimeSec,
+    activeSpeakerId,
     onSelectActor,
+    onSelectExtraActor,
     onMoveCharacterPlacement,
+    onMoveExtraActor,
     onSelectStageObject,
     onMoveStageObject,
   });
@@ -299,8 +323,15 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     leadPlacement,
     partnerPlacement,
     selectedActor,
+    selectedActorId,
+    extraActors,
+    storySceneForKeyframes,
+    storyScrubTimeSec,
+    activeSpeakerId,
     onSelectActor,
+    onSelectExtraActor,
     onMoveCharacterPlacement,
+    onMoveExtraActor,
     onSelectStageObject,
     onMoveStageObject,
   };
@@ -311,6 +342,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const rigRef = useRef<TalkingRigHandle | null>(null);
   const partnerRigRef = useRef<TalkingRigHandle | null>(null);
+  const extraRigsRef = useRef<Map<string, TalkingRigHandle>>(new Map());
   const stageObjsRef = useRef<StageObjectsManager | null>(null);
   const userOrbitingRef = useRef(false);
   const onRigReadyRef = useRef(onRigReady);
@@ -478,6 +510,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     const hitPoint = new THREE.Vector3();
     let draggingId: string | null = null;
     let draggingActor: 'lead' | 'partner' | null = null;
+    let draggingExtraActorId: string | null = null;
     const dragOffset = new THREE.Vector3();
 
     const updateNdc = (ev: PointerEvent) => {
@@ -497,11 +530,16 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       return null;
     };
 
-    const resolveActorRole = (obj: THREE.Object3D | null): 'lead' | 'partner' | null => {
+    const resolveActorPick = (
+      obj: THREE.Object3D | null
+    ): { kind: 'lead' | 'partner' } | { kind: 'extra'; id: string } | null => {
       let cur = obj;
       while (cur) {
         if (cur.userData?.actorRole === 'lead' || cur.userData?.actorRole === 'partner') {
-          return cur.userData.actorRole;
+          return { kind: cur.userData.actorRole };
+        }
+        if (typeof cur.userData?.extraActorId === 'string') {
+          return { kind: 'extra', id: cur.userData.extraActorId };
         }
         cur = cur.parent;
       }
@@ -514,16 +552,40 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       updateNdc(ev);
       raycaster.setFromCamera(pointerNdc, camera);
 
-      // 1. Prioritize picking Lead or Partner characters so users can easily drag/select them even near objects
+      // 1. Prioritize picking Lead, Partner, or Extra Story actors
       const actorTargets: THREE.Object3D[] = [];
       if (rigRef.current) actorTargets.push(rigRef.current.root);
       if (partnerRigRef.current && st.duet?.enabled) actorTargets.push(partnerRigRef.current.root);
+      extraRigsRef.current.forEach((r) => actorTargets.push(r.root));
       if (actorTargets.length > 0) {
         const actorHits = raycaster.intersectObjects(actorTargets, true);
         if (actorHits.length > 0) {
-          const role = resolveActorRole(actorHits[0].object);
-          if (role) {
+          const picked = resolveActorPick(actorHits[0].object);
+          if (picked && picked.kind === 'extra') {
             st.onSelectStageObject?.(null);
+            st.onSelectActor?.(null);
+            st.onSelectExtraActor?.(picked.id);
+            const extraDef = st.extraActors?.find((a) => a.id === picked.id);
+            const isMounted = Boolean(
+              extraDef?.placement.mountedObjectId &&
+                st.stageObjects?.some((o) => o.id === extraDef.placement.mountedObjectId)
+            );
+            if (!isMounted && raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
+              const curRig = extraRigsRef.current.get(picked.id);
+              const curX = extraDef?.placement.x ?? curRig?.root.position.x ?? 0;
+              const curZ = extraDef?.placement.z ?? curRig?.root.position.z ?? 0;
+              draggingExtraActorId = picked.id;
+              dragOffset.set(curX - hitPoint.x, 0, curZ - hitPoint.z);
+              controls.enabled = false;
+              renderer.domElement.setPointerCapture?.(ev.pointerId);
+              renderer.domElement.style.cursor = 'grabbing';
+              return;
+            }
+            if (isMounted) return;
+          } else if (picked) {
+            const role = picked.kind;
+            st.onSelectStageObject?.(null);
+            st.onSelectExtraActor?.(null);
             st.onSelectActor?.(role);
             const placement = role === 'lead' ? st.leadPlacement : st.partnerPlacement;
             const isMounted = Boolean(
@@ -542,7 +604,6 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
               renderer.domElement.style.cursor = 'grabbing';
               return;
             }
-            // If mounted, still let user select the actor (and drag the parent object below only if desired)
             if (isMounted) return;
           }
         }
@@ -560,6 +621,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
             dragOffset.set(item.x - hitPoint.x, 0, item.z - hitPoint.z);
             controls.enabled = false;
             st.onSelectActor?.(null);
+            st.onSelectExtraActor?.(null);
             st.onSelectStageObject?.(id);
             renderer.domElement.setPointerCapture?.(ev.pointerId);
             renderer.domElement.style.cursor = 'grabbing';
@@ -569,14 +631,16 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     };
 
     const onPointerMove = (ev: PointerEvent) => {
-      if (!draggingId && !draggingActor) return;
+      if (!draggingId && !draggingActor && !draggingExtraActorId) return;
       const st = stateRef.current;
       updateNdc(ev);
       raycaster.setFromCamera(pointerNdc, camera);
       if (raycaster.ray.intersectPlane(floorPlane, hitPoint)) {
         const nx = THREE.MathUtils.clamp(hitPoint.x + dragOffset.x, -3.8, 3.8);
         const nz = THREE.MathUtils.clamp(hitPoint.z + dragOffset.z, -2.6, 2.2);
-        if (draggingActor) {
+        if (draggingExtraActorId) {
+          st.onMoveExtraActor?.(draggingExtraActorId, Number(nx.toFixed(2)), Number(nz.toFixed(2)));
+        } else if (draggingActor) {
           st.onMoveCharacterPlacement?.(draggingActor, Number(nx.toFixed(2)), Number(nz.toFixed(2)));
         } else if (draggingId) {
           st.onMoveStageObject?.(draggingId, Number(nx.toFixed(2)), Number(nz.toFixed(2)));
@@ -585,9 +649,10 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     };
 
     const onPointerUp = (ev: PointerEvent) => {
-      if (!draggingId && !draggingActor) return;
+      if (!draggingId && !draggingActor && !draggingExtraActorId) return;
       draggingId = null;
       draggingActor = null;
+      draggingExtraActorId = null;
       controls.enabled = true;
       renderer.domElement.releasePointerCapture?.(ev.pointerId);
       renderer.domElement.style.cursor = 'grab';
@@ -681,20 +746,39 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         visemeName = 'AA';
       }
 
+      // Evaluate Story Mode keyframe timeline frame when scrubbing or playing a scene with keyframes
+      const storyKfScene = st.storySceneForKeyframes;
+      const hasStoryKeyframes = Boolean(storyKfScene && (storyKfScene.keyframes?.length ?? 0) > 0);
+      const storyEvalTime = st.isPlaying
+        ? timeSec
+        : typeof st.storyScrubTimeSec === 'number'
+          ? st.storyScrubTimeSec
+          : 0;
+      const storyFrame =
+        storyKfScene && hasStoryKeyframes && (st.isPlaying || typeof st.storyScrubTimeSec === 'number')
+          ? resolveStorySceneFrame(storyKfScene, storyEvalTime)
+          : null;
+
       // Resolve active Director Cue (action + reaction + camera shot) when playing or previewing!
-      const resolved = st.isPlaying
-        ? resolveDirectorStateAtTime(
-            timeSec,
-            st.action,
-            st.reaction ?? character.defaultReaction ?? character.emotion,
-            st.cameraShot,
-            st.timelineCues
-          )
-        : {
-            action: st.action,
-            reaction: st.reaction ?? character.defaultReaction ?? character.emotion,
-            cameraShot: st.cameraShot,
-          };
+      const resolved = storyFrame
+        ? {
+            action: storyFrame.actors.lead?.action ?? st.action,
+            reaction: storyFrame.actors.lead?.reaction ?? (st.reaction ?? character.defaultReaction ?? character.emotion),
+            cameraShot: storyFrame.cameraShot,
+          }
+        : st.isPlaying
+          ? resolveDirectorStateAtTime(
+              timeSec,
+              st.action,
+              st.reaction ?? character.defaultReaction ?? character.emotion,
+              st.cameraShot,
+              st.timelineCues
+            )
+          : {
+              action: st.action,
+              reaction: st.reaction ?? character.defaultReaction ?? character.emotion,
+              cameraShot: st.cameraShot,
+            };
 
       const isDuet = Boolean(st.duet?.enabled && partnerRigRef.current);
       const activeSpeaker = st.isRecording
@@ -751,8 +835,8 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       // Sync grounded 3D furniture & scenic props with active background preset and Solo/Duet mode
       sceneEnv.update(st.background.id, timeSec, st.background.type === 'transparent', isDuet);
 
-      // Sync & animate interactive Story Mode vehicles & home/village drag-and-drop objects
-      const objs = st.stageObjects ?? [];
+      // Sync & animate interactive Story Mode vehicles & home/village drag-and-drop objects (keyframed when active!)
+      const objs = storyFrame ? storyFrame.objects : (st.stageObjects ?? []);
       stageObjs.sync(objs, st.selectedObjectId ?? null);
       stageObjs.update(timeSec, objs);
 
@@ -835,6 +919,13 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
           leftTargetZ = seat.z;
           leftTargetRotY = seat.rotY;
           leftTargetScale = seat.scale;
+        } else if (storyFrame?.actors.lead?.hasKeyframes) {
+          const kfLead = storyFrame.actors.lead;
+          leftTargetX = kfLead.x;
+          leftTargetY = kfLead.y;
+          leftTargetZ = kfLead.z;
+          leftTargetRotY = kfLead.rotY;
+          leftTargetScale = kfLead.scale;
         } else if (st.leadPlacement) {
           leftTargetX = st.leadPlacement.x;
           leftTargetY = st.leadPlacement.y ?? 0;
@@ -902,6 +993,13 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
           rightTargetZ = seat.z;
           rightTargetRotY = seat.rotY;
           rightTargetScale = seat.scale;
+        } else if (storyFrame?.actors.partner?.hasKeyframes) {
+          const kfP = storyFrame.actors.partner;
+          rightTargetX = kfP.x;
+          rightTargetY = kfP.y;
+          rightTargetZ = kfP.z;
+          rightTargetRotY = kfP.rotY;
+          rightTargetScale = kfP.scale;
         } else if (st.partnerPlacement) {
           rightTargetX = st.partnerPlacement.x;
           rightTargetY = st.partnerPlacement.y ?? 0;
@@ -918,19 +1016,23 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         const nextPS = THREE.MathUtils.damp(curPS, rightTargetScale * partnerHeightMul, 14, dt);
         partnerRigRef.current.root.scale.setScalar(nextPS);
 
-        const rightSpeaking = activeSpeaker === 'right' || activeSpeaker === 'both';
+        const rightSpeaking = st.activeSpeakerId
+          ? st.activeSpeakerId === 'partner'
+          : activeSpeaker === 'right' || activeSpeaker === 'both';
+        const partnerBaseReaction = storyFrame?.actors.partner?.reaction ?? st.duet.partnerReaction;
+        const partnerAction = storyFrame?.actors.partner?.action ?? st.duet.partnerAction;
         const partnerReaction = st.isPlaying
           ? resolveAutoReactionAtTime({
               timeSec,
               speaker: 'right',
-              baseReaction: st.duet.partnerReaction,
+              baseReaction: partnerBaseReaction,
               enabled: Boolean(st.autoDialogueReactions),
               subtitles: st.subtitles,
               duet: st.duet,
               isDuet: true,
               activeSpeaker,
             })
-          : st.duet.partnerReaction;
+          : partnerBaseReaction;
         partnerRigRef.current.update(
           {
             timeSec: timeSec + 0.35,
@@ -939,7 +1041,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
             onsetStrength: rightSpeaking ? onsetStrength : 0,
             visemes: rightSpeaking ? visemes : createRestVisemes(),
             reaction: partnerReaction,
-            action: st.duet.partnerAction,
+            action: partnerAction,
             prop: st.duet.partnerProp,
             talkingMotionIntensity: st.talkingMotionIntensity ?? 'auto',
             backgroundId: st.background.id,
@@ -950,13 +1052,71 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         );
       }
 
+      // Update Extra Story Mode Characters (3rd, 4th, 5th, 6th actors)
+      if (st.extraActors && st.extraActors.length > 0) {
+        st.extraActors.forEach((extra, idx) => {
+          const rig = extraRigsRef.current.get(extra.id);
+          if (!rig) return;
+          const mountedObj = extra.placement.mountedObjectId
+            ? objs.find((o) => o.id === extra.placement.mountedObjectId)
+            : undefined;
+          const kfExtra = storyFrame?.actors[extra.id];
+          let tx = extra.placement.x;
+          let ty = extra.placement.y ?? 0;
+          let tz = extra.placement.z;
+          let trotY = extra.placement.rotY;
+          let tScale = Math.max(0.45, Math.min(2.0, extra.placement.scale ?? 1));
+          if (mountedObj) {
+            const seat = computeMountedSeatTransform(mountedObj, extra.placement);
+            tx = seat.x;
+            ty = seat.y;
+            tz = seat.z;
+            trotY = seat.rotY;
+            tScale = seat.scale;
+          } else if (kfExtra?.hasKeyframes) {
+            tx = kfExtra.x;
+            ty = kfExtra.y;
+            tz = kfExtra.z;
+            trotY = kfExtra.rotY;
+            tScale = kfExtra.scale;
+          }
+          rig.root.position.x = THREE.MathUtils.damp(rig.root.position.x, tx, 14, dt);
+          rig.root.position.y = THREE.MathUtils.damp(rig.root.position.y, ty, 14, dt);
+          rig.root.position.z = THREE.MathUtils.damp(rig.root.position.z, tz, 14, dt);
+          rig.root.rotation.y = THREE.MathUtils.damp(rig.root.rotation.y, trotY, 14, dt);
+          const hMul = getRigHeightScale(rig.root);
+          const curS = rig.root.scale.x || hMul;
+          rig.root.scale.setScalar(THREE.MathUtils.damp(curS, tScale * hMul, 14, dt));
+
+          const extraSpeaking = Boolean(st.activeSpeakerId && st.activeSpeakerId === extra.id && isSpeaking);
+          rig.update(
+            {
+              timeSec: timeSec + (idx + 2) * 0.27,
+              isSpeaking: extraSpeaking,
+              energy: extraSpeaking ? energy : energy * 0.1,
+              onsetStrength: extraSpeaking ? onsetStrength : 0,
+              visemes: extraSpeaking ? visemes : createRestVisemes(),
+              reaction: kfExtra?.reaction ?? extra.reaction,
+              action: kfExtra?.action ?? extra.action,
+              prop: extra.prop,
+              talkingMotionIntensity: st.talkingMotionIntensity ?? 'auto',
+              backgroundId: st.background.id,
+              hideStool: Boolean(mountedObj),
+            },
+            dt
+          );
+        });
+      }
+
       // Sync actor selection ring underneath the active selected character
       const selectedRig =
         st.interactiveObjects && st.selectedActor === 'lead'
           ? rigRef.current
           : st.interactiveObjects && st.selectedActor === 'partner' && isDuet
             ? partnerRigRef.current
-            : null;
+            : st.interactiveObjects && st.selectedActorId
+              ? extraRigsRef.current.get(st.selectedActorId) ?? null
+              : null;
       if (selectedRig) {
         actorSelectionRing.visible = true;
         actorSelectionRing.position.set(
@@ -1081,6 +1241,11 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         partnerRigRef.current.dispose();
         partnerRigRef.current = null;
       }
+      extraRigsRef.current.forEach((rig) => {
+        scene.remove(rig.root);
+        rig.dispose();
+      });
+      extraRigsRef.current.clear();
       stageObjs.dispose();
       stageObjsRef.current = null;
       scene.remove(actorSelectionRing);
@@ -1268,6 +1433,74 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
       cancelled = true;
     };
   }, [duet?.enabled, duet?.partnerCharacterId, partnerAppearanceKey, qualityMode]);
+
+  // Mount & sync Extra Story Mode character rigs (3rd, 4th, 5th, 6th actors)
+  const extraActorsRigKey = (extraActors ?? [])
+    .map((a) => `${a.id}:${a.characterId}:${a.realOutfitId ?? 'default'}`)
+    .join('|');
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    const list = extraActors ?? [];
+    const wantedIds = new Set(list.map((a) => a.id));
+
+    // Remove deleted extra actors
+    extraRigsRef.current.forEach((rig, id) => {
+      if (!wantedIds.has(id)) {
+        scene.remove(rig.root);
+        rig.dispose();
+        extraRigsRef.current.delete(id);
+      }
+    });
+
+    if (list.length === 0) return;
+
+    let cancelled = false;
+    const isSoftware = detectSoftwareWebGL();
+    const mountExtras = async () => {
+      for (const extra of list) {
+        const rigKey = `${extra.characterId}:${extra.realOutfitId ?? 'default'}`;
+        const existing = extraRigsRef.current.get(extra.id);
+        if (existing && existing.root.userData.rigKey === rigKey) continue;
+        if (existing) {
+          scene.remove(existing.root);
+          existing.dispose();
+          extraRigsRef.current.delete(extra.id);
+        }
+        const baseChar = getCharacterById(extra.characterId);
+        const effChar = applyAppearanceOverride(
+          baseChar,
+          extra.realOutfitId && extra.realOutfitId !== 'default'
+            ? { realOutfitId: extra.realOutfitId }
+            : null
+        );
+        let nextRig: TalkingRigHandle;
+        if (effChar.glbUrl) {
+          nextRig = await loadCustomGlbCharacter(effChar.glbUrl).catch(() =>
+            buildTalkingCharacter(effChar, isSoftware)
+          );
+        } else {
+          nextRig = buildTalkingCharacter(effChar, isSoftware);
+        }
+        if (cancelled) {
+          nextRig.dispose();
+          return;
+        }
+        nextRig.root.userData.extraActorId = extra.id;
+        nextRig.root.userData.rigKey = rigKey;
+        const hMul = getRigHeightScale(nextRig.root);
+        nextRig.root.position.set(extra.placement.x, extra.placement.y ?? 0, extra.placement.z);
+        nextRig.root.rotation.y = extra.placement.rotY;
+        nextRig.root.scale.setScalar(Math.max(0.45, Math.min(2.0, extra.placement.scale ?? 1)) * hMul);
+        extraRigsRef.current.set(extra.id, nextRig);
+        scene.add(nextRig.root);
+      }
+    };
+    void mountExtras();
+    return () => {
+      cancelled = true;
+    };
+  }, [extraActorsRigKey, qualityMode]);
 
   // Re-engage smooth camera framing when user picks a new Aspect Ratio, Camera Shot, Action, Scene, or Duet mode
   useEffect(() => {
