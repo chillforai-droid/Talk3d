@@ -712,95 +712,75 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </button>
             )}
           </div>
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
             {customCharacters.map((char) => {
               const isSelected = selectedCharacter.id === char.id;
               const previewImg = snapshots[char.id] || char.customRig?.cutoutImageDataUrl;
               return (
-                <article
+                <button
                   key={char.id}
+                  type="button"
                   onClick={() => onSelectCharacter(char)}
-                  className={`flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white transition-all dark:bg-[#131B31] ${
-                    isSelected
-                      ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/30 shadow-sm'
-                      : 'border-slate-200 hover:border-slate-300 dark:border-slate-800/80 dark:hover:border-slate-700'
-                  }`}
+                  className="group flex min-w-0 flex-col items-center text-center focus:outline-none"
                 >
                   <div
-                    className="relative flex h-44 w-full items-center justify-center overflow-hidden p-2"
+                    className={`relative aspect-square w-full overflow-hidden rounded-[22px] transition-all duration-150 ${
+                      isSelected
+                        ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-white dark:ring-offset-[#0B1120]'
+                        : 'ring-1 ring-black/5 group-hover:scale-[1.03] group-hover:shadow-md dark:ring-white/10'
+                    }`}
                     style={{ background: char.stageBackdrop }}
                   >
-                    {previewImg && (
+                    {previewImg ? (
                       <img
                         src={previewImg}
                         alt={`${char.name} custom 3D avatar preview`}
                         loading="lazy"
                         decoding="async"
-                        className="h-full w-full object-contain"
+                        className="h-full w-full object-cover object-top"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-xl font-extrabold text-white">
+                        {char.name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    {isSelected && (
+                      <span
+                        className="absolute top-1.5 right-1.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0B1120]"
+                        aria-label="Selected"
                       />
                     )}
                     {onDeleteCustomModel && (
-                      <button
-                        type="button"
+                      <span
+                        role="button"
+                        tabIndex={0}
                         onClick={(e) => {
                           e.stopPropagation();
                           onDeleteCustomModel(char.id);
                         }}
-                        aria-label={`Delete ${char.name}`}
-                        className="absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950/65 text-white hover:bg-red-600"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                    <span className="absolute top-2.5 left-2.5 rounded-md bg-slate-950/70 px-2 py-0.5 text-[10px] font-bold text-white">
-                      {char.emotionLabel}
-                    </span>
-                  </div>
-                  <div className="flex flex-1 flex-col p-3.5">
-                    <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">{char.name}</h3>
-                    <p className="mt-1 line-clamp-2 flex-1 text-xs text-slate-500 dark:text-slate-400">{char.tagline}</p>
-                    <div className="mt-3 flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectCharacter(char);
-                        }}
-                        className={`min-h-[40px] flex-1 rounded-xl px-2.5 text-xs font-semibold ${
-                          isSelected
-                            ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                            : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-100 dark:hover:bg-[#18223D]'
-                        }`}
-                      >
-                        {isSelected ? 'Model 1' : 'Select'}
-                      </button>
-                      {!isSelected && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
                             e.stopPropagation();
-                            onStartDuetWithPartner(char);
-                          }}
-                          className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 px-2.5 text-xs font-bold text-[#7C3AED] hover:bg-[#7C3AED] hover:text-white dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED] dark:hover:text-white"
-                        >
-                          <Users className="h-3.5 w-3.5" />
-                          + Duet
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onStartRecordingForCharacter(char);
+                            onDeleteCustomModel(char.id);
+                          }
                         }}
-                        aria-label={`Record with ${char.name}`}
-                        className="t3d-btn-primary flex h-[40px] w-[40px] items-center justify-center rounded-xl"
+                        aria-label={`Delete ${char.name}`}
+                        className="absolute top-1.5 left-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-950/60 text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-red-600 focus:opacity-100"
                       >
-                        <Mic className="h-4 w-4" />
-                      </button>
-                    </div>
+                        <Trash2 className="h-3 w-3" />
+                      </span>
+                    )}
                   </div>
-                </article>
+                  <span
+                    className={`mt-1.5 w-full truncate text-[11px] font-semibold sm:text-xs ${
+                      isSelected
+                        ? 'font-bold text-slate-900 dark:text-white'
+                        : 'text-slate-600 group-hover:text-slate-900 dark:text-slate-300 dark:group-hover:text-white'
+                    }`}
+                  >
+                    {char.name}
+                  </span>
+                </button>
               );
             })}
           </div>
@@ -873,137 +853,137 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredCharacters.map((char) => {
-              const isSelected = selectedCharacter.id === char.id;
-              const isFav = favoriteIds.includes(char.id);
-              const snap = char.thumbnailUrl || snapshots[char.id];
-
-              return (
-                <article
-                  key={char.id}
-                  onClick={() => onSelectCharacter(char)}
-                  className={`group flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white transition-all dark:bg-[#131B31] ${
-                    isSelected
-                      ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/30 shadow-md'
-                      : 'border-slate-200 hover:border-slate-300 dark:border-slate-800/80 dark:hover:border-slate-700'
-                  }`}
+          <div className="mt-5 space-y-4">
+            {/* Compact selected model quick action bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-[#131B31]">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div
+                  className="h-9 w-9 shrink-0 overflow-hidden rounded-xl ring-2 ring-emerald-500/70"
+                  style={{ background: selectedCharacter.stageBackdrop }}
                 >
-                  {/* 3D Character Portrait Stage */}
-                  <div
-                    className="relative flex h-52 w-full items-center justify-center overflow-hidden p-2"
-                    style={{ background: char.stageBackdrop }}
+                  {(selectedCharacter.thumbnailUrl || snapshots[selectedCharacter.id]) ? (
+                    <img
+                      src={selectedCharacter.thumbnailUrl || snapshots[selectedCharacter.id]}
+                      alt={selectedCharacter.name}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-xs font-extrabold text-white">
+                      {selectedCharacter.name.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                    {selectedCharacter.name}
+                  </p>
+                  <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    {selectedCharacter.emotionLabel}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onToggleFavorite(selectedCharacter.id)}
+                  aria-label={favoriteIds.includes(selectedCharacter.id) ? 'Remove from favorites' : 'Add to favorites'}
+                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-300"
+                >
+                  <Heart
+                    className={`h-3.5 w-3.5 ${
+                      favoriteIds.includes(selectedCharacter.id)
+                        ? 'fill-rose-500 text-rose-500'
+                        : ''
+                    }`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const partner = filteredCharacters.find((c) => c.id !== selectedCharacter.id);
+                    if (partner) onStartDuetWithPartner(partner);
+                  }}
+                  className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 px-2.5 text-[11px] font-bold text-[#7C3AED] transition hover:bg-[#7C3AED] hover:text-white dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]"
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  Duet
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStartRecordingForCharacter(selectedCharacter)}
+                  className="t3d-btn-primary inline-flex h-8 items-center gap-1 rounded-xl px-3 text-[11px] font-bold"
+                >
+                  <Mic className="h-3.5 w-3.5" />
+                  Use
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
+              {filteredCharacters.map((char) => {
+                const isSelected = selectedCharacter.id === char.id;
+                const isFav = favoriteIds.includes(char.id);
+                const snap = char.thumbnailUrl || snapshots[char.id];
+
+                return (
+                  <button
+                    key={char.id}
+                    type="button"
+                    onClick={() => onSelectCharacter(char)}
+                    className="group flex min-w-0 flex-col items-center text-center focus:outline-none"
                   >
-                    {snap ? (
-                      <img
-                        src={snap}
-                        alt={`${char.name} 3D character preview`}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
-                      />
-                    ) : char.source === 'github' && glbThumbFailed[char.id] ? (
-                      <div className="flex flex-col items-center justify-center gap-1.5 text-center text-white">
-                        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 text-2xl font-extrabold ring-1 ring-white/25">
-                          {char.name.charAt(0).toUpperCase()}
-                        </div>
-                        <span className="rounded-md bg-slate-950/50 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
-                          3D GLB · Ready
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col items-center justify-center gap-2 text-center text-white/90">
-                        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 text-2xl font-extrabold ring-1 ring-white/20">
-                          {char.name.charAt(0).toUpperCase()}
-                        </div>
-                        <span className="text-[11px] font-medium text-white/80">
-                          {char.glbUrl ? '3D Preview' : char.emotionLabel}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Favorite Button */}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleFavorite(char.id);
-                      }}
-                      aria-label={isFav ? `Remove ${char.name} from favorites` : `Favorite ${char.name}`}
-                      className="absolute top-2.5 right-2.5 flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950/60 text-white transition-colors hover:bg-slate-950/80"
+                    <div
+                      className={`relative aspect-square w-full overflow-hidden rounded-[22px] transition-all duration-150 ${
+                        isSelected
+                          ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-white dark:ring-offset-[#0B1120]'
+                          : 'ring-1 ring-black/5 group-hover:scale-[1.04] group-hover:shadow-md dark:ring-white/10'
+                      }`}
+                      style={{ background: char.stageBackdrop }}
                     >
-                      <Heart
-                        className={`h-4 w-4 ${isFav ? 'fill-rose-500 text-rose-500' : 'text-white'}`}
-                      />
-                    </button>
-
-                    {isSelected && (
-                      <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded-md bg-[#7C3AED] px-2 py-0.5 text-xs font-semibold text-white">
-                        <Check className="h-3.5 w-3.5" />
-                        Selected
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Clean Metadata + Actions */}
-                  <div className="flex flex-1 flex-col p-4">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="text-base font-bold text-slate-900 dark:text-white">{char.name}</h3>
-                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        {char.emotionLabel}
-                        {char.featured ? ' · Featured' : ''}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 flex-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                      {char.tagline}
-                    </p>
-
-                    <div className="mt-4 flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectCharacter(char);
-                        }}
-                        className={`min-h-[44px] min-w-0 flex-1 truncate rounded-xl px-2.5 text-xs font-semibold transition-colors ${
-                          isSelected
-                            ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                            : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-100 dark:hover:bg-[#18223D]'
-                        }`}
-                      >
-                        {isSelected ? 'Model 1' : 'Select'}
-                      </button>
-                      {!isSelected && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onStartDuetWithPartner(char);
-                          }}
-                          title={`Pair ${char.name} as 2nd model with ${selectedCharacter.name}`}
-                          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 px-2.5 text-xs font-bold text-[#7C3AED] transition-colors hover:bg-[#7C3AED] hover:text-white whitespace-nowrap dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED] dark:hover:text-white"
-                        >
-                          <Users className="h-3.5 w-3.5" />
-                          + Duet
-                        </button>
+                      {snap ? (
+                        <img
+                          src={snap}
+                          alt={`${char.name} 3D character preview`}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover object-top transition-transform duration-200 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-xl font-extrabold text-white/95">
+                          {char.name.charAt(0).toUpperCase()}
+                        </div>
                       )}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onStartRecordingForCharacter(char);
-                        }}
-                        aria-label={`Record voice with ${char.name}`}
-                        title={`Record voice with ${char.name}`}
-                        className="t3d-btn-primary flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-xl"
-                      >
-                        <Mic className="h-4 w-4" />
-                      </button>
+
+                      {isSelected && (
+                        <span
+                          className="absolute top-1.5 right-1.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0B1120]"
+                          aria-label="Selected"
+                        />
+                      )}
+
+                      {!isSelected && isFav && (
+                        <Heart className="absolute top-1.5 right-1.5 h-3.5 w-3.5 fill-rose-500 text-white drop-shadow" />
+                      )}
+
+                      {char.source === 'github' && glbThumbFailed[char.id] && (
+                        <span className="absolute inset-x-1 bottom-1 truncate rounded-md bg-slate-950/60 px-1 py-0.5 text-[9px] font-bold text-white uppercase">
+                          GLB
+                        </span>
+                      )}
                     </div>
-                  </div>
-                </article>
-              );
-            })}
+                    <span
+                      className={`mt-1.5 w-full truncate text-[11px] font-semibold sm:text-xs ${
+                        isSelected
+                          ? 'font-bold text-slate-900 dark:text-white'
+                          : 'text-slate-600 group-hover:text-slate-900 dark:text-slate-300 dark:group-hover:text-white'
+                      }`}
+                    >
+                      {char.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </section>
@@ -1080,24 +1060,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     : `No external models match "${externalSearchQuery}".`}
                 </p>
               ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-4 gap-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
                   {filteredExternalModels.map((char) => {
                     const isSelected = selectedCharacter.id === char.id;
                     const isFav = favoriteIds.includes(char.id);
                     const snap = char.thumbnailUrl || snapshots[char.id];
 
                     return (
-                      <article
+                      <button
                         key={char.id}
+                        type="button"
                         onClick={() => onSelectCharacter(char)}
-                        className={`group flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-white transition-all dark:bg-[#131B31] ${
-                          isSelected
-                            ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/30 shadow-md'
-                            : 'border-slate-200 hover:border-slate-300 dark:border-slate-800/80 dark:hover:border-slate-700'
-                        }`}
+                        className="group flex min-w-0 flex-col items-center text-center focus:outline-none"
                       >
                         <div
-                          className="relative flex h-44 w-full items-center justify-center overflow-hidden p-2"
+                          className={`relative aspect-square w-full overflow-hidden rounded-[22px] transition-all duration-150 ${
+                            isSelected
+                              ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-white dark:ring-offset-[#0B1120]'
+                              : 'ring-1 ring-black/5 group-hover:scale-[1.04] group-hover:shadow-md dark:ring-white/10'
+                          }`}
                           style={{ background: char.stageBackdrop }}
                         >
                           {snap ? (
@@ -1106,106 +1087,33 @@ export const HomeView: React.FC<HomeViewProps> = ({
                               alt={`${char.name} external 3D model preview`}
                               loading="lazy"
                               decoding="async"
-                              className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
+                              className="h-full w-full object-cover object-top transition-transform duration-200 group-hover:scale-105"
                             />
-                          ) : char.source === 'github' && glbThumbFailed[char.id] ? (
-                            <div className="flex flex-col items-center justify-center gap-1.5 text-center text-white">
-                              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 text-xl font-extrabold ring-1 ring-white/25">
-                                {char.name.charAt(0).toUpperCase()}
-                              </div>
-                              <span className="rounded-md bg-slate-950/50 px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase">
-                                3D GLB · Ready
-                              </span>
-                            </div>
                           ) : (
-                            <div className="flex flex-col items-center justify-center gap-2 text-center text-white/90">
-                              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 text-xl font-extrabold ring-1 ring-white/20">
-                                {char.name.charAt(0).toUpperCase()}
-                              </div>
-                              <span className="text-[11px] font-medium text-white/80">
-                                3D Preview
-                              </span>
+                            <div className="flex h-full w-full items-center justify-center text-xl font-extrabold text-white/95">
+                              {char.name.charAt(0).toUpperCase()}
                             </div>
                           )}
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onToggleFavorite(char.id);
-                            }}
-                            aria-label={isFav ? `Remove ${char.name} from favorites` : `Favorite ${char.name}`}
-                            className="absolute top-2.5 right-2.5 flex h-9 w-9 items-center justify-center rounded-lg bg-slate-950/60 text-white transition-colors hover:bg-slate-950/80"
-                          >
-                            <Heart
-                              className={`h-4 w-4 ${isFav ? 'fill-rose-500 text-rose-500' : 'text-white'}`}
-                            />
-                          </button>
-
                           {isSelected && (
-                            <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded-md bg-[#7C3AED] px-2 py-0.5 text-xs font-semibold text-white">
-                              <Check className="h-3.5 w-3.5" />
-                              Selected
-                            </div>
+                            <span
+                              className="absolute top-1.5 right-1.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0B1120]"
+                              aria-label="Selected"
+                            />
+                          )}
+                          {!isSelected && isFav && (
+                            <Heart className="absolute top-1.5 right-1.5 h-3.5 w-3.5 fill-rose-500 text-white drop-shadow" />
                           )}
                         </div>
-
-                        <div className="flex flex-1 flex-col p-3.5">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                              {char.name}
-                            </h3>
-                            <span className="shrink-0 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                              GLB
-                            </span>
-                          </div>
-                          <p className="mt-1 line-clamp-2 flex-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                            {char.tagline}
-                          </p>
-                          <div className="mt-3 flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onSelectCharacter(char);
-                              }}
-                              className={`min-h-[40px] min-w-0 flex-1 truncate rounded-xl px-2.5 text-xs font-semibold transition-colors ${
-                                isSelected
-                                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                                  : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-100 dark:hover:bg-[#18223D]'
-                              }`}
-                            >
-                              {isSelected ? 'Model 1' : 'Select'}
-                            </button>
-                            {!isSelected && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onStartDuetWithPartner(char);
-                                }}
-                                title={`Pair ${char.name} as 2nd model with ${selectedCharacter.name}`}
-                                className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border border-[#7C3AED]/40 bg-[#7C3AED]/10 px-2.5 text-xs font-bold text-[#7C3AED] transition-colors hover:bg-[#7C3AED] hover:text-white whitespace-nowrap dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED] dark:hover:text-white"
-                              >
-                                <Users className="h-3.5 w-3.5" />
-                                + Duet
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onStartRecordingForCharacter(char);
-                              }}
-                              aria-label={`Record voice with ${char.name}`}
-                              title={`Record voice with ${char.name}`}
-                              className="t3d-btn-primary flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-xl"
-                            >
-                              <Mic className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </div>
-                      </article>
+                        <span
+                          className={`mt-1.5 w-full truncate text-[11px] font-semibold sm:text-xs ${
+                            isSelected
+                              ? 'font-bold text-slate-900 dark:text-white'
+                              : 'text-slate-600 group-hover:text-slate-900 dark:text-slate-300 dark:group-hover:text-white'
+                          }`}
+                        >
+                          {char.name}
+                        </span>
+                      </button>
                     );
                   })}
                 </div>

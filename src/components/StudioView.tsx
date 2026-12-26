@@ -6360,8 +6360,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
 
             {/* Dedicated flex-1 scroll wrapper prevents mobile Chrome grid-row collapse */}
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
-              <div className="grid auto-rows-max grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-                {/* Quick Photo -> 3D Rig Card right inside Picker */}
+              <div className="grid auto-rows-max grid-cols-4 gap-3 sm:grid-cols-5 md:grid-cols-6">
+                {/* Quick Photo -> 3D Rig Squircle Tile */}
                 <button
                   type="button"
                   onClick={() => {
@@ -6369,15 +6369,14 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     setModelPickerSlot(null);
                     setImageTo3dSlot(slot);
                   }}
-                  className="flex min-h-[168px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#FF4D3D]/60 bg-[#FF4D3D]/5 p-4 text-center transition-colors hover:bg-[#FF4D3D]/10"
+                  className="group flex min-w-0 flex-col items-center text-center focus:outline-none"
                 >
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FF4D3D] text-white">
-                    <Wand2 className="h-5 w-5" />
+                  <div className="flex aspect-square w-full flex-col items-center justify-center rounded-[22px] border-2 border-dashed border-[#FF4D3D]/60 bg-[#FF4D3D]/5 text-[#FF4D3D] transition hover:bg-[#FF4D3D]/10">
+                    <Wand2 className="h-6 w-6" />
                   </div>
-                  <p className="mt-2.5 text-xs font-extrabold text-slate-900 dark:text-white">Photo → 3D Rig</p>
-                  <p className="mt-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                    इमेज अपलोड कर 3D मॉडल बनाएं
-                  </p>
+                  <span className="mt-1.5 w-full truncate text-[11px] font-bold text-[#FF4D3D]">
+                    Photo→3D
+                  </span>
                 </button>
 
                 {allAvailableCharacters.filter((c) => {
@@ -6403,16 +6402,16 @@ export const StudioView: React.FC<StudioViewProps> = ({
                       key={c.id}
                       type="button"
                       onClick={() => handleSelectModelFromPicker(c)}
-                      className={`group flex min-h-[168px] flex-col overflow-hidden rounded-2xl border text-left transition-all hover:-translate-y-0.5 hover:shadow-md ${
-                        isSelectedForThisSlot
-                          ? modelPickerSlot === 'partner'
-                            ? 'border-[#FF4D3D] ring-2 ring-[#FF4D3D]/30 bg-[#FF4D3D]/5'
-                            : 'border-slate-900 ring-2 ring-slate-900/20 bg-slate-50 dark:bg-[#0E1528]'
-                          : 'border-slate-200 bg-white hover:border-slate-400 dark:border-slate-800/80 dark:bg-[#131B31]'
-                      }`}
+                      className="group flex min-w-0 flex-col items-center text-center focus:outline-none"
                     >
                       <div
-                        className="relative flex h-28 w-full shrink-0 items-center justify-center overflow-hidden p-1.5"
+                        className={`relative aspect-square w-full overflow-hidden rounded-[22px] transition-all duration-150 ${
+                          isSelectedForThisSlot
+                            ? modelPickerSlot === 'partner'
+                              ? 'ring-2 ring-[#FF4D3D] ring-offset-2 ring-offset-white dark:ring-offset-[#131B31]'
+                              : 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-white dark:ring-offset-[#131B31]'
+                            : 'ring-1 ring-black/5 group-hover:scale-[1.04] group-hover:shadow-md dark:ring-white/10'
+                        }`}
                         style={{ background: c.stageBackdrop }}
                       >
                         {snap ? (
@@ -6420,38 +6419,34 @@ export const StudioView: React.FC<StudioViewProps> = ({
                             src={snap}
                             alt={c.name}
                             referrerPolicy="no-referrer"
-                            className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
+                            className="h-full w-full object-cover object-top transition-transform duration-200 group-hover:scale-105"
                           />
                         ) : (
-                          <div
-                            className="flex h-14 w-14 items-center justify-center rounded-2xl text-xl font-extrabold text-white shadow-md"
-                            style={{ backgroundColor: c.accentColor }}
-                          >
+                          <div className="flex h-full w-full items-center justify-center text-lg font-extrabold text-white">
                             {c.name.slice(0, 2).toUpperCase()}
                           </div>
                         )}
-                        {isModel1 && (
-                          <span className="absolute top-1.5 left-1.5 rounded-md bg-slate-900/90 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                            Left 1
+                        {isSelectedForThisSlot ? (
+                          <span className="absolute top-1.5 right-1.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#131B31]" />
+                        ) : isModel1 ? (
+                          <span className="absolute top-1.5 left-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-slate-900/90 text-[9px] font-bold text-white">
+                            1
                           </span>
-                        )}
-                        {isModel2 && (
-                          <span className="absolute top-1.5 right-1.5 rounded-md bg-[#FF4D3D] px-1.5 py-0.5 text-[9px] font-bold text-white">
-                            Right 2
+                        ) : isModel2 ? (
+                          <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#FF4D3D] text-[9px] font-bold text-white">
+                            2
                           </span>
-                        )}
-                        {isSelectedForThisSlot && (
-                          <span className="absolute right-1.5 bottom-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow">
-                            <Check className="h-3.5 w-3.5" />
-                          </span>
-                        )}
+                        ) : null}
                       </div>
-                      <div className="min-w-0 shrink-0 p-2.5">
-                        <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">{c.name}</p>
-                        <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                          {c.emotionLabel}
-                        </p>
-                      </div>
+                      <span
+                        className={`mt-1.5 w-full truncate text-[11px] font-semibold sm:text-xs ${
+                          isSelectedForThisSlot
+                            ? 'font-bold text-slate-900 dark:text-white'
+                            : 'text-slate-600 group-hover:text-slate-900 dark:text-slate-300 dark:group-hover:text-white'
+                        }`}
+                      >
+                        {c.name}
+                      </span>
                     </button>
                   );
                 })}
