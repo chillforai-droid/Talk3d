@@ -78,18 +78,15 @@ test('all 10 new scenes produce finite, non-overlapping poses and clear table ed
     const soloStand = resolveSceneCharacterPlacement(id, false, 'left', 'stand');
     assert.ok(Number.isFinite(soloSit.x) && Number.isFinite(soloStand.x));
 
-    // Confirm standing models sit completely outside desk/table edges (zero leg clipping!)
+    // Confirm soloSit & soloStand in dual-chair scenes center at x=0 and soloStand clears desks on Z!
     if (tableClearScenes.includes(id)) {
-      const tableHalfW = FURNITURE_HALF_WIDTHS[id];
-      assert.ok(
-        Math.abs(soloStand.x) >= tableHalfW + 0.14,
-        `${id} soloStand x=${soloStand.x} clips inside desk edge ±${tableHalfW}`
-      );
+      assert.equal(soloSit.x, 0, `${id} soloSit must center at x=0`);
+      assert.equal(soloStand.x, 0, `${id} soloStand must center at x=0`);
+      assert.ok(soloStand.z >= 0.62, `${id} soloStand z=${soloStand.z} must clear front desk (z<=0.50)`);
     }
 
-    // Confirm soloSit in 2-chair desk scenes sits directly on the left chair, not floating between chairs
     if (id === 'podcast-studio' || id === 'modern-office') {
-      assert.equal(soloSit.x, -0.52, `${id} soloSit must sit on left chair (-0.52)`);
+      assert.equal(soloSit.x, 0, `${id} soloSit must sit on centered Solo chair (x=0)`);
     }
 
     for (const [leftAct, rightAct] of combos) {
@@ -103,6 +100,34 @@ test('all 10 new scenes produce finite, non-overlapping poses and clear table ed
       );
     }
   }
+});
+
+test('all 10 older classic scenes are grounded in SCENE_SEATING_LAYOUTS (no leg clipping into chabutra/temple)', () => {
+  const OLD_SCENE_IDS = [
+    'village-chabutra',
+    'village-charpai',
+    'bedroom-palang',
+    'tea-stall',
+    'temple-courtyard',
+    'village-farm',
+    'home-interior',
+    'school-classroom',
+    'jungle-river',
+    'market-street',
+  ];
+  for (const id of OLD_SCENE_IDS) {
+    const soloStand = resolveSceneCharacterPlacement(id, false, 'left', 'stand');
+    const soloSit = resolveSceneCharacterPlacement(id, false, 'left', 'sit');
+    const left = resolveSceneCharacterPlacement(id, true, 'left', 'stand');
+    const right = resolveSceneCharacterPlacement(id, true, 'right', 'stand');
+    assert.ok(Number.isFinite(soloStand.y) && Number.isFinite(soloSit.y));
+    assert.ok(left.x < right.x, `${id} expected left.x < right.x`);
+    assert.ok(right.x - left.x >= 0.7, `${id} duet separation too narrow`);
+  }
+  assert.ok(resolveSceneCharacterPlacement('village-chabutra', false, 'left', 'stand').y >= 0.38, 'chabutra stand must rest on stone slab top (0.39)');
+  assert.ok(resolveSceneCharacterPlacement('village-chabutra', true, 'left', 'stand').y >= 0.38);
+  assert.ok(resolveSceneCharacterPlacement('temple-courtyard', false, 'left', 'stand').y >= 0.13, 'temple stand must rest on stone platform (0.14)');
+  assert.ok(resolveSceneCharacterPlacement('bedroom-palang', false, 'left', 'sit').y >= 0.07, 'palang sit must rest on mattress');
 });
 
 test('all 10 scenic environments + arms stay inside 9:16 portrait safe frame for Solo and Duet', async () => {
@@ -261,8 +286,8 @@ test('6 new actions and 5 new scene viral templates are registered cleanly', () 
   assert.equal(isSeatedActionType('clap'), false);
   assert.equal(
     resolveSceneCharacterPlacement('modern-office', false, 'left', 'type-laptop').x,
-    -0.52,
-    'type-laptop should seat model on the modern-office left chair'
+    0,
+    'type-laptop in Solo mode should seat model on the centered modern-office chair (x=0)'
   );
 
   const templateIds = new Set(VIRAL_TEMPLATES.map((t) => t.id));
@@ -333,8 +358,8 @@ test('procedural scene ambience engine covers key scenic environments', () => {
   assert.equal(hasSceneAmbience('non-existent-bg'), false);
 });
 
-test('9 new community cast characters (incl. Santa), 5 new props, favorites tab, and 8 script ideas are wired cleanly', () => {
-  assert.equal(CHARACTERS.length, 52, 'Expected 52 total characters');
+test('14 community cast characters (incl. Santa + 5 funny viral models), 5 new props, favorites tab, and 8 script ideas are wired cleanly', () => {
+  assert.equal(CHARACTERS.length, 57, 'Expected 57 total characters');
   const newIds = [
     'ganesha-hero',
     'ram-hero',
@@ -344,6 +369,11 @@ test('9 new community cast characters (incl. Santa), 5 new props, favorites tab,
     'aunty-padosi',
     'robo-hero',
     'santa-hero',
+    'pappu-chaiwala',
+    'bholu-bodybuilder',
+    'raju-rickshaw',
+    'inspector-golmaal',
+    'munna-bhaiya',
     'lomdi-fox',
   ];
   for (const id of newIds) {

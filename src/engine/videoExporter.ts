@@ -580,7 +580,7 @@ export async function exportTalkingAvatarVideo(
     const isSpeaking = timeSec < durationSec && frameSample.isSpeech;
     const director = resolveDirectorStateAtTime(timeSec, action, baseReaction, cameraShot, timelineCues);
     const activeSpeaker = resolveDuetActiveSpeaker(duet, timeSec);
-    exportScene.sceneEnv.update(background.id, timeSec, background.type === 'transparent');
+    exportScene.sceneEnv.update(background.id, timeSec, background.type === 'transparent', isDuet);
 
     // Smooth cinematic camera shot transitions + Auto Camera / Podcast Auto-Cut during export!
     const effectiveCamMode: CameraBehaviorMode =

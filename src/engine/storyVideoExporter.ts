@@ -407,7 +407,7 @@ export async function exportFullStoryVideo(
       rim.color.setHex(mood.rimColor);
       rim.intensity = mood.rimInt;
 
-      sceneEnv.update(bgPreset.id, t, bgPreset.type === 'transparent');
+      sceneEnv.update(bgPreset.id, t, bgPreset.type === 'transparent', sc.partnerEnabled);
       stageObjs.update(t, sc.objects);
 
       const camMode: CameraBehaviorMode =

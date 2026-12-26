@@ -17,6 +17,11 @@ export type CommunityArchetype =
   | 'aunty'
   | 'robot'
   | 'santa'
+  | 'chaiwala'
+  | 'bodybuilder'
+  | 'autowala'
+  | 'inspector'
+  | 'swag-hero'
   | 'fox';
 
 const COMMUNITY_SET = new Set<string>([
@@ -28,6 +33,11 @@ const COMMUNITY_SET = new Set<string>([
   'aunty',
   'robot',
   'santa',
+  'chaiwala',
+  'bodybuilder',
+  'autowala',
+  'inspector',
+  'swag-hero',
   'fox',
 ]);
 
@@ -87,6 +97,11 @@ export function buildCommunityCastCharacter(
   const isAunty = arch === 'aunty';
   const isRobot = arch === 'robot';
   const isSanta = arch === 'santa';
+  const isChaiwala = arch === 'chaiwala';
+  const isBodybuilder = arch === 'bodybuilder';
+  const isAutowala = arch === 'autowala';
+  const isInspector = arch === 'inspector';
+  const isSwagHero = arch === 'swag-hero';
   const isFox = arch === 'fox';
   const isDivine = isGanesha || isRam;
 
@@ -258,7 +273,7 @@ export function buildCommunityCastCharacter(
         ? outfitMat
         : accentMat;
   const bottomMat = track(
-    isBoss || isDoctor || isRobot
+    isBoss || isDoctor || isRobot || isChaiwala || isBodybuilder || isAutowala || isInspector || isSwagHero
       ? accentMat.clone()
       : isSanta
         ? darkMat.clone()
@@ -269,12 +284,16 @@ export function buildCommunityCastCharacter(
 
   const makeLeg = (side: -1 | 1) => {
     const hipPivot = new THREE.Group();
-    hipPivot.position.set(side * (isGanesha ? 0.17 : 0.14), hipBaseY, 0);
+    hipPivot.position.set(side * (isGanesha ? 0.17 : isBodybuilder ? 0.12 : 0.14), hipBaseY, 0);
     bodyPivot.add(hipPivot);
 
-    const upperMat = isBoss || isDoctor || isRobot ? bottomMat : baseUpperMat;
+    const upperMat =
+      isBoss || isDoctor || isRobot || isChaiwala || isBodybuilder || isAutowala || isInspector || isSwagHero
+        ? bottomMat
+        : baseUpperMat;
+    const thighRadius = isGanesha || isSanta ? 0.112 : isBodybuilder ? 0.056 : 0.088;
     const thigh = new THREE.Mesh(
-      track(new THREE.CapsuleGeometry(isGanesha || isSanta ? 0.112 : 0.088, legLen * 0.62, 8, 12)),
+      track(new THREE.CapsuleGeometry(thighRadius, legLen * 0.62, 8, 12)),
       upperMat
     );
     thigh.position.y = -legLen * 0.45;
@@ -296,11 +315,14 @@ export function buildCommunityCastCharacter(
         ? bottomMat
         : isFox
           ? darkMat
-          : isDivine
+          : isBodybuilder
             ? skinMat
-            : upperMat;
+            : isDivine
+              ? skinMat
+              : upperMat;
+    const shinRadius = isGanesha || isSanta ? 0.098 : isBodybuilder ? 0.048 : 0.076;
     const shin = new THREE.Mesh(
-      track(new THREE.CapsuleGeometry(isGanesha || isSanta ? 0.098 : 0.076, shinLen * 0.55, 8, 12)),
+      track(new THREE.CapsuleGeometry(shinRadius, shinLen * 0.55, 8, 12)),
       shinMat
     );
     shin.position.y = -shinLen * 0.42;
@@ -336,14 +358,30 @@ export function buildCommunityCastCharacter(
   torsoGroup.position.set(0, 0.92, 0);
   bodyPivot.add(torsoGroup);
 
-  const bellyRadius = isGanesha ? 0.36 : isSanta ? 0.34 : isBoss ? 0.31 : isAunty ? 0.28 : isFox ? 0.23 : 0.25;
-  const torsoHeight = isGanesha ? 0.34 : isKid ? 0.28 : 0.38;
+  const bellyRadius = isGanesha
+    ? 0.36
+    : isBodybuilder
+      ? 0.39
+      : isSanta
+        ? 0.34
+        : isBoss || isInspector
+          ? 0.31
+          : isAunty
+            ? 0.28
+            : isFox
+              ? 0.23
+              : 0.25;
+  const torsoHeight = isGanesha ? 0.34 : isKid ? 0.28 : isBodybuilder ? 0.42 : 0.38;
 
   const torsoMesh = new THREE.Mesh(
     track(new THREE.CapsuleGeometry(bellyRadius, torsoHeight, 12, 20)),
     isDivine ? skinMat : outfitMat
   );
-  torsoMesh.scale.set(1.0, 1.0, isGanesha || isSanta ? 0.96 : 0.78);
+  torsoMesh.scale.set(
+    isBodybuilder ? 1.18 : 1.0,
+    isBodybuilder ? 0.96 : 1.0,
+    isGanesha || isSanta ? 0.96 : isBodybuilder ? 0.88 : 0.78
+  );
   torsoGroup.add(torsoMesh);
 
   // Dhoti / Saree skirt wrap for Divine & Aunty
@@ -495,6 +533,109 @@ export function buildCommunityCastCharacter(
     torsoGroup.add(giftPeek);
   }
 
+  // Pappu Chaiwala: white tea apron + iconic checkered red gamcha towel across shoulders!
+  if (isChaiwala) {
+    const apron = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 0.42, 0.05)), whiteMat);
+    apron.position.set(0, -0.1, 0.21);
+    torsoGroup.add(apron);
+    const gamchaWrap = new THREE.Mesh(track(new THREE.TorusGeometry(0.24, 0.048, 8, 22)), accentMat);
+    gamchaWrap.rotation.x = Math.PI * 0.42;
+    gamchaWrap.position.set(0, 0.25, 0.02);
+    torsoGroup.add(gamchaWrap);
+    const gamchaTail = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.36, 0.036)), accentMat);
+    gamchaTail.position.set(0.15, 0.04, 0.215);
+    gamchaTail.rotation.z = 0.08;
+    torsoGroup.add(gamchaTail);
+    const stripe = new THREE.Mesh(track(new THREE.BoxGeometry(0.104, 0.04, 0.04)), whiteMat);
+    stripe.position.set(0.15, -0.06, 0.216);
+    torsoGroup.add(stripe);
+  }
+
+  // Bholu Bodybuilder: huge muscular pecs + gym stringer straps + chunky gold flex chain!
+  if (isBodybuilder) {
+    [-1, 1].forEach((side) => {
+      const pec = new THREE.Mesh(track(new THREE.SphereGeometry(0.19, 14, 12)), outfitMat);
+      pec.scale.set(1.05, 0.82, 0.65);
+      pec.position.set(side * 0.16, 0.1, 0.25);
+      torsoGroup.add(pec);
+    });
+    const absBelt = new THREE.Mesh(track(new THREE.TorusGeometry(0.29, 0.045, 8, 24)), darkMat);
+    absBelt.rotation.x = Math.PI / 2;
+    absBelt.position.set(0, -0.22, 0.01);
+    torsoGroup.add(absBelt);
+    const gymChain = new THREE.Mesh(track(new THREE.TorusGeometry(0.2, 0.018, 8, 22)), goldMat);
+    gymChain.position.set(0, 0.24, 0.18);
+    gymChain.rotation.x = Math.PI * 0.34;
+    torsoGroup.add(gymChain);
+  }
+
+  // Raju Autowala: bright auto-green neck scarf + shirt pocket with red pen!
+  if (isAutowala) {
+    const scarf = new THREE.Mesh(track(new THREE.TorusGeometry(0.2, 0.036, 8, 22)), accentMat);
+    scarf.rotation.x = Math.PI * 0.44;
+    scarf.position.set(0, 0.28, 0.03);
+    torsoGroup.add(scarf);
+    const scarfEnd = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 0.22, 0.03)), accentMat);
+    scarfEnd.position.set(-0.08, 0.12, 0.21);
+    scarfEnd.rotation.z = 0.14;
+    torsoGroup.add(scarfEnd);
+    const pocket = new THREE.Mesh(track(new THREE.BoxGeometry(0.095, 0.095, 0.03)), creamMat);
+    pocket.position.set(0.11, 0.08, 0.21);
+    torsoGroup.add(pocket);
+    const pen = new THREE.Mesh(
+      track(new THREE.CylinderGeometry(0.012, 0.012, 0.11, 8)),
+      track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 }))
+    );
+    pen.position.set(0.13, 0.14, 0.22);
+    torsoGroup.add(pen);
+  }
+
+  // Inspector Golmaal: khaki belt, brass buckle, shoulder epaulettes, shiny star badge & red whistle cord!
+  if (isInspector) {
+    const belt = new THREE.Mesh(track(new THREE.TorusGeometry(bellyRadius * 0.99, 0.038, 8, 24)), darkMat);
+    belt.rotation.x = Math.PI / 2;
+    belt.position.set(0, -0.1, 0.01);
+    torsoGroup.add(belt);
+    const buckle = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 0.09, 0.04)), goldMat);
+    buckle.position.set(0, -0.1, 0.265);
+    torsoGroup.add(buckle);
+    const badge = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.055, 0)), goldMat);
+    badge.position.set(0.13, 0.12, 0.24);
+    torsoGroup.add(badge);
+    const cord = new THREE.Mesh(
+      track(new THREE.TorusGeometry(0.12, 0.012, 8, 18, Math.PI * 1.15)),
+      track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 }))
+    );
+    cord.position.set(-0.14, 0.2, 0.18);
+    cord.rotation.z = Math.PI;
+    torsoGroup.add(cord);
+    [-1, 1].forEach((side) => {
+      const epaulette = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 0.035, 0.09)), accentMat);
+      epaulette.position.set(side * 0.24, 0.32, 0);
+      torsoGroup.add(epaulette);
+    });
+  }
+
+  // Munna Swag: open maroon blazer over white vest + oversized chunky gold dollar medallion!
+  if (isSwagHero) {
+    const innerVest = new THREE.Mesh(track(new THREE.BoxGeometry(0.22, 0.48, 0.11)), accentMat);
+    innerVest.position.set(0, 0.01, 0.165);
+    torsoGroup.add(innerVest);
+    const collar = new THREE.Mesh(track(new THREE.TorusGeometry(0.22, 0.035, 8, 22, Math.PI * 1.3)), outfitMat);
+    collar.rotation.x = Math.PI * 0.45;
+    collar.rotation.z = Math.PI * 0.85;
+    collar.position.set(0, 0.28, 0.03);
+    torsoGroup.add(collar);
+    const bigChain = new THREE.Mesh(track(new THREE.TorusGeometry(0.18, 0.02, 10, 24)), goldMat);
+    bigChain.position.set(0, 0.18, 0.14);
+    bigChain.rotation.x = Math.PI * 0.34;
+    torsoGroup.add(bigChain);
+    const medallion = new THREE.Mesh(track(new THREE.CylinderGeometry(0.068, 0.068, 0.022, 16)), goldMat);
+    medallion.rotation.x = Math.PI / 2;
+    medallion.position.set(0, 0.01, 0.24);
+    torsoGroup.add(medallion);
+  }
+
   // Shri Ram: Iconic Kodanda golden bow & quiver across back!
   if (isRam) {
     const bow = new THREE.Mesh(
@@ -532,9 +673,11 @@ export function buildCommunityCastCharacter(
     shoulder.position.set(side * (bellyRadius + 0.06), 0.16, 0);
     torsoGroup.add(shoulder);
 
-    const upperArmMat = isDivine || isFox ? (isFox ? outfitMat : skinMat) : outfitMat;
+    const upperArmMat =
+      isDivine || isFox || isBodybuilder ? (isFox ? outfitMat : skinMat) : outfitMat;
+    const upperRadius = isBodybuilder ? 0.125 : 0.072;
     const upper = new THREE.Mesh(
-      track(new THREE.CapsuleGeometry(0.072, 0.18, 8, 12)),
+      track(new THREE.CapsuleGeometry(upperRadius, 0.18, 8, 12)),
       upperArmMat
     );
     upper.position.y = -0.12;
@@ -544,9 +687,18 @@ export function buildCommunityCastCharacter(
     elbow.position.set(0, -0.24, 0);
     shoulder.add(elbow);
 
+    const forearmRadius = isBodybuilder ? 0.095 : 0.062;
     const forearm = new THREE.Mesh(
-      track(new THREE.CapsuleGeometry(0.062, 0.16, 8, 12)),
-      isRobot ? whiteMat : isFox ? darkMat : isSanta ? outfitMat : isDoctor || isBoss || isKid ? whiteMat : skinMat
+      track(new THREE.CapsuleGeometry(forearmRadius, 0.16, 8, 12)),
+      isRobot
+        ? whiteMat
+        : isFox
+          ? darkMat
+          : isSanta || isSwagHero
+            ? outfitMat
+            : isDoctor || isBoss || isKid
+              ? whiteMat
+              : skinMat
     );
     forearm.position.y = -0.1;
     elbow.add(forearm);
@@ -563,7 +715,7 @@ export function buildCommunityCastCharacter(
     elbow.add(handPivot);
 
     const hand = new THREE.Mesh(
-      track(new THREE.SphereGeometry(0.068, 12, 10)),
+      track(new THREE.SphereGeometry(isBodybuilder ? 0.088 : 0.068, 12, 10)),
       isRobot ? cyanGlowMat : isFox ? creamMat : skinMat
     );
     handPivot.add(hand);
@@ -859,8 +1011,132 @@ export function buildCommunityCastCharacter(
     santaHatTipPivot.add(pomPom);
   }
 
+  // Funny viral character headgear, moustaches, teeth & shades!
+  if (isChaiwala) {
+    // Tilted white roadside tapri/Gandhi cap
+    const cap = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 0.15, 0.44)), whiteMat);
+    cap.position.set(0.03, 0.39, -0.02);
+    cap.rotation.z = -0.2;
+    headPivot.add(cap);
+    // Cute goofy buck tooth sticking above the lip-sync mouth
+    const buckTooth = new THREE.Mesh(track(new THREE.BoxGeometry(0.062, 0.044, 0.02)), whiteMat);
+    buckTooth.position.set(0, 0.038, headR * 0.9);
+    headPivot.add(buckTooth);
+    [-1, 1].forEach((side) => {
+      const stache = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.02, 0.085, 8, 10)), hairMat);
+      stache.rotation.z = side * 1.28;
+      stache.position.set(side * 0.068, 0.068, headR * 0.92);
+      headPivot.add(stache);
+    });
+  }
+
+  if (isBodybuilder) {
+    // Red gym sweatband around forehead + spiky hair
+    const band = new THREE.Mesh(
+      track(new THREE.TorusGeometry(headR * 0.96, 0.032, 10, 24)),
+      track(new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.72 }))
+    );
+    band.rotation.x = Math.PI / 2;
+    band.position.set(0, 0.27, 0);
+    headPivot.add(band);
+    for (let i = -2; i <= 2; i++) {
+      const spike = new THREE.Mesh(track(new THREE.ConeGeometry(0.065, 0.16, 6)), hairMat);
+      spike.position.set(i * 0.085, 0.42, 0.02);
+      spike.rotation.z = -i * 0.16;
+      headPivot.add(spike);
+    }
+  }
+
+  if (isAutowala) {
+    // Tilted khaki auto-driver cap with visor brim + thick curved moustache
+    const capCrown = new THREE.Mesh(track(new THREE.CylinderGeometry(0.24, 0.26, 0.14, 18)), outfitMat);
+    capCrown.position.set(0, 0.37, -0.02);
+    capCrown.rotation.z = 0.14;
+    headPivot.add(capCrown);
+    const visor = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 0.025, 0.18)), darkMat);
+    visor.position.set(0.02, 0.31, 0.22);
+    visor.rotation.x = 0.16;
+    visor.rotation.z = 0.14;
+    headPivot.add(visor);
+    [-1, 1].forEach((side) => {
+      const stache = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.026, 0.1, 8, 10)), hairMat);
+      stache.rotation.z = side * 1.24;
+      stache.position.set(side * 0.078, 0.068, headR * 0.92);
+      headPivot.add(stache);
+    });
+  }
+
+  if (isInspector) {
+    // Oversized Bollywood comedy khaki peak cap + gold star + mega curled moustache + aviators!
+    const copTop = new THREE.Mesh(track(new THREE.CylinderGeometry(0.34, 0.27, 0.18, 20)), outfitMat);
+    copTop.position.set(0, 0.42, -0.02);
+    headPivot.add(copTop);
+    const band = new THREE.Mesh(track(new THREE.TorusGeometry(0.27, 0.026, 8, 24)), darkMat);
+    band.rotation.x = Math.PI / 2;
+    band.position.set(0, 0.34, -0.01);
+    headPivot.add(band);
+    const peak = new THREE.Mesh(track(new THREE.BoxGeometry(0.42, 0.028, 0.22)), darkMat);
+    peak.position.set(0, 0.32, 0.24);
+    peak.rotation.x = 0.2;
+    headPivot.add(peak);
+    const star = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.052, 0)), goldMat);
+    star.position.set(0, 0.42, 0.31);
+    headPivot.add(star);
+    [-1, 1].forEach((side) => {
+      const bigStache = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.032, 0.145, 8, 10)), hairMat);
+      bigStache.rotation.z = side * 1.18;
+      bigStache.position.set(side * 0.095, 0.065, headR * 0.93);
+      headPivot.add(bigStache);
+      const curl = new THREE.Mesh(track(new THREE.SphereGeometry(0.034, 10, 8)), hairMat);
+      curl.position.set(side * 0.175, 0.105, headR * 0.92);
+      headPivot.add(curl);
+      const lens = new THREE.Mesh(
+        track(new THREE.CircleGeometry(0.072, 16)),
+        track(new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.15 }))
+      );
+      lens.position.set(side * 0.115, 0.15, headR * 0.94);
+      headPivot.add(lens);
+      const frame = new THREE.Mesh(track(new THREE.TorusGeometry(0.075, 0.01, 8, 22)), goldMat);
+      frame.position.set(side * 0.115, 0.15, headR * 0.945);
+      headPivot.add(frame);
+    });
+    const bridge = new THREE.Mesh(track(new THREE.BoxGeometry(0.09, 0.014, 0.012)), goldMat);
+    bridge.position.set(0, 0.16, headR * 0.95);
+    headPivot.add(bridge);
+  }
+
+  if (isSwagHero) {
+    // Wild spiky neon hair + funky tinted visor shades!
+    for (let i = -2; i <= 2; i++) {
+      const spike = new THREE.Mesh(track(new THREE.ConeGeometry(0.085, 0.24, 6)), hairMat);
+      spike.position.set(i * 0.095, 0.44, 0.04 - Math.abs(i) * 0.02);
+      spike.rotation.z = -i * 0.22;
+      spike.rotation.x = 0.22;
+      headPivot.add(spike);
+    }
+    const shadeBar = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.39, 0.115, 0.04)),
+      track(
+        new THREE.MeshStandardMaterial({
+          color: 0xec4899,
+          emissive: 0xbe185d,
+          emissiveIntensity: 0.45,
+          metalness: 0.65,
+          roughness: 0.18,
+          transparent: true,
+          opacity: 0.88,
+        })
+      )
+    );
+    shadeBar.position.set(0, 0.15, headR * 0.95);
+    headPivot.add(shadeBar);
+    const goldTop = new THREE.Mesh(track(new THREE.BoxGeometry(0.41, 0.018, 0.048)), goldMat);
+    goldTop.position.set(0, 0.205, headR * 0.955);
+    headPivot.add(goldTop);
+  }
+
   // Human Hair / Bun / Aunty Bindi & Jhumkas
-  if (!isRobot && !isFox && !isGanesha && !isSanta) {
+  if (!isRobot && !isFox && !isGanesha && !isSanta && !isInspector && !isSwagHero) {
     const hairCap = new THREE.Mesh(
       track(new THREE.SphereGeometry(headR * 1.04, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56)),
       hairMat

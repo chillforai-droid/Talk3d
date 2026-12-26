@@ -1450,7 +1450,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   };
 
   // Apply 1-Tap Viral Template directly onto WHICHEVER model(s) the user has currently selected!
-  const handleApplyViralTemplate = (tpl: ViralTemplatePreset) => {
+  const handleApplyViralTemplate = (tpl: ViralTemplatePreset, forcedMode?: 'solo' | 'duet') => {
     setActiveTemplateId(tpl.id);
     setSuggestedScript(tpl.suggestedScript);
     onSelectReaction(tpl.reaction);
@@ -1471,7 +1471,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
     setViralOverlay(dynamicOverlay);
     setSubtitleSettings((prev) => ({ ...prev, style: tpl.subtitleStyle }));
 
-    if (tpl.duet?.enabled) {
+    const shouldUseDuet = forcedMode ? forcedMode === 'duet' : duet.enabled;
+    if (shouldUseDuet) {
       const wasAlreadyDuet = duet.enabled;
       // Turn on 2-Model Duet Mode while preserving the user's current Model 1 & Partner!
       setDuet((prev) => {
@@ -1484,28 +1485,24 @@ export const StudioView: React.FC<StudioViewProps> = ({
           enabled: true,
           partnerCharacterId: safePartnerId,
           partnerReaction: tpl.duet?.partnerReaction ?? prev.partnerReaction,
-          partnerAction: tpl.duet?.partnerAction ?? prev.partnerAction,
-          partnerProp: tpl.duet?.partnerProp ?? prev.partnerProp,
+          partnerAction: tpl.duet?.partnerAction ?? tpl.action,
+          partnerProp: tpl.duet?.partnerProp ?? (tpl.prop === 'news-mic' ? 'none' : tpl.prop),
           speakerMode: tpl.duet?.speakerMode ?? 'auto-alternate',
           turnIntervalSec: tpl.duet?.turnIntervalSec ?? prev.turnIntervalSec,
         };
       });
       setEditingSlot('partner');
-      // Let the user immediately pick their favorite 2nd model instead of forcing a fixed partner!
-      if (!wasAlreadyDuet) {
+      if (!wasAlreadyDuet && tpl.duet?.enabled) {
         setPickerSearch('');
         setPickerSpecies('all');
         setModelPickerSlot('partner');
       }
-    } else if (duet.enabled) {
-      // Keep BOTH models on stage when user applies Breaking News / Thug Life / Chai / Sad Status in Duet mode!
-      setDuet((prev) => ({
-        ...prev,
-        partnerAction: tpl.action,
-        partnerProp: tpl.prop === 'news-mic' ? 'none' : tpl.prop,
-      }));
+    } else {
+      // Stay cleanly in Solo mode (single centered chair/mic/mug!) even for Podcast / Coffee / Dhaba / Office templates!
+      setDuet((prev) => ({ ...prev, enabled: false }));
+      setEditingSlot('primary');
     }
-    setProjectTitle(`${character.name} · ${tpl.title}`);
+    setProjectTitle(`${character.name} · ${tpl.title}${shouldUseDuet ? '' : ' (Solo)'}`);
   };
 
   const openModelPicker = (slot: 'primary' | 'partner') => {
@@ -2694,21 +2691,61 @@ export const StudioView: React.FC<StudioViewProps> = ({
             open={openSections.templates}
             onToggle={() => toggleSection('templates')}
             headerRight={
-              activeTemplateId ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTemplateId(null);
-                    setSuggestedScript(null);
-                    setViralOverlay((v) => ({ ...v, mode: 'none' }));
-                    setDuet((d) => ({ ...d, enabled: false }));
-                    setProp('none');
-                  }}
-                  className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800/80 dark:text-slate-300 dark:hover:bg-[#18223D]"
+              <div className="flex items-center gap-1.5">
+                <div
+                  className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-800 dark:bg-[#0E1528]"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  Reset
-                </button>
-              ) : undefined
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDuet((d) => ({ ...d, enabled: false }));
+                      setEditingSlot('primary');
+                    }}
+                    className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition-colors ${
+                      !duet.enabled
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-[#6D28D9] dark:text-white'
+                        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    Solo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDuet((prev) => {
+                        const safePartnerId =
+                          prev.partnerCharacterId && prev.partnerCharacterId !== character.id
+                            ? prev.partnerCharacterId
+                            : (CHARACTERS.find((c) => c.id !== character.id)?.id ?? prev.partnerCharacterId);
+                        return { ...prev, enabled: true, partnerCharacterId: safePartnerId };
+                      });
+                    }}
+                    className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition-colors ${
+                      duet.enabled
+                        ? 'bg-white text-slate-900 shadow-sm dark:bg-[#6D28D9] dark:text-white'
+                        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    Duet
+                  </button>
+                </div>
+                {activeTemplateId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTemplateId(null);
+                      setSuggestedScript(null);
+                      setViralOverlay((v) => ({ ...v, mode: 'none' }));
+                      setDuet((d) => ({ ...d, enabled: false }));
+                      setProp('none');
+                    }}
+                    className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-800/80 dark:text-slate-300 dark:hover:bg-[#18223D]"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
             }
           >
             <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">

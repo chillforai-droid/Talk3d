@@ -743,8 +743,8 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         }
       }
 
-      // Sync grounded 3D furniture & scenic props with active background preset
-      sceneEnv.update(st.background.id, timeSec, st.background.type === 'transparent');
+      // Sync grounded 3D furniture & scenic props with active background preset and Solo/Duet mode
+      sceneEnv.update(st.background.id, timeSec, st.background.type === 'transparent', isDuet);
 
       // Sync & animate interactive Story Mode vehicles & home/village drag-and-drop objects
       const objs = st.stageObjects ?? [];

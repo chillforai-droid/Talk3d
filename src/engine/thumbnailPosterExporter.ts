@@ -231,7 +231,7 @@ export async function exportHdThumbnailPoster(
     };
 
     const poseTime = 1.45;
-    sceneEnv.update(background.id, poseTime, background.type === 'transparent');
+    sceneEnv.update(background.id, poseTime, background.type === 'transparent', isDuet);
     rig.update(
       {
         timeSec: poseTime,
