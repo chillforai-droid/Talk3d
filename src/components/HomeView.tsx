@@ -612,7 +612,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <button
                     key={char.id}
                     type="button"
-                    onClick={() => onSelectCharacter(char)}
+                    onClick={() => onStartRecordingForCharacter(char)}
                     className={`flex w-28 sm:w-32 shrink-0 flex-col overflow-hidden rounded-2xl border bg-white text-left transition-all dark:bg-[#131B31] ${
                       isSelected
                         ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/30'
@@ -720,7 +720,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <button
                   key={char.id}
                   type="button"
-                  onClick={() => onSelectCharacter(char)}
+                  onClick={() => onStartRecordingForCharacter(char)}
                   className="group flex min-w-0 flex-col items-center text-center focus:outline-none"
                 >
                   <div
@@ -929,7 +929,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <button
                     key={char.id}
                     type="button"
-                    onClick={() => onSelectCharacter(char)}
+                    onClick={() => onStartRecordingForCharacter(char)}
                     className="group flex min-w-0 flex-col items-center text-center focus:outline-none"
                   >
                     <div
@@ -1070,7 +1070,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       <button
                         key={char.id}
                         type="button"
-                        onClick={() => onSelectCharacter(char)}
+                        onClick={() => onStartRecordingForCharacter(char)}
                         className="group flex min-w-0 flex-col items-center text-center focus:outline-none"
                       >
                         <div
