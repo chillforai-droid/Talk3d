@@ -1142,6 +1142,12 @@ export function buildKrishnaHeroCharacter(
         personality: 'divine',
         hasCustomMotion,
         hasRightProp: true,
+        variationIndex: state.actingCue?.variationIndex,
+        isNeutral: state.actingCue?.isNeutral,
+        isNamaste: state.actingCue?.isNamaste,
+        isQuestion: state.actingCue?.isQuestion,
+        isSentenceEnd: state.actingCue?.isSentenceEnd,
+        isStressed: state.actingCue?.isStressed,
       });
       const hideStool = Boolean(state.hideStool) || hasCustomSeatFurniture(state.backgroundId);
       stool.visible = !hideStool && ap.stoolScale > 0.02;

@@ -60,6 +60,15 @@ export interface TalkingAnimationState {
   hideStool?: boolean;
   talkingMotionIntensity?: TalkingMotionIntensity;
   customPoseOverride?: Partial<ActionPoseOutput> | null;
+  /** Optional per-sentence acting cues from dialogueReactionEngine */
+  actingCue?: {
+    variationIndex?: number;
+    isNeutral?: boolean;
+    isNamaste?: boolean;
+    isQuestion?: boolean;
+    isSentenceEnd?: boolean;
+    isStressed?: boolean;
+  };
 }
 
 export interface TalkingRigHandle {
@@ -2830,6 +2839,12 @@ export function buildTalkingCharacter(
       hasCustomMotion,
       hasRightProp: Boolean(state.prop && state.prop !== 'none'),
       seedOffset: 11.4,
+      variationIndex: state.actingCue?.variationIndex,
+      isNeutral: state.actingCue?.isNeutral,
+      isNamaste: state.actingCue?.isNamaste,
+      isQuestion: state.actingCue?.isQuestion,
+      isSentenceEnd: state.actingCue?.isSentenceEnd,
+      isStressed: state.actingCue?.isStressed,
     });
     if (hasCustomMotion) {
       bodyPivot.position.y = BASE_BODY_Y + ap.bodyY;
@@ -2886,8 +2901,18 @@ export function buildTalkingCharacter(
       headPivot.rotation.y += ap.headAddY + sm.headYaw + (state.lookAtYaw ?? 0);
       headPivot.rotation.z += ap.headAddZ + sm.headRoll;
     }
-    leftEye.upperLid.rotation.x -= sm.eyeWiden * 0.7;
-    rightEye.upperLid.rotation.x -= sm.eyeWiden * 0.7;
+    const eyeClose = Math.max(sm.blinkAmount, sm.eyeDroop * 0.55);
+    leftEye.upperLid.rotation.x += eyeClose * 0.48 - sm.eyeWiden * 0.7;
+    rightEye.upperLid.rotation.x += eyeClose * 0.48 - sm.eyeWiden * 0.7;
+    if (sm.yawnOpen > 0.02 && headMesh.morphTargetInfluences) {
+      const jawIdx = headMesh.morphTargetDictionary?.['jawOpen'];
+      if (jawIdx !== undefined) {
+        headMesh.morphTargetInfluences[jawIdx] = Math.min(
+          1,
+          Math.max(headMesh.morphTargetInfluences[jawIdx] ?? 0, sm.yawnOpen)
+        );
+      }
+    }
     leftEye.irisPivot.rotation.x -= sm.gazePitch * 0.7;
     leftEye.irisPivot.rotation.y += sm.gazeYaw * 0.7;
     rightEye.irisPivot.rotation.x -= sm.gazePitch * 0.7;

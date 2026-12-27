@@ -1019,10 +1019,24 @@ export function buildFiveStarsCharacter(
       hasCustomMotion: Boolean(state.customPoseOverride),
       hasRightProp: Boolean(state.prop && state.prop !== 'none'),
       seedOffset: 9.2,
+      variationIndex: state.actingCue?.variationIndex,
+      isNeutral: state.actingCue?.isNeutral,
+      isNamaste: state.actingCue?.isNamaste,
+      isQuestion: state.actingCue?.isQuestion,
+      isSentenceEnd: state.actingCue?.isSentenceEnd,
+      isStressed: state.actingCue?.isStressed,
     });
 
-    leftEye.upperLid.rotation.x = THREE.MathUtils.lerp(upperLidBase - sm.eyeWiden, 0.02, blinkAmt);
-    rightEye.upperLid.rotation.x = THREE.MathUtils.lerp(upperLidBase - sm.eyeWiden, 0.02, blinkAmt);
+    leftEye.upperLid.rotation.x = THREE.MathUtils.lerp(
+      upperLidBase - sm.eyeWiden,
+      0.02,
+      Math.max(blinkAmt, sm.blinkAmount, sm.eyeDroop * 0.55)
+    );
+    rightEye.upperLid.rotation.x = THREE.MathUtils.lerp(
+      upperLidBase - sm.eyeWiden,
+      0.02,
+      Math.max(blinkAmt, sm.blinkAmount, sm.eyeDroop * 0.55)
+    );
     leftEye.upperLid.rotation.z = lidZ;
     rightEye.upperLid.rotation.z = -lidZ;
 

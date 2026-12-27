@@ -415,3 +415,96 @@ test('natural talking leg and foot motion is grounded, alternates by phrase, and
   assert.equal(seated.leftHipAddZ, 0, 'sit must disable lateral hip Z shift');
   assert.equal(seated.rightHipAddZ, 0, 'sit must disable lateral hip Z shift');
 });
+
+import { computeNextBlinkIntervalSec } from '../src/engine/naturalSpeechMotion.ts';
+
+test('deterministic blinking stays strictly within 2-6 seconds and matches across trackers', () => {
+  for (let s = 0; s < 50; s += 1) {
+    const interval = computeNextBlinkIntervalSec(s * 3.7);
+    assert.ok(interval >= 2.0 && interval <= 6.0, `blink interval ${interval} out of [2, 6]`);
+  }
+
+  // Two trackers with identical seed and inputs produce identical blinkAmount (preview/export parity)
+  const a = createSpeechMotionTracker(7);
+  const b = createSpeechMotionTracker(7);
+  let sawBlink = false;
+  for (let i = 0; i < 60 * 10; i += 1) {
+    const t = i / 60;
+    const outA = updateNaturalSpeechMotion(a, {
+      timeSec: t,
+      dt: 1 / 60,
+      isSpeaking: true,
+      energy: 0.4,
+      onsetStrength: 0.1,
+      reaction: 'love',
+      seedOffset: 7.0,
+    });
+    const outB = updateNaturalSpeechMotion(b, {
+      timeSec: t,
+      dt: 1 / 60,
+      isSpeaking: true,
+      energy: 0.4,
+      onsetStrength: 0.1,
+      reaction: 'love',
+      seedOffset: 7.0,
+    });
+    assert.equal(outA.blinkAmount, outB.blinkAmount);
+    if (outA.blinkAmount > 0.5) sawBlink = true;
+  }
+  assert.ok(sawBlink, 'expected at least one blink within 10 seconds');
+});
+
+test('all emotions drive distinct coordinated acting with 3 variations, sleepy droop/yawn, question brows, and animal zero-arm safety', () => {
+  const sample = (reaction, extra = {}) =>
+    stepMany(createSpeechMotionTracker(2), 36, (t) => ({
+      timeSec: t,
+      isSpeaking: true,
+      energy: 0.65,
+      onsetStrength: 0.15,
+      reaction,
+      intensity: 'auto',
+      personality: 'lively',
+      ...extra,
+    }));
+
+  const sad = sample('sad', { variationIndex: 1 });
+  const angry = sample('angry', { variationIndex: 0 });
+  const shocked = sample('shocked', { variationIndex: 0 });
+  const scared = sample('scared', { variationIndex: 1 });
+  const party = sample('party', { variationIndex: 0 });
+  const sleepy = sample('sleepy', { variationIndex: 0 });
+  const namaste = sample('love', { isNamaste: true, variationIndex: 2 });
+  const laughing = sample('laughing', { variationIndex: 0 });
+
+  assert.ok(sad.headPitch > 0.05, 'sad should lower head');
+  assert.ok(sad.eyeDroop > 0.1, 'sad should gently droop eyelids');
+  assert.ok(angry.bodyLeanX > 0.04, 'angry should lean forward');
+  assert.ok(shocked.bodyLeanX < 0, 'shocked should recoil back');
+  assert.ok(shocked.eyeWiden > 0.15, 'shocked should widen eyes');
+  assert.ok(scared.bodyLeanX < 0, 'scared should step/lean back');
+  assert.ok(party.bodyBounceY > 0.005, 'party should bounce');
+  assert.ok(sleepy.eyeDroop > 0.3, 'sleepy should droop eyelids');
+  assert.ok(namaste.isNamaste, 'namaste flag should propagate for folded hands');
+  assert.ok(laughing.smileBoost > 0.1, 'laughing should boost smile');
+
+  // Variations produce visibly different poses
+  const sadVar0 = sample('sad', { variationIndex: 0 });
+  assert.ok(
+    Math.abs(sad.rightShoulderAddX - sadVar0.rightShoulderAddX) > 0.05,
+    'sad eye-wipe variation should differ from slump variation'
+  );
+
+  // Question raises brows vs neutral plain line
+  const plain = sample('love', { isNeutral: true, isQuestion: false });
+  const question = sample('love', { isNeutral: true, isQuestion: true });
+  assert.ok(question.browLift > plain.browLift, 'question should raise brows');
+
+  // Animal / handless models use head and body movement only (zero arm offsets)
+  const animal = sample('angry', { isAnimal: true, hasArms: false });
+  assert.equal(animal.armScale, 0);
+  assert.equal(animal.leftShoulderAddX, 0);
+  assert.equal(animal.rightShoulderAddX, 0);
+  assert.equal(animal.rightElbowAddX, 0);
+  assert.ok(Math.abs(animal.bodyLeanX) > 0.02, 'animal should still express via body motion');
+});
+

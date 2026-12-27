@@ -1530,6 +1530,12 @@ export function buildVeerHeroCharacter(
         personality: 'lively',
         hasCustomMotion,
         hasRightProp: Boolean(state.prop && state.prop !== 'none'),
+        variationIndex: state.actingCue?.variationIndex,
+        isNeutral: state.actingCue?.isNeutral,
+        isNamaste: state.actingCue?.isNamaste,
+        isQuestion: state.actingCue?.isQuestion,
+        isSentenceEnd: state.actingCue?.isSentenceEnd,
+        isStressed: state.actingCue?.isStressed,
       });
 
       // Clean per-frame reset (zero drift / cumulative spin)

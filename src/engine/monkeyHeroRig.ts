@@ -869,6 +869,12 @@ export function buildMonkeyHeroCharacter(
         hasCustomMotion,
         hasRightProp: Boolean(state.prop && state.prop !== 'none'),
         seedOffset: 5.3,
+        variationIndex: state.actingCue?.variationIndex,
+        isNeutral: state.actingCue?.isNeutral,
+        isNamaste: state.actingCue?.isNamaste,
+        isQuestion: state.actingCue?.isQuestion,
+        isSentenceEnd: state.actingCue?.isSentenceEnd,
+        isStressed: state.actingCue?.isStressed,
       });
 
       const hop = Math.abs(Math.sin(t * (activeAction === 'dance' ? 6.0 : 2.1))) * (activeAction === 'dance' ? 0.045 : 0.012);

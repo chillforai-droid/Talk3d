@@ -86,7 +86,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
 }) => {
   const [localPlans, setLocalPlans] = useState<PublicPlansResponse | null>(plansConfig);
   const [plansLoadError, setPlansLoadError] = useState<string | null>(null);
-  const [selectedCycle, setSelectedCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const [selectedCycle, setSelectedCycle] = useState<'monthly' | 'yearly'>('yearly');
   const [busyPlanId, setBusyPlanId] = useState<'monthly' | 'yearly' | null>(null);
   const [checkoutStage, setCheckoutStage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -117,7 +117,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
           const msg =
             err instanceof BillingApiError || err instanceof Error
               ? err.message
-              : 'Could not load billing configuration from backend API.';
+              : 'बिलिंग जानकारी सर्वर से लोड नहीं हो सकी।';
           setPlansLoadError(msg);
         }
       });
@@ -141,7 +141,9 @@ export const PlansView: React.FC<PlansViewProps> = ({
   }, [isSignedIn, wallet?.planId]);
 
   const paidPlans = localPlans?.plans?.length ? localPlans.plans : DEFAULT_PLANS;
-  const activePaidPlan = paidPlans.find((p) => p.id === selectedCycle) ?? paidPlans[0];
+  const monthlyPlan = paidPlans.find((p) => p.id === 'monthly') ?? DEFAULT_PLANS[0];
+  const yearlyPlan = paidPlans.find((p) => p.id === 'yearly') ?? DEFAULT_PLANS[1];
+  const activePaidPlan = selectedCycle === 'yearly' ? yearlyPlan : monthlyPlan;
   const plansLoaded = Boolean(localPlans);
   const razorpayConfigured = localPlans?.razorpayConfigured ?? false;
   const razorpayMode = localPlans?.razorpayMode ?? 'unconfigured';
@@ -152,16 +154,16 @@ export const PlansView: React.FC<PlansViewProps> = ({
     setSuccessMsg(null);
 
     if (!isSignedIn) {
-      setErrorMsg('Please sign in with Google first to link your subscription to your account.');
+      setErrorMsg('प्लान लेने के लिए पहले Google से साइन-इन करें।');
       return;
     }
 
     setBusyPlanId(plan.id);
-    setCheckoutStage('Creating secure Razorpay order...');
+    setCheckoutStage('Razorpay ऑर्डर बन रहा है...');
 
     try {
       const order = await createRazorpayOrder(plan.id);
-      setCheckoutStage('Opening Razorpay Checkout...');
+      setCheckoutStage('Razorpay पेमेंट पेज खुल रहा है...');
 
       await openRazorpayCheckout({
         order,
@@ -170,7 +172,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
           email: userEmail || undefined,
         },
         onPaymentSuccess: async (paymentResp) => {
-          setCheckoutStage('Verifying payment signature with server...');
+          setCheckoutStage('पेमेंट की जाँच हो रही है...');
           try {
             const verified = await verifyRazorpayPayment(paymentResp);
             onWalletUpdated(verified.wallet);
@@ -180,13 +182,13 @@ export const PlansView: React.FC<PlansViewProps> = ({
             if (subData?.orders) setOrders(subData.orders);
 
             setSuccessMsg(
-              `${plan.name} is now active! ${verified.wallet.availableCredits.toLocaleString('en-IN')} credits are ready in your wallet.`
+              `${plan.id === 'yearly' ? 'सालाना प्लान' : 'मासिक प्लान'} चालू हो गया! आपके वॉलेट में ${verified.wallet.availableCredits.toLocaleString('en-IN')} क्रेडिट उपलब्ध हैं।`
             );
           } catch (err) {
             const msg =
               err instanceof BillingApiError
                 ? err.message
-                : 'Payment verification failed on server. If funds were deducted, Razorpay webhook will reconcile automatically.';
+                : 'पेमेंट की जाँच पूरी नहीं हो सकी। अगर पैसे कट गए हैं तो Razorpay webhook अपने-आप अपडेट कर देगा।';
             setErrorMsg(msg);
           } finally {
             setBusyPlanId(null);
@@ -207,7 +209,7 @@ export const PlansView: React.FC<PlansViewProps> = ({
       const msg =
         err instanceof BillingApiError || err instanceof Error
           ? err.message
-          : 'Could not start Razorpay Checkout.';
+          : 'Razorpay पेमेंट शुरू नहीं हो सका।';
       setErrorMsg(msg);
       setBusyPlanId(null);
       setCheckoutStage(null);
@@ -219,53 +221,48 @@ export const PlansView: React.FC<PlansViewProps> = ({
     subscription?.status === 'active' &&
     subscription.expiresAtMs > Date.now();
 
-  const paidFeatures =
+  // Only list features that are ACTUALLY gated to paid users in this codebase
+  const paidFeatures = [
     activePaidPlan.id === 'yearly'
-      ? [
-          '1,000 credits at activation + automatic 1,000 credit reset every 30 days (up to 365 days)',
-          'Full access to 10 Real Layered 3D Outfits & 10 Scenic 3D Worlds (Chabutra, Farm, Charpai, Palang & more)',
-          '12 Hand-Held 3D Tools (Spade, Sickle, Axe, Hammer, Broom, Ladle, Cricket Bat & more) + Work Actions',
-          'Unlimited Text-to-Talking 3D Avatar AI Voice (Hindi, English & 6+ languages, 0 extra credit charge)',
-          'HD 720p/1080p MP4 Export, Watermark-Free Branding, Image-to-3D Rigging & HD Poster PNG Maker',
-        ]
-      : [
-          '1,000 credits at activation for 30 days (Video & Image-to-3D jobs use 20 credits each)',
-          'Full access to 10 Real Layered 3D Outfits & 10 Scenic 3D Worlds (Chabutra, Farm, Charpai, Palang & more)',
-          '12 Hand-Held 3D Tools & Work/Relax Actions (Dig, Chop, Sweep, Cook, Bat, Lie on Cot)',
-          'Unlimited Text-to-Talking 3D Avatar AI Voice (Hindi, English & 6+ languages, 0 extra credit charge)',
-          'HD 720p/1080p MP4 Export, Watermark-Free Branding & HD Thumbnail Poster Maker',
-        ];
+      ? '1,000 क्रेडिट शुरुआत में + हर 30 दिन में 1,000 क्रेडिट रीसेट (365 दिन तक)'
+      : '1,000 क्रेडिट शुरुआत में (30 दिन की वैधता)',
+    'बिना वॉटरमार्क वीडियो + अपना @Handle और लोगो लगाने की सुविधा',
+    'पेड 3D कपड़े (Outfits) और पेड सीन बैकग्राउंड अनलॉक',
+    'पेड हाथ के 3D टूल्स (फावड़ा, कुल्हाड़ी, झाड़ू, ताज आदि) और काम वाले एक्शन',
+    'AI Text-to-Speech (TTS) आवाज़ सेवा का एक्सेस',
+    'Image-to-3D से बना .GLB मॉडल डाउनलोड करने की सुविधा',
+  ];
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 pt-8 pb-24 sm:px-6 lg:px-8 lg:pb-14">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="max-w-2xl">
+    <div className="mx-auto w-full max-w-4xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-14">
+      {/* Simple Mobile-First Hindi Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-            Creator Subscription &amp; Credit Wallet
+            TALK3D प्लान चुनें
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            TALK3D Studio, HD MP4 Video Export, Image-to-3D, 10 Real 3D Outfits, Scenic 3D
-            Environments, Hand Tools &amp; AI Voice TTS unlock with an active Creator Subscription
-            (Monthly ₹299 or Yearly ₹2,999). Failed/cancelled jobs are refunded automatically.
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            अपना पसंदीदा मासिक या सालाना प्लान चुनें। हर फेल या कैंसिल हुए जॉब के क्रेडिट अपने-आप वापस
+            मिल जाते हैं।
           </p>
         </div>
 
         {razorpayMode === 'test' && (
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 shrink-0 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <div className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 shrink-0 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
             <ShieldCheck className="h-4 w-4 text-amber-600" />
-            Razorpay Test Mode Active
+            Razorpay टेस्ट मोड
           </div>
         )}
         {razorpayMode === 'live' && (
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 shrink-0 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+          <div className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 shrink-0 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            Razorpay Live Checkout Active
+            Razorpay सुरक्षित पेमेंट
           </div>
         )}
       </div>
 
       {/* Live Wallet Summary */}
-      <div className="mt-6">
+      <div className="mt-5">
         <CreditWalletCard
           wallet={wallet}
           loading={walletLoading}
@@ -280,264 +277,228 @@ export const PlansView: React.FC<PlansViewProps> = ({
         <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center dark:border-slate-800/80 dark:bg-[#131B31]">
           <div className="text-xs text-slate-600 dark:text-slate-300">
             <p className="font-bold text-slate-900 dark:text-white">
-              Preview Mode · Sign in with Google to Subscribe
+              प्लान खरीदने के लिए Google से साइन-इन करें
             </p>
             <p className="mt-0.5">
-              Sign in with Google to unlock Monthly (₹299) or Yearly (₹2,999) Creator Subscription,
-              cloud project sync, and Razorpay checkout.
+              साइन-इन के बाद आपका प्लान और क्रेडिट सीधे आपके अकाउंट से जुड़ जाएगा।
             </p>
           </div>
           <button
             type="button"
             onClick={() => void onSignIn()}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 shrink-0 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
+            className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 sm:w-auto shrink-0 dark:bg-[#7C3AED] dark:hover:bg-[#6D28D9]"
           >
             <LogIn className="h-3.5 w-3.5" />
-            Sign in with Google
+            Google से साइन-इन करें
           </button>
         </div>
       )}
 
       {errorMsg && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+        <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
           <div className="flex-1">{errorMsg}</div>
         </div>
       )}
 
       {successMsg && (
-        <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
+        <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
           <div className="flex-1 font-medium">{successMsg}</div>
         </div>
       )}
 
       {checkoutStage && (
-        <div className="mt-5 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 text-xs font-semibold text-slate-800 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100">
+        <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 text-xs font-semibold text-slate-800 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-100">
           <Loader2 className="h-4 w-4 animate-spin text-[#FF4D3D]" />
           <span>{checkoutStage}</span>
         </div>
       )}
 
-      {/* Monthly vs Yearly Selector */}
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-extrabold text-slate-900 dark:text-white">Choose Your Plan</h2>
-        <div
-          role="group"
-          aria-label="Billing cycle"
-          className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800/80 dark:bg-[#131B31]"
+      {/* Mobile-First Monthly vs Yearly Selector Cards */}
+      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => setSelectedCycle('monthly')}
+          className={`flex flex-col items-start rounded-2xl border-2 p-4 text-left transition-all ${
+            selectedCycle === 'monthly'
+              ? 'border-[#7C3AED] bg-[#7C3AED]/5 shadow-sm dark:border-[#8B5CF6] dark:bg-[#7C3AED]/15'
+              : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-[#131B31]'
+          }`}
         >
+          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">मासिक प्लान (Monthly)</span>
+          <div className="mt-1 flex items-baseline gap-1">
+            <span className="font-mono-tabular text-2xl font-extrabold text-slate-900 dark:text-white">
+              ₹{monthlyPlan.amountInr.toLocaleString('en-IN')}
+            </span>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              / {monthlyPlan.durationDays} दिन
+            </span>
+          </div>
+          <span className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            1,000 क्रेडिट · 30 दिन की वैधता
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedCycle('yearly')}
+          className={`relative flex flex-col items-start rounded-2xl border-2 p-4 text-left transition-all ${
+            selectedCycle === 'yearly'
+              ? 'border-[#FF4D3D] bg-[#FF4D3D]/5 shadow-sm dark:border-[#FF4D3D] dark:bg-[#FF4D3D]/10'
+              : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-[#131B31]'
+          }`}
+        >
+          <span className="absolute top-3 right-3 rounded-lg bg-emerald-600 px-2 py-0.5 text-[11px] font-extrabold text-white">
+            ₹589 बचाएँ
+          </span>
+          <span className="text-xs font-bold text-slate-600 dark:text-slate-300">सालाना प्लान (Yearly)</span>
+          <div className="mt-1 flex items-baseline gap-1">
+            <span className="font-mono-tabular text-2xl font-extrabold text-slate-900 dark:text-white">
+              ₹{yearlyPlan.amountInr.toLocaleString('en-IN')}
+            </span>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              / {yearlyPlan.durationDays} दिन
+            </span>
+          </div>
+          <span className="mt-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+            हर 30 दिन में 1,000 क्रेडिट · ₹589 बचाएँ
+          </span>
+        </button>
+      </div>
+
+      {/* Selected Paid Plan Details */}
+      <div className="mt-5 rounded-2xl border-2 border-slate-900 bg-white p-5 sm:p-6 dark:border-slate-700 dark:bg-[#131B31]">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-900 sm:text-xl dark:text-white">
+              {activePaidPlan.id === 'yearly' ? 'सालाना प्लान (Yearly)' : 'मासिक प्लान (Monthly)'}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {activePaidPlan.durationDays} दिन की वैधता · हर 30 दिन में 1,000 क्रेडिट
+            </p>
+          </div>
+          <div className="text-right">
+            <div className="flex items-baseline justify-end gap-1">
+              <span className="font-mono-tabular text-2xl font-extrabold text-slate-900 dark:text-white">
+                ₹{activePaidPlan.amountInr.toLocaleString('en-IN')}
+              </span>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                /{activePaidPlan.durationDays} दिन
+              </span>
+            </div>
+            {activePaidPlan.id === 'yearly' && (
+              <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
+                ₹589 बचाएँ
+              </p>
+            )}
+          </div>
+        </div>
+
+        <ul className="mt-5 space-y-2.5 border-t border-slate-100 pt-4 dark:border-slate-800">
+          {paidFeatures.map((feat) => (
+            <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>{feat}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-6 space-y-3">
+          {hasActivePaidSub && wallet?.planId === activePaidPlan.id && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+              आपका प्लान{' '}
+              {new Date(subscription!.expiresAtMs).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+                timeZone: 'Asia/Kolkata',
+              })}{' '}
+              तक चालू है। रिन्यू करने पर वैधता {activePaidPlan.durationDays} दिन और बढ़ जाएगी।
+            </div>
+          )}
+
+          {!plansLoaded && plansLoadError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+              बिलिंग सर्वर से कनेक्ट नहीं हो सका (<code>/api/plans</code>): {plansLoadError}
+            </div>
+          )}
+
+          {plansLoaded && !storagePersistent && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+              {localPlans?.storageError || 'पेमेंट स्टोरेज अभी सेट नहीं है।'}
+            </div>
+          )}
+
+          {plansLoaded && !razorpayConfigured && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+              इस सर्वर पर Razorpay अभी सेट नहीं है।
+            </div>
+          )}
+
           <button
             type="button"
-            onClick={() => setSelectedCycle('monthly')}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
-              selectedCycle === 'monthly'
-                ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-            }`}
+            disabled={!plansLoaded || busyPlanId !== null || !razorpayConfigured || !storagePersistent}
+            onClick={() => void handleSubscribe(activePaidPlan)}
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-4 text-sm font-bold text-white transition-colors hover:bg-[#EA3E2E] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
           >
-            Monthly (₹299 / 30d)
+            {busyPlanId === activePaidPlan.id ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                पेमेंट चल रहा है...
+              </>
+            ) : (
+              <>
+                <CreditCard className="h-4 w-4" />
+                ₹{activePaidPlan.amountInr.toLocaleString('en-IN')} पेमेंट करें (Razorpay)
+              </>
+            )}
           </button>
+
           <button
             type="button"
-            onClick={() => setSelectedCycle('yearly')}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
-              selectedCycle === 'yearly'
-                ? 'bg-slate-900 text-white dark:bg-[#7C3AED]'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-            }`}
+            onClick={onStartCreating}
+            className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-900 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#0E1528] dark:text-white dark:hover:bg-[#18223D]"
           >
-            Yearly (₹2,999 / 365d)
+            अभी Studio खोलें
           </button>
+
+          <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">
+            प्लान समाप्त होने पर आपके सेव किए गए मॉडल सुरक्षित रहते हैं और अकाउंट फ्री 100 क्रेडिट/दिन
+            पर लौट आता है।
+          </p>
         </div>
       </div>
 
-      {/* Plans Grid */}
-      <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
-        {/* Preview Tier Card */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800/80 dark:bg-[#131B31]">
-          <div>
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Stage Preview</h3>
-              <span className="font-mono-tabular text-2xl font-extrabold text-slate-900 dark:text-white">₹0</span>
-            </div>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Browse 3D models &amp; test basic live poses before subscribing
-            </p>
-
-            <ul className="mt-6 space-y-3 border-t border-slate-100 pt-5 dark:border-slate-800">
-              {[
-                'Browse all built-in 3D animals, cartoon & human avatars in live 3D preview',
-                'Test 10 facial expressions and basic stage poses',
-                '10 Real Outfits, 10 Scenic Worlds, Hand Tools & Work Actions locked to Subscription',
-                'HD Video Export, HD Poster PNG, AI Text-to-Speech & Image-to-3D require Subscription',
-              ].map((feat) => (
-                <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                  <span>{feat}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="mt-8">
-            <button
-              type="button"
-              onClick={onStartCreating}
-              className="min-h-[46px] w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-900 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#131B31] dark:text-white dark:hover:bg-[#18223D]"
-            >
-              {wallet?.accountTier !== 'paid' ? 'Current Tier · Preview Studio' : 'Open Studio'}
-            </button>
-          </div>
-        </div>
-
-        {/* Paid Plan Card */}
-        <div className="flex flex-col justify-between rounded-2xl border-2 border-slate-900 bg-white p-6 dark:bg-[#131B31]">
-          <div>
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">{activePaidPlan.name}</h3>
-              <div className="text-right">
-                <span className="font-mono-tabular text-2xl font-extrabold text-slate-900 dark:text-white">
-                  ₹{activePaidPlan.amountInr.toLocaleString('en-IN')}
-                </span>
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  /{activePaidPlan.durationDays} days
-                </span>
-              </div>
-            </div>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              1,000 credits every 30 days · {activePaidPlan.durationDays} days validity · No
-              rollover
-            </p>
-
-            <ul className="mt-6 space-y-3 border-t border-slate-100 pt-5 dark:border-slate-800">
-              {paidFeatures.map((feat) => (
-                <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#FF4D3D]" />
-                  <span>{feat}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="mt-8 space-y-3">
-            {hasActivePaidSub && wallet?.planId === activePaidPlan.id && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-                Active until{' '}
-                {new Date(subscription!.expiresAtMs).toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                  timeZone: 'Asia/Kolkata',
-                })}{' '}
-                IST. Renewing resets your cycle to 1,000 credits (no rollover) and extends expiry
-                by {activePaidPlan.durationDays} days.
-              </div>
-            )}
-
-            {!plansLoaded && plansLoadError && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
-                Could not connect to the billing backend (<code>/api/plans</code>): {plansLoadError}
-              </div>
-            )}
-
-            {plansLoaded && !storagePersistent && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
-                {localPlans?.storageError || (
-                  <>
-                    Serverless persistent storage is not connected yet. Add{' '}
-                    <code className="font-mono font-semibold">UPSTASH_REDIS_REST_URL</code> and{' '}
-                    <code className="font-mono font-semibold">UPSTASH_REDIS_REST_TOKEN</code> in
-                    Vercel Environment Variables to enable persistent credits and payments.
-                  </>
-                )}
-              </div>
-            )}
-
-            {plansLoaded && !razorpayConfigured && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
-                Razorpay keys are not configured on this server yet. Add{' '}
-                <code className="font-mono font-semibold">RAZORPAY_KEY_ID</code> and{' '}
-                <code className="font-mono font-semibold">RAZORPAY_KEY_SECRET</code> in your server
-                environment variables to enable checkout.
-              </div>
-            )}
-
-            <button
-              type="button"
-              disabled={!plansLoaded || busyPlanId !== null || !razorpayConfigured || !storagePersistent}
-              onClick={() => void handleSubscribe(activePaidPlan)}
-              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF4D3D] px-4 text-sm font-bold text-white transition-colors hover:bg-[#EA3E2E] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
-            >
-              {busyPlanId === activePaidPlan.id ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Processing Checkout...
-                </>
-              ) : (
-                <>
-                  <CreditCard className="h-4 w-4" />
-                  Pay ₹{activePaidPlan.amountInr.toLocaleString('en-IN')} with Razorpay
-                </>
-              )}
-            </button>
-
-            <p className="text-center text-[11px] text-slate-500 dark:text-slate-400">
-              1,000 credits granted per 30-day cycle · Reverts to Free 100 credits/day automatically
-              on expiry without deleting your saved models.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Billing Policy & Recent Orders */}
-      <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+      {/* Credit Rules & Recent Orders */}
+      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 text-xs leading-relaxed text-slate-600 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-300">
           <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
             <Coins className="h-4 w-4 text-[#FF4D3D]" />
-            Credit Rules &amp; Billing Policy
+            क्रेडिट नियम और मदद
           </h3>
           <ul className="mt-3 space-y-2">
+            <li>• <strong>वीडियो व Image-to-3D जॉब:</strong> हर जॉब में 20 क्रेडिट लगते हैं।</li>
             <li>
-              • <strong>Cost per generation:</strong> 20 credits for Video Generation; 20 credits
-              for Image-to-3D model conversion.
+              • <strong>पेड क्रेडिट रीसेट:</strong> हर 30 दिन में 1,000 क्रेडिट फिर से मिलते हैं
+              (बचे हुए क्रेडिट अगले महीने जुड़ते नहीं हैं)।
             </li>
+            <li>• <strong>ऑटो रिफंड:</strong> फेल या कैंसिल जॉब के क्रेडिट तुरंत वापस मिलते हैं।</li>
             <li>
-              • <strong>Paid 30-day credit cycles:</strong> Both Monthly (30 days) and Yearly (365
-              days) grant 1,000 credits at activation and reset to 1,000 every 30 days while active.
-              Unused credits do not roll over.
-            </li>
-            <li>
-              • <strong>Automatic failure refunds:</strong> Failed or cancelled generation jobs
-              release their 20-credit reservation immediately.
-            </li>
-            <li>
-              • <strong>International payments:</strong> Domestic and international cards (Visa,
-              Mastercard, Amex) are processed securely via Razorpay and settled in INR.
-            </li>
-            <li>
-              • <strong>Billing support:</strong> Email{' '}
+              • <strong>मदद / रिफंड संपर्क:</strong>{' '}
               <a
                 href="mailto:chillforai@gmail.com"
                 className="font-semibold text-[#FF4D3D] hover:underline"
               >
                 chillforai@gmail.com
               </a>
-              {' / '}
-              <a
-                href="mailto:talk3d.official@gmail.com"
-                className="font-semibold text-[#FF4D3D] hover:underline"
-              >
-                talk3d.official@gmail.com
-              </a>{' '}
-              or call{' '}
+              {' · '}
               <a
                 href="tel:+919835410429"
                 className="font-semibold text-[#FF4D3D] hover:underline"
               >
                 +91 9835410429
-              </a>{' '}
-              with your Order ID for refund or payment support.
+              </a>
             </li>
           </ul>
         </div>
@@ -545,21 +506,23 @@ export const PlansView: React.FC<PlansViewProps> = ({
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800/80 dark:bg-[#131B31]">
           <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
             <Receipt className="h-4 w-4 text-slate-700 dark:text-slate-200" />
-            Payment Order History
+            पिछले पेमेंट ऑर्डर
           </h3>
           {!isSignedIn ? (
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-              Sign in with Google to view your Razorpay orders and receipts.
+              अपने Razorpay ऑर्डर और रसीद देखने के लिए Google से साइन-इन करें।
             </p>
           ) : orders.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">No subscription orders placed yet.</p>
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+              अभी तक कोई ऑर्डर नहीं हुआ है।
+            </p>
           ) : (
             <ul className="mt-3 divide-y divide-slate-100 text-xs dark:divide-slate-800">
               {orders.slice(0, 6).map((ord) => (
                 <li key={ord.orderId} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0">
                     <p className="font-bold text-slate-900 dark:text-white">
-                      {ord.planId === 'yearly' ? 'Yearly Plan' : 'Monthly Plan'} · ₹
+                      {ord.planId === 'yearly' ? 'सालाना प्लान' : 'मासिक प्लान'} · ₹
                       {(ord.amountPaise / 100).toLocaleString('en-IN')}
                     </p>
                     <p className="truncate font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">

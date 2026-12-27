@@ -18,6 +18,7 @@ import {
   Sliders,
   ChevronDown,
   Package,
+  X,
 } from 'lucide-react';
 import {
   APP_CONFIG,
@@ -27,6 +28,7 @@ import {
   getBackgroundById,
   getCharacterAppearanceKey,
   getReactionPreset,
+  isHeroCharacter,
   REACTION_PRESETS,
 } from '../config/appConfig';
 import type { CharacterConfig, CharacterFilterId, CustomRigModel, ReactionType } from '../types/talk3d';
@@ -37,6 +39,50 @@ const TalkingStage3D = lazy(() =>
 
 const THUMBNAIL_SNAPSHOT_CACHE = new Map<string, string>();
 const GLB_THUMB_STORAGE_PREFIX = 'talk3d:glb-thumb-v1:';
+
+const SAMPLE_ACTING_SEQUENCE: Array<{
+  reaction: ReactionType;
+  action: 'stand' | 'wave' | 'clap';
+  line: string;
+  label: string;
+  durationMs: number;
+}> = [
+  {
+    reaction: 'love',
+    action: 'stand',
+    line: 'नमस्ते दोस्त! कैसे हो? 🙏',
+    label: 'Namaste · नमस्ते',
+    durationMs: 2600,
+  },
+  {
+    reaction: 'laughing',
+    action: 'stand',
+    line: 'हाहा! ये तो बहुत मजेदार बात है 😂',
+    label: 'Laugh · हँसी',
+    durationMs: 2600,
+  },
+  {
+    reaction: 'shocked',
+    action: 'stand',
+    line: 'अरे बाप रे! ये क्या हो गया?! 😳',
+    label: 'Shocked · हैरान',
+    durationMs: 2400,
+  },
+  {
+    reaction: 'sad',
+    action: 'stand',
+    line: 'आज थोड़ा उदास हूँ... 😔',
+    label: 'Sad · उदास',
+    durationMs: 2400,
+  },
+  {
+    reaction: 'party',
+    action: 'clap',
+    line: 'वाह! बधाई हो, चलो पार्टी करते हैं 🎉',
+    label: 'Party · जश्न',
+    durationMs: 2600,
+  },
+];
 
 function readCachedGlbThumbSync(c: CharacterConfig): string | null {
   if (!c.glbUrl || typeof window === 'undefined') return null;
@@ -124,7 +170,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
     return initial;
   });
   const [glbThumbFailed, setGlbThumbFailed] = useState<Record<string, boolean>>({});
+  const [sampleChar, setSampleChar] = useState<CharacterConfig | null>(null);
+  const [sampleStepIdx, setSampleStepIdx] = useState(0);
   const activeRunRef = useRef(0);
+
+  useEffect(() => {
+    if (!sampleChar) return;
+    const step = SAMPLE_ACTING_SEQUENCE[sampleStepIdx] ?? SAMPLE_ACTING_SEQUENCE[0];
+    const timer = window.setTimeout(() => {
+      setSampleStepIdx((idx) => (idx + 1) % SAMPLE_ACTING_SEQUENCE.length);
+    }, step.durationMs);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSampleChar(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [sampleChar, sampleStepIdx]);
+
+  const openPlaySample = (char: CharacterConfig) => {
+    setSampleStepIdx(0);
+    setSampleChar(char);
+  };
 
   const customCharacters = useMemo(
     () => customModels.map(customRigToCharacterConfig),
@@ -275,6 +344,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         activeCategory === 'all' ||
         (activeCategory === 'favorites' && favoriteIds.includes(c.id)) ||
         (activeCategory === 'style-stars' && c.archetype.startsWith('studio-')) ||
+        (activeCategory === 'hero' && isHeroCharacter(c)) ||
         (activeCategory === 'animal' && species === 'animal') ||
         (activeCategory === 'human' && species === 'human') ||
         c.archetype === activeCategory ||
@@ -287,7 +357,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         (c.searchKeywords ?? []).some((kw) => kw.toLowerCase().includes(q));
       return matchesCat && matchesQuery;
     });
-  }, [libraryCharacters, activeCategory, searchQuery]);
+  }, [libraryCharacters, activeCategory, searchQuery, favoriteIds]);
 
   const recentCharacters = useMemo(
     () =>
@@ -899,6 +969,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </button>
                 <button
                   type="button"
+                  onClick={() => openPlaySample(selectedCharacter)}
+                  className="inline-flex h-8 items-center gap-1 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-2.5 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-600 hover:text-white dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                >
+                  <Play className="h-3 w-3 fill-current" />
+                  Play Sample
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     const partner = filteredCharacters.find((c) => c.id !== selectedCharacter.id);
                     if (partner) onStartDuetWithPartner(partner);
@@ -919,68 +997,94 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
+            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3 md:grid-cols-5 lg:grid-cols-6">
               {filteredCharacters.map((char) => {
                 const isSelected = selectedCharacter.id === char.id;
                 const isFav = favoriteIds.includes(char.id);
                 const snap = char.thumbnailUrl || snapshots[char.id];
+                const isHero = isHeroCharacter(char);
+                const categoryBadge = isHero
+                  ? 'Hero'
+                  : char.speciesGroup === 'animal'
+                    ? 'Animal'
+                    : 'Human';
 
                 return (
-                  <button
+                  <div
                     key={char.id}
-                    type="button"
-                    onClick={() => onStartRecordingForCharacter(char)}
-                    className="group flex min-w-0 flex-col items-center text-center focus:outline-none"
+                    className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white p-1.5 transition-all dark:bg-[#131B31] ${
+                      isSelected
+                        ? 'border-emerald-500 ring-2 ring-emerald-500/30'
+                        : 'border-slate-200 hover:border-[#7C3AED]/50 hover:shadow-md dark:border-slate-800/80 dark:hover:border-[#8B5CF6]/50'
+                    }`}
                   >
-                    <div
-                      className={`relative aspect-square w-full overflow-hidden rounded-[22px] transition-all duration-150 ${
-                        isSelected
-                          ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-white dark:ring-offset-[#0B1120]'
-                          : 'ring-1 ring-black/5 group-hover:scale-[1.04] group-hover:shadow-md dark:ring-white/10'
-                      }`}
-                      style={{ background: char.stageBackdrop }}
+                    <button
+                      type="button"
+                      onClick={() => onStartRecordingForCharacter(char)}
+                      className="flex w-full min-w-0 flex-col text-left focus:outline-none"
                     >
-                      {snap ? (
-                        <img
-                          src={snap}
-                          alt={`${char.name} 3D character preview`}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-full w-full object-cover object-top transition-transform duration-200 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-xl font-extrabold text-white/95">
-                          {char.name.charAt(0).toUpperCase()}
-                        </div>
-                      )}
+                      <div
+                        className="relative aspect-square w-full overflow-hidden rounded-xl ring-1 ring-black/5 dark:ring-white/10"
+                        style={{ background: char.stageBackdrop }}
+                      >
+                        {snap ? (
+                          <img
+                            src={snap}
+                            alt={`${char.name} 3D character preview`}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-cover object-top transition-transform duration-200 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-2xl font-extrabold text-white/95">
+                            {char.name.charAt(0).toUpperCase()}
+                          </div>
+                        )}
 
-                      {isSelected && (
+                        {isSelected && (
+                          <span
+                            className="absolute top-1.5 right-1.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0B1120]"
+                            aria-label="Selected"
+                          />
+                        )}
+
+                        {!isSelected && isFav && (
+                          <Heart className="absolute top-1.5 right-1.5 h-3.5 w-3.5 fill-rose-500 text-white drop-shadow" />
+                        )}
+
+                        {char.source === 'github' && glbThumbFailed[char.id] && (
+                          <span className="absolute inset-x-1 bottom-1 truncate rounded-md bg-slate-950/60 px-1 py-0.5 text-[9px] font-bold text-white uppercase">
+                            GLB
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1.5 flex w-full items-center justify-between gap-1 px-0.5">
                         <span
-                          className="absolute top-1.5 right-1.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0B1120]"
-                          aria-label="Selected"
-                        />
-                      )}
-
-                      {!isSelected && isFav && (
-                        <Heart className="absolute top-1.5 right-1.5 h-3.5 w-3.5 fill-rose-500 text-white drop-shadow" />
-                      )}
-
-                      {char.source === 'github' && glbThumbFailed[char.id] && (
-                        <span className="absolute inset-x-1 bottom-1 truncate rounded-md bg-slate-950/60 px-1 py-0.5 text-[9px] font-bold text-white uppercase">
-                          GLB
+                          className={`truncate text-xs font-bold ${
+                            isSelected
+                              ? 'text-slate-900 dark:text-white'
+                              : 'text-slate-800 dark:text-slate-100'
+                          }`}
+                        >
+                          {char.name}
                         </span>
-                      )}
-                    </div>
-                    <span
-                      className={`mt-1.5 w-full truncate text-[11px] font-semibold sm:text-xs ${
-                        isSelected
-                          ? 'font-bold text-slate-900 dark:text-white'
-                          : 'text-slate-600 group-hover:text-slate-900 dark:text-slate-300 dark:group-hover:text-white'
-                      }`}
+                        <span className="shrink-0 text-[9px] font-semibold text-slate-400 dark:text-slate-500">
+                          {categoryBadge}
+                        </span>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openPlaySample(char);
+                      }}
+                      className="mt-1.5 inline-flex min-h-[30px] w-full items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-700 transition hover:border-[#7C3AED]/50 hover:bg-[#7C3AED]/10 hover:text-[#7C3AED] dark:border-slate-700/80 dark:bg-[#0E1528] dark:text-slate-200 dark:hover:bg-[#7C3AED]/20 dark:hover:text-[#C4B5FD]"
                     >
-                      {char.name}
-                    </span>
-                  </button>
+                      <Play className="h-2.5 w-2.5 fill-current" />
+                      Play Sample
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -1213,6 +1317,127 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </section>
       </div>
+
+      {/* Play Sample Acting Preview Modal (mounts only 1 lightweight 3D stage on demand) */}
+      {sampleChar && (() => {
+        const activeStep = SAMPLE_ACTING_SEQUENCE[sampleStepIdx] ?? SAMPLE_ACTING_SEQUENCE[0];
+        const sampleBg = getBackgroundById(
+          activeStep.reaction === 'sad'
+            ? 'sad-rain'
+            : activeStep.reaction === 'laughing' || activeStep.reaction === 'party'
+              ? 'funny-pop'
+              : activeStep.reaction === 'love'
+                ? 'romantic-dream'
+                : 'cartoon-studio'
+        );
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${sampleChar.name} acting sample`}
+            onClick={() => setSampleChar(null)}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:rounded-3xl dark:border-slate-700 dark:bg-[#131B31]"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                    {sampleChar.name} · Acting Sample
+                  </p>
+                  <p className="text-[11px] font-medium text-[#7C3AED] dark:text-[#A78BFA]">
+                    {activeStep.label}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSampleChar(null)}
+                  aria-label="Close sample"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="relative p-3">
+                <Suspense
+                  fallback={
+                    <div
+                      className="flex aspect-square w-full items-center justify-center rounded-2xl text-sm font-bold text-white"
+                      style={{ background: sampleChar.stageBackdrop }}
+                    >
+                      Loading 3D sample…
+                    </div>
+                  }
+                >
+                  <TalkingStage3D
+                    character={sampleChar}
+                    reaction={activeStep.reaction}
+                    action={activeStep.action}
+                    background={sampleBg}
+                    aspectRatio="1:1"
+                    isPlaying={true}
+                    autoDialogueReactions={true}
+                    subtitles={[
+                      {
+                        id: 'sample-sub',
+                        startSec: 0,
+                        endSec: 600,
+                        text: activeStep.line,
+                      },
+                    ]}
+                    compact
+                  />
+                </Suspense>
+                <div className="mt-2.5 rounded-xl bg-slate-900 px-3 py-2 text-center text-xs font-bold text-white dark:bg-[#0E1528]">
+                  “{activeStep.line}”
+                </div>
+
+                <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                  {SAMPLE_ACTING_SEQUENCE.map((st, idx) => (
+                    <button
+                      key={st.reaction}
+                      type="button"
+                      onClick={() => setSampleStepIdx(idx)}
+                      className={`shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                        idx === sampleStepIdx
+                          ? 'bg-[#7C3AED] text-white'
+                          : 'border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-300'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSampleChar(null)}
+                    className="min-h-[42px] flex-1 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200"
+                  >
+                    Close · बंद करें
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = sampleChar;
+                      setSampleChar(null);
+                      onStartRecordingForCharacter(target);
+                    }}
+                    className="t3d-btn-primary inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold"
+                  >
+                    <Mic className="h-3.5 w-3.5" />
+                    Open in Studio
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

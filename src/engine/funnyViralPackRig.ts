@@ -1029,6 +1029,12 @@ export function buildFunnyViralPackCharacter(
       personality: isCat ? 'calm' : 'lively',
       hasRightProp: Boolean(state.prop && state.prop !== 'none'),
       hasCustomMotion: Boolean(state.customPoseOverride),
+      variationIndex: state.actingCue?.variationIndex,
+      isNeutral: state.actingCue?.isNeutral,
+      isNamaste: state.actingCue?.isNamaste,
+      isQuestion: state.actingCue?.isQuestion,
+      isSentenceEnd: state.actingCue?.isSentenceEnd,
+      isStressed: state.actingCue?.isStressed,
     });
 
     bodyPivot.position.set(0, pose.bodyY + speech.bodyBounceY, pose.bodyZ);
@@ -1072,12 +1078,10 @@ export function buildFunnyViralPackCharacter(
       rs.headTiltZ + pose.headAddZ + speech.headRoll
     );
 
-    if (t >= nextBlinkAt) {
-      blinkProg = 1;
-      nextBlinkAt = t + 2.5 + ((t * 1.9) % 2.4);
-    }
-    if (blinkProg > 0) blinkProg = Math.max(0, blinkProg - safeDt * 7.5);
-    const blinkScale = blinkProg > 0 ? Math.max(0.12, 1 - Math.sin(blinkProg * Math.PI) * 0.92) : 1;
+    const eyeClose = Math.max(speech.blinkAmount, speech.eyeDroop * 0.55);
+    const blinkScale = Math.max(0.12, 1 - eyeClose * 0.92);
+    void nextBlinkAt;
+    void blinkProg;
     leftEye.scale.y = Math.max(0.12, rs.eyeScaleY * blinkScale);
     rightEye.scale.y = Math.max(0.12, rs.eyeScaleY * blinkScale);
 

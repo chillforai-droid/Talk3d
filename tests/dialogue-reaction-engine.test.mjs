@@ -147,3 +147,69 @@ test('resolveAutoReactionAtTime handles solo subtitles, duet spans, off toggle, 
   const summary = summarizeDialogueReactions(subtitles);
   assert.equal(summary.length, 2);
 });
+
+import {
+  buildSentenceEmotionTimeline,
+  resolveActingCueAtTime,
+  splitDialogueSentences,
+} from '../src/engine/dialogueReactionEngine.ts';
+
+test('handles Hindi, Hinglish, and English negation so negated emotions stay neutral', () => {
+  assert.equal(detectReactionFromDialogue('main dukhi nahi hoon'), null);
+  assert.equal(detectReactionFromDialogue('I am not sad today.'), null);
+  assert.equal(detectReactionFromDialogue('मैं दुखी नहीं हूँ।'), null);
+  assert.equal(detectReactionFromDialogue('main gussa nahi hu'), null);
+  assert.equal(detectReactionFromDialogue('मुझे डर नहीं लगता।'), null);
+  assert.equal(detectReactionFromDialogue("Don't be scared"), null);
+  // Exempt idioms with "nahi" / "no" still trigger shocked properly
+  assert.equal(detectReactionFromDialogue('मुझे यकीन नहीं हो रहा!')?.reaction, 'shocked');
+  assert.equal(detectReactionFromDialogue('No way this happened!')?.reaction, 'shocked');
+});
+
+test('splits multi-sentence Hindi/Hinglish/English scripts and tracks per-sentence acting cues', () => {
+  const script = 'नमस्ते दोस्त! क्या तुम ठीक हो? मैं दुखी नहीं हूँ। आज पार्टी करते हैं!';
+  const sentences = splitDialogueSentences(script);
+  assert.equal(sentences.length, 4);
+
+  const timeline = buildSentenceEmotionTimeline(script, 0, 8, 1);
+  assert.equal(timeline.length, 4);
+  assert.equal(timeline[0].reaction, 'love');
+  assert.equal(timeline[0].isNamaste, true);
+  assert.equal(timeline[1].isQuestion, true);
+  assert.equal(timeline[1].isNeutral, true);
+  assert.equal(timeline[2].isNeutral, true); // negated "दुखी नहीं"
+  assert.equal(timeline[3].reaction, 'party');
+  assert.equal(timeline[3].isStressed, true);
+
+  // Consecutive same-emotion sentences rotate variation index without repeating
+  const repeated = buildSentenceEmotionTimeline('हाहा बहुत मज़ा आया। हाहा फिर से जोक सुनाओ। हाहा पेट दुख गया।', 0, 6, 3);
+  assert.notEqual(repeated[0].variationIndex, repeated[1].variationIndex);
+  assert.notEqual(repeated[1].variationIndex, repeated[2].variationIndex);
+
+  // Sentence-end nod activates near end of active sentence
+  const subs = [{ id: 'multi', startSec: 0, endSec: 8, text: script }];
+  const endCue = resolveActingCueAtTime({
+    timeSec: timeline[0].endSec - 0.1,
+    speaker: 'left',
+    baseReaction: 'funny',
+    enabled: true,
+    subtitles: subs,
+    seed: 1,
+  });
+  assert.equal(endCue.isSentenceEnd, true);
+  assert.equal(endCue.isNamaste, true);
+
+  // Manual override always beats auto dialogue detection
+  const overridden = resolveActingCueAtTime({
+    timeSec: timeline[3].startSec + 0.2,
+    speaker: 'left',
+    baseReaction: 'sad',
+    enabled: true,
+    manualOverride: true,
+    subtitles: subs,
+    seed: 1,
+  });
+  assert.equal(overridden.effectiveReaction, 'sad');
+  assert.equal(overridden.isNeutral, false);
+});
+

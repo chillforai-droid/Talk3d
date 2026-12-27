@@ -1473,6 +1473,13 @@ export function buildGeneratedCharacter(
       hasCustomMotion,
       hasRightProp: Boolean(state.prop && state.prop !== 'none'),
       seedOffset: 13.5,
+      isAnimal,
+      variationIndex: state.actingCue?.variationIndex,
+      isNeutral: state.actingCue?.isNeutral,
+      isNamaste: state.actingCue?.isNamaste,
+      isQuestion: state.actingCue?.isQuestion,
+      isSentenceEnd: state.actingCue?.isSentenceEnd,
+      isStressed: state.actingCue?.isStressed,
     });
 
     bones.leftEye.rotation.set(-sm.gazePitch * 0.7, gazeYaw + sm.gazeYaw * 0.7, 0);

@@ -787,12 +787,35 @@ export const SCRIPT_IDEA_PRESETS = [
   },
 ];
 
+const HERO_ARCHETYPES = new Set<CharacterArchetype>([
+  'veer',
+  'meera',
+  'snake-hero',
+  'monkey-hero',
+  'krishna',
+  'shiva',
+  'hanuman',
+  'ganesha',
+  'ram',
+  'doctor',
+  'robot',
+  'santa',
+  'studio-mythology',
+  'doom',
+  'swag-hero',
+]);
+
+export function isHeroCharacter(char: Pick<CharacterConfig, 'id' | 'archetype'>): boolean {
+  return HERO_ARCHETYPES.has(char.archetype) || char.id.endsWith('-hero');
+}
+
 export const EMOTION_CATEGORIES: Array<{ id: CharacterFilterId; label: string }> = [
-  { id: 'all', label: 'All (67)' },
+  { id: 'all', label: 'All · सभी' },
+  { id: 'human', label: 'Human · इंसान' },
+  { id: 'animal', label: 'Animal · जानवर' },
+  { id: 'hero', label: 'Hero · हीरो' },
   { id: 'favorites', label: 'Favorites · पसंदीदा' },
-  { id: 'style-stars', label: 'Style Stars · प्रीमियम (6)' },
-  { id: 'animal', label: 'Animals · जानवर (28)' },
-  { id: 'human', label: 'Humans · इंसान (39)' },
+  { id: 'style-stars', label: 'Style Stars (6)' },
   { id: 'funny', label: 'Funny · मजेदार' },
   { id: 'sad', label: 'Sad · उदास' },
   { id: 'angry', label: 'Angry · गुस्सा' },
@@ -3373,10 +3396,9 @@ export const SUBSCRIPTION_PLANS: PlanDefinition[] = [
     allowPremiumBackgrounds: false,
     allowCustomGlb: false,
     features: [
-      'Sign in & explore all 32 3D characters in live Studio preview',
-      '10 Real Layered 3D Outfits locked until subscription',
-      '10 Village / Home / Charpai / Palang 3D scenes locked',
-      'Hand-held Tools, Work Animations, HD Video Export & Image-to-3D require active plan',
+      'Explore all built-in 3D characters in live Studio preview',
+      'Paid 3D outfits, paid scenic worlds & paid hand tools require subscription',
+      'AI Text-to-Speech (TTS), watermark removal & .GLB download require subscription',
     ],
   },
   {
@@ -3389,11 +3411,11 @@ export const SUBSCRIPTION_PLANS: PlanDefinition[] = [
     allowPremiumBackgrounds: true,
     allowCustomGlb: true,
     features: [
-      'Monthly (₹299 / 30 days) or Yearly (₹2,999 / 365 days) full studio unlock',
-      'Unlocks all 10 Real Layered 3D Outfits (Saree, Kurta, Police, Doctor, Suit & more)',
-      'Unlocks 10 Scenic 3D Scenes (Chabutra, Farm, Home, Charpai, Palang & more)',
-      'Unlocks 10 Hand Tools + Work Actions, 1080p Export, Image-to-3D & Pro AI TTS',
-      'Includes 1,000 monthly credits (Video Export & Image-to-3D = 20 credits each)',
+      'Monthly (₹299 / 30 days) or Yearly (₹2,999 / 365 days — ₹589 बचाएँ)',
+      'Unlocks paid 3D outfits, paid scenic worlds & paid hand tools',
+      'Watermark-free video export with optional @Handle & logo branding',
+      'AI Text-to-Speech (TTS) & Image-to-3D .GLB download access',
+      '1,000 credits per 30-day cycle (Video & Image-to-3D = 20 credits each)',
     ],
   },
 ];

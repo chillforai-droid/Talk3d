@@ -58,7 +58,7 @@ import {
   getScenicExtraZ,
   resolveDirectorStateAtTime,
 } from '../engine/actionAnimator';
-import { resolveAutoReactionAtTime } from '../engine/dialogueReactionEngine';
+import { resolveActingCueAtTime } from '../engine/dialogueReactionEngine';
 import { resolveStorySceneFrame } from '../engine/storyKeyframeEngine';
 import {
   isScenicEnvironmentBackground,
@@ -104,6 +104,7 @@ export interface TalkingStage3DProps {
   prop?: PropType;
   talkingMotionIntensity?: TalkingMotionIntensity;
   autoDialogueReactions?: boolean;
+  manualReactionOverride?: boolean;
   duet?: DuetConfig;
   partnerAppearanceOverride?: CharacterAppearanceOverride | null;
   viralOverlay?: ViralOverlayConfig;
@@ -161,6 +162,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
   prop = 'none',
   talkingMotionIntensity = 'auto',
   autoDialogueReactions = true,
+  manualReactionOverride = false,
   duet,
   partnerAppearanceOverride = null,
   viralOverlay,
@@ -245,6 +247,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     prop,
     talkingMotionIntensity,
     autoDialogueReactions,
+    manualReactionOverride,
     duet,
     viralOverlay,
     introCard,
@@ -293,6 +296,7 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
     prop,
     talkingMotionIntensity,
     autoDialogueReactions,
+    manualReactionOverride,
     duet,
     viralOverlay,
     introCard,
@@ -943,19 +947,21 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
         rigRef.current.root.scale.setScalar(nextLS);
 
         const leftSpeaking = !isDuet || activeSpeaker === 'left' || activeSpeaker === 'both';
-        const leadReaction = st.isPlaying
-          ? resolveAutoReactionAtTime({
+        const leadCue = st.isPlaying
+          ? resolveActingCueAtTime({
               timeSec,
               speaker: 'left',
               baseReaction: resolved.reaction,
               enabled: Boolean(st.autoDialogueReactions),
+              manualOverride: Boolean(st.manualReactionOverride),
               subtitles: st.subtitles,
               duet: st.duet,
               timelineCues: st.timelineCues,
               isDuet,
               activeSpeaker,
+              seed: 1,
             })
-          : resolved.reaction;
+          : null;
         rigRef.current.update(
           {
             timeSec,
@@ -963,13 +969,23 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
             energy: leftSpeaking ? energy : energy * 0.15,
             onsetStrength: leftSpeaking ? onsetStrength : 0,
             visemes: leftSpeaking ? visemes : createRestVisemes(),
-            reaction: leadReaction,
+            reaction: leadCue ? leadCue.effectiveReaction : resolved.reaction,
             action: resolved.action,
             prop: st.prop,
             talkingMotionIntensity: st.talkingMotionIntensity ?? 'auto',
             backgroundId: st.background.id,
             hideStool: Boolean(mountedLeadObj),
             lookAtYaw: isDuet ? (leftSpeaking ? 0.08 : 0.24) : 0,
+            actingCue: leadCue
+              ? {
+                  variationIndex: leadCue.variationIndex,
+                  isNeutral: leadCue.isNeutral,
+                  isNamaste: leadCue.isNamaste,
+                  isQuestion: leadCue.isQuestion,
+                  isSentenceEnd: leadCue.isSentenceEnd,
+                  isStressed: leadCue.isStressed,
+                }
+              : undefined,
           },
           dt
         );
@@ -1021,18 +1037,20 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
           : activeSpeaker === 'right' || activeSpeaker === 'both';
         const partnerBaseReaction = storyFrame?.actors.partner?.reaction ?? st.duet.partnerReaction;
         const partnerAction = storyFrame?.actors.partner?.action ?? st.duet.partnerAction;
-        const partnerReaction = st.isPlaying
-          ? resolveAutoReactionAtTime({
+        const partnerCue = st.isPlaying
+          ? resolveActingCueAtTime({
               timeSec,
               speaker: 'right',
               baseReaction: partnerBaseReaction,
               enabled: Boolean(st.autoDialogueReactions),
+              manualOverride: Boolean(st.manualReactionOverride),
               subtitles: st.subtitles,
               duet: st.duet,
               isDuet: true,
               activeSpeaker,
+              seed: 2,
             })
-          : partnerBaseReaction;
+          : null;
         partnerRigRef.current.update(
           {
             timeSec: timeSec + 0.35,
@@ -1040,13 +1058,23 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
             energy: rightSpeaking ? energy : energy * 0.15,
             onsetStrength: rightSpeaking ? onsetStrength : 0,
             visemes: rightSpeaking ? visemes : createRestVisemes(),
-            reaction: partnerReaction,
+            reaction: partnerCue ? partnerCue.effectiveReaction : partnerBaseReaction,
             action: partnerAction,
             prop: st.duet.partnerProp,
             talkingMotionIntensity: st.talkingMotionIntensity ?? 'auto',
             backgroundId: st.background.id,
             hideStool: Boolean(mountedPartnerObj),
             lookAtYaw: rightSpeaking ? -0.08 : -0.24,
+            actingCue: partnerCue
+              ? {
+                  variationIndex: partnerCue.variationIndex,
+                  isNeutral: partnerCue.isNeutral,
+                  isNamaste: partnerCue.isNamaste,
+                  isQuestion: partnerCue.isQuestion,
+                  isSentenceEnd: partnerCue.isSentenceEnd,
+                  isStressed: partnerCue.isStressed,
+                }
+              : undefined,
           },
           dt
         );
@@ -1089,6 +1117,21 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
           rig.root.scale.setScalar(THREE.MathUtils.damp(curS, tScale * hMul, 14, dt));
 
           const extraSpeaking = Boolean(st.activeSpeakerId && st.activeSpeakerId === extra.id && isSpeaking);
+          const extraBaseReaction = kfExtra?.reaction ?? extra.reaction;
+          const extraCue =
+            st.isPlaying && extraSpeaking
+              ? resolveActingCueAtTime({
+                  timeSec,
+                  speaker: 'right',
+                  baseReaction: extraBaseReaction,
+                  enabled: Boolean(st.autoDialogueReactions),
+                  manualOverride: Boolean(st.manualReactionOverride),
+                  subtitles: st.subtitles,
+                  isDuet: false,
+                  activeSpeaker: 'right',
+                  seed: idx + 3,
+                })
+              : null;
           rig.update(
             {
               timeSec: timeSec + (idx + 2) * 0.27,
@@ -1096,12 +1139,22 @@ export const TalkingStage3D: React.FC<TalkingStage3DProps> = ({
               energy: extraSpeaking ? energy : energy * 0.1,
               onsetStrength: extraSpeaking ? onsetStrength : 0,
               visemes: extraSpeaking ? visemes : createRestVisemes(),
-              reaction: kfExtra?.reaction ?? extra.reaction,
+              reaction: extraCue ? extraCue.effectiveReaction : extraBaseReaction,
               action: kfExtra?.action ?? extra.action,
               prop: extra.prop,
               talkingMotionIntensity: st.talkingMotionIntensity ?? 'auto',
               backgroundId: st.background.id,
               hideStool: Boolean(mountedObj),
+              actingCue: extraCue
+                ? {
+                    variationIndex: extraCue.variationIndex,
+                    isNeutral: extraCue.isNeutral,
+                    isNamaste: extraCue.isNamaste,
+                    isQuestion: extraCue.isQuestion,
+                    isSentenceEnd: extraCue.isSentenceEnd,
+                    isStressed: extraCue.isStressed,
+                  }
+                : undefined,
             },
             dt
           );

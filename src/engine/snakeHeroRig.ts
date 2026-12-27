@@ -819,6 +819,14 @@ export function buildSnakeHeroCharacter(
         personality: 'lively',
         hasCustomMotion,
         seedOffset: 6.4,
+        isAnimal: true,
+        hasArms: false,
+        variationIndex: state.actingCue?.variationIndex,
+        isNeutral: state.actingCue?.isNeutral,
+        isNamaste: state.actingCue?.isNamaste,
+        isQuestion: state.actingCue?.isQuestion,
+        isSentenceEnd: state.actingCue?.isSentenceEnd,
+        isStressed: state.actingCue?.isStressed,
       });
 
       // Slithery happy cobra sway & bounce

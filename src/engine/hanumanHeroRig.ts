@@ -937,6 +937,12 @@ export function buildHanumanHeroCharacter(
         hasCustomMotion,
         hasRightProp: true,
         seedOffset: 4.1,
+        variationIndex: state.actingCue?.variationIndex,
+        isNeutral: state.actingCue?.isNeutral,
+        isNamaste: state.actingCue?.isNamaste,
+        isQuestion: state.actingCue?.isQuestion,
+        isSentenceEnd: state.actingCue?.isSentenceEnd,
+        isStressed: state.actingCue?.isStressed,
       });
 
       haloMesh.rotation.z = t * 0.18;

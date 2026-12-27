@@ -492,6 +492,12 @@ export function buildStudioCharacterRig(
         hasCustomMotion,
         hasRightProp: Boolean(state.prop && state.prop !== 'none'),
         seedOffset: 10.3,
+        variationIndex: state.actingCue?.variationIndex,
+        isNeutral: state.actingCue?.isNeutral,
+        isNamaste: state.actingCue?.isNamaste,
+        isQuestion: state.actingCue?.isQuestion,
+        isSentenceEnd: state.actingCue?.isSentenceEnd,
+        isStressed: state.actingCue?.isStressed,
       });
 
       // Reset bodyPivot cleanly each frame (zero cumulative spin/drift)

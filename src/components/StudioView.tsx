@@ -422,6 +422,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
       // Ignore storage access errors
     }
   }, [autoDialogueReactions]);
+  const [manualReactionOverride, setManualReactionOverride] = useState(false);
   const [prop, setProp] = useState<PropType>('none');
   const [cameraShot, setCameraShot] = useState<CameraShotType>('medium');
   const [cameraBehaviorMode, setCameraBehaviorMode] = useState<CameraBehaviorMode>(() => {
@@ -1895,6 +1896,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
         prop,
         talkingMotionIntensity,
         autoDialogueReactions,
+        manualReactionOverride,
         duet,
         partnerAppearanceOverride,
         viralOverlay,
@@ -2243,6 +2245,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
               prop={prop}
               talkingMotionIntensity={talkingMotionIntensity}
               autoDialogueReactions={autoDialogueReactions}
+              manualReactionOverride={manualReactionOverride}
               duet={duet}
               partnerAppearanceOverride={partnerAppearanceOverride}
               viralOverlay={viralOverlay}
@@ -3218,6 +3221,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     key={r.id}
                     type="button"
                     onClick={() => {
+                      setManualReactionOverride(true);
                       if (isEditingPartner) {
                         setDuet((prev) => ({ ...prev, partnerReaction: r.id }));
                       } else {
@@ -3328,23 +3332,32 @@ export const StudioView: React.FC<StudioViewProps> = ({
                     Auto Dialogue Reactions · डायलॉग से रिएक्शन
                   </p>
                   <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                    {subtitles.length > 0
-                      ? `${summarizeDialogueReactions(subtitles).length} / ${subtitles.length} लाइन में ऑटो रिएक्शन मिला`
-                      : 'बोलते हुए डायलॉग (Hindi/English) के हिसाब से खुद रिएक्शन बदलेगा'}
+                    {manualReactionOverride
+                      ? 'मैनुअल रिएक्शन चालू है — Auto ON दबाने पर डायलॉग से रिएक्शन चलेगा'
+                      : subtitles.length > 0
+                        ? `${summarizeDialogueReactions(subtitles).length} वाक्य में ऑटो रिएक्शन मिला`
+                        : 'बोलते हुए वाक्य (Hindi/Hinglish/English) के हिसाब से खुद रिएक्शन बदलेगा'}
                   </p>
                 </div>
                 <button
                   type="button"
                   role="switch"
-                  aria-checked={autoDialogueReactions}
-                  onClick={() => setAutoDialogueReactions((v) => !v)}
+                  aria-checked={autoDialogueReactions && !manualReactionOverride}
+                  onClick={() => {
+                    if (manualReactionOverride) {
+                      setManualReactionOverride(false);
+                      setAutoDialogueReactions(true);
+                    } else {
+                      setAutoDialogueReactions((v) => !v);
+                    }
+                  }}
                   className={`shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-colors ${
-                    autoDialogueReactions
+                    autoDialogueReactions && !manualReactionOverride
                       ? 'bg-emerald-600 text-white shadow-sm'
                       : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200'
                   }`}
                 >
-                  {autoDialogueReactions ? 'Auto ON' : 'Off'}
+                  {manualReactionOverride ? 'Manual' : autoDialogueReactions ? 'Auto ON' : 'Off'}
                 </button>
               </div>
             </div>

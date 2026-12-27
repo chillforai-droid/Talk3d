@@ -92,10 +92,11 @@ export type CharacterSpeciesGroup = 'human' | 'animal';
 
 export type CharacterFilterId =
   | 'all'
+  | 'human'
+  | 'animal'
+  | 'hero'
   | 'favorites'
   | 'style-stars'
-  | 'animal'
-  | 'human'
   | EmotionCategory
   | CharacterArchetype;
 

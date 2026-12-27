@@ -36,6 +36,7 @@ import {
   getScenicExtraZ,
 } from './actionAnimator';
 import { mixSceneAmbienceIntoAudioBuffer } from './sceneAmbience';
+import { resolveActingCueAtTime } from './dialogueReactionEngine';
 import {
   getStorySceneDurationSec,
   resolveDialogueSpeakerId,
@@ -518,6 +519,22 @@ export async function exportFullStoryVideo(
           );
         }
         const speaking = activeSpeakerId === 'lead' && sample.isSpeech;
+        const leadBaseReaction =
+          activeSpeakerId === 'lead' && activeLine
+            ? activeLine.reaction
+            : (kfLead?.reaction ?? sc.leadReaction);
+        const leadCue = activeSpeakerId === 'lead' && activeLine
+          ? resolveActingCueAtTime({
+              timeSec: t,
+              speaker: 'left',
+              baseReaction: leadBaseReaction,
+              enabled: true,
+              manualOverride: false,
+              subtitles: subtitleSegments,
+              activeSpeaker: 'left',
+              seed: 1,
+            })
+          : null;
         rigs.lead.update(
           {
             timeSec: t,
@@ -525,12 +542,22 @@ export async function exportFullStoryVideo(
             energy: speaking ? sample.energy : 0,
             onsetStrength: speaking ? sample.onsetStrength : 0,
             visemes: speaking ? sample.weights : createRestVisemes(),
-            reaction: activeSpeakerId === 'lead' && activeLine ? activeLine.reaction : (kfLead?.reaction ?? sc.leadReaction),
+            reaction: leadCue ? leadCue.effectiveReaction : leadBaseReaction,
             action: activeSpeakerId === 'lead' && activeLine ? activeLine.action : (kfLead?.action ?? sc.leadAction),
             prop: sc.leadProp,
             talkingMotionIntensity: 'auto',
             backgroundId: bgPreset.id,
             hideStool: Boolean(mountedObj),
+            actingCue: leadCue
+              ? {
+                  variationIndex: leadCue.variationIndex,
+                  isNeutral: leadCue.isNeutral,
+                  isNamaste: leadCue.isNamaste,
+                  isQuestion: leadCue.isQuestion,
+                  isSentenceEnd: leadCue.isSentenceEnd,
+                  isStressed: leadCue.isStressed,
+                }
+              : undefined,
           },
           dt
         );
@@ -563,6 +590,20 @@ export async function exportFullStoryVideo(
           );
         }
         const speaking = (activeSpeakerId === 'partner' || (activeSpeaker === 'right' && !activeLine?.speakerId)) && sample.isSpeech;
+        const partnerBaseReaction =
+          speaking && activeLine ? activeLine.reaction : (kfP?.reaction ?? sc.partnerReaction);
+        const partnerCue = speaking && activeLine
+          ? resolveActingCueAtTime({
+              timeSec: t,
+              speaker: 'right',
+              baseReaction: partnerBaseReaction,
+              enabled: true,
+              manualOverride: false,
+              subtitles: subtitleSegments,
+              activeSpeaker: 'right',
+              seed: 2,
+            })
+          : null;
         rigs.partner.update(
           {
             timeSec: t + 0.3,
@@ -570,14 +611,23 @@ export async function exportFullStoryVideo(
             energy: speaking ? sample.energy : 0,
             onsetStrength: speaking ? sample.onsetStrength : 0,
             visemes: speaking ? sample.weights : createRestVisemes(),
-            reaction:
-              speaking && activeLine ? activeLine.reaction : (kfP?.reaction ?? sc.partnerReaction),
+            reaction: partnerCue ? partnerCue.effectiveReaction : partnerBaseReaction,
             action:
               speaking && activeLine ? activeLine.action : (kfP?.action ?? sc.partnerAction),
             prop: sc.partnerProp,
             talkingMotionIntensity: 'auto',
             backgroundId: bgPreset.id,
             hideStool: Boolean(mountedObj),
+            actingCue: partnerCue
+              ? {
+                  variationIndex: partnerCue.variationIndex,
+                  isNeutral: partnerCue.isNeutral,
+                  isNamaste: partnerCue.isNamaste,
+                  isQuestion: partnerCue.isQuestion,
+                  isSentenceEnd: partnerCue.isSentenceEnd,
+                  isStressed: partnerCue.isStressed,
+                }
+              : undefined,
           },
           dt
         );
@@ -609,6 +659,20 @@ export async function exportFullStoryVideo(
           );
         }
         const speaking = activeSpeakerId === extra.id && sample.isSpeech;
+        const extraBaseReaction =
+          speaking && activeLine ? activeLine.reaction : (kfExtra?.reaction ?? extra.reaction);
+        const extraCue = speaking && activeLine
+          ? resolveActingCueAtTime({
+              timeSec: t,
+              speaker: 'right',
+              baseReaction: extraBaseReaction,
+              enabled: true,
+              manualOverride: false,
+              subtitles: subtitleSegments,
+              activeSpeaker: 'right',
+              seed: idx + 3,
+            })
+          : null;
         extraRig.update(
           {
             timeSec: t + (idx + 2) * 0.25,
@@ -616,12 +680,22 @@ export async function exportFullStoryVideo(
             energy: speaking ? sample.energy : 0,
             onsetStrength: speaking ? sample.onsetStrength : 0,
             visemes: speaking ? sample.weights : createRestVisemes(),
-            reaction: speaking && activeLine ? activeLine.reaction : (kfExtra?.reaction ?? extra.reaction),
+            reaction: extraCue ? extraCue.effectiveReaction : extraBaseReaction,
             action: speaking && activeLine ? activeLine.action : (kfExtra?.action ?? extra.action),
             prop: extra.prop,
             talkingMotionIntensity: 'auto',
             backgroundId: bgPreset.id,
             hideStool: Boolean(mountedObj),
+            actingCue: extraCue
+              ? {
+                  variationIndex: extraCue.variationIndex,
+                  isNeutral: extraCue.isNeutral,
+                  isNamaste: extraCue.isNamaste,
+                  isQuestion: extraCue.isQuestion,
+                  isSentenceEnd: extraCue.isSentenceEnd,
+                  isStressed: extraCue.isStressed,
+                }
+              : undefined,
           },
           dt
         );

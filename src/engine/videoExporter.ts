@@ -52,7 +52,7 @@ import {
   getScenicExtraZ,
   resolveDirectorStateAtTime,
 } from './actionAnimator';
-import { resolveAutoReactionAtTime } from './dialogueReactionEngine';
+import { resolveActingCueAtTime } from './dialogueReactionEngine';
 import { createSceneEnvironment3D } from './sceneEnvironment3D';
 import {
   computeProCameraFxTransform,
@@ -87,6 +87,7 @@ export interface VideoExportOptions {
   prop?: PropType;
   talkingMotionIntensity?: TalkingMotionIntensity;
   autoDialogueReactions?: boolean;
+  manualReactionOverride?: boolean;
   duet?: DuetConfig;
   partnerAppearanceOverride?: CharacterAppearanceOverride | null;
   viralOverlay?: ViralOverlayConfig;
@@ -445,6 +446,7 @@ export async function exportTalkingAvatarVideo(
     prop = 'none',
     talkingMotionIntensity = 'auto',
     autoDialogueReactions = true,
+    manualReactionOverride = false,
     duet,
     partnerAppearanceOverride,
     viralOverlay,
@@ -649,16 +651,18 @@ export async function exportTalkingAvatarVideo(
     }
 
     const leftSpeaking = !isDuet || activeSpeaker === 'left' || activeSpeaker === 'both';
-    const leadReaction = resolveAutoReactionAtTime({
+    const leadCue = resolveActingCueAtTime({
       timeSec,
       speaker: 'left',
       baseReaction: director.reaction,
       enabled: autoDialogueReactions,
+      manualOverride: manualReactionOverride,
       subtitles,
       duet,
       timelineCues,
       isDuet,
       activeSpeaker,
+      seed: 1,
     });
     exportScene.rig.update(
       {
@@ -667,27 +671,37 @@ export async function exportTalkingAvatarVideo(
         energy: leftSpeaking ? frameSample.energy : frameSample.energy * 0.15,
         onsetStrength: leftSpeaking ? frameSample.onsetStrength : 0,
         visemes: leftSpeaking ? frameSample.weights : createRestVisemes(),
-        reaction: leadReaction,
+        reaction: leadCue.effectiveReaction,
         action: director.action,
         prop,
         talkingMotionIntensity,
         backgroundId: background.id,
         lookAtYaw: isDuet ? (leftSpeaking ? 0.08 : 0.24) : 0,
+        actingCue: {
+          variationIndex: leadCue.variationIndex,
+          isNeutral: leadCue.isNeutral,
+          isNamaste: leadCue.isNamaste,
+          isQuestion: leadCue.isQuestion,
+          isSentenceEnd: leadCue.isSentenceEnd,
+          isStressed: leadCue.isStressed,
+        },
       },
       dt
     );
 
     if (isDuet && exportScene.partnerRig && duet) {
       const rightSpeaking = activeSpeaker === 'right' || activeSpeaker === 'both';
-      const partnerReaction = resolveAutoReactionAtTime({
+      const partnerCue = resolveActingCueAtTime({
         timeSec,
         speaker: 'right',
         baseReaction: duet.partnerReaction,
         enabled: autoDialogueReactions,
+        manualOverride: manualReactionOverride,
         subtitles,
         duet,
         isDuet: true,
         activeSpeaker,
+        seed: 2,
       });
       exportScene.partnerRig.update(
         {
@@ -696,12 +710,20 @@ export async function exportTalkingAvatarVideo(
           energy: rightSpeaking ? frameSample.energy : frameSample.energy * 0.15,
           onsetStrength: rightSpeaking ? frameSample.onsetStrength : 0,
           visemes: rightSpeaking ? frameSample.weights : createRestVisemes(),
-          reaction: partnerReaction,
+          reaction: partnerCue.effectiveReaction,
           action: duet.partnerAction,
           prop: duet.partnerProp,
           talkingMotionIntensity,
           backgroundId: background.id,
           lookAtYaw: rightSpeaking ? -0.08 : -0.24,
+          actingCue: {
+            variationIndex: partnerCue.variationIndex,
+            isNeutral: partnerCue.isNeutral,
+            isNamaste: partnerCue.isNamaste,
+            isQuestion: partnerCue.isQuestion,
+            isSentenceEnd: partnerCue.isSentenceEnd,
+            isStressed: partnerCue.isStressed,
+          },
         },
         dt
       );

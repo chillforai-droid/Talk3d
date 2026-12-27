@@ -1473,9 +1473,19 @@ export function buildIronDoomCharacter(
       hasCustomMotion: Boolean(state.customPoseOverride),
       hasRightProp: Boolean(state.prop && state.prop !== 'none'),
       seedOffset: 8.1,
+      variationIndex: state.actingCue?.variationIndex,
+      isNeutral: state.actingCue?.isNeutral,
+      isNamaste: state.actingCue?.isNamaste,
+      isQuestion: state.actingCue?.isQuestion,
+      isSentenceEnd: state.actingCue?.isSentenceEnd,
+      isStressed: state.actingCue?.isStressed,
     });
 
-    const blinkCloseUpper = THREE.MathUtils.lerp(upperLidBase - sm.eyeWiden, 0.02, blinkAmount);
+    const blinkCloseUpper = THREE.MathUtils.lerp(
+      upperLidBase - sm.eyeWiden,
+      0.02,
+      Math.max(blinkAmount, sm.blinkAmount, sm.eyeDroop * 0.55)
+    );
     const blinkCloseLower = THREE.MathUtils.lerp(lowerLidBase + sm.eyeWiden * 0.22, 0.02, blinkAmount * 0.6);
 
     leftEye.upperLid.rotation.x = blinkCloseUpper;

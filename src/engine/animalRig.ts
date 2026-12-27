@@ -2019,6 +2019,14 @@ export function buildAnimalCharacter(
       hasCustomMotion,
       hasRightProp: Boolean(state.prop && state.prop !== 'none'),
       seedOffset: 12.2,
+      isAnimal: true,
+      hasArms: false,
+      variationIndex: state.actingCue?.variationIndex,
+      isNeutral: state.actingCue?.isNeutral,
+      isNamaste: state.actingCue?.isNamaste,
+      isQuestion: state.actingCue?.isQuestion,
+      isSentenceEnd: state.actingCue?.isSentenceEnd,
+      isStressed: state.actingCue?.isStressed,
     });
     if (hasCustomMotion) {
       bodyPivot.position.y = 0.02 + ap.bodyY * 0.82;
@@ -2066,8 +2074,9 @@ export function buildAnimalCharacter(
       headPivot.rotation.y += ap.headAddY + sm.headYaw + (state.lookAtYaw ?? 0);
       headPivot.rotation.z += ap.headAddZ + sm.headRoll;
     }
-    leftEye.upperLid.rotation.x -= sm.eyeWiden * 0.65;
-    rightEye.upperLid.rotation.x -= sm.eyeWiden * 0.65;
+    const eyeClose = Math.max(sm.blinkAmount, sm.eyeDroop * 0.55);
+    leftEye.upperLid.rotation.x += eyeClose * 0.45 - sm.eyeWiden * 0.65;
+    rightEye.upperLid.rotation.x += eyeClose * 0.45 - sm.eyeWiden * 0.65;
     leftEye.irisPivot.rotation.x -= sm.gazePitch * 0.7;
     leftEye.irisPivot.rotation.y += sm.gazeYaw * 0.7;
     rightEye.irisPivot.rotation.x -= sm.gazePitch * 0.7;

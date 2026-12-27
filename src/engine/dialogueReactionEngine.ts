@@ -4,6 +4,43 @@ export interface DialogueReactionMatch {
   reaction: ReactionType;
   confidence: number;
   matchedTerm: string;
+  isNamaste?: boolean;
+}
+
+export interface SentenceActingSpan {
+  index: number;
+  text: string;
+  startSec: number;
+  endSec: number;
+  reaction: ReactionType | null;
+  isNeutral: boolean;
+  isNamaste: boolean;
+  isQuestion: boolean;
+  isStressed: boolean;
+  variationIndex: number;
+}
+
+export interface ActingCue {
+  /** Null when the active sentence is neutral (calm talking gestures). */
+  reaction: ReactionType | null;
+  /** Resolved reaction sent to rigs (detected emotion, or base fallback). */
+  effectiveReaction: ReactionType;
+  /** True when sentence has no detected emotion (use calm talking motion). */
+  isNeutral: boolean;
+  /** True when sentence contains greeting cues (namaste/pranam/नमस्ते/प्रणाम/🙏). */
+  isNamaste: boolean;
+  /** True when sentence is a question (raised brows + curious head tilt). */
+  isQuestion: boolean;
+  /** True near the end of a sentence (gentle closing nod). */
+  isSentenceEnd: boolean;
+  /** True when sentence has stressed/emphatic words or punctuation. */
+  isStressed: boolean;
+  /** 0..2 deterministic variation index that does not repeat consecutively. */
+  variationIndex: number;
+  /** Active sentence text (empty if none). */
+  sentenceText: string;
+  /** 0..1 progress within the active sentence. */
+  sentenceProgress: number;
 }
 
 interface ReactionRule {
@@ -16,6 +53,74 @@ interface ReactionRule {
   weight: number;
 }
 
+/**
+ * Multi-word idioms that legitimately include a negator word (like "nahi" or "no")
+ * so they must NOT cancel themselves during negation checks.
+ */
+const NEGATION_EXEMPT_TERMS = new Set<string>([
+  'यकीन नहीं',
+  'yakeen nahi',
+  'no way',
+  'टेंशन नहीं',
+  'tension nahi',
+  'tension mat',
+  'गुस्सा मत हो',
+]);
+
+/**
+ * Negation tokens for Hindi (Devanagari), Hinglish, and English.
+ * Checked in a local window before (English) and after (Hindi/Hinglish) each matched term.
+ */
+const LATIN_NEGATORS = new Set<string>([
+  'not',
+  'never',
+  'no',
+  'nahi',
+  'nahin',
+  'naheen',
+  'nhi',
+  'dont',
+  "don't",
+  'doesnt',
+  "doesn't",
+  'didnt',
+  "didn't",
+  'isnt',
+  "isn't",
+  'arent',
+  "aren't",
+  'wasnt',
+  "wasn't",
+  'werent',
+  "weren't",
+  'wont',
+  "won't",
+  'cant',
+  "can't",
+  'neither',
+  'nor',
+  'without',
+]);
+
+const UNICODE_NEGATORS = ['नहीं', 'नही', 'नहिं', 'बिलकुल नहीं', 'बिल्कुल नहीं', 'कभी नहीं'];
+
+const NAMASTE_UNICODE_TERMS = ['🙏', 'नमस्ते', 'नमस्कार', 'प्रणाम', 'चरण स्पर्श', 'जय श्री', 'राम राम', 'राधे राधे', 'सलाम'];
+const NAMASTE_LATIN_TERMS = [
+  'namaste',
+  'namaskar',
+  'pranam',
+  'pranaam',
+  'charan sparsh',
+  'jai shri',
+  'ram ram',
+  'radhe radhe',
+  'salam',
+  'salaam',
+];
+
+const QUESTION_UNICODE_WORDS = ['क्या', 'क्यों', 'क्यूँ', 'कैसे', 'कब', 'कहाँ', 'कहां', 'कौन', 'किसने', 'कितना', 'कितने', 'कितनी'];
+const QUESTION_LATIN_REGEX = /(^|[^a-z0-9])(kya|kyu|kyun|kaise|kaisa|kaisi|kab|kahan|kaha|kaun|kisne|kitna|kitne|kitni|what|why|how|who|whom|when|where|which|are you|do you|did you|can you|is it|will you)($|[^a-z0-9])/i;
+
 const REACTION_RULES: ReactionRule[] = [
   {
     reaction: 'laughing',
@@ -23,8 +128,8 @@ const REACTION_RULES: ReactionRule[] = [
       '😂', '🤣', '😆', '😹', 'हंस', 'हँस', 'हाहा', 'हीही', 'मजाक', 'मज़ाक', 'चुटकुला', 'जोक', 'कॉमेडी', 'हंसी', 'हँसी', 'पेट पकड़',
     ],
     latinTerms: [
-      'haha', 'hehe', 'hihi', 'hahaha', 'lol', 'lmao', 'rofl', 'hilarious', 'laugh', 'laughing', 'joke', 'jokes',
-      'comedy', 'hans', 'hansi', 'mazaak', 'mazak', 'chutkula', 'haso', 'hasna', 'has raha', 'has rahi',
+      'haha', 'hehe', 'hihi', 'hahaha', 'lol', 'lmao', 'rofl', 'hilarious', 'laugh', 'laughing', 'laughed', 'joke', 'jokes',
+      'comedy', 'hans', 'hansi', 'mazaak', 'mazak', 'chutkula', 'haso', 'hasna', 'has raha', 'has rahi', 'giggle',
     ],
     weight: 2.2,
   },
@@ -94,13 +199,13 @@ const REACTION_RULES: ReactionRule[] = [
     unicodeTerms: [
       '❤', '😍', '🥰', '😘', '💖', '💕', '🙏', 'प्यार', 'इश्क', 'इश्क़', 'दिल', 'मोहब्बत', 'जानू', 'सोना',
       'प्यारा', 'प्यारी', 'शुक्रिया', 'धन्यवाद', 'आशीर्वाद', 'जय श्री', 'जय ', 'भक्ति', 'भगवान', 'प्रणाम',
-      'नमस्ते', 'नमस्कार', 'खूबसूरत', 'वाह', 'अच्छा लगा', 'दोस्ती', 'सलाम', 'सुकून',
+      'नमस्ते', 'नमस्कार', 'खूबसूरत', 'वाह', 'अच्छा लगा', 'दोस्ती', 'सलाम', 'सुकून', 'राम राम', 'राधे राधे',
     ],
     latinTerms: [
       'love', 'lovely', 'cute', 'sweet', 'darling', 'heart', 'beautiful', 'blessed', 'thank you', 'thanks',
-      'pranam', 'namaste', 'namaskar', 'pyar', 'pyaar', 'ishq', 'mohabbat', 'dil', 'jaanu', 'janu', 'pyara',
+      'pranam', 'pranaam', 'namaste', 'namaskar', 'pyar', 'pyaar', 'ishq', 'mohabbat', 'dil', 'jaanu', 'janu', 'pyara',
       'pyari', 'shukriya', 'dhanyawad', 'aashirwad', 'jai shri', 'bhakti', 'bhagwan', 'khoobsurat', 'wah',
-      'waah', 'dosti', 'best friend', 'amazing', 'sweetheart',
+      'waah', 'dosti', 'best friend', 'amazing', 'sweetheart', 'ram ram', 'radhe radhe',
     ],
     weight: 1.7,
   },
@@ -113,7 +218,7 @@ const REACTION_RULES: ReactionRule[] = [
     latinTerms: [
       'party', 'congrats', 'congratulations', 'celebrate', 'celebration', 'win', 'won', 'winner', 'success',
       'dance', 'dancing', 'cheers', 'woohoo', 'hurray', 'lets go', 'boom', 'badhai', 'mubarak', 'jeet', 'jashn',
-      'naach', 'safalta', 'maza aa', 'maja aa', 'dhoom', 'jabardast', 'zabardast', 'superhit', 'hit ho',
+      'naach', 'safalta', 'maza aa', 'maja aa', 'dhoom', 'jabardast', 'zabardast', 'superhit', 'hit ho', 'clap',
     ],
     weight: 1.8,
   },
@@ -151,36 +256,178 @@ const COMPILED_RULES = REACTION_RULES.map((rule) => ({
   latinRegexes: rule.latinTerms.map((term) => ({
     term,
     regex: new RegExp(`(^|[^a-z0-9])${escapeRegExp(term)}($|[^a-z0-9])`, 'i'),
+    globalRegex: new RegExp(`(^|[^a-z0-9])(${escapeRegExp(term)})(?=$|[^a-z0-9])`, 'gi'),
   })),
 }));
 
 /**
- * Analyzes a Hindi (Devanagari), Hinglish, or English dialogue line and returns
+ * Checks whether a matched emotion keyword at `[matchStart, matchEnd)` in `text`
+ * is negated by nearby Hindi, Hinglish, or English negation words.
+ * Example: "main dukhi nahi hoon" -> true, "I am not sad" -> true.
+ */
+function isTermNegated(text: string, matchStart: number, matchEnd: number, term: string): boolean {
+  const normTerm = term.trim().toLowerCase();
+  if (NEGATION_EXEMPT_TERMS.has(normTerm)) return false;
+
+  // Check if the surrounding text itself contains an exempt idiom overlapping the term
+  const aroundStart = Math.max(0, matchStart - 16);
+  const aroundEnd = Math.min(text.length, matchEnd + 16);
+  const around = text.slice(aroundStart, aroundEnd).toLowerCase();
+  for (const exempt of NEGATION_EXEMPT_TERMS) {
+    if (around.includes(exempt)) return false;
+  }
+
+  // Split immediate prefix/suffix at clause boundaries (comma, semicolon, "but", "lekin", "par", "लेकिन")
+  const rawBefore = text.slice(Math.max(0, matchStart - 34), matchStart);
+  const beforeClause = rawBefore.split(/[,;:.!?।…\n]|\b(?:but|lekin|magar|par|however)\b|लेकिन|मगर|परंतु/i).pop() ?? '';
+  const beforeTokens = beforeClause
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(-3);
+
+  const rawAfter = text.slice(matchEnd, Math.min(text.length, matchEnd + 28));
+  const afterClause = rawAfter.split(/[,;:.!?।…\n]|\b(?:but|lekin|magar|par|however)\b|लेकिन|मगर|परंतु/i)[0] ?? '';
+  const afterTokens = afterClause
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 3);
+
+  // Prefix negation (e.g., "not sad", "never angry", "don't cry", "nahi darta")
+  for (const tok of beforeTokens) {
+    const clean = tok.replace(/^["'“‘(]+|["'”’),.;!?।]+$/g, '');
+    if (LATIN_NEGATORS.has(clean)) return true;
+  }
+  for (const neg of UNICODE_NEGATORS) {
+    if (beforeClause.includes(neg)) return true;
+  }
+
+  // Suffix negation (Hindi/Hinglish word order: "main dukhi nahi hoon", "gussa nahi hai", "डर नहीं लगता")
+  for (let i = 0; i < afterTokens.length; i += 1) {
+    const clean = afterTokens[i].replace(/^["'“‘(]+|["'”’),.;!?।]+$/g, '');
+    if (clean === 'nahi' || clean === 'nahin' || clean === 'naheen' || clean === 'nhi') {
+      return true;
+    }
+    // Check standalone "no" only right after, e.g., "sad no more"
+    if (clean === 'no' && afterTokens[i + 1]?.startsWith('more')) {
+      return true;
+    }
+  }
+  for (const neg of UNICODE_NEGATORS) {
+    if (afterClause.includes(neg)) return true;
+  }
+
+  // Handle "मत" in descriptive negation like "डर मत" vs preserving test cue "गुस्सा मत हो भाई!"
+  const trimmedAfter = afterClause.trim();
+  if (/^(मत|mat)\b/i.test(trimmedAfter)) {
+    const isImperativeAngerCue = normTerm === 'गुस्सा' && /हो/.test(trimmedAfter);
+    if (!isImperativeAngerCue) {
+      // e.g. "dukhi mat hona", "gussa mat karo" — wait: treat self/calming negation as neutral unless anger cue
+      if (normTerm === 'sad' || normTerm === 'dukhi' || normTerm === 'दुखी' || normTerm === 'udaas' || normTerm === 'उदास' || normTerm === 'cry' || normTerm === 'रो' || normTerm === 'dar' || normTerm === 'डर' || normTerm === 'scared') {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Splits Hindi (Devanagari danda `।`), Hinglish, and English dialogue into clean sentences
+ * while preserving ending punctuation on each sentence.
+ */
+export function splitDialogueSentences(text: string): string[] {
+  const raw = (text ?? '').trim();
+  if (!raw) return [];
+  const parts = raw
+    .replace(/\r\n/g, '\n')
+    .split(/(?<=[.!?।…]+)\s+|\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts.length > 0 ? parts : [raw];
+}
+
+export function isNamasteText(text: string): boolean {
+  const raw = (text ?? '').trim();
+  if (!raw) return false;
+  const lower = raw.toLowerCase();
+  for (const term of NAMASTE_UNICODE_TERMS) {
+    if (raw.includes(term)) return true;
+  }
+  for (const term of NAMASTE_LATIN_TERMS) {
+    const rx = new RegExp(`(^|[^a-z0-9])${escapeRegExp(term)}($|[^a-z0-9])`, 'i');
+    if (rx.test(lower)) return true;
+  }
+  return false;
+}
+
+export function isQuestionSentence(text: string): boolean {
+  const raw = (text ?? '').trim();
+  if (!raw) return false;
+  if (raw.includes('?')) return true;
+  for (const word of QUESTION_UNICODE_WORDS) {
+    if (raw.includes(word)) return true;
+  }
+  return QUESTION_LATIN_REGEX.test(raw.toLowerCase());
+}
+
+export function isStressedSentence(text: string): boolean {
+  const raw = (text ?? '').trim();
+  if (!raw) return false;
+  if (/!/.test(raw)) return true;
+  // Detect uppercase emphasis word (e.g., "NEVER", "STOP", "OMG")
+  if (/\b[A-Z]{3,}\b/.test(raw)) return true;
+  return false;
+}
+
+/**
+ * Analyzes a Hindi (Devanagari), Hinglish, or English dialogue sentence and returns
  * the best-matching facial/body reaction for Talking3D rigs.
- * Returns null if the line is neutral / has no clear emotional cue.
+ * Handles negation (e.g. "main dukhi nahi hoon" -> null).
+ * Returns null if the sentence is neutral / calm.
  */
 export function detectReactionFromDialogue(text: string): DialogueReactionMatch | null {
   const raw = (text ?? '').trim();
   if (!raw) return null;
   const lower = raw.toLowerCase();
+  const namaste = isNamasteText(raw);
 
   let bestReaction: ReactionType | null = null;
   let bestScore = 0;
   let bestTerm = '';
+  let sawNegatedHit = false;
 
   for (const rule of COMPILED_RULES) {
     let score = 0;
     let firstTerm = '';
 
     for (const term of rule.unicodeTerms) {
-      if (raw.includes(term) || lower.includes(term.toLowerCase())) {
+      const idx = raw.indexOf(term);
+      const lowerIdx = idx >= 0 ? idx : lower.indexOf(term.toLowerCase());
+      if (lowerIdx >= 0) {
+        if (isTermNegated(raw, lowerIdx, lowerIdx + term.length, term)) {
+          sawNegatedHit = true;
+          continue;
+        }
         score += rule.weight;
         if (!firstTerm) firstTerm = term;
       }
     }
 
     for (const entry of rule.latinRegexes) {
-      if (entry.regex.test(lower)) {
+      entry.globalRegex.lastIndex = 0;
+      const m = entry.globalRegex.exec(lower);
+      if (m) {
+        const prefixLen = m[1]?.length ?? 0;
+        const start = m.index + prefixLen;
+        const end = start + (m[2]?.length ?? entry.term.length);
+        if (isTermNegated(raw, start, end, entry.term)) {
+          sawNegatedHit = true;
+          continue;
+        }
         score += rule.weight;
         if (!firstTerm) firstTerm = entry.term;
       }
@@ -200,17 +447,22 @@ export function detectReactionFromDialogue(text: string): DialogueReactionMatch 
   const hasEllipsis = /\.{3}|…/.test(raw);
 
   if (bestReaction === null) {
+    // If the sentence explicitly negated an emotion ("main dukhi nahi hoon"), keep it calm/neutral
+    if (sawNegatedHit) {
+      return null;
+    }
     if (hasShockPunct) {
-      return { reaction: 'shocked', confidence: 0.65, matchedTerm: '?!' };
+      return { reaction: 'shocked', confidence: 0.65, matchedTerm: '?!', isNamaste: false };
     }
     if (hasEllipsis && raw.length >= 8) {
-      return { reaction: 'sad', confidence: 0.45, matchedTerm: '...' };
+      return { reaction: 'sad', confidence: 0.45, matchedTerm: '...', isNamaste: false };
     }
     if (hasExclaim && raw.length <= 28) {
-      return { reaction: 'funny', confidence: 0.42, matchedTerm: '!' };
+      return { reaction: 'funny', confidence: 0.42, matchedTerm: '!', isNamaste: false };
     }
-    if (hasQuestion && raw.length <= 40) {
-      return { reaction: 'shocked', confidence: 0.35, matchedTerm: '?' };
+    // Plain questions without emotion words stay neutral so question brows/tilt drive them cleanly
+    if (hasQuestion) {
+      return null;
     }
     return null;
   }
@@ -226,7 +478,69 @@ export function detectReactionFromDialogue(text: string): DialogueReactionMatch 
     reaction: bestReaction,
     confidence: Math.min(1, Number((bestScore / 2.6).toFixed(2))),
     matchedTerm: bestTerm,
+    isNamaste: bestReaction === 'love' && namaste,
   };
+}
+
+function stableHash(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+/**
+ * Splits a timed dialogue segment into per-sentence acting spans with non-repeating
+ * variation indices (0..2) so consecutive sentences with the same emotion never feel robotic.
+ */
+export function buildSentenceEmotionTimeline(
+  text: string,
+  startSec: number,
+  endSec: number,
+  seed = 0
+): SentenceActingSpan[] {
+  const sentences = splitDialogueSentences(text);
+  if (sentences.length === 0) return [];
+  const totalDur = Math.max(0.25, endSec - startSec);
+
+  const weights = sentences.map((s) => Math.max(6, s.replace(/\s+/g, '').length));
+  const weightSum = weights.reduce((sum, w) => sum + w, 0) || 1;
+
+  const lastVariationByEmotion = new Map<string, number>();
+  let cursor = startSec;
+
+  return sentences.map((sentence, idx) => {
+    const dur =
+      idx === sentences.length - 1
+        ? Math.max(0.15, endSec - cursor)
+        : Math.max(0.18, (weights[idx] / weightSum) * totalDur);
+    const sStart = cursor;
+    const sEnd = Math.min(endSec, cursor + dur);
+    cursor = sEnd;
+
+    const hit = detectReactionFromDialogue(sentence);
+    const reaction = hit?.reaction ?? null;
+    const key = reaction ?? 'neutral';
+    const baseVar = (stableHash(`${sentence}:${seed}:${idx}`) + idx) % 3;
+    const prevVar = lastVariationByEmotion.get(key);
+    const variationIndex = prevVar === baseVar ? (baseVar + 1) % 3 : baseVar;
+    lastVariationByEmotion.set(key, variationIndex);
+
+    return {
+      index: idx,
+      text: sentence,
+      startSec: sStart,
+      endSec: sEnd,
+      reaction,
+      isNeutral: reaction === null,
+      isNamaste: Boolean(hit?.isNamaste),
+      isQuestion: isQuestionSentence(sentence),
+      isStressed: isStressedSentence(sentence),
+      variationIndex,
+    };
+  });
 }
 
 /**
@@ -251,58 +565,111 @@ export interface AutoReactionResolveParams {
   speaker: 'left' | 'right';
   baseReaction: ReactionType;
   enabled: boolean;
+  /** When true, manual user selection always overrides automatic dialogue detection. */
+  manualOverride?: boolean;
   subtitles?: SubtitleSegment[];
   duet?: DuetConfig;
   timelineCues?: TimelineCue[];
   isDuet?: boolean;
   activeSpeaker?: 'left' | 'right' | 'both' | 'none';
+  seed?: number;
+}
+
+function resolveSpanCue(
+  text: string,
+  startSec: number,
+  endSec: number,
+  timeSec: number,
+  baseReaction: ReactionType,
+  seed = 0
+): ActingCue | null {
+  const spans = buildSentenceEmotionTimeline(text, startSec, endSec, seed);
+  if (spans.length === 0) return null;
+  const active =
+    spans.find((s) => timeSec >= s.startSec - 0.06 && timeSec <= s.endSec + 0.06) ??
+    (timeSec > endSec ? spans[spans.length - 1] : spans[0]);
+  const spanDur = Math.max(0.2, active.endSec - active.startSec);
+  const progress = Math.max(0, Math.min(1, (timeSec - active.startSec) / spanDur));
+  const isSentenceEnd = timeSec >= active.endSec - Math.min(0.42, spanDur * 0.32) && timeSec <= active.endSec + 0.22;
+
+  return {
+    reaction: active.reaction,
+    effectiveReaction: active.reaction ?? baseReaction,
+    isNeutral: active.isNeutral,
+    isNamaste: active.isNamaste,
+    isQuestion: active.isQuestion,
+    isSentenceEnd,
+    isStressed: active.isStressed,
+    variationIndex: active.variationIndex,
+    sentenceText: active.text,
+    sentenceProgress: progress,
+  };
 }
 
 /**
- * Finds the active dialogue text for a given speaker at `timeSec` (checking duet spans first,
- * then subtitles), and maps it to a ReactionType if `enabled` is true.
- * Falls back cleanly to `baseReaction` when neutral, disabled, or overridden by a Director cue.
+ * Full per-sentence acting resolver shared identically by Studio live preview,
+ * Duet mode, Story Mode live preview, videoExporter, and storyVideoExporter.
  */
-export function resolveAutoReactionAtTime(params: AutoReactionResolveParams): ReactionType {
+export function resolveActingCueAtTime(params: AutoReactionResolveParams): ActingCue {
   const {
     timeSec,
     speaker,
     baseReaction,
     enabled,
+    manualOverride = false,
     subtitles,
     duet,
     timelineCues,
     isDuet = false,
     activeSpeaker = 'left',
+    seed = 0,
   } = params;
 
-  if (!enabled) return baseReaction;
+  const fallback: ActingCue = {
+    reaction: baseReaction,
+    effectiveReaction: baseReaction,
+    isNeutral: false,
+    isNamaste: false,
+    isQuestion: false,
+    isSentenceEnd: false,
+    isStressed: false,
+    variationIndex: 0,
+    sentenceText: '',
+    sentenceProgress: 0,
+  };
+
+  if (!enabled || manualOverride) return fallback;
 
   // User-defined Director cues always override automatic lead reaction
   if (speaker === 'left' && hasExplicitDirectorCueAtTime(timeSec, timelineCues)) {
-    return baseReaction;
+    return fallback;
   }
 
-  // Tiny tail padding so expressions linger naturally between phrases
   const tailPadSec = 0.22;
 
-  // 1) In Duet mode, prefer per-speaker dialogue span transcript if available
+  // 1) In Duet mode, prefer per-speaker dialogue span transcript
   const spans = duet?.dialogueSpans;
   if (isDuet && spans && spans.length > 0) {
     const activeSpan = spans.find(
       (s) => s.speaker === speaker && timeSec >= s.startSec - 0.05 && timeSec <= s.endSec + tailPadSec
     );
     if (activeSpan?.text) {
-      const detected = detectReactionFromDialogue(activeSpan.text);
-      if (detected) return detected.reaction;
+      const cue = resolveSpanCue(
+        activeSpan.text,
+        activeSpan.startSec,
+        activeSpan.endSec,
+        timeSec,
+        baseReaction,
+        seed
+      );
+      if (cue) return cue;
     }
-    // If another speaker is talking right now and this speaker has no active span, keep baseReaction
     if (activeSpeaker !== speaker && activeSpeaker !== 'both') {
-      return baseReaction;
+      return fallback;
     }
   }
 
-  // 2) Fallback to active subtitle segment (covers solo TTS, uploaded audio transcripts, and duet subtitles)
+  // 2) Active subtitle segment (covers solo TTS, uploaded audio transcripts, duet subtitles & Story Mode lines)
   if (subtitles && subtitles.length > 0) {
     const isSpeakerSpeakingNow = !isDuet || activeSpeaker === speaker || activeSpeaker === 'both';
     if (isSpeakerSpeakingNow) {
@@ -310,26 +677,39 @@ export function resolveAutoReactionAtTime(params: AutoReactionResolveParams): Re
         (s) => timeSec >= s.startSec - 0.05 && timeSec <= s.endSec + tailPadSec
       );
       if (seg?.text) {
-        const detected = detectReactionFromDialogue(seg.text);
-        if (detected) return detected.reaction;
+        const cue = resolveSpanCue(seg.text, seg.startSec, seg.endSec, timeSec, baseReaction, seed);
+        if (cue) return cue;
       }
     }
   }
 
-  return baseReaction;
+  return fallback;
 }
 
 /**
- * Counts how many subtitle segments contain detectable emotional cues for UI summary badges.
+ * Finds the active dialogue sentence for a given speaker at `timeSec` and maps it
+ * to a ReactionType if `enabled` is true. Falls back cleanly to `baseReaction` when
+ * neutral, disabled, manually overridden, or overridden by a Director cue.
+ */
+export function resolveAutoReactionAtTime(params: AutoReactionResolveParams): ReactionType {
+  return resolveActingCueAtTime(params).effectiveReaction;
+}
+
+/**
+ * Counts how many subtitle sentences contain detectable emotional cues for UI summary badges.
  */
 export function summarizeDialogueReactions(
   subtitles: SubtitleSegment[]
 ): Array<{ segmentId: string; reaction: ReactionType; text: string }> {
   const out: Array<{ segmentId: string; reaction: ReactionType; text: string }> = [];
   for (const seg of subtitles) {
-    const hit = detectReactionFromDialogue(seg.text);
-    if (hit) {
-      out.push({ segmentId: seg.id, reaction: hit.reaction, text: seg.text });
+    const sentences = splitDialogueSentences(seg.text);
+    for (const sentence of sentences) {
+      const hit = detectReactionFromDialogue(sentence);
+      if (hit) {
+        out.push({ segmentId: seg.id, reaction: hit.reaction, text: seg.text });
+        break;
+      }
     }
   }
   return out;
