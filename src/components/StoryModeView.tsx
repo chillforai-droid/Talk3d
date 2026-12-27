@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   Film,
+  FolderOpen,
   ImagePlus,
   Loader2,
   Lock,
@@ -14,6 +15,7 @@ import {
   Pause,
   Play,
   Plus,
+  RotateCcw,
   Save,
   Sofa,
   Sparkles,
@@ -22,6 +24,7 @@ import {
   Upload,
   Users,
   Volume2,
+  X,
 } from 'lucide-react';
 import type {
   ActionType,
@@ -72,11 +75,16 @@ import {
 import {
   STAGE_OBJECT_PRESETS,
   STORY_TEMPLATES,
-  createEmptyScene,
+  createBlankScene,
+  createBlankStoryProject,
   getStageObjectPreset,
 } from '../config/storyPresets';
 import { TalkingStage3D } from './TalkingStage3D';
-import { loadLocalStories, saveLocalStories } from '../services/localMediaStore';
+import {
+  deleteLocalStory,
+  loadLocalStories,
+  saveLocalStories,
+} from '../services/localMediaStore';
 import {
   fetchTtsVoices,
   getTtsConfigStatus,
@@ -94,9 +102,11 @@ import { detectReactionFromDialogue } from '../engine/dialogueReactionEngine';
 import {
   MAX_EXTRA_STORY_ACTORS,
   applyMotionPresetKeyframes,
+  clampSceneDurationSec,
   clearTargetKeyframes,
   getSceneActorsList,
   getStorySceneDurationSec,
+  getTargetKeyframes,
   removeStoryKeyframe,
   resolveDialogueSpeakerId,
   snapTimeSec,
@@ -193,6 +203,14 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
     type: 'actor',
     id: 'lead',
   });
+  const [showScratchSetup, setShowScratchSetup] = useState(false);
+  const [scratchTitle, setScratchTitle] = useState('मेरी नई कहानी');
+  const [scratchRatio, setScratchRatio] = useState<AspectRatio>('9:16');
+  const [scratchBgId, setScratchBgId] = useState('cartoon-studio');
+  const [scratchDuration, setScratchDuration] = useState(15);
+  const [scratchPartner, setScratchPartner] = useState(false);
+  const [confirmDeleteStoryId, setConfirmDeleteStoryId] = useState<string | null>(null);
+  const [showSavedDrawer, setShowSavedDrawer] = useState(false);
   const [cameraBehaviorMode, setCameraBehaviorMode] = useState<CameraBehaviorMode>(() => {
     try {
       const savedMode = window.localStorage.getItem('talk3d:camera-mode-v1');
@@ -353,6 +371,16 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
     }));
   };
 
+  /** If the current project is already stored in local savedStories, persist changes right away so deleted scenes stay deleted on refresh. */
+  const syncSavedStoryIfPresent = (nextProject: StoryProject) => {
+    setSavedStories((prev) => {
+      if (!prev.some((s) => s.id === nextProject.id)) return prev;
+      const updated = prev.map((s) => (s.id === nextProject.id ? nextProject : s));
+      saveLocalStories(updated);
+      return updated;
+    });
+  };
+
   const handleSaveDraft = () => {
     const nextProject: StoryProject = { ...project, updatedAtMs: Date.now() };
     const others = savedStories.filter((s) => s.id !== nextProject.id);
@@ -363,6 +391,70 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
     flashToast('कहानी ड्राफ्ट सेव हो गई');
   };
 
+  const handleOpenSavedStory = (story: StoryProject) => {
+    stopPreview();
+    setProject(story);
+    setActiveSceneId(story.scenes[0]?.id ?? '');
+    setSelectedObjectId(null);
+    setSelectedExtraActorId(null);
+    setSelectedActor('lead');
+    setTimelineTarget({ type: 'actor', id: 'lead' });
+    setTimelineScrubTime(0);
+    setConfirmDeleteStoryId(null);
+    setShowSavedDrawer(false);
+    flashToast(`"${story.title}" खुल गई`);
+  };
+
+  const handleDeleteSavedStory = (storyId: string) => {
+    const updated = deleteLocalStory(storyId);
+    setSavedStories(updated);
+    setConfirmDeleteStoryId(null);
+    if (project.id === storyId) {
+      stopPreview();
+      lineBuffersRef.current.clear();
+      setLineAudioReadyIds(new Set());
+      if (updated.length > 0 && updated[0].scenes?.length > 0) {
+        setProject(updated[0]);
+        setActiveSceneId(updated[0].scenes[0].id);
+      } else {
+        const blank = createBlankStoryProject({ durationSec: 15 });
+        setProject(blank);
+        setActiveSceneId(blank.scenes[0].id);
+      }
+      setSelectedObjectId(null);
+      setSelectedExtraActorId(null);
+      setSelectedActor('lead');
+      setTimelineTarget({ type: 'actor', id: 'lead' });
+      setTimelineScrubTime(0);
+    }
+    flashToast('सेव की हुई कहानी डिलीट हो गई');
+  };
+
+  const handleCreateFromScratch = () => {
+    stopPreview();
+    lineBuffersRef.current.clear();
+    setLineAudioReadyIds(new Set());
+    setCustomBgImages({});
+    const blank = createBlankStoryProject({
+      title: scratchTitle.trim() || 'मेरी नई कहानी',
+      aspectRatio: scratchRatio,
+      backgroundId: scratchBgId,
+      durationSec: scratchDuration,
+      partnerEnabled: scratchPartner,
+      leadCharacterId: activeScene?.leadCharacterId || 'bablu',
+    });
+    setProject(blank);
+    setActiveSceneId(blank.scenes[0].id);
+    setSelectedObjectId(null);
+    setSelectedExtraActorId(null);
+    setSelectedActor('lead');
+    setTimelineTarget({ type: 'actor', id: 'lead' });
+    setTimelineScrubTime(0);
+    setShowScratchSetup(false);
+    setInspectorTab('cast');
+    flashToast('स्क्रैच से नई खाली कहानी तैयार है! ✨');
+  };
+
   const handleLoadTemplate = (templateId: string) => {
     const tpl = STORY_TEMPLATES.find((t) => t.id === templateId);
     if (!tpl) return;
@@ -371,18 +463,37 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
     setProject(created);
     setActiveSceneId(created.scenes[0]?.id ?? '');
     setSelectedObjectId(created.scenes[0]?.objects[0]?.id ?? null);
+    setSelectedExtraActorId(null);
+    setSelectedActor('lead');
+    setTimelineTarget({ type: 'actor', id: 'lead' });
+    setTimelineScrubTime(0);
+    setShowScratchSetup(false);
     flashToast(`${tpl.hindiLabel} लोड हो गया`);
   };
 
   const handleAddScene = () => {
-    const next = createEmptyScene(project.scenes.length + 1);
-    setProject((prev) => ({
-      ...prev,
-      updatedAtMs: Date.now(),
-      scenes: [...prev.scenes, next],
-    }));
+    const next = createBlankScene(project.scenes.length + 1, {
+      backgroundId: activeScene?.backgroundId || 'cartoon-studio',
+      durationSec: 10,
+      leadCharacterId: activeScene?.leadCharacterId || 'bablu',
+      partnerEnabled: false,
+    });
+    setProject((prev) => {
+      const updatedProject: StoryProject = {
+        ...prev,
+        updatedAtMs: Date.now(),
+        scenes: [...prev.scenes, next],
+      };
+      syncSavedStoryIfPresent(updatedProject);
+      return updatedProject;
+    });
     setActiveSceneId(next.id);
     setSelectedObjectId(null);
+    setSelectedExtraActorId(null);
+    setSelectedActor('lead');
+    setTimelineTarget({ type: 'actor', id: 'lead' });
+    setTimelineScrubTime(0);
+    flashToast(`नया खाली ${next.title} जुड़ गया`);
   };
 
   const handleDuplicateScene = (sceneId: string) => {
@@ -400,12 +511,24 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
         ...d,
         id: `dlg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       })),
+      extraActors: (target.extraActors ?? []).map((a) => ({
+        ...a,
+        placement: { ...a.placement },
+      })),
+      keyframes: (target.keyframes ?? []).map((k) => ({
+        ...k,
+        id: `kf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      })),
     };
-    setProject((prev) => ({
-      ...prev,
-      updatedAtMs: Date.now(),
-      scenes: [...prev.scenes, copy],
-    }));
+    setProject((prev) => {
+      const updatedProject: StoryProject = {
+        ...prev,
+        updatedAtMs: Date.now(),
+        scenes: [...prev.scenes, copy],
+      };
+      syncSavedStoryIfPresent(updatedProject);
+      return updatedProject;
+    });
     setActiveSceneId(copy.id);
   };
 
@@ -417,22 +540,71 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
       const arr = [...prev.scenes];
       const [item] = arr.splice(idx, 1);
       arr.splice(nextIdx, 0, item);
-      return { ...prev, updatedAtMs: Date.now(), scenes: arr };
+      const updatedProject: StoryProject = { ...prev, updatedAtMs: Date.now(), scenes: arr };
+      syncSavedStoryIfPresent(updatedProject);
+      return updatedProject;
     });
   };
 
   const handleDeleteScene = (sceneId: string) => {
+    const target = project.scenes.find((s) => s.id === sceneId);
+    if (!target) return;
+    stopPreview();
+    // Release any audio buffers tied to the deleted scene
+    if (target.dialogues.length > 0) {
+      setLineAudioReadyIds((prev) => {
+        const next = new Set(prev);
+        for (const d of target.dialogues) {
+          lineBuffersRef.current.delete(d.id);
+          next.delete(d.id);
+        }
+        return next;
+      });
+    }
+    setCustomBgImages((prev) => {
+      if (!(sceneId in prev)) return prev;
+      const copy = { ...prev };
+      delete copy[sceneId];
+      return copy;
+    });
+
     if (project.scenes.length <= 1) {
-      flashToast('कम से कम 1 सीन होना ज़रूरी है');
+      // Allow deleting even the last saved scene by resetting it to a completely clean blank scene
+      const fresh = createBlankScene(1, { durationSec: 10 });
+      const updatedProject: StoryProject = {
+        ...project,
+        updatedAtMs: Date.now(),
+        scenes: [fresh],
+      };
+      setProject(updatedProject);
+      syncSavedStoryIfPresent(updatedProject);
+      setActiveSceneId(fresh.id);
+      setSelectedObjectId(null);
+      setSelectedExtraActorId(null);
+      setSelectedActor('lead');
+      setTimelineTarget({ type: 'actor', id: 'lead' });
+      setTimelineScrubTime(0);
+      flashToast('सीन डिलीट होकर नया खाली सीन तैयार हो गया');
       return;
     }
-    setProject((prev) => {
-      const filtered = prev.scenes.filter((s) => s.id !== sceneId);
-      if (activeSceneId === sceneId) {
-        setActiveSceneId(filtered[0]?.id ?? '');
-      }
-      return { ...prev, updatedAtMs: Date.now(), scenes: filtered };
-    });
+
+    const filtered = project.scenes.filter((s) => s.id !== sceneId);
+    const updatedProject: StoryProject = {
+      ...project,
+      updatedAtMs: Date.now(),
+      scenes: filtered,
+    };
+    setProject(updatedProject);
+    syncSavedStoryIfPresent(updatedProject);
+    if (activeSceneId === sceneId) {
+      setActiveSceneId(filtered[0]?.id ?? '');
+      setSelectedObjectId(null);
+      setSelectedExtraActorId(null);
+      setSelectedActor('lead');
+      setTimelineTarget({ type: 'actor', id: 'lead' });
+      setTimelineScrubTime(0);
+    }
+    flashToast('सीन डिलीट हो गया और सेव भी अपडेट हुआ');
   };
 
   const handleAddObject = (type: StageObjectType) => {
@@ -462,16 +634,37 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
   };
 
   const handleUpdateObject = (id: string, patch: Partial<StageObjectPlacement>) => {
-    updateActiveScene((sc) => ({
-      ...sc,
-      objects: sc.objects.map((o) => (o.id === id ? { ...o, ...patch } : o)),
-    }));
+    const t = snapTimeSec(timelineScrubTime);
+    updateActiveScene((sc) => {
+      const nextObjects = sc.objects.map((o) => (o.id === id ? { ...o, ...patch } : o));
+      const updated = nextObjects.find((o) => o.id === id);
+      const hasKfs = getTargetKeyframes(sc.keyframes, 'object', id).length > 0;
+      return {
+        ...sc,
+        objects: nextObjects,
+        keyframes:
+          hasKfs && updated
+            ? upsertStoryKeyframe(sc.keyframes, {
+                targetType: 'object',
+                targetId: id,
+                timeSec: t,
+                easing: 'easeInOut',
+                x: updated.x,
+                z: updated.z,
+                rotY: updated.rotationY,
+                scale: updated.scale,
+                driving: Boolean(updated.driving),
+              })
+            : sc.keyframes,
+      };
+    });
   };
 
   const handleDeleteObject = (id: string) => {
     updateActiveScene((sc) => ({
       ...sc,
       objects: sc.objects.filter((o) => o.id !== id),
+      keyframes: clearTargetKeyframes(sc.keyframes, 'object', id),
       leadPlacement:
         sc.leadPlacement.mountedObjectId === id
           ? { ...sc.leadPlacement, mountedObjectId: null, isDriving: false }
@@ -488,11 +681,32 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
     role: 'lead' | 'partner',
     patch: Partial<CharacterStagePlacement>
   ) => {
-    updateActiveScene((sc) =>
-      role === 'lead'
-        ? { ...sc, leadPlacement: { ...sc.leadPlacement, ...patch } }
-        : { ...sc, partnerPlacement: { ...sc.partnerPlacement, ...patch } }
-    );
+    const t = snapTimeSec(timelineScrubTime);
+    updateActiveScene((sc) => {
+      const nextPlacement =
+        role === 'lead'
+          ? { ...sc.leadPlacement, ...patch }
+          : { ...sc.partnerPlacement, ...patch };
+      const hasKfs = getTargetKeyframes(sc.keyframes, 'actor', role).length > 0;
+      const nextKfs = hasKfs
+        ? upsertStoryKeyframe(sc.keyframes, {
+            targetType: 'actor',
+            targetId: role,
+            timeSec: t,
+            easing: 'easeInOut',
+            x: nextPlacement.x,
+            y: nextPlacement.y ?? 0,
+            z: nextPlacement.z,
+            rotY: nextPlacement.rotY,
+            scale: nextPlacement.scale ?? 1,
+            action: role === 'lead' ? sc.leadAction : sc.partnerAction,
+            reaction: role === 'lead' ? sc.leadReaction : sc.partnerReaction,
+          })
+        : sc.keyframes;
+      return role === 'lead'
+        ? { ...sc, leadPlacement: nextPlacement, keyframes: nextKfs }
+        : { ...sc, partnerPlacement: nextPlacement, keyframes: nextKfs };
+    });
   };
 
   const handleResetCharacterPlacement = (role: 'lead' | 'partner') => {
@@ -989,10 +1203,53 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
   };
 
   const handleUpdateExtraActor = (id: string, patch: Partial<StoryExtraActor>) => {
-    updateActiveScene((s) => ({
-      ...s,
-      extraActors: (s.extraActors ?? []).map((a) => (a.id === id ? { ...a, ...patch } : a)),
-    }));
+    const t = snapTimeSec(timelineScrubTime);
+    updateActiveScene((s) => {
+      const nextExtras = (s.extraActors ?? []).map((a) => (a.id === id ? { ...a, ...patch } : a));
+      const updated = nextExtras.find((a) => a.id === id);
+      const hasKfs = getTargetKeyframes(s.keyframes, 'actor', id).length > 0;
+      const shouldSyncKf = Boolean(
+        hasKfs && updated && (patch.placement || patch.action || patch.reaction)
+      );
+      return {
+        ...s,
+        extraActors: nextExtras,
+        keyframes:
+          shouldSyncKf && updated
+            ? upsertStoryKeyframe(s.keyframes, {
+                targetType: 'actor',
+                targetId: id,
+                timeSec: t,
+                easing: 'easeInOut',
+                x: updated.placement.x,
+                y: updated.placement.y ?? 0,
+                z: updated.placement.z,
+                rotY: updated.placement.rotY,
+                scale: updated.placement.scale ?? 1,
+                action: updated.action,
+                reaction: updated.reaction,
+              })
+            : s.keyframes,
+      };
+    });
+  };
+
+  const handleResetExtraActorPlacement = (id: string) => {
+    const list = activeScene.extraActors ?? [];
+    const idx = list.findIndex((a) => a.id === id);
+    if (idx < 0) return;
+    const xOffsets = [-1.6, 1.6, -2.3, 2.3];
+    const zOffsets = [-0.5, -0.5, -0.9, -0.9];
+    handleUpdateExtraActor(id, {
+      placement: {
+        x: xOffsets[idx] ?? 0,
+        y: 0,
+        z: zOffsets[idx] ?? -0.5,
+        rotY: idx % 2 === 0 ? 0.25 : -0.25,
+        scale: 0.95,
+      },
+    });
+    flashToast('पोज़िशन रीसेट हो गई');
   };
 
   const handleRemoveExtraActor = (id: string) => {
@@ -1008,10 +1265,14 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
     }
   };
 
-  const handleAddKeyframeAtPlayhead = () => {
+  const handleAddKeyframeAtPlayhead = (overrideTarget?: {
+    type: StoryKeyframeTargetType;
+    id: string;
+  }) => {
+    const tgt = overrideTarget ?? timelineTarget;
     const t = snapTimeSec(timelineScrubTime);
     updateActiveScene((s) => {
-      if (timelineTarget.type === 'camera') {
+      if (tgt.type === 'camera') {
         return {
           ...s,
           keyframes: upsertStoryKeyframe(s.keyframes, {
@@ -1023,8 +1284,8 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
           }),
         };
       }
-      if (timelineTarget.type === 'object') {
-        const obj = s.objects.find((o) => o.id === timelineTarget.id);
+      if (tgt.type === 'object') {
+        const obj = s.objects.find((o) => o.id === tgt.id);
         if (!obj) return s;
         return {
           ...s,
@@ -1041,7 +1302,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
           }),
         };
       }
-      if (timelineTarget.id === 'lead') {
+      if (tgt.id === 'lead') {
         return {
           ...s,
           keyframes: upsertStoryKeyframe(s.keyframes, {
@@ -1254,20 +1515,228 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
         </div>
       </div>
 
-      {/* Starter Story Templates */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-semibold text-slate-600 dark:text-slate-300">रेडीमेड टेम्पलेट्स:</span>
-        {STORY_TEMPLATES.map((tpl) => (
+      {/* Start From Scratch, Saved Stories & Ready Templates */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <button
-            key={tpl.id}
             type="button"
-            onClick={() => handleLoadTemplate(tpl.id)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 transition-colors hover:border-[#FF4D3D] hover:text-[#FF4D3D] whitespace-nowrap shrink-0 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200"
+            onClick={() => {
+              setShowScratchSetup((v) => !v);
+              setShowSavedDrawer(false);
+            }}
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#7C3AED] px-3.5 py-1.5 font-bold text-white shadow-sm transition hover:bg-[#6D28D9] whitespace-nowrap shrink-0"
           >
-            {tpl.hindiLabel}
+            <Plus className="h-3.5 w-3.5" />
+            <span>New Blank Story · स्क्रैच से बनाएँ</span>
           </button>
-        ))}
-        {saveToast && <span className="ml-auto font-semibold text-emerald-700 dark:text-emerald-300">{saveToast}</span>}
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowSavedDrawer((v) => !v);
+              setShowScratchSetup(false);
+            }}
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-800 transition hover:border-sky-500 hover:text-sky-700 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-100"
+          >
+            <FolderOpen className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+            <span>Saved Stories ({savedStories.length})</span>
+          </button>
+
+          <span className="font-semibold text-slate-500 dark:text-slate-400">टेम्पलेट्स:</span>
+          {STORY_TEMPLATES.map((tpl) => (
+            <button
+              key={tpl.id}
+              type="button"
+              onClick={() => handleLoadTemplate(tpl.id)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 transition-colors hover:border-[#FF4D3D] hover:text-[#FF4D3D] whitespace-nowrap shrink-0 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200"
+            >
+              {tpl.hindiLabel}
+            </button>
+          ))}
+          {saveToast && <span className="ml-auto font-semibold text-emerald-700 dark:text-emerald-300">{saveToast}</span>}
+        </div>
+
+        {/* Inline Start From Scratch Setup Panel */}
+        {showScratchSetup && (
+          <div className="space-y-3 rounded-2xl border border-violet-300 bg-violet-50/70 p-3.5 shadow-sm dark:border-violet-500/40 dark:bg-violet-500/10">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  स्क्रैच से नई वीडियो कहानी शुरू करें · Start From Scratch
+                </h3>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  बिल्कुल खाली सीन मिलेगा — अपना बैकग्राउंड, कैरेक्टर, डायलॉग, ऑब्जेक्ट और टाइमलाइन खुद बनाएँ।
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close blank story panel"
+                onClick={() => setShowScratchSetup(false)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-white/70 dark:text-slate-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+              <label className="space-y-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                <span>Story Title</span>
+                <input
+                  type="text"
+                  value={scratchTitle}
+                  onChange={(e) => setScratchTitle(e.target.value)}
+                  placeholder="मेरी नई कहानी"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-[#0E1528]"
+                />
+              </label>
+              <label className="space-y-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                <span>Video Size</span>
+                <select
+                  value={scratchRatio}
+                  onChange={(e) => setScratchRatio(e.target.value as AspectRatio)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-[#0E1528]"
+                >
+                  <option value="9:16">9:16 Reels / Shorts</option>
+                  <option value="16:9">16:9 YouTube</option>
+                  <option value="1:1">1:1 Square</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                <span>Starter Background</span>
+                <select
+                  value={scratchBgId}
+                  onChange={(e) => setScratchBgId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-[#0E1528]"
+                >
+                  {BACKGROUND_PRESETS.slice(0, 12).map((bg) => (
+                    <option key={bg.id} value={bg.id}>{bg.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                <span>Timeline Length</span>
+                <select
+                  value={scratchDuration}
+                  onChange={(e) => setScratchDuration(Number(e.target.value))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-[#0E1528]"
+                >
+                  {[6, 10, 15, 20, 30, 45, 60, 90, 120].map((sec) => (
+                    <option key={sec} value={sec}>{sec} sec</option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                <span>Characters</span>
+                <select
+                  value={scratchPartner ? 'duo' : 'solo'}
+                  onChange={(e) => setScratchPartner(e.target.value === 'duo')}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-[#0E1528]"
+                >
+                  <option value="solo">1 Character (Solo)</option>
+                  <option value="duo">2 Characters (Duet)</option>
+                </select>
+              </label>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowScratchSetup(false)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-[#131B31] dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCreateFromScratch}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF4D3D] px-4 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#e53f30]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Start Building · शुरू करें
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Saved Stories Drawer — open OR permanently delete any saved story */}
+        {showSavedDrawer && (
+          <div className="space-y-2.5 rounded-2xl border border-sky-200 bg-sky-50/70 p-3.5 shadow-sm dark:border-sky-500/30 dark:bg-sky-500/10">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                सेव की हुई कहानियाँ · Saved Stories ({savedStories.length})
+              </h3>
+              <button
+                type="button"
+                aria-label="Close saved stories"
+                onClick={() => {
+                  setShowSavedDrawer(false);
+                  setConfirmDeleteStoryId(null);
+                }}
+                className="rounded-lg p-1 text-slate-500 hover:bg-white/70 dark:text-slate-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {savedStories.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                अभी कोई कहानी सेव नहीं है। ऊपर <strong>Save</strong> बटन दबाने पर कहानियाँ यहाँ दिखेंगी।
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {savedStories.map((st) => {
+                  const isCurrent = st.id === project.id;
+                  const confirming = confirmDeleteStoryId === st.id;
+                  return (
+                    <div
+                      key={st.id}
+                      className={`flex items-center justify-between gap-2 rounded-xl border bg-white p-2.5 dark:bg-[#131B31] ${
+                        isCurrent ? 'border-[#FF4D3D]' : 'border-slate-200 dark:border-slate-800'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSavedStory(st)}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                          {st.title || 'Untitled Story'}
+                        </p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {st.scenes.length} Scenes · {st.aspectRatio}
+                        </p>
+                      </button>
+                      {confirming ? (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSavedStory(st.id)}
+                            className="rounded-md bg-red-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-red-700"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteStoryId(null)}
+                            className="rounded-md border border-slate-300 px-1.5 py-1 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={`Delete saved story ${st.title}`}
+                          onClick={() => setConfirmDeleteStoryId(st.id)}
+                          className="shrink-0 rounded-lg border border-red-200 bg-red-50 p-1.5 text-red-600 hover:bg-red-100 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {errorMsg && (
@@ -1394,21 +1863,126 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             मॉडल या किसी भी ऑब्जेक्ट को सीधे 3D स्टेज पर <strong>Drag &amp; Drop</strong> करें, या नीचे स्लाइडर से कहीं भी सटीक फिट करें।
           </p>
 
-          {/* Direct Position & Fit Control Bar (always visible right under the 3D stage!) */}
+          {/* Full Character & Object Control Bar (ALL 6 Characters + Objects, always visible under 3D stage!) */}
           {(() => {
+            const extraList = activeScene.extraActors ?? [];
+            const activeExtra = selectedExtraActorId
+              ? extraList.find((a) => a.id === selectedExtraActorId) ?? null
+              : null;
             const activeRole: 'lead' | 'partner' | null =
-              selectedActor && (selectedActor === 'lead' || activeScene.partnerEnabled)
+              !activeExtra && selectedActor && (selectedActor === 'lead' || activeScene.partnerEnabled)
                 ? selectedActor
                 : null;
-            const activePlacement =
-              activeRole === 'lead'
+            const activePlacement: CharacterStagePlacement | null = activeRole
+              ? activeRole === 'lead'
                 ? activeScene.leadPlacement
-                : activeRole === 'partner'
-                  ? activeScene.partnerPlacement
-                  : null;
-            const mountedObj = activePlacement?.mountedObjectId
-              ? activeScene.objects.find((o) => o.id === activePlacement.mountedObjectId)
-              : undefined;
+                : activeScene.partnerPlacement
+              : activeExtra
+                ? activeExtra.placement
+                : null;
+            const activeAction: ActionType = activeRole
+              ? activeRole === 'lead'
+                ? activeScene.leadAction
+                : activeScene.partnerAction
+              : activeExtra
+                ? activeExtra.action
+                : 'stand';
+            const activeReaction: ReactionType = activeRole
+              ? activeRole === 'lead'
+                ? activeScene.leadReaction
+                : activeScene.partnerReaction
+              : activeExtra
+                ? activeExtra.reaction
+                : 'funny';
+            const activeProp: PropType = activeRole
+              ? activeRole === 'lead'
+                ? activeScene.leadProp
+                : activeScene.partnerProp
+              : activeExtra
+                ? activeExtra.prop
+                : 'none';
+            const activeOutfit: RealOutfitId = activeRole
+              ? activeRole === 'lead'
+                ? activeScene.leadRealOutfitId || 'default'
+                : activeScene.partnerRealOutfitId || 'default'
+              : activeExtra
+                ? activeExtra.realOutfitId || 'default'
+                : 'default';
+            const activeActorTargetId = activeRole ?? activeExtra?.id ?? null;
+
+            const updateSelectedActorPlacement = (patch: Partial<CharacterStagePlacement>) => {
+              if (activeRole) {
+                handleUpdateCharacterPlacement(activeRole, patch);
+              } else if (activeExtra) {
+                handleUpdateExtraActor(activeExtra.id, {
+                  placement: { ...activeExtra.placement, ...patch },
+                });
+              }
+            };
+
+            const updateSelectedActorMeta = (patch: {
+              action?: ActionType;
+              reaction?: ReactionType;
+              prop?: PropType;
+              realOutfitId?: RealOutfitId;
+            }) => {
+              const t = snapTimeSec(timelineScrubTime);
+              if (activeRole) {
+                updateActiveScene((sc) => {
+                  const nextAction =
+                    patch.action ?? (activeRole === 'lead' ? sc.leadAction : sc.partnerAction);
+                  const nextReaction =
+                    patch.reaction ?? (activeRole === 'lead' ? sc.leadReaction : sc.partnerReaction);
+                  const nextProp =
+                    patch.prop ?? (activeRole === 'lead' ? sc.leadProp : sc.partnerProp);
+                  const nextOutfit =
+                    patch.realOutfitId ??
+                    (activeRole === 'lead' ? sc.leadRealOutfitId : sc.partnerRealOutfitId);
+                  const pl = activeRole === 'lead' ? sc.leadPlacement : sc.partnerPlacement;
+                  const hasKfs = getTargetKeyframes(sc.keyframes, 'actor', activeRole).length > 0;
+                  const nextKfs =
+                    hasKfs && (patch.action || patch.reaction)
+                      ? upsertStoryKeyframe(sc.keyframes, {
+                          targetType: 'actor',
+                          targetId: activeRole,
+                          timeSec: t,
+                          easing: 'easeInOut',
+                          x: pl.x,
+                          y: pl.y ?? 0,
+                          z: pl.z,
+                          rotY: pl.rotY,
+                          scale: pl.scale ?? 1,
+                          action: nextAction,
+                          reaction: nextReaction,
+                        })
+                      : sc.keyframes;
+                  return activeRole === 'lead'
+                    ? {
+                        ...sc,
+                        leadAction: nextAction,
+                        leadReaction: nextReaction,
+                        leadProp: nextProp,
+                        leadRealOutfitId: nextOutfit,
+                        keyframes: nextKfs,
+                      }
+                    : {
+                        ...sc,
+                        partnerAction: nextAction,
+                        partnerReaction: nextReaction,
+                        partnerProp: nextProp,
+                        partnerRealOutfitId: nextOutfit,
+                        keyframes: nextKfs,
+                      };
+                });
+              } else if (activeExtra) {
+                handleUpdateExtraActor(activeExtra.id, patch);
+              }
+            };
+
+            const mountedObj =
+              activeRole && activePlacement?.mountedObjectId
+                ? activeScene.objects.find((o) => o.id === activePlacement.mountedObjectId)
+                : undefined;
             const mountedPreset = mountedObj ? getStageObjectPreset(mountedObj.type) : null;
 
             return (
@@ -1419,7 +1993,9 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       type="button"
                       onClick={() => {
                         setSelectedActor('lead');
+                        setSelectedExtraActorId(null);
                         setSelectedObjectId(null);
+                        setTimelineTarget({ type: 'actor', id: 'lead' });
                       }}
                       className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                         activeRole === 'lead'
@@ -1434,7 +2010,9 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         type="button"
                         onClick={() => {
                           setSelectedActor('partner');
+                          setSelectedExtraActorId(null);
                           setSelectedObjectId(null);
+                          setTimelineTarget({ type: 'actor', id: 'partner' });
                         }}
                         className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                           activeRole === 'partner'
@@ -1445,12 +2023,35 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         Model 2
                       </button>
                     )}
+                    {extraList.map((ex, idx) => (
+                      <button
+                        key={ex.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedActor(null);
+                          setSelectedObjectId(null);
+                          setSelectedExtraActorId(ex.id);
+                          setTimelineTarget({ type: 'actor', id: ex.id });
+                        }}
+                        className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                          activeExtra?.id === ex.id
+                            ? 'bg-[#7C3AED] text-white'
+                            : 'bg-violet-50 text-violet-800 hover:bg-violet-100 dark:bg-violet-500/15 dark:text-violet-200'
+                        }`}
+                      >
+                        {ex.label || `Model ${idx + 3}`}
+                      </button>
+                    ))}
                     {selectedObj && (
                       <button
                         type="button"
-                        onClick={() => setSelectedActor(null)}
+                        onClick={() => {
+                          setSelectedActor(null);
+                          setSelectedExtraActorId(null);
+                          setTimelineTarget({ type: 'object', id: selectedObj.id });
+                        }}
                         className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
-                          !activeRole && selectedObj
+                          !activeActorTargetId && selectedObj
                             ? 'bg-[#FF4D3D] text-white'
                             : 'bg-red-50 text-[#FF4D3D] hover:bg-red-100 dark:bg-red-500/10'
                         }`}
@@ -1460,9 +2061,9 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                     )}
                   </div>
 
-                  {activeRole && activePlacement && (
+                  {activeActorTargetId && activePlacement && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {seatableObjects.length > 0 && !mountedObj && (
+                      {activeRole && seatableObjects.length > 0 && !mountedObj && (
                         <select
                           aria-label="Fit on seat or vehicle"
                           value=""
@@ -1479,7 +2080,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           ))}
                         </select>
                       )}
-                      {mountedObj && (
+                      {activeRole && mountedObj && (
                         <button
                           type="button"
                           onClick={() => handleMountCharacter(activeRole, null)}
@@ -1490,9 +2091,25 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                       )}
                       <button
                         type="button"
-                        onClick={() => handleResetCharacterPlacement(activeRole)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
+                        onClick={() => {
+                          const tgt = { type: 'actor' as const, id: activeActorTargetId };
+                          setTimelineTarget(tgt);
+                          handleAddKeyframeAtPlayhead(tgt);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#FF4D3D] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#e53f30]"
                       >
+                        <Plus className="h-3 w-3" />
+                        Keyframe
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (activeRole) handleResetCharacterPlacement(activeRole);
+                          else if (activeExtra) handleResetExtraActorPlacement(activeExtra.id);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800/80 dark:bg-[#131B31] dark:text-slate-200 dark:hover:bg-[#18223D]"
+                      >
+                        <RotateCcw className="h-3 w-3" />
                         Reset
                       </button>
                     </div>
@@ -1501,7 +2118,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
 
                 {/* Actor Mounted Fine-Tune Seat Fit Controls */}
                 {activeRole && activePlacement && mountedObj && mountedPreset && (
-                  <div className="space-y-2 rounded-xl border border-sky-200/80 bg-sky-50/50 p-2.5">
+                  <div className="space-y-2 rounded-xl border border-sky-200/80 bg-sky-50/50 p-2.5 dark:border-sky-500/30 dark:bg-sky-500/10">
                     <p className="text-[11px] font-bold text-sky-900 dark:text-sky-200">
                       Seat Fit Adjustment ({mountedPreset.hindiLabel})
                     </p>
@@ -1566,8 +2183,8 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         </span>
                         <input
                           type="range"
-                          min={0.55}
-                          max={1.45}
+                          min={0.45}
+                          max={1.8}
                           step={0.02}
                           value={activePlacement.scale ?? 1}
                           onChange={(e) =>
@@ -1582,9 +2199,9 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                   </div>
                 )}
 
-                {/* Actor Free-Standing X / Y / Z / Rotate / Size Controls */}
-                {activeRole && activePlacement && !mountedObj && (
-                  <div className="space-y-2">
+                {/* FULL Character Control Panel (ALL 6 Characters: X, Y, Z, Rotate, Size, Nudge, Pose, Reaction, Prop, Outfit!) */}
+                {activeActorTargetId && activePlacement && !mountedObj && (
+                  <div className="space-y-2.5">
                     <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-5">
                       <label className="space-y-0.5">
                         <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">
@@ -1592,14 +2209,12 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         </span>
                         <input
                           type="range"
-                          min={-3.5}
-                          max={3.5}
+                          min={-4.0}
+                          max={4.0}
                           step={0.05}
                           value={activePlacement.x}
                           onChange={(e) =>
-                            handleUpdateCharacterPlacement(activeRole, {
-                              x: Number(e.target.value),
-                            })
+                            updateSelectedActorPlacement({ x: Number(e.target.value) })
                           }
                           className="w-full accent-sky-600"
                         />
@@ -1610,14 +2225,12 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         </span>
                         <input
                           type="range"
-                          min={-0.3}
-                          max={1.4}
+                          min={-0.5}
+                          max={2.0}
                           step={0.02}
                           value={activePlacement.y ?? 0}
                           onChange={(e) =>
-                            handleUpdateCharacterPlacement(activeRole, {
-                              y: Number(e.target.value),
-                            })
+                            updateSelectedActorPlacement({ y: Number(e.target.value) })
                           }
                           className="w-full accent-sky-600"
                         />
@@ -1628,14 +2241,12 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         </span>
                         <input
                           type="range"
-                          min={-2.5}
-                          max={2.0}
+                          min={-3.5}
+                          max={2.5}
                           step={0.05}
                           value={activePlacement.z}
                           onChange={(e) =>
-                            handleUpdateCharacterPlacement(activeRole, {
-                              z: Number(e.target.value),
-                            })
+                            updateSelectedActorPlacement({ z: Number(e.target.value) })
                           }
                           className="w-full accent-sky-600"
                         />
@@ -1651,9 +2262,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           step={0.05}
                           value={activePlacement.rotY}
                           onChange={(e) =>
-                            handleUpdateCharacterPlacement(activeRole, {
-                              rotY: Number(e.target.value),
-                            })
+                            updateSelectedActorPlacement({ rotY: Number(e.target.value) })
                           }
                           className="w-full accent-sky-600"
                         />
@@ -1664,40 +2273,169 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                         </span>
                         <input
                           type="range"
-                          min={0.55}
-                          max={1.55}
+                          min={0.4}
+                          max={2.0}
                           step={0.02}
                           value={activePlacement.scale ?? 1}
                           onChange={(e) =>
-                            handleUpdateCharacterPlacement(activeRole, {
-                              scale: Number(e.target.value),
-                            })
+                            updateSelectedActorPlacement({ scale: Number(e.target.value) })
                           }
                           className="w-full accent-sky-600"
                         />
                       </label>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Face:</span>
-                      {(
-                        [
-                          { label: 'Front', rad: 0 },
-                          { label: 'Left', rad: -Math.PI / 2 },
-                          { label: 'Right', rad: Math.PI / 2 },
-                          { label: 'Back', rad: Math.PI },
-                        ] as const
-                      ).map((f) => (
+
+                    {/* Quick Pose, Reaction, Prop & Outfit right in the control bar */}
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                      <select
+                        aria-label="Character action or pose"
+                        value={activeAction}
+                        onChange={(e) =>
+                          updateSelectedActorMeta({ action: e.target.value as ActionType })
+                        }
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-semibold dark:border-slate-700 dark:bg-[#0E1528]"
+                      >
+                        {ACTION_PRESETS.map((a) => (
+                          <option key={a.id} value={a.id}>Pose: {a.hindiLabel}</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Character reaction"
+                        value={activeReaction}
+                        onChange={(e) =>
+                          updateSelectedActorMeta({ reaction: e.target.value as ReactionType })
+                        }
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-semibold dark:border-slate-700 dark:bg-[#0E1528]"
+                      >
+                        {REACTION_PRESETS.map((r) => (
+                          <option key={r.id} value={r.id}>Mood: {r.hindiLabel}</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Character prop"
+                        value={activeProp}
+                        onChange={(e) =>
+                          updateSelectedActorMeta({ prop: e.target.value as PropType })
+                        }
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-semibold dark:border-slate-700 dark:bg-[#0E1528]"
+                      >
+                        {PROP_PRESETS.map((p) => (
+                          <option key={p.id} value={p.id}>Prop: {p.hindiLabel}</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Character outfit"
+                        value={activeOutfit}
+                        onChange={(e) =>
+                          updateSelectedActorMeta({
+                            realOutfitId: e.target.value as RealOutfitId,
+                          })
+                        }
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-semibold dark:border-slate-700 dark:bg-[#0E1528]"
+                      >
+                        {REAL_OUTFIT_PRESETS.map((o) => (
+                          <option key={o.id} value={o.id}>Dress: {o.hindiLabel}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Face presets + mobile-friendly Nudge buttons */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Face:</span>
+                        {(
+                          [
+                            { label: 'Front', rad: 0 },
+                            { label: 'Left', rad: -Math.PI / 2 },
+                            { label: 'Right', rad: Math.PI / 2 },
+                            { label: 'Back', rad: Math.PI },
+                          ] as const
+                        ).map((f) => (
+                          <button
+                            key={f.label}
+                            type="button"
+                            onClick={() => updateSelectedActorPlacement({ rotY: f.rad })}
+                            className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:border-sky-500 hover:text-sky-700 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200"
+                          >
+                            {f.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">Move:</span>
                         <button
-                          key={f.label}
                           type="button"
+                          aria-label="Move character left"
                           onClick={() =>
-                            handleUpdateCharacterPlacement(activeRole, { rotY: f.rad })
+                            updateSelectedActorPlacement({
+                              x: Number(Math.max(-4, activePlacement.x - 0.25).toFixed(2)),
+                            })
                           }
-                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:border-sky-500 hover:text-sky-700 dark:border-slate-800/80 dark:bg-[#0E1528] dark:text-slate-200"
+                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200"
                         >
-                          {f.label}
+                          ◀
                         </button>
-                      ))}
+                        <button
+                          type="button"
+                          aria-label="Move character right"
+                          onClick={() =>
+                            updateSelectedActorPlacement({
+                              x: Number(Math.min(4, activePlacement.x + 0.25).toFixed(2)),
+                            })
+                          }
+                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200"
+                        >
+                          ▶
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Move character up"
+                          onClick={() =>
+                            updateSelectedActorPlacement({
+                              y: Number(Math.min(2, (activePlacement.y ?? 0) + 0.15).toFixed(2)),
+                            })
+                          }
+                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200"
+                        >
+                          ▲
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Move character down"
+                          onClick={() =>
+                            updateSelectedActorPlacement({
+                              y: Number(Math.max(-0.5, (activePlacement.y ?? 0) - 0.15).toFixed(2)),
+                            })
+                          }
+                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200"
+                        >
+                          ▼
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Rotate character left"
+                          onClick={() =>
+                            updateSelectedActorPlacement({
+                              rotY: Number((activePlacement.rotY - Math.PI / 12).toFixed(2)),
+                            })
+                          }
+                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200"
+                        >
+                          ↺
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Rotate character right"
+                          onClick={() =>
+                            updateSelectedActorPlacement({
+                              rotY: Number((activePlacement.rotY + Math.PI / 12).toFixed(2)),
+                            })
+                          }
+                          className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-[#0E1528] dark:text-slate-200"
+                        >
+                          ↻
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1872,7 +2610,7 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
             }
             onApplyMotionPreset={handleApplyMotionPreset}
             onChangeSceneDuration={(sec) =>
-              updateActiveScene((s) => ({ ...s, sceneDurationSec: sec }))
+              updateActiveScene((s) => ({ ...s, sceneDurationSec: clampSceneDurationSec(sec) }))
             }
           />
 
@@ -2438,13 +3176,35 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           ))}
                         </select>
                       </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <select
+                          aria-label="Extra actor prop"
+                          value={extra.prop}
+                          onChange={(e) => handleUpdateExtraActor(extra.id, { prop: e.target.value as PropType })}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-[#0E1528]"
+                        >
+                          {PROP_PRESETS.map((p) => (
+                            <option key={p.id} value={p.id}>{p.hindiLabel}</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Extra actor outfit"
+                          value={extra.realOutfitId || 'default'}
+                          onChange={(e) => handleUpdateExtraActor(extra.id, { realOutfitId: e.target.value as RealOutfitId })}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-[#0E1528]"
+                        >
+                          {REAL_OUTFIT_PRESETS.map((o) => (
+                            <option key={o.id} value={o.id}>{o.hindiLabel}</option>
+                          ))}
+                        </select>
+                      </div>
                       <div className="grid grid-cols-2 gap-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
                         <label>
                           X ({extra.placement.x.toFixed(1)})
                           <input
                             type="range"
-                            min={-3.5}
-                            max={3.5}
+                            min={-4.0}
+                            max={4.0}
                             step={0.1}
                             value={extra.placement.x}
                             onChange={(e) =>
@@ -2456,16 +3216,64 @@ export const StoryModeView: React.FC<StoryModeViewProps> = ({
                           />
                         </label>
                         <label>
+                          Y ({(extra.placement.y ?? 0).toFixed(2)})
+                          <input
+                            type="range"
+                            min={-0.5}
+                            max={2.0}
+                            step={0.05}
+                            value={extra.placement.y ?? 0}
+                            onChange={(e) =>
+                              handleUpdateExtraActor(extra.id, {
+                                placement: { ...extra.placement, y: Number(e.target.value) },
+                              })
+                            }
+                            className="w-full accent-[#7C3AED]"
+                          />
+                        </label>
+                        <label>
                           Z ({extra.placement.z.toFixed(1)})
                           <input
                             type="range"
-                            min={-2.5}
-                            max={2.0}
+                            min={-3.5}
+                            max={2.5}
                             step={0.1}
                             value={extra.placement.z}
                             onChange={(e) =>
                               handleUpdateExtraActor(extra.id, {
                                 placement: { ...extra.placement, z: Number(e.target.value) },
+                              })
+                            }
+                            className="w-full accent-[#7C3AED]"
+                          />
+                        </label>
+                        <label>
+                          Rot ({Math.round((extra.placement.rotY * 180) / Math.PI)}°)
+                          <input
+                            type="range"
+                            min={-Math.PI}
+                            max={Math.PI}
+                            step={0.05}
+                            value={extra.placement.rotY}
+                            onChange={(e) =>
+                              handleUpdateExtraActor(extra.id, {
+                                placement: { ...extra.placement, rotY: Number(e.target.value) },
+                              })
+                            }
+                            className="w-full accent-[#7C3AED]"
+                          />
+                        </label>
+                        <label className="col-span-2">
+                          Size ({(extra.placement.scale ?? 1).toFixed(2)}×)
+                          <input
+                            type="range"
+                            min={0.4}
+                            max={2.0}
+                            step={0.02}
+                            value={extra.placement.scale ?? 1}
+                            onChange={(e) =>
+                              handleUpdateExtraActor(extra.id, {
+                                placement: { ...extra.placement, scale: Number(e.target.value) },
                               })
                             }
                             className="w-full accent-[#7C3AED]"

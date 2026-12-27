@@ -150,4 +150,34 @@ test('multi-actor list, speakerId, and effective scene duration behave accuratel
 
   sc.sceneDurationSec = 10;
   assert.equal(getStorySceneDurationSec(sc), 10);
+
+  // Extended timeline lengths up to 300s (5 minutes per scene)
+  sc.sceneDurationSec = 120;
+  assert.equal(getStorySceneDurationSec(sc), 120);
+  sc.sceneDurationSec = 500;
+  assert.equal(getStorySceneDurationSec(sc), 300);
 });
+
+test('blank scratch story project starts clean with empty dialogues, objects, and keyframes', async () => {
+  const { createBlankStoryProject } = await import('../src/config/storyPresets.ts');
+  const { clampSceneDurationSec } = await import('../src/engine/storyKeyframeEngine.ts');
+
+  const blank = createBlankStoryProject({
+    title: 'मेरी टेस्ट कहानी',
+    aspectRatio: '16:9',
+    durationSec: 45,
+    backgroundId: 'cartoon-studio',
+    partnerEnabled: false,
+  });
+  assert.equal(blank.title, 'मेरी टेस्ट कहानी');
+  assert.equal(blank.aspectRatio, '16:9');
+  assert.equal(blank.scenes.length, 1);
+  assert.equal(blank.scenes[0].objects.length, 0);
+  assert.equal(blank.scenes[0].dialogues.length, 0);
+  assert.equal(blank.scenes[0].keyframes.length, 0);
+  assert.equal(blank.scenes[0].partnerEnabled, false);
+  assert.equal(blank.scenes[0].sceneDurationSec, 45);
+  assert.equal(clampSceneDurationSec(1), 2.5);
+  assert.equal(clampSceneDurationSec(999), 300);
+});
+

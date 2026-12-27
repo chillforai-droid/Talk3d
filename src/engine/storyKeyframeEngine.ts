@@ -13,8 +13,17 @@ import type {
 
 export const MAX_EXTRA_STORY_ACTORS = 4; // Lead + Partner + 4 extra = up to 6 characters per scene
 export const DEFAULT_SILENT_SCENE_DURATION_SEC = 6.0;
+export const DEFAULT_BLANK_SCENE_DURATION_SEC = 10.0;
 export const MIN_STORY_SCENE_DURATION_SEC = 2.5;
-export const MAX_STORY_SCENE_DURATION_SEC = 60.0;
+export const MAX_STORY_SCENE_DURATION_SEC = 300.0;
+
+export function clampSceneDurationSec(sec: number): number {
+  if (!Number.isFinite(sec)) return DEFAULT_BLANK_SCENE_DURATION_SEC;
+  return Math.min(
+    MAX_STORY_SCENE_DURATION_SEC,
+    Math.max(MIN_STORY_SCENE_DURATION_SEC, Number(sec.toFixed(1)))
+  );
+}
 
 export interface ResolvedActorKeyframeState {
   x: number;

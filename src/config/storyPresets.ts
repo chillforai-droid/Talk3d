@@ -315,6 +315,84 @@ export function createEmptyScene(index = 1): StoryScene {
   };
 }
 
+export interface BlankStoryOptions {
+  title?: string;
+  aspectRatio?: StoryProject['aspectRatio'];
+  quality?: StoryProject['quality'];
+  backgroundId?: string;
+  durationSec?: number;
+  leadCharacterId?: string;
+  partnerEnabled?: boolean;
+  partnerCharacterId?: string;
+}
+
+/** Creates a completely clean scene with 0 objects, 0 dialogues, and 0 keyframes for building from scratch. */
+export function createBlankScene(
+  index = 1,
+  opts: Omit<BlankStoryOptions, 'title' | 'aspectRatio' | 'quality'> = {}
+): StoryScene {
+  const id = `scene_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const partnerEnabled = Boolean(opts.partnerEnabled);
+  return {
+    id,
+    title: `Scene ${index}`,
+    backgroundId: opts.backgroundId || 'cartoon-studio',
+    customBgDataUrl: null,
+    customBgName: null,
+    cameraShot: 'fullbody',
+    transition: index === 1 ? 'cut' : 'fade',
+    musicMood: 'none',
+    leadCharacterId: opts.leadCharacterId || 'bablu',
+    leadRealOutfitId: 'default',
+    leadProp: 'none',
+    leadAction: 'stand',
+    leadReaction: 'funny',
+    leadPlacement: {
+      x: partnerEnabled ? -0.68 : 0,
+      y: 0,
+      z: 0.1,
+      rotY: partnerEnabled ? 0.22 : 0,
+      scale: 1,
+      mountedObjectId: null,
+      isDriving: false,
+    },
+    partnerEnabled,
+    partnerCharacterId: opts.partnerCharacterId || 'dadaji',
+    partnerRealOutfitId: 'default',
+    partnerProp: 'none',
+    partnerAction: 'stand',
+    partnerReaction: 'funny',
+    partnerPlacement: {
+      x: 0.68,
+      y: 0,
+      z: 0.1,
+      rotY: -0.22,
+      scale: 1,
+      mountedObjectId: null,
+      isDriving: false,
+    },
+    extraActors: [],
+    objects: [],
+    dialogues: [],
+    keyframes: [],
+    sceneDurationSec: Math.max(3, Math.min(300, opts.durationSec ?? 10)),
+  };
+}
+
+/** Creates a brand-new blank StoryProject so users can craft a cartoon video entirely from scratch. */
+export function createBlankStoryProject(opts: BlankStoryOptions = {}): StoryProject {
+  return {
+    id: `story_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    title: (opts.title ?? '').trim() || 'मेरी नई कहानी',
+    aspectRatio: opts.aspectRatio ?? '9:16',
+    quality: opts.quality ?? '720p',
+    subtitlesEnabled: true,
+    subtitleStyle: 'bold-reel',
+    updatedAtMs: Date.now(),
+    scenes: [createBlankScene(1, opts)],
+  };
+}
+
 export interface StoryTemplatePreset {
   id: string;
   label: string;

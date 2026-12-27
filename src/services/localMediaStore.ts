@@ -342,3 +342,10 @@ export function saveLocalStories(
   }
 }
 
+export function deleteLocalStory(
+  storyId: string
+): import('../types/talk3d').StoryProject[] {
+  const remaining = loadLocalStories().filter((s) => s.id !== storyId);
+  saveLocalStories(remaining);
+  return remaining;
+}
